@@ -13,6 +13,10 @@
           'vote-lock': voteLocked,
           'storyteller-current':
             storytellerEnabled && highlightedPlayerIndexes.includes(index),
+          'storyteller-selectable':
+            storytellerEnabled && canSelectStorytellerPlayer(index),
+          'storyteller-target':
+            storytellerEnabled && selectedTargetPlayerIndexes.includes(index),
         },
         player.role.team,
       ]"
@@ -39,10 +43,7 @@
         }}</span>
       </div>
 
-      <Token
-        :role="player.role"
-        @set-role="$emit('trigger', ['openRoleModal'])"
-      />
+      <Token :role="player.role" @set-role="handleTokenClick" />
 
       <!-- Overlay icons -->
       <div class="overlay">
@@ -227,6 +228,8 @@ export default {
     ...mapGetters({
       nightOrder: "players/nightOrder",
       highlightedPlayerIndexes: "storyteller/highlightedPlayerIndexes",
+      selectedTargetPlayerIndexes: "storyteller/selectedTargetPlayerIndexes",
+      canSelectStorytellerPlayer: "storyteller/canSelectPlayer",
     }),
     index: function () {
       return this.players.indexOf(this.player);
@@ -259,6 +262,16 @@ export default {
     };
   },
   methods: {
+    handleTokenClick() {
+      if (
+        this.storytellerEnabled &&
+        this.canSelectStorytellerPlayer(this.index)
+      ) {
+        this.$emit("trigger", ["selectStorytellerTarget"]);
+        return;
+      }
+      this.$emit("trigger", ["openRoleModal"]);
+    },
     changePronouns() {
       if (this.session.isSpectator && this.player.id !== this.session.playerId)
         return;
@@ -388,6 +401,30 @@ export default {
 
   .name {
     color: #ffe18b;
+    text-shadow: 0 0 8px #000;
+  }
+}
+
+.player.storyteller-selectable {
+  cursor: crosshair;
+
+  .token:hover {
+    outline: 4px solid #79d6ff;
+    outline-offset: 4px;
+  }
+}
+
+.player.storyteller-target {
+  z-index: 31;
+
+  .token {
+    outline: 5px solid #68f0b0;
+    outline-offset: 5px;
+    filter: drop-shadow(0 0 15px rgba(104, 240, 176, 0.95));
+  }
+
+  .name {
+    color: #82f5bd;
     text-shadow: 0 0 8px #000;
   }
 }

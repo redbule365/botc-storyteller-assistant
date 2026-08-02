@@ -116,6 +116,23 @@ const mutations = {
       state.players[index][property] = value;
     }
   },
+  setStorytellerReminder(state, { playerIndex, reminder }) {
+    const player = state.players[playerIndex];
+    if (!player || !reminder || !reminder.name) return;
+    const reminders = (player.reminders || []).filter(
+      item => item.storytellerKey !== reminder.storytellerKey
+    );
+    player.reminders = [...reminders, reminder];
+  },
+  clearStorytellerReminder(state, { key, role }) {
+    state.players.forEach(player => {
+      player.reminders = (player.reminders || []).filter(
+        reminder =>
+          reminder.storytellerKey !== key &&
+          (!role || reminder.role !== role || !reminder.storytellerKey)
+      );
+    });
+  },
   add(state, name) {
     state.players.push({
       ...NEWPLAYER,
