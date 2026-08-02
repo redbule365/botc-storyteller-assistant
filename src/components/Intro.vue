@@ -2,20 +2,17 @@
   <div class="intro">
     <img src="static/apple-icon.png" alt="" class="logo" />
     <div>
-      Welcome to the (unofficial)
-      <b>Virtual Town Square and Grimoire</b> for Blood on the Clocktower!
-      Please add more players through the
+      欢迎使用非官方《血染钟楼》<b>城镇广场与电子魔典</b>！请通过右上角的
       <span class="button" @click="toggleMenu">
-        <font-awesome-icon icon="cog" /> Menu
+        <font-awesome-icon icon="cog" /> 菜单
       </span>
-      on the top right or by pressing <b>[A]</b>. You can also join a game
-      session by pressing <b>[J]</b>.<br />
+      添加玩家，也可以按 <b>[A]</b> 快速添加。按
+      <b>[J]</b> 可以加入联机房间。<br />
       <div class="footer">
-        This project is free and open source and can be found on
+        本项目免费开源，源代码位于
         <a href="https://github.com/bra1n/townsquare" target="_blank">GitHub</a
-        >. It is not affiliated with The Pandemonium Institute. "Blood on the
-        Clocktower" is a trademark of Steven Medway and The Pandemonium
-        Institute.
+        >。本项目与 The Pandemonium Institute 无隶属关系。“Blood on the
+        Clocktower”是 Steven Medway 与 The Pandemonium Institute 的商标。
       </div>
     </div>
     <a
@@ -24,7 +21,7 @@
       href="https://clocktower.gstonegames.com"
     >
       <img src="../assets/gstone.png" class="gstone" alt="" />
-      你想使用中文版魔典吗？
+      查看中文规则资料
     </a>
   </div>
 </template>
@@ -35,10 +32,10 @@ import { mapMutations } from "vuex";
 export default {
   data() {
     return {
-      language: window.navigator.userLanguage || window.navigator.language
+      language: window.navigator.userLanguage || window.navigator.language,
     };
   },
-  methods: mapMutations(["toggleMenu"])
+  methods: mapMutations(["toggleMenu"]),
 };
 </script>
 

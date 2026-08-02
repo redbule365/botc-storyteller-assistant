@@ -87,8 +87,10 @@ export default {
   background: url("../assets/token.png") center center;
   background-size: 100%;
   text-align: center;
-  border: 3px solid black;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(77, 52, 27, 0.65);
+  box-shadow:
+    0 2px 8px rgba(20, 13, 7, 0.52),
+    inset 0 0 3px rgba(255, 244, 210, 0.42);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -117,6 +119,12 @@ export default {
     width: 100%;
     height: 100%;
     margin-top: 3%;
+  }
+
+  .icon {
+    background-size: 76%;
+    background-position: center 26%;
+    margin-top: 0;
   }
 
   span {
@@ -165,9 +173,7 @@ export default {
     font-size: 24px; // svg fonts are relative to document font size
     .label {
       fill: black;
-      stroke: white;
-      stroke-width: 2px;
-      paint-order: stroke;
+      stroke: none;
       font-family: "Papyrus", serif;
       font-weight: bold;
       text-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
@@ -178,9 +184,7 @@ export default {
           // Vue doesn't support scoped media queries, so we have to use a second css class
           stroke: none;
           text-shadow: none;
-          filter: drop-shadow(0 1.5px 0 white) drop-shadow(0 -1.5px 0 white)
-            drop-shadow(1.5px 0 0 white) drop-shadow(-1.5px 0 0 white)
-            drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+          filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
         }
       }
     }

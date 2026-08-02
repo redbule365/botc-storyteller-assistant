@@ -4,7 +4,7 @@
     v-if="modals.gameState"
     @close="toggleModal('gameState')"
   >
-    <h3>Current Game State</h3>
+    <h3>当前游戏状态</h3>
     <textarea
       :value="gamestate"
       @input.stop="input = $event.target.value"
@@ -13,10 +13,10 @@
     ></textarea>
     <div class="button-group">
       <div class="button townsfolk" @click="copy">
-        <font-awesome-icon icon="copy" /> Copy JSON
+        <font-awesome-icon icon="copy" /> 复制 JSON
       </div>
       <div class="button demon" @click="load" v-if="!session.isSpectator">
-        <font-awesome-icon icon="cog" /> Load State
+        <font-awesome-icon icon="cog" /> 加载游戏状态
       </div>
     </div>
   </Modal>
@@ -28,10 +28,10 @@ import { mapMutations, mapState } from "vuex";
 
 export default {
   components: {
-    Modal
+    Modal,
   },
   computed: {
-    gamestate: function() {
+    gamestate: function () {
       return JSON.stringify({
         bluffs: this.players.bluffs.map(({ id }) => id),
         edition: this.edition.isOfficial
@@ -40,27 +40,27 @@ export default {
         roles: this.edition.isOfficial
           ? ""
           : this.$store.getters.customRolesStripped,
-        fabled: this.players.fabled.map(fabled =>
-          fabled.isCustom ? fabled : { id: fabled.id }
+        fabled: this.players.fabled.map((fabled) =>
+          fabled.isCustom ? fabled : { id: fabled.id },
         ),
-        players: this.players.players.map(player => ({
+        players: this.players.players.map((player) => ({
           ...player,
-          role: player.role.id || {}
-        }))
+          role: player.role.id || {},
+        })),
       });
     },
-    ...mapState(["modals", "players", "edition", "roles", "session"])
+    ...mapState(["modals", "players", "edition", "roles", "session"]),
   },
   data() {
     return {
-      input: ""
+      input: "",
     };
   },
   methods: {
-    copy: function() {
+    copy: function () {
       navigator.clipboard.writeText(this.input || this.gamestate);
     },
-    load: function() {
+    load: function () {
       if (this.session.isSpectator) return;
       try {
         const data = JSON.parse(this.input || this.gamestate);
@@ -75,39 +75,39 @@ export default {
           bluffs.forEach((role, index) => {
             this.$store.commit("players/setBluff", {
               index,
-              role: this.$store.state.roles.get(role) || {}
+              role: this.$store.state.roles.get(role) || {},
             });
           });
         }
         if (fabled) {
           this.$store.commit("players/setFabled", {
             fabled: fabled.map(
-              f =>
+              (f) =>
                 this.$store.state.fabled.get(f) ||
                 this.$store.state.fabled.get(f.id) ||
-                f
-            )
+                f,
+            ),
           });
         }
         if (players) {
           this.$store.commit(
             "players/set",
-            players.map(player => ({
+            players.map((player) => ({
               ...player,
               role:
                 this.$store.state.roles.get(player.role) ||
                 this.$store.getters.rolesJSONbyId.get(player.role) ||
-                {}
-            }))
+                {},
+            })),
           );
         }
         this.toggleModal("gameState");
       } catch (e) {
-        alert("Unable to parse JSON: " + e);
+        alert("无法解析游戏状态 JSON：" + e);
       }
     },
-    ...mapMutations(["toggleModal"])
-  }
+    ...mapMutations(["toggleModal"]),
+  },
 };
 </script>
 

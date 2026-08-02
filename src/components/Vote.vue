@@ -6,22 +6,20 @@
     </div>
     <div class="overlay">
       <audio src="../assets/sounds/countdown.mp3" preload="auto"></audio>
-      <em class="blue">{{ nominator.name }}</em> nominated
+      <em class="blue">{{ nominator.name }}</em> 提名了
       <em>{{ nominee.name }}</em
       >!
       <br />
-      <em class="blue">
-        {{ voters.length }} vote{{ voters.length !== 1 ? "s" : "" }}
-      </em>
-      in favor
+      <em class="blue"> {{ voters.length }} 票 </em>
+      赞成
       <em v-if="nominee.role.team !== 'traveler'">
-        (majority is {{ Math.ceil(alive / 2) }})
+        （通过需要 {{ Math.ceil(alive / 2) }} 票）
       </em>
-      <em v-else>(majority is {{ Math.ceil(players.length / 2) }})</em>
+      <em v-else>（通过需要 {{ Math.ceil(players.length / 2) }} 票）</em>
 
       <template v-if="!session.isSpectator">
         <div v-if="!session.isVoteInProgress && session.lockedVote < 1">
-          Time per player:
+          每名玩家投票时间：
           <font-awesome-icon
             @mousedown.prevent="setVotingSpeed(-500)"
             icon="minus-circle"
@@ -38,10 +36,10 @@
             v-if="!session.isVoteInProgress"
             @click="countdown"
           >
-            Countdown
+            倒计时
           </div>
           <div class="button" v-if="!session.isVoteInProgress" @click="start">
-            {{ session.lockedVote ? "Restart" : "Start" }}
+            {{ session.lockedVote ? "重新开始" : "开始" }}
           </div>
           <template v-else>
             <div
@@ -49,30 +47,28 @@
               :class="{ disabled: !session.lockedVote }"
               @click="pause"
             >
-              {{ voteTimer ? "Pause" : "Resume" }}
+              {{ voteTimer ? "暂停" : "继续" }}
             </div>
-            <div class="button" @click="stop">Reset</div>
+            <div class="button" @click="stop">重置</div>
           </template>
-          <div class="button demon" @click="finish">Close</div>
+          <div class="button demon" @click="finish">关闭</div>
         </div>
         <div class="button-group mark" v-if="nominee.role.team !== 'traveler'">
           <div
             class="button"
             :class="{
-              disabled: session.nomination[1] === session.markedPlayer
+              disabled: session.nomination[1] === session.markedPlayer,
             }"
             @click="setMarked"
           >
-            Mark for execution
+            标记为待处决
           </div>
-          <div class="button" @click="removeMarked">
-            Clear mark
-          </div>
+          <div class="button" @click="removeMarked">清除处决标记</div>
         </div>
       </template>
       <template v-else-if="canVote">
         <div v-if="!session.isVoteInProgress">
-          {{ session.votingSpeed / 1000 }} seconds between votes
+          每票间隔 {{ session.votingSpeed / 1000 }} 秒
         </div>
         <div class="button-group">
           <div
@@ -80,20 +76,18 @@
             @click="vote(false)"
             :class="{ disabled: !currentVote }"
           >
-            Hand DOWN
+            放下
           </div>
           <div
             class="button demon"
             @click="vote(true)"
             :class="{ disabled: currentVote }"
           >
-            Hand UP
+            举手
           </div>
         </div>
       </template>
-      <div v-else-if="!player">
-        Please claim a seat to vote.
-      </div>
+      <div v-else-if="!player">请先占据一个座位才能投票。</div>
     </div>
     <transition name="blur">
       <div
@@ -103,7 +97,7 @@
         <span>3</span>
         <span>2</span>
         <span>1</span>
-        <span>GO</span>
+        <span>开始</span>
         <audio
           :autoplay="!grimoire.isMuted"
           src="../assets/sounds/countdown.mp3"
@@ -122,38 +116,40 @@ export default {
     ...mapState("players", ["players"]),
     ...mapState(["session", "grimoire"]),
     ...mapGetters({ alive: "players/alive" }),
-    nominator: function() {
+    nominator: function () {
       return this.players[this.session.nomination[0]];
     },
-    nominatorStyle: function() {
+    nominatorStyle: function () {
       const players = this.players.length;
       const nomination = this.session.nomination[0];
       return {
         transform: `rotate(${Math.round((nomination / players) * 360)}deg)`,
-        transitionDuration: this.session.votingSpeed - 100 + "ms"
+        transitionDuration: this.session.votingSpeed - 100 + "ms",
       };
     },
-    nominee: function() {
+    nominee: function () {
       return this.players[this.session.nomination[1]];
     },
-    nomineeStyle: function() {
+    nomineeStyle: function () {
       const players = this.players.length;
       const nomination = this.session.nomination[1];
       const lock = this.session.lockedVote;
       const rotation = (360 * (nomination + Math.min(lock, players))) / players;
       return {
         transform: `rotate(${Math.round(rotation)}deg)`,
-        transitionDuration: this.session.votingSpeed - 100 + "ms"
+        transitionDuration: this.session.votingSpeed - 100 + "ms",
       };
     },
-    player: function() {
-      return this.players.find(p => p.id === this.session.playerId);
+    player: function () {
+      return this.players.find((p) => p.id === this.session.playerId);
     },
-    currentVote: function() {
-      const index = this.players.findIndex(p => p.id === this.session.playerId);
+    currentVote: function () {
+      const index = this.players.findIndex(
+        (p) => p.id === this.session.playerId,
+      );
       return index >= 0 ? !!this.session.votes[index] : undefined;
     },
-    canVote: function() {
+    canVote: function () {
       if (!this.player) return false;
       if (this.player.isVoteless && this.nominee.role.team !== "traveler")
         return false;
@@ -164,26 +160,27 @@ export default {
         (index - 1 + players - session.nomination[1]) % players;
       return indexAdjusted >= session.lockedVote - 1;
     },
-    voters: function() {
+    voters: function () {
       const nomination = this.session.nomination[1];
       const voters = Array(this.players.length)
         .fill("")
         .map((x, index) =>
-          this.session.votes[index] ? this.players[index].name : ""
+          this.session.votes[index] ? this.players[index].name : "",
         );
       const reorder = [
         ...voters.slice(nomination + 1),
-        ...voters.slice(0, nomination + 1)
+        ...voters.slice(0, nomination + 1),
       ];
-      return (this.session.lockedVote
-        ? reorder.slice(0, this.session.lockedVote - 1)
-        : reorder
-      ).filter(n => !!n);
-    }
+      return (
+        this.session.lockedVote
+          ? reorder.slice(0, this.session.lockedVote - 1)
+          : reorder
+      ).filter((n) => !!n);
+    },
   },
   data() {
     return {
-      voteTimer: null
+      voteTimer: null,
     };
   },
   methods: {
@@ -229,11 +226,24 @@ export default {
     finish() {
       clearInterval(this.voteTimer);
       this.$store.commit("session/addHistory", this.players);
+      if (this.$store.state.storyteller.enabled) {
+        const result =
+          this.session.voteHistory[this.session.voteHistory.length - 1];
+        if (result) {
+          this.$store.commit("storyteller/addEvent", {
+            type: "vote",
+            text: `${result.nominee} 获得 ${result.votes.length} 票（需要 ${result.majority} 票）`,
+            details: result,
+          });
+        }
+      }
       this.$store.commit("session/nomination");
     },
     vote(vote) {
       if (!this.canVote) return false;
-      const index = this.players.findIndex(p => p.id === this.session.playerId);
+      const index = this.players.findIndex(
+        (p) => p.id === this.session.playerId,
+      );
       if (index >= 0 && !!this.session.votes[index] !== vote) {
         this.$store.commit("session/voteSync", [index, vote]);
       }
@@ -249,8 +259,8 @@ export default {
     },
     removeMarked() {
       this.$store.commit("session/setMarkedPlayer", -1);
-    }
-  }
+    },
+  },
 };
 </script>
 
@@ -268,7 +278,10 @@ export default {
   background: url("../assets/demon-head.png") center center no-repeat;
   background-size: auto 75%;
   text-align: center;
-  text-shadow: 0 1px 2px #000000, 0 -1px 2px #000000, 1px 0 2px #000000,
+  text-shadow:
+    0 1px 2px #000000,
+    0 -1px 2px #000000,
+    1px 0 2px #000000,
     -1px 0 2px #000000;
 
   .mark .button {

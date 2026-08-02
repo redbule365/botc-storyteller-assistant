@@ -14,11 +14,13 @@
             @click="isMaximized = !isMaximized"
             class="top-right-button"
             :icon="['fas', isMaximized ? 'window-minimize' : 'window-maximize']"
+            :title="isMaximized ? '还原窗口' : '最大化窗口'"
           />
           <font-awesome-icon
             @click="close"
             class="top-right-button"
             icon="times-circle"
+            title="关闭"
           />
         </div>
         <div class="slot">
@@ -31,16 +33,16 @@
 
 <script>
 export default {
-  data: function() {
+  data: function () {
     return {
-      isMaximized: false
+      isMaximized: false,
     };
   },
   methods: {
     close() {
       this.$emit("close");
-    }
-  }
+    },
+  },
 };
 </script>
 
