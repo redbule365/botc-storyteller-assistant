@@ -11,6 +11,9 @@ const initialState = () => ({
   startedAt: "",
   winner: "",
   resultReason: "",
+  setup: {
+    evilTwinPlayerIndex: -1,
+  },
 });
 
 const makeEvent = (type, text, details = {}) => ({
@@ -59,13 +62,24 @@ const buildNightSteps = (state, rootState) => {
   rootState.players.players.forEach((player, index) => {
     const role = player.role || {};
     if (!role[orderKey]) return;
+    const configuredTwinIndex = state.setup.evilTwinPlayerIndex;
+    const playerIndexes = [index];
+    if (
+      state.phase === "firstNight" &&
+      role.id === "eviltwin" &&
+      configuredTwinIndex >= 0 &&
+      configuredTwinIndex < rootState.players.players.length &&
+      configuredTwinIndex !== index
+    ) {
+      playerIndexes.push(configuredTwinIndex);
+    }
     steps.push({
       id: `${state.phase}-${role.id}-${index}`,
       order: role[orderKey],
       roleId: role.id,
       roleName: role.name,
       team: role.team,
-      playerIndexes: [index],
+      playerIndexes,
       playerNames: [player.name],
       isDead: player.isDead,
       ability: role.ability,
@@ -129,10 +143,19 @@ const mutations = {
     Object.assign(state, initialState(), saved, {
       history: Array.isArray(saved.history) ? saved.history : [],
       events: Array.isArray(saved.events) ? saved.events : [],
+      setup: {
+        ...initialState().setup,
+        ...(saved.setup || {}),
+      },
     });
   },
   toggle(state, value) {
     state.enabled = typeof value === "boolean" ? value : !state.enabled;
+  },
+  setEvilTwinPlayer(state, playerIndex) {
+    state.setup.evilTwinPlayerIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
   },
   start(state) {
     state.enabled = true;

@@ -27,6 +27,42 @@
           首版说书助手仅支持《梦殒春宵》。切换剧本后再配置玩家和角色。
         </p>
         <p v-else>{{ setupSummary }}</p>
+        <section
+          v-if="edition.id === 'snv' && hasEvilTwin"
+          class="setup-requirement"
+          :class="{ complete: isEvilTwinConfigured }"
+        >
+          <div class="requirement-title">
+            <font-awesome-icon
+              :icon="
+                isEvilTwinConfigured ? 'check-square' : 'exclamation-triangle'
+              "
+            />
+            <strong>镜像双子需要提前配置</strong>
+          </div>
+          <p>开始游戏前，请指定一名善良玩家作为对立双子。</p>
+          <label>
+            <span>对立双子</span>
+            <select
+              :value="storyteller.setup.evilTwinPlayerIndex"
+              @change="setEvilTwinPlayer(Number($event.target.value))"
+            >
+              <option :value="-1" disabled>请选择玩家</option>
+              <option
+                v-for="candidate in evilTwinCandidates"
+                :key="candidate.index"
+                :value="candidate.index"
+              >
+                {{ candidate.index + 1 }} 号 {{ candidate.player.name }}（{{
+                  candidate.player.role.name
+                }}）
+              </option>
+            </select>
+          </label>
+          <p v-if="!evilTwinCandidates.length" class="warning">
+            当前没有可选的善良玩家，请先检查角色分配。
+          </p>
+        </section>
         <div class="actions">
           <button
             v-if="edition.id !== 'snv'"
@@ -55,7 +91,7 @@
           </button>
         </div>
         <p v-if="edition.id === 'snv' && !canStart" class="hint">
-          至少需要 5 名玩家，且每名玩家都要分配角色。
+          {{ startHint }}
         </p>
         <ol v-if="showHistory" class="history">
           <li v-for="game in storyteller.history" :key="game.id">
@@ -223,11 +259,36 @@ export default {
     },
     canStart() {
       return (
-        this.players.length >= 5 && this.assignedCount === this.players.length
+        this.players.length >= 5 &&
+        this.assignedCount === this.players.length &&
+        this.isEvilTwinConfigured
+      );
+    },
+    hasEvilTwin() {
+      return this.players.some((player) => player.role.id === "eviltwin");
+    },
+    evilTwinCandidates() {
+      return this.players
+        .map((player, index) => ({ player, index }))
+        .filter(({ player }) =>
+          ["townsfolk", "outsider"].includes(player.role.team),
+        );
+    },
+    isEvilTwinConfigured() {
+      if (!this.hasEvilTwin) return true;
+      return this.evilTwinCandidates.some(
+        ({ index }) => index === this.storyteller.setup.evilTwinPlayerIndex,
       );
     },
     setupSummary() {
       return `已添加 ${this.players.length} 名玩家，已分配 ${this.assignedCount} 个角色。请同时确认三个恶魔伪装。`;
+    },
+    startHint() {
+      if (this.players.length < 5) return "至少需要 5 名玩家。";
+      if (this.assignedCount !== this.players.length)
+        return "请为每名玩家分配角色。";
+      if (!this.isEvilTwinConfigured) return "请先为镜像双子指定对立双子。";
+      return "";
     },
     playerLabel() {
       if (!this.currentStep || !this.currentStep.playerIndexes.length)
@@ -238,7 +299,7 @@ export default {
     },
   },
   methods: {
-    ...mapMutations("storyteller", ["toggle"]),
+    ...mapMutations("storyteller", ["toggle", "setEvilTwinPlayer"]),
     selectSnv() {
       this.$store.commit("setEdition", { id: "snv" });
     },
@@ -251,6 +312,13 @@ export default {
     startGame() {
       if (!this.canStart) return;
       this.$store.commit("storyteller/start");
+      if (this.hasEvilTwin) {
+        const twin = this.players[this.storyteller.setup.evilTwinPlayerIndex];
+        this.$store.commit("storyteller/addEvent", {
+          type: "setup",
+          text: `镜像双子的对立双子：${twin.name}（${twin.role.name}）`,
+        });
+      }
       this.$store.commit("toggleNight", true);
       this.$store.commit("toggleGrimoire", false);
     },
@@ -314,9 +382,19 @@ export default {
       this.winner = "";
       this.resultReason = "";
     },
+    resetAssistantScroll() {
+      this.$nextTick(() => {
+        const body = this.$el.querySelector(".assistant-body");
+        if (body) body.scrollTop = 0;
+      });
+    },
     formatDate(date) {
       return new Date(date).toLocaleDateString("zh-CN");
     },
+  },
+  watch: {
+    "storyteller.phase": "resetAssistantScroll",
+    "storyteller.stepIndex": "resetAssistantScroll",
   },
 };
 </script>
@@ -327,10 +405,11 @@ export default {
 .storyteller-assistant {
   position: fixed;
   z-index: 70;
-  top: 10px;
+  top: 50%;
   left: 50%;
-  width: min(560px, calc(100vw - 150px));
-  transform: translateX(-50%);
+  width: clamp(280px, 22vw, 360px);
+  max-height: min(340px, 44vh);
+  transform: translate(-50%, -50%);
   color: #fff;
   border: 2px solid rgba(255, 255, 255, 0.25);
   border-radius: 12px;
@@ -340,7 +419,7 @@ export default {
   backdrop-filter: blur(10px);
 
   &.collapsed {
-    width: min(330px, calc(100vw - 110px));
+    width: min(280px, 22vw);
   }
 
   header {
@@ -414,7 +493,37 @@ export default {
   }
 
   .assistant-body {
+    max-height: calc(min(340px, 44vh) - 50px);
     padding: 12px 16px 14px;
+    overflow-y: auto;
+  }
+  .setup-requirement {
+    margin: 10px 0 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 197, 94, 0.6);
+    border-radius: 8px;
+    background: rgba(112, 65, 0, 0.25);
+
+    &.complete {
+      border-color: rgba(98, 194, 132, 0.65);
+      background: rgba(18, 91, 50, 0.22);
+    }
+    p {
+      margin: 4px 0 8px;
+    }
+    label {
+      margin: 6px 0 0;
+    }
+  }
+  .requirement-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 75%;
+    color: #ffd28b;
+  }
+  .setup-requirement.complete .requirement-title {
+    color: #91e1ad;
   }
   p {
     margin: 4px 0 12px;
@@ -544,16 +653,19 @@ export default {
 
 @media (max-width: 700px) {
   .storyteller-assistant {
-    top: auto;
-    bottom: 8px;
-    width: calc(100vw - 16px);
-    max-height: 52dvh;
+    top: 50%;
+    bottom: auto;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: calc(100vw - 96px);
+    max-height: 44dvh;
     overflow: auto;
     font-size: 0.9em;
     &.collapsed {
-      width: calc(100vw - 80px);
+      width: min(280px, calc(100vw - 96px));
     }
     .assistant-body {
+      max-height: calc(44dvh - 50px);
       padding: 10px 12px 12px;
     }
     .progress {
