@@ -2,7 +2,10 @@
   <aside
     v-if="storyteller.enabled"
     class="storyteller-assistant"
-    :class="[`phase-${storyteller.phase}`, { collapsed }]"
+    :class="[
+      `phase-${storyteller.phase}`,
+      { collapsed, 'character-choice-open': showCharacterChoice },
+    ]"
   >
     <header>
       <button
@@ -123,7 +126,13 @@
           >
             {{ currentStep.reminder }}
           </p>
-          <section v-if="currentStep.action" class="action-selection">
+          <section
+            v-if="
+              currentStep.roleId === 'philosopher' ||
+              (currentStep.action && currentStep.action.characters)
+            "
+            class="action-selection"
+          >
             <template v-if="currentStep.roleId === 'philosopher'">
               <strong>是否使用技能？</strong>
               <div class="choice-actions">
@@ -134,23 +143,9 @@
               </div>
             </template>
             <template v-else>
-              <strong>{{ actionHint }}</strong>
-              <label v-if="currentStep.action.characters">
-                <span>选择角色</span>
-                <select
-                  :value="currentSelection.characterId"
-                  @change="selectActionCharacter($event.target.value)"
-                >
-                  <option value="" disabled>请选择角色</option>
-                  <option
-                    v-for="role in availableActionCharacters"
-                    :key="role.id"
-                    :value="role.id"
-                  >
-                    {{ role.name }}
-                  </option>
-                </select>
-              </label>
+              <button class="role-choice-trigger" @click="openCharacterChoice">
+                {{ selectedActionCharacterName || "选择角色" }}
+              </button>
             </template>
           </section>
           <div class="actions">
@@ -205,7 +200,6 @@
       <div v-else-if="storyteller.phase === 'day'" class="assistant-body day">
         <section v-if="storyteller.manualStep" class="action-selection manual">
           <strong>{{ storyteller.manualStep.roleName }}公开选择</strong>
-          <p>{{ actionHint }}</p>
           <div class="actions">
             <button @click="cancelManualRole">取消</button>
             <button
@@ -284,36 +278,21 @@
       </div>
     </template>
 
-    <div v-if="showPhilosopherChoice" class="ability-dialog">
-      <div class="ability-dialog-card" role="dialog" aria-modal="true">
-        <strong>哲学家变身角色</strong>
-        <select v-model="philosopherCharacterId" aria-label="选择变身角色">
-          <option value="" disabled>请选择角色</option>
-          <option
-            v-for="role in availableActionCharacters"
-            :key="role.id"
-            :value="role.id"
-          >
-            {{ role.name }}
-          </option>
-        </select>
-        <div class="actions">
-          <button @click="closePhilosopherChoice">取消</button>
-          <button
-            class="primary"
-            :disabled="!philosopherCharacterId"
-            @click="confirmPhilosopherChoice"
-          >
-            确认
-          </button>
-        </div>
-      </div>
-    </div>
+    <CharacterChoiceModal
+      v-if="showCharacterChoice"
+      :title="characterChoiceTitle"
+      :roles="availableActionCharacters"
+      :selected-id="pendingCharacterId"
+      @select="pendingCharacterId = $event"
+      @close="closeCharacterChoice"
+      @confirm="confirmCharacterChoice"
+    />
   </aside>
 </template>
 
 <script>
 import { mapGetters, mapMutations, mapState } from "vuex";
+import CharacterChoiceModal from "./modals/CharacterChoiceModal";
 
 const phaseNames = {
   setup: "对局准备",
@@ -324,6 +303,7 @@ const phaseNames = {
 };
 
 export default {
+  components: { CharacterChoiceModal },
   data() {
     return {
       collapsed: false,
@@ -332,8 +312,9 @@ export default {
       showHistory: false,
       winner: "",
       resultReason: "",
-      showPhilosopherChoice: false,
-      philosopherCharacterId: "",
+      showCharacterChoice: false,
+      characterChoiceMode: "action",
+      pendingCharacterId: "",
     };
   },
   computed: {
@@ -397,14 +378,14 @@ export default {
     actionStep() {
       return this.currentStep || this.storyteller.manualStep;
     },
-    actionHint() {
-      const action = this.actionStep && this.actionStep.action;
-      if (!action) return "";
-      const parts = [];
-      if (action.players)
-        parts.push(`点击魔典中的角色选择 ${action.players} 名玩家`);
-      if (action.characters) parts.push("在此选择角色");
-      return `${parts.join("，")}；选择后点击确认完成。`;
+    selectedActionCharacterName() {
+      const role = this.roles.get(this.currentSelection.characterId);
+      return role ? role.name : "";
+    },
+    characterChoiceTitle() {
+      return this.characterChoiceMode === "philosopher"
+        ? "哲学家变身角色"
+        : `${this.actionStep.roleName}选择角色`;
     },
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
@@ -502,6 +483,17 @@ export default {
           details: { stepId: this.currentStep.id },
         });
       }
+      if (
+        this.currentStep.team === "demon" &&
+        this.currentSelection.playerIndexes.length
+      ) {
+        const target = this.players[this.currentSelection.playerIndexes[0]];
+        this.$store.commit("players/update", {
+          player: target,
+          property: "isDead",
+          value: true,
+        });
+      }
       this.$store.commit("storyteller/completeStep", this.currentStep.id);
     },
     skipCurrent() {
@@ -510,7 +502,7 @@ export default {
         key: this.currentStep.id,
       });
       this.$store.commit("storyteller/skipStep", this.currentStep.id);
-      this.closePhilosopherChoice();
+      this.closeCharacterChoice();
     },
     previous() {
       if (this.currentStep) {
@@ -519,7 +511,7 @@ export default {
         });
       }
       this.$store.commit("storyteller/previousStep");
-      this.closePhilosopherChoice();
+      this.closeCharacterChoice();
     },
     selectActionCharacter(characterId) {
       if (!this.actionStep) return;
@@ -529,26 +521,41 @@ export default {
       });
     },
     openPhilosopherChoice() {
-      this.philosopherCharacterId = "";
-      this.showPhilosopherChoice = true;
+      this.characterChoiceMode = "philosopher";
+      this.pendingCharacterId = "";
+      this.showCharacterChoice = true;
     },
-    closePhilosopherChoice() {
-      this.showPhilosopherChoice = false;
-      this.philosopherCharacterId = "";
+    openCharacterChoice() {
+      this.characterChoiceMode = "action";
+      this.pendingCharacterId = this.currentSelection.characterId;
+      this.showCharacterChoice = true;
     },
-    confirmPhilosopherChoice() {
+    closeCharacterChoice() {
+      this.showCharacterChoice = false;
+      this.pendingCharacterId = "";
+    },
+    confirmCharacterChoice() {
+      if (!this.pendingCharacterId) return;
+      if (this.characterChoiceMode === "philosopher") {
+        this.confirmPhilosopherChoice(this.pendingCharacterId);
+        return;
+      }
+      this.selectActionCharacter(this.pendingCharacterId);
+      this.closeCharacterChoice();
+    },
+    confirmPhilosopherChoice(characterId) {
       if (
         !this.currentStep ||
         this.currentStep.roleId !== "philosopher" ||
-        !this.philosopherCharacterId
+        !characterId
       )
         return;
       const step = this.currentStep;
       const philosopher = this.players[step.actorIndexes[0]];
       const inPlayPlayerIndex = this.players.findIndex(
-        (player) => player.role.id === this.philosopherCharacterId,
+        (player) => player.role.id === characterId,
       );
-      this.selectActionCharacter(this.philosopherCharacterId);
+      this.selectActionCharacter(characterId);
       this.$store.commit("players/clearStorytellerReminder", {
         key: step.id,
       });
@@ -563,7 +570,7 @@ export default {
           },
         });
       }
-      this.closePhilosopherChoice();
+      this.closeCharacterChoice();
       this.completeCurrent();
     },
     triggerKlutz() {
@@ -666,6 +673,9 @@ export default {
 
   &.collapsed {
     width: min(280px, 22vw);
+  }
+  &.character-choice-open {
+    overflow: visible;
   }
 
   header {
@@ -863,30 +873,10 @@ export default {
     gap: 8px;
     margin-top: 8px;
   }
-  .ability-dialog {
-    position: absolute;
-    z-index: 5;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 16px;
-    background: rgba(0, 0, 0, 0.72);
-  }
-  .ability-dialog-card {
-    width: min(280px, 100%);
-    padding: 14px;
-    border: 1px solid rgba(121, 165, 255, 0.65);
-    border-radius: 10px;
-    background: #0d1420;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-
-    > strong {
-      display: block;
-      margin-bottom: 10px;
-    }
-    select {
-      margin-bottom: 10px;
-    }
+  .role-choice-trigger {
+    width: 100%;
+    margin-top: 2px;
+    border-color: rgba(121, 165, 255, 0.65);
   }
   .manual-trigger {
     margin-bottom: 10px;

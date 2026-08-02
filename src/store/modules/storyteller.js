@@ -20,6 +20,8 @@ const ROLE_ACTIONS = {
   vortox: { players: 1, reminderIndex: 0 },
 };
 
+const DEMON_KILLERS = new Set(["fanggu", "vigormortis", "nodashii", "vortox"]);
+
 const emptySelection = () => ({
   stepId: "",
   playerIndexes: [],
@@ -93,8 +95,14 @@ const buildNightSteps = (state, rootState) => {
   rootState.players.players.forEach((player, index) => {
     const role = player.role || {};
     if (!role[orderKey]) return;
+    const killedByDemonTonight = (player.reminders || []).some(
+      (reminder) =>
+        DEMON_KILLERS.has(reminder.role) &&
+        reminder.storytellerNight === state.night,
+    );
+    if (role.id === "sage" && !killedByDemonTonight) return;
     const wasDeadAtNightStart = state.nightDeadPlayerIndexes.includes(index);
-    if (wasDeadAtNightStart && role.id !== "barber") return;
+    if (wasDeadAtNightStart && !["barber", "sage"].includes(role.id)) return;
     if (role.id === "barber" && !wasDeadAtNightStart) return;
     const configuredTwinIndex = state.setup.evilTwinPlayerIndex;
     const actorIndexes =
@@ -411,6 +419,7 @@ const actions = {
               imageAlt: step.roleId,
               name: reminderName,
               storytellerKey: step.id,
+              storytellerNight: state.night,
             },
           },
           { root: true },
