@@ -118,7 +118,12 @@
             <span>{{ progress.current }} / {{ progress.total }}</span>
           </div>
           <h2>{{ playerLabel }}</h2>
-          <p class="reminder">{{ currentStep.reminder }}</p>
+          <p
+            v-if="!currentStep.action && currentStep.reminder"
+            class="reminder"
+          >
+            {{ currentStep.reminder }}
+          </p>
           <section v-if="currentStep.action" class="action-selection">
             <strong>{{ actionHint }}</strong>
             <p v-if="currentStep.action.players">
@@ -141,9 +146,6 @@
               </select>
             </label>
           </section>
-          <p v-if="currentStep.isDead" class="warning">
-            该玩家已经死亡。仅在能力仍需结算时处理，否则跳过。
-          </p>
           <label>
             <span>说书人记录（可选）</span>
             <input
@@ -153,16 +155,31 @@
             />
           </label>
           <div class="actions">
-            <button @click="previous" :disabled="storyteller.stepIndex === 0">
-              <font-awesome-icon icon="undo" /> 上一步
-            </button>
-            <button @click="skipCurrent">跳过</button>
             <button
-              class="primary"
+              class="icon-action"
+              title="上一步"
+              aria-label="上一步"
+              @click="previous"
+              :disabled="storyteller.stepIndex === 0"
+            >
+              <font-awesome-icon icon="undo" />
+            </button>
+            <button
+              class="icon-action"
+              title="跳过"
+              aria-label="跳过"
+              @click="skipCurrent"
+            >
+              <font-awesome-icon icon="forward" />
+            </button>
+            <button
+              class="primary icon-action"
+              title="完成"
+              aria-label="完成"
               :disabled="!isActionComplete"
               @click="completeCurrent"
             >
-              <font-awesome-icon icon="check-square" /> 完成
+              <font-awesome-icon icon="check-square" />
             </button>
           </div>
         </template>
@@ -170,8 +187,14 @@
           <h2>本夜流程已完成</h2>
           <p>检查魔典中的死亡与状态标记，然后唤醒所有玩家。</p>
           <div class="actions">
-            <button @click="previous" :disabled="!progress.total">
-              <font-awesome-icon icon="undo" /> 返回检查
+            <button
+              class="icon-action"
+              title="返回检查"
+              aria-label="返回检查"
+              @click="previous"
+              :disabled="!progress.total"
+            >
+              <font-awesome-icon icon="undo" />
             </button>
             <button class="primary" @click="beginDay">进入黎明</button>
           </div>
@@ -181,7 +204,6 @@
       <div v-else-if="storyteller.phase === 'day'" class="assistant-body day">
         <section v-if="storyteller.manualStep" class="action-selection manual">
           <strong>{{ storyteller.manualStep.roleName }}公开选择</strong>
-          <p>{{ storyteller.manualStep.reminder }}</p>
           <p>{{ actionHint }}</p>
           <p>已选玩家：{{ selectedPlayersLabel }}</p>
           <div class="actions">
@@ -512,7 +534,12 @@ export default {
       this.$store.commit("toggleNight", false);
     },
     beginNight() {
-      this.$store.commit("storyteller/beginNight");
+      this.$store.commit(
+        "storyteller/beginNight",
+        this.players
+          .map((player, index) => (player.isDead ? index : -1))
+          .filter((index) => index >= 0),
+      );
       this.$store.commit("toggleNight", true);
       this.$store.commit("session/setMarkedPlayer", -1);
     },
@@ -713,6 +740,11 @@ export default {
     justify-content: flex-end;
     gap: 8px;
     flex-wrap: wrap;
+  }
+  .icon-action {
+    flex: 0 0 38px;
+    width: 38px;
+    padding: 5px;
   }
 
   .progress {

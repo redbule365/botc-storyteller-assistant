@@ -44,6 +44,7 @@ const initialState = () => ({
   },
   selection: emptySelection(),
   manualStep: null,
+  nightDeadPlayerIndexes: [],
 });
 
 const makeEvent = (type, text, details = {}) => ({
@@ -92,8 +93,22 @@ const buildNightSteps = (state, rootState) => {
   rootState.players.players.forEach((player, index) => {
     const role = player.role || {};
     if (!role[orderKey]) return;
+    const wasDeadAtNightStart = state.nightDeadPlayerIndexes.includes(index);
+    if (wasDeadAtNightStart && role.id !== "barber") return;
+    if (role.id === "barber" && !wasDeadAtNightStart) return;
     const configuredTwinIndex = state.setup.evilTwinPlayerIndex;
-    const playerIndexes = [index];
+    const actorIndexes =
+      role.id === "barber"
+        ? rootState.players.players
+            .map((candidate, candidateIndex) =>
+              candidate.role.team === "demon" &&
+              !state.nightDeadPlayerIndexes.includes(candidateIndex)
+                ? candidateIndex
+                : -1,
+            )
+            .filter((candidateIndex) => candidateIndex >= 0)
+        : [index];
+    const playerIndexes = [...actorIndexes];
     if (
       state.phase === "firstNight" &&
       role.id === "eviltwin" &&
@@ -111,10 +126,10 @@ const buildNightSteps = (state, rootState) => {
       team: role.team,
       playerIndexes,
       playerNames: [player.name],
-      isDead: player.isDead,
+      isDead: false,
       ability: role.ability,
-      reminder: role[reminderKey] || role.ability,
-      actorIndexes: [index],
+      reminder: role[reminderKey] || "",
+      actorIndexes,
       action: ROLE_ACTIONS[role.id] || null,
     });
   });
@@ -129,7 +144,7 @@ const buildNightSteps = (state, rootState) => {
       team: role.team,
       playerIndexes: [],
       ability: role.ability,
-      reminder: role[reminderKey] || role.ability,
+      reminder: role[reminderKey] || "",
     });
   });
 
@@ -272,6 +287,7 @@ const mutations = {
     state.skippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
+    state.nightDeadPlayerIndexes = [];
     state.events = [makeEvent("game", "对局开始")];
     state.startedAt = new Date().toISOString();
     state.winner = "";
@@ -293,7 +309,7 @@ const mutations = {
     state.manualStep = null;
     state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
   },
-  beginNight(state) {
+  beginNight(state, deadPlayerIndexes = []) {
     state.phase = "otherNight";
     state.night += 1;
     state.stepIndex = 0;
@@ -301,6 +317,7 @@ const mutations = {
     state.skippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
+    state.nightDeadPlayerIndexes = deadPlayerIndexes;
     state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
   },
   completeStep(state, stepId) {

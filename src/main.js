@@ -23,6 +23,7 @@ const faIcons = [
   "ExclamationTriangle",
   "FileCode",
   "FileUpload",
+  "Forward",
   "HandPaper",
   "HandPointRight",
   "Heartbeat",
