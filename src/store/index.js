@@ -175,6 +175,21 @@ export default new Vuex.Store({
     },
     rolesJSONbyId: () => rolesJSONbyId,
   },
+  actions: {
+    setNight({ state, commit }, { isNight, deadPlayerIndexes = [] }) {
+      commit("toggleNight", isNight);
+      if (!state.storyteller.enabled) return;
+      if (isNight && state.storyteller.phase === "day") {
+        commit("storyteller/beginNight", deadPlayerIndexes);
+        commit("session/setMarkedPlayer", -1);
+      } else if (
+        !isNight &&
+        ["firstNight", "otherNight"].includes(state.storyteller.phase)
+      ) {
+        commit("storyteller/beginDay");
+      }
+    },
+  },
   mutations: {
     setZoom: set("zoom"),
     setBackground: set("background"),

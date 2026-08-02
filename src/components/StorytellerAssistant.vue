@@ -16,7 +16,6 @@
         <font-awesome-icon :icon="collapsed ? 'plus-circle' : 'minus-circle'" />
       </button>
       <div>
-        <small>线下说书助手</small>
         <strong>{{ phaseTitle }}</strong>
       </div>
       <button class="close" @click="toggle(false)" title="关闭说书助手">
@@ -338,6 +337,12 @@ export default {
     isNight() {
       return ["firstNight", "otherNight"].includes(this.storyteller.phase);
     },
+    currentStepId() {
+      return this.currentStep ? this.currentStep.id : "";
+    },
+    currentStepSkipDead() {
+      return Boolean(this.currentStep && this.currentStep.skipDead);
+    },
     assignedCount() {
       return this.players.filter((player) => player.role && player.role.id)
         .length;
@@ -462,7 +467,7 @@ export default {
           text: `镜像双子的对立双子：${twin.name}（${twin.role.name}）`,
         });
       }
-      this.$store.commit("toggleNight", true);
+      this.$store.dispatch("setNight", { isNight: true });
       this.$store.commit("toggleGrimoire", false);
     },
     completeCurrent() {
@@ -592,18 +597,29 @@ export default {
       this.$store.commit("storyteller/finishManualRole");
     },
     beginDay() {
-      this.$store.commit("storyteller/beginDay");
-      this.$store.commit("toggleNight", false);
+      this.$store.dispatch("setNight", { isNight: false });
     },
     beginNight() {
-      this.$store.commit(
-        "storyteller/beginNight",
-        this.players
+      this.$store.dispatch("setNight", {
+        isNight: true,
+        deadPlayerIndexes: this.players
           .map((player, index) => (player.isDead ? index : -1))
           .filter((index) => index >= 0),
-      );
-      this.$store.commit("toggleNight", true);
-      this.$store.commit("session/setMarkedPlayer", -1);
+      });
+    },
+    skipDeadCurrentStep() {
+      if (!this.isNight || !this.currentStep || !this.currentStep.skipDead)
+        return;
+      const stepId = this.currentStep.id;
+      this.$nextTick(() => {
+        if (
+          this.currentStep &&
+          this.currentStep.id === stepId &&
+          this.currentStep.skipDead
+        ) {
+          this.$store.commit("storyteller/skipStep", stepId);
+        }
+      });
     },
     addDayNote() {
       if (!this.dayNote) return;
@@ -626,12 +642,12 @@ export default {
           isDead: player.isDead,
         })),
       });
-      this.$store.commit("toggleNight", false);
+      this.$store.dispatch("setNight", { isNight: false });
       this.showFinish = false;
     },
     newGame() {
       this.$store.commit("storyteller/newGame");
-      this.$store.commit("toggleNight", false);
+      this.$store.dispatch("setNight", { isNight: false });
       this.winner = "";
       this.resultReason = "";
     },
@@ -648,6 +664,11 @@ export default {
   watch: {
     "storyteller.phase": "resetAssistantScroll",
     "storyteller.stepIndex": "resetAssistantScroll",
+    currentStepId: {
+      handler: "skipDeadCurrentStep",
+      immediate: true,
+    },
+    currentStepSkipDead: "skipDeadCurrentStep",
   },
 };
 </script>

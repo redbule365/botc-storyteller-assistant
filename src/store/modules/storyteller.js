@@ -134,7 +134,8 @@ const buildNightSteps = (state, rootState) => {
       team: role.team,
       playerIndexes,
       playerNames: [player.name],
-      isDead: false,
+      isDead: player.isDead,
+      skipDead: player.isDead && !["barber", "sage"].includes(role.id),
       ability: role.ability,
       reminder: role[reminderKey] || "",
       actorIndexes,
@@ -199,7 +200,9 @@ const getters = {
     );
   },
   highlightedPlayerIndexes: (state, getters) =>
-    getters.activeActionStep ? getters.activeActionStep.playerIndexes : [],
+    getters.activeActionStep && !getters.activeActionStep.skipDead
+      ? getters.activeActionStep.playerIndexes
+      : [],
   progress: (state, getters) => ({
     current: getters.nightSteps.length
       ? Math.min(state.stepIndex + 1, getters.nightSteps.length)

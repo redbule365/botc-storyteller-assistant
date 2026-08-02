@@ -233,7 +233,7 @@
 </template>
 
 <script>
-import { mapMutations, mapState } from "vuex";
+import { mapActions, mapMutations, mapState } from "vuex";
 
 export default {
   computed: {
@@ -345,11 +345,15 @@ export default {
       }
     },
     toggleNight() {
-      this.$store.commit("toggleNight");
-      if (this.grimoire.isNight) {
-        this.$store.commit("session/setMarkedPlayer", -1);
-      }
+      const isNight = !this.grimoire.isNight;
+      this.setNightState({
+        isNight,
+        deadPlayerIndexes: this.players
+          .map((player, index) => (player.isDead ? index : -1))
+          .filter((index) => index >= 0),
+      });
     },
+    ...mapActions({ setNightState: "setNight" }),
     ...mapMutations([
       "toggleGrimoire",
       "toggleMenu",
