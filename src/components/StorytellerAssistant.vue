@@ -117,7 +117,6 @@
             }}</span>
             <span>{{ progress.current }} / {{ progress.total }}</span>
           </div>
-          <h2>{{ playerLabel }}</h2>
           <p
             v-if="!currentStep.action && currentStep.reminder"
             class="reminder"
@@ -125,37 +124,38 @@
             {{ currentStep.reminder }}
           </p>
           <section v-if="currentStep.action" class="action-selection">
-            <strong>{{ actionHint }}</strong>
-            <p v-if="currentStep.action.players">
-              已选玩家：{{ selectedPlayersLabel }}
-            </p>
-            <label v-if="currentStep.action.characters">
-              <span>选择角色</span>
-              <select
-                :value="currentSelection.characterId"
-                @change="selectActionCharacter($event.target.value)"
-              >
-                <option value="" disabled>请选择角色</option>
-                <option
-                  v-for="role in availableActionCharacters"
-                  :key="role.id"
-                  :value="role.id"
+            <template v-if="currentStep.roleId === 'philosopher'">
+              <strong>是否使用技能？</strong>
+              <div class="choice-actions">
+                <button @click="skipCurrent">否</button>
+                <button class="primary" @click="openPhilosopherChoice">
+                  是
+                </button>
+              </div>
+            </template>
+            <template v-else>
+              <strong>{{ actionHint }}</strong>
+              <label v-if="currentStep.action.characters">
+                <span>选择角色</span>
+                <select
+                  :value="currentSelection.characterId"
+                  @change="selectActionCharacter($event.target.value)"
                 >
-                  {{ role.name }}
-                </option>
-              </select>
-            </label>
+                  <option value="" disabled>请选择角色</option>
+                  <option
+                    v-for="role in availableActionCharacters"
+                    :key="role.id"
+                    :value="role.id"
+                  >
+                    {{ role.name }}
+                  </option>
+                </select>
+              </label>
+            </template>
           </section>
-          <label>
-            <span>说书人记录（可选）</span>
-            <input
-              v-model.trim="stepNote"
-              @keyup.enter="completeCurrent"
-              placeholder="例如：选择 4 号，中毒至明晚"
-            />
-          </label>
           <div class="actions">
             <button
+              v-if="currentStep.roleId !== 'philosopher'"
               class="icon-action"
               title="上一步"
               aria-label="上一步"
@@ -173,6 +173,7 @@
               <font-awesome-icon icon="forward" />
             </button>
             <button
+              v-if="currentStep.roleId !== 'philosopher'"
               class="primary icon-action"
               title="完成"
               aria-label="完成"
@@ -205,7 +206,6 @@
         <section v-if="storyteller.manualStep" class="action-selection manual">
           <strong>{{ storyteller.manualStep.roleName }}公开选择</strong>
           <p>{{ actionHint }}</p>
-          <p>已选玩家：{{ selectedPlayersLabel }}</p>
           <div class="actions">
             <button @click="cancelManualRole">取消</button>
             <button
@@ -283,6 +283,32 @@
         </ol>
       </div>
     </template>
+
+    <div v-if="showPhilosopherChoice" class="ability-dialog">
+      <div class="ability-dialog-card" role="dialog" aria-modal="true">
+        <strong>哲学家变身角色</strong>
+        <select v-model="philosopherCharacterId" aria-label="选择变身角色">
+          <option value="" disabled>请选择角色</option>
+          <option
+            v-for="role in availableActionCharacters"
+            :key="role.id"
+            :value="role.id"
+          >
+            {{ role.name }}
+          </option>
+        </select>
+        <div class="actions">
+          <button @click="closePhilosopherChoice">取消</button>
+          <button
+            class="primary"
+            :disabled="!philosopherCharacterId"
+            @click="confirmPhilosopherChoice"
+          >
+            确认
+          </button>
+        </div>
+      </div>
+    </div>
   </aside>
 </template>
 
@@ -301,12 +327,13 @@ export default {
   data() {
     return {
       collapsed: false,
-      stepNote: "",
       dayNote: "",
       showFinish: false,
       showHistory: false,
       winner: "",
       resultReason: "",
+      showPhilosopherChoice: false,
+      philosopherCharacterId: "",
     };
   },
   computed: {
@@ -367,13 +394,6 @@ export default {
       if (!this.isEvilTwinConfigured) return "请先为镜像双子指定对立双子。";
       return "";
     },
-    playerLabel() {
-      if (!this.currentStep || !this.currentStep.playerIndexes.length)
-        return "说书人公共步骤";
-      return this.currentStep.playerIndexes
-        .map((index) => `${index + 1} 号 · ${this.players[index].name}`)
-        .join("、");
-    },
     actionStep() {
       return this.currentStep || this.storyteller.manualStep;
     },
@@ -397,6 +417,11 @@ export default {
       if (!action || !action.characters) return [];
       const inPlay = new Set(this.players.map((player) => player.role.id));
       return Array.from(this.roles.values()).filter((role) => {
+        if (
+          this.actionStep.roleId === "philosopher" &&
+          role.id === "philosopher"
+        )
+          return false;
         if (action.characterTeams && !action.characterTeams.includes(role.team))
           return false;
         if (action.characterNotInPlay && inPlay.has(role.id)) return false;
@@ -477,15 +502,7 @@ export default {
           details: { stepId: this.currentStep.id },
         });
       }
-      if (this.stepNote) {
-        this.$store.commit("storyteller/addEvent", {
-          type: "night",
-          text: `${this.currentStep.roleName}：${this.stepNote}`,
-          details: { stepId: this.currentStep.id },
-        });
-      }
       this.$store.commit("storyteller/completeStep", this.currentStep.id);
-      this.stepNote = "";
     },
     skipCurrent() {
       if (!this.currentStep) return;
@@ -493,7 +510,7 @@ export default {
         key: this.currentStep.id,
       });
       this.$store.commit("storyteller/skipStep", this.currentStep.id);
-      this.stepNote = "";
+      this.closePhilosopherChoice();
     },
     previous() {
       if (this.currentStep) {
@@ -502,7 +519,7 @@ export default {
         });
       }
       this.$store.commit("storyteller/previousStep");
-      this.stepNote = "";
+      this.closePhilosopherChoice();
     },
     selectActionCharacter(characterId) {
       if (!this.actionStep) return;
@@ -510,6 +527,44 @@ export default {
         stepId: this.actionStep.id,
         characterId,
       });
+    },
+    openPhilosopherChoice() {
+      this.philosopherCharacterId = "";
+      this.showPhilosopherChoice = true;
+    },
+    closePhilosopherChoice() {
+      this.showPhilosopherChoice = false;
+      this.philosopherCharacterId = "";
+    },
+    confirmPhilosopherChoice() {
+      if (
+        !this.currentStep ||
+        this.currentStep.roleId !== "philosopher" ||
+        !this.philosopherCharacterId
+      )
+        return;
+      const step = this.currentStep;
+      const philosopher = this.players[step.actorIndexes[0]];
+      const inPlayPlayerIndex = this.players.findIndex(
+        (player) => player.role.id === this.philosopherCharacterId,
+      );
+      this.selectActionCharacter(this.philosopherCharacterId);
+      this.$store.commit("players/clearStorytellerReminder", {
+        key: step.id,
+      });
+      if (inPlayPlayerIndex >= 0 && philosopher.role.reminders[0]) {
+        this.$store.commit("players/setStorytellerReminder", {
+          playerIndex: inPlayPlayerIndex,
+          reminder: {
+            role: "philosopher",
+            imageAlt: "philosopher",
+            name: philosopher.role.reminders[0],
+            storytellerKey: step.id,
+          },
+        });
+      }
+      this.closePhilosopherChoice();
+      this.completeCurrent();
     },
     triggerKlutz() {
       if (!this.deadKlutz) return;
@@ -800,6 +855,37 @@ export default {
     }
     label {
       margin-bottom: 0;
+    }
+  }
+  .choice-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .ability-dialog {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.72);
+  }
+  .ability-dialog-card {
+    width: min(280px, 100%);
+    padding: 14px;
+    border: 1px solid rgba(121, 165, 255, 0.65);
+    border-radius: 10px;
+    background: #0d1420;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+
+    > strong {
+      display: block;
+      margin-bottom: 10px;
+    }
+    select {
+      margin-bottom: 10px;
     }
   }
   .manual-trigger {
