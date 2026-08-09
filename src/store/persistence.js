@@ -161,7 +161,21 @@ module.exports = (store) => {
       case "players/clear":
       case "players/set":
       case "players/swap":
+      case "players/swapRoles":
+      case "players/restoreRoles":
       case "players/move":
+      case "players/resetGameState":
+      case "players/setStorytellerReminder":
+      case "players/restoreSuspendedReminder":
+      case "players/clearStorytellerReminder":
+      case "players/clearRoleReminder":
+      case "players/changeRole":
+      case "players/bulkChangeRoles":
+      case "players/initializeAlignments":
+      case "players/restoreSnapshot":
+      case "players/clearInactiveContinuousReminders":
+      case "players/normalizeReminderMetadata":
+      case "players/expireRoleReminders":
         if (state.players.players.length) {
           localStorage.setItem(
             "players",

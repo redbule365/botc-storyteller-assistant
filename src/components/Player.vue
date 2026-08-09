@@ -43,7 +43,17 @@
         }}</span>
       </div>
 
-      <Token :role="player.role" @set-role="handleTokenClick" />
+      <transition
+        name="role-change"
+        mode="out-in"
+        :css="isStorytellerRoleChanging"
+      >
+        <Token
+          :key="player.role.id"
+          :role="player.role"
+          @set-role="handleTokenClick"
+        />
+      </transition>
 
       <!-- Overlay icons -->
       <div class="overlay">
@@ -224,7 +234,10 @@ export default {
   computed: {
     ...mapState("players", ["players"]),
     ...mapState(["grimoire", "session"]),
-    ...mapState("storyteller", { storytellerEnabled: "enabled" }),
+    ...mapState("storyteller", {
+      storytellerEnabled: "enabled",
+      roleChangeAnimationKeys: "roleChangeAnimationKeys",
+    }),
     ...mapGetters({
       nightOrder: "players/nightOrder",
       highlightedPlayerIndexes: "storyteller/highlightedPlayerIndexes",
@@ -233,6 +246,11 @@ export default {
     }),
     index: function () {
       return this.players.indexOf(this.player);
+    },
+    isStorytellerRoleChanging() {
+      const playerKey =
+        this.player.storytellerId || this.player.id || String(this.index);
+      return this.roleChangeAnimationKeys.includes(playerKey);
     },
     voteLocked: function () {
       const session = this.session;
@@ -588,6 +606,19 @@ export default {
 
 #townsquare.public .circle .token {
   transform: perspective(400px) rotateY(-180deg);
+}
+
+#townsquare .player .token.role-change-leave-active,
+#townsquare .player .token.role-change-enter-active {
+  transition: transform 180ms ease-in-out;
+}
+
+#townsquare .player .token.role-change-leave-to {
+  transform: perspective(400px) rotateY(90deg);
+}
+
+#townsquare .player .token.role-change-enter {
+  transform: perspective(400px) rotateY(-90deg);
 }
 
 /****** Player choice icons *******/

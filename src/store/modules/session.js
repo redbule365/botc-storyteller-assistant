@@ -94,6 +94,15 @@ const mutations = {
   clearVoteHistory(state) {
     state.voteHistory = [];
   },
+  resetGameState(state) {
+    state.nomination = false;
+    state.votes = [];
+    state.lockedVote = 0;
+    state.isVoteInProgress = false;
+    state.voteHistory = [];
+    state.markedPlayer = -1;
+    state.isRolesDistributed = false;
+  },
   /**
    * Store a vote with and without syncing it to the live session.
    * This is necessary in order to prevent infinite voting loops.

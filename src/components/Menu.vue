@@ -60,6 +60,13 @@
             <template v-if="grimoire.isNight">切换至白天</template>
             <em>[S]</em>
           </li>
+          <li
+            @click="restartGame"
+            v-if="!session.isSpectator && players.length"
+          >
+            重新开始
+            <em><font-awesome-icon icon="redo-alt" /></em>
+          </li>
           <li @click="toggleNightOrder" v-if="players.length">
             夜晚顺序
             <em>
@@ -180,6 +187,13 @@
           >
             配置角色
             <em>[C]</em>
+          </li>
+          <li
+            v-if="!session.isSpectator && players.length"
+            @click="toggleModal('roleEntry')"
+          >
+            录入角色
+            <em><font-awesome-icon icon="list-ol" /></em>
           </li>
           <li v-if="!session.isSpectator" @click="toggleModal('fabled')">
             添加传奇角色
@@ -353,7 +367,19 @@ export default {
           .filter((index) => index >= 0),
       });
     },
-    ...mapActions({ setNightState: "setNight" }),
+    restartGame() {
+      if (
+        confirm(
+          "确定要重新开始吗？玩家、座位和角色会保留，死亡、帷幕、状态标记、投票记录和说书助手进度会被清空。",
+        )
+      ) {
+        this.restartGameState();
+      }
+    },
+    ...mapActions({
+      setNightState: "setNight",
+      restartGameState: "restartGame",
+    }),
     ...mapMutations([
       "toggleGrimoire",
       "toggleMenu",

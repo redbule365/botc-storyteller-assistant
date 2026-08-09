@@ -5,11 +5,13 @@ import socket from "./socket";
 import players from "./modules/players";
 import session from "./modules/session";
 import storyteller from "./modules/storyteller";
+import storytellerRuntime from "./storytellerRuntime";
 import editionJSON from "../editions.json";
 import rolesJSON from "../roles.json";
 import fabledJSON from "../fabled.json";
 import jinxesJSON from "../hatred.json";
 import snvZhCN from "../locales/snv.zh-CN";
+import { getPlayerSourceRoleId } from "../storyteller/grimoire";
 
 Vue.use(Vuex);
 
@@ -130,6 +132,7 @@ export default new Vuex.Store({
       reference: false,
       reminder: false,
       role: false,
+      roleEntry: false,
       roles: false,
       voteHistory: false,
     },
@@ -176,17 +179,88 @@ export default new Vuex.Store({
     rolesJSONbyId: () => rolesJSONbyId,
   },
   actions: {
-    setNight({ state, commit }, { isNight, deadPlayerIndexes = [] }) {
+    restartGame({ state, commit }) {
+      const initialRoleIds = state.storyteller.setup.initialRoleIds;
+      const initialAlignments = state.storyteller.setup.initialAlignments;
+      if (initialRoleIds.length) {
+        commit("players/restoreRoles", {
+          roleIds: initialRoleIds,
+          alignments: initialAlignments,
+          roles: state.roles,
+        });
+      }
+      commit("players/resetGameState");
+      commit("session/resetGameState");
+      commit("storyteller/restart");
+      commit("toggleNight", false);
+    },
+    bulkAssignPlayerRoles({ state, commit }, { assignments = [] }) {
+      const resolvedAssignments = assignments
+        .map(({ playerIndex, roleId }) => ({
+          playerIndex,
+          role: state.roles.get(roleId),
+        }))
+        .filter(({ playerIndex, role }) => {
+          const player = state.players.players[playerIndex];
+          return player && role && player.role?.id !== role.id;
+        });
+
+      resolvedAssignments.forEach(({ playerIndex }) => {
+        const player = state.players.players[playerIndex];
+        commit(
+          "storyteller/clearPlayerRoleState",
+          player.storytellerId || player.id || String(playerIndex),
+        );
+      });
+
+      commit("players/bulkChangeRoles", {
+        assignments: resolvedAssignments,
+        preserveAlignment: state.storyteller.phase !== "setup",
+        roles: state.roles,
+      });
+
+      return resolvedAssignments.length;
+    },
+    changePlayerRole({ state, commit }, { playerIndex, role }) {
+      const preserveAlignment = state.storyteller.phase !== "setup";
+      const currentPlayer = state.players.players[playerIndex];
+      const sourceRoleId = getPlayerSourceRoleId(currentPlayer, state.roles);
+      commit("players/changeRole", {
+        playerIndex,
+        role,
+        preserveAlignment,
+        sourceRoleId:
+          sourceRoleId && sourceRoleId !== currentPlayer?.role?.id
+            ? sourceRoleId
+            : "",
+        roles: state.roles,
+      });
+      const player = state.players.players[playerIndex];
+      if (player) {
+        commit(
+          "storyteller/clearPlayerRoleState",
+          player.storytellerId || player.id || String(playerIndex),
+        );
+      }
+    },
+    async setNight(
+      { state, commit, dispatch },
+      { isNight, deadPlayerIndexes = [] },
+    ) {
       commit("toggleNight", isNight);
       if (!state.storyteller.enabled) return;
       if (isNight && state.storyteller.phase === "day") {
-        commit("storyteller/beginNight", deadPlayerIndexes);
+        const ended = await dispatch("storyteller/beginNight", {
+          deadPlayerIndexes,
+          executedPlayerIndex: state.session.markedPlayer,
+        });
         commit("session/setMarkedPlayer", -1);
+        if (ended) commit("toggleNight", false);
       } else if (
         !isNight &&
         ["firstNight", "otherNight"].includes(state.storyteller.phase)
       ) {
-        commit("storyteller/beginDay");
+        dispatch("storyteller/beginDay");
       }
     },
   },
@@ -295,5 +369,5 @@ export default new Vuex.Store({
       state.modals.edition = false;
     },
   },
-  plugins: [persistence, socket],
+  plugins: [persistence, socket, storytellerRuntime],
 });

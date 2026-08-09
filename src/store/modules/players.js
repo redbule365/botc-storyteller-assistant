@@ -1,3 +1,13 @@
+import {
+  defaultAlignmentForRole,
+  getReminderDefinition,
+  isSourceBoundReminder,
+  reminderHasEffect,
+} from "../../storyteller/rules";
+
+const makeStorytellerId = () =>
+  `st-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 const NEWPLAYER = {
   name: "",
   id: "",
@@ -5,7 +15,9 @@ const NEWPLAYER = {
   reminders: [],
   isVoteless: false,
   isDead: false,
-  pronouns: ""
+  pronouns: "",
+  alignment: "",
+  storytellerId: "",
 };
 
 const state = () => ({
@@ -99,8 +111,22 @@ const mutations = {
     state.bluffs = [];
     state.fabled = [];
   },
+  resetGameState(state) {
+    state.players.forEach(player => {
+      player.reminders = [];
+      player.isDead = false;
+      player.isVoteless = false;
+    });
+  },
   set(state, players = []) {
-    state.players = players;
+    state.players = players.map((player) => ({
+      ...NEWPLAYER,
+      ...player,
+      alignment:
+        player.alignment || defaultAlignmentForRole(player.role || {}),
+      storytellerId:
+        player.storytellerId || player.id || makeStorytellerId(),
+    }));
   },
   /**
   The update mutation also has a property for isFromSockets
@@ -116,6 +142,149 @@ const mutations = {
       state.players[index][property] = value;
     }
   },
+  initializeAlignments(state) {
+    state.players.forEach((player) => {
+      if (!player.alignment || player.alignment === "traveler") {
+        player.alignment = defaultAlignmentForRole(player.role || {});
+      }
+    });
+    state.players.splice(0, 0);
+  },
+  changeRole(
+    state,
+    {
+      playerIndex,
+      role,
+      preserveAlignment = true,
+      sourceRoleId = "",
+      abilityProjection = false,
+      roles,
+    },
+  ) {
+    const player = state.players[playerIndex];
+    if (!player || !role) return;
+    const previousRoleId = sourceRoleId || player.role?.id;
+    if (
+      !abilityProjection &&
+      previousRoleId &&
+      previousRoleId !== role.id
+    ) {
+      state.players.forEach((candidate) => {
+        candidate.reminders = (candidate.reminders || []).filter(
+          (reminder) =>
+            reminder.role !== previousRoleId ||
+            reminderHasEffect(reminder, "killedByDemon", roles),
+        );
+      });
+    }
+    player.role = role;
+    if (!preserveAlignment) {
+      player.alignment = defaultAlignmentForRole(role);
+    }
+    state.players.splice(0, 0);
+  },
+  bulkChangeRoles(
+    state,
+    { assignments = [], preserveAlignment = true, roles },
+  ) {
+    const changedAssignments = assignments.filter(({ playerIndex, role }) => {
+      const player = state.players[playerIndex];
+      return player && role && player.role?.id !== role.id;
+    });
+    const departingRoleIds = new Set(
+      changedAssignments
+        .map(({ playerIndex }) => state.players[playerIndex].role?.id)
+        .filter(Boolean),
+    );
+
+    if (departingRoleIds.size) {
+      state.players.forEach((player) => {
+        player.reminders = (player.reminders || []).filter(
+          (reminder) =>
+            !departingRoleIds.has(reminder.role) ||
+            reminderHasEffect(reminder, "killedByDemon", roles),
+        );
+      });
+    }
+
+    changedAssignments.forEach(({ playerIndex, role }) => {
+      const player = state.players[playerIndex];
+      player.role = role;
+      if (!preserveAlignment) {
+        player.alignment = defaultAlignmentForRole(role);
+      }
+    });
+
+    if (changedAssignments.length) state.players.splice(0, 0);
+  },
+  swapRoles(
+    state,
+    {
+      firstPlayerIndex,
+      secondPlayerIndex,
+      swapAlignments = false,
+      roles,
+      sourceRoleIds = [],
+    },
+  ) {
+    const firstPlayer = state.players[firstPlayerIndex];
+    const secondPlayer = state.players[secondPlayerIndex];
+    if (!firstPlayer || !secondPlayer) return;
+    const firstRole = firstPlayer.role;
+    const firstRoleId = firstPlayer.role?.id;
+    const secondRoleId = secondPlayer.role?.id;
+    const departingRoleIds = new Set(
+      sourceRoleIds.length
+        ? sourceRoleIds.filter(Boolean)
+        : [firstRoleId, secondRoleId].filter(Boolean),
+    );
+    if (departingRoleIds.size) {
+      state.players.forEach((candidate) => {
+        candidate.reminders = (candidate.reminders || []).filter(
+          (reminder) =>
+            !departingRoleIds.has(reminder.role) ||
+            reminderHasEffect(reminder, "killedByDemon", roles),
+        );
+      });
+    }
+    firstPlayer.role = secondPlayer.role;
+    secondPlayer.role = firstRole;
+    if (swapAlignments) {
+      const firstAlignment = firstPlayer.alignment;
+      firstPlayer.alignment = secondPlayer.alignment;
+      secondPlayer.alignment = firstAlignment;
+    }
+    state.players.splice(0, 0);
+  },
+  restoreRoles(state, { roleIds, alignments = [], roles }) {
+    if (!Array.isArray(roleIds) || roleIds.length !== state.players.length)
+      return;
+    state.players.forEach((player, index) => {
+      const role = roles.get(roleIds[index]);
+      if (role) {
+        player.role = role;
+        player.alignment =
+          alignments[index] || defaultAlignmentForRole(role);
+      }
+    });
+    state.players.splice(0, 0);
+  },
+  restoreSnapshot(state, { snapshot, roles }) {
+    if (!Array.isArray(snapshot) || snapshot.length !== state.players.length)
+      return;
+    state.players.forEach((player, index) => {
+      const saved = snapshot[index];
+      const role = roles.get(saved.roleId);
+      if (role) player.role = role;
+      player.alignment = saved.alignment;
+      player.isDead = saved.isDead;
+      player.isVoteless = saved.isVoteless;
+      player.reminders = (saved.reminders || []).map((reminder) => ({
+        ...reminder,
+      }));
+    });
+    state.players.splice(0, 0);
+  },
   setStorytellerReminder(state, { playerIndex, reminder }) {
     const player = state.players[playerIndex];
     if (!player || !reminder || !reminder.name) return;
@@ -123,6 +292,17 @@ const mutations = {
       item => item.storytellerKey !== reminder.storytellerKey
     );
     player.reminders = [...reminders, reminder];
+  },
+  restoreSuspendedReminder(state, { playerIndex, reminder }) {
+    const player = state.players[playerIndex];
+    if (!player || !reminder || !reminder.name) return;
+    const exists = (player.reminders || []).some(
+      (item) =>
+        item.role === reminder.role &&
+        item.name === reminder.name &&
+        item.storytellerKey === reminder.storytellerKey,
+    );
+    if (!exists) player.reminders = [...(player.reminders || []), reminder];
   },
   clearStorytellerReminder(state, { key, role }) {
     state.players.forEach(player => {
@@ -133,10 +313,70 @@ const mutations = {
       );
     });
   },
+  clearRoleReminder(state, { role, name = "" }) {
+    state.players.forEach(player => {
+      player.reminders = (player.reminders || []).filter(
+        reminder =>
+          reminder.role !== role || (name && reminder.name !== name)
+      );
+    });
+  },
+  clearInactiveContinuousReminders(state, { inactiveRoleIds, roles }) {
+    const inactive = new Set(inactiveRoleIds || []);
+    state.players.forEach((player) => {
+      player.reminders = (player.reminders || []).filter(
+        (reminder) =>
+          !inactive.has(reminder.role) ||
+          !isSourceBoundReminder(reminder, roles),
+      );
+    });
+  },
+  normalizeReminderMetadata(state, { roles, night }) {
+    state.players.forEach((player) => {
+      player.reminders = (player.reminders || []).map((reminder) => {
+        const definition = getReminderDefinition(reminder, roles);
+        if (!definition.lifecycle && !definition.effect) return reminder;
+        return {
+          ...reminder,
+          ...definition,
+          storytellerNight:
+            reminder.storytellerNight ||
+            (definition.lifecycle === "duration" ||
+            definition.effect === "killedByDemon"
+              ? night
+              : undefined),
+        };
+      });
+    });
+  },
+  expireRoleReminders(state, { timing, night, roles }) {
+    state.players.forEach((player) => {
+      player.reminders = (player.reminders || []).filter((reminder) => {
+        const definition = getReminderDefinition(reminder, roles);
+        if (!reminder.storytellerNight) return true;
+        if (
+          timing === "dawn" &&
+          definition.expires === "secondDawn" &&
+          reminder.storytellerNight < night
+        ) {
+          return false;
+        }
+        if (
+          timing === "night" &&
+          definition.expires === "nextDusk" &&
+          reminder.storytellerNight < night
+        ) {
+          return false;
+        }
+        return true;
+      });
+    });
+  },
   add(state, name) {
     state.players.push({
       ...NEWPLAYER,
-      name
+      name,
+      storytellerId: makeStorytellerId(),
     });
   },
   remove(state, index) {

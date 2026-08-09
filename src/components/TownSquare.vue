@@ -244,13 +244,7 @@ export default {
         const nomination = [this.nominate, this.players.indexOf(to)];
         this.$store.commit("session/nomination", { nomination });
         if (this.$store.state.storyteller.enabled) {
-          this.$store.commit("storyteller/addEvent", {
-            type: "nomination",
-            text: `${this.players[nomination[0]].name} 提名 ${
-              this.players[nomination[1]].name
-            }`,
-            details: { nomination },
-          });
+          this.$store.dispatch("storyteller/recordNomination", nomination);
         }
         this.cancel();
       }

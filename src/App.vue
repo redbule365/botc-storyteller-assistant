@@ -32,6 +32,7 @@
     <EditionModal />
     <FabledModal />
     <RolesModal />
+    <RoleEntryModal />
     <ReferenceModal />
     <NightOrderModal />
     <VoteHistoryModal />
@@ -48,6 +49,7 @@ import TownSquare from "./components/TownSquare";
 import TownInfo from "./components/TownInfo";
 import Menu from "./components/Menu";
 import RolesModal from "./components/modals/RolesModal";
+import RoleEntryModal from "./components/modals/RoleEntryModal";
 import EditionModal from "./components/modals/EditionModal";
 import Intro from "./components/Intro";
 import ReferenceModal from "./components/modals/ReferenceModal";
@@ -74,6 +76,7 @@ export default {
     Menu,
     EditionModal,
     RolesModal,
+    RoleEntryModal,
     Gradients,
   },
   computed: {

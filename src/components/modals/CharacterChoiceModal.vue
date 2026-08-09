@@ -13,13 +13,22 @@
         </li>
       </ul>
       <div class="character-choice-actions">
-        <button @click="$emit('close')">取消</button>
         <button
-          class="primary"
+          class="icon-action"
+          @click="$emit('close')"
+          title="取消"
+          aria-label="取消"
+        >
+          <font-awesome-icon icon="times" />
+        </button>
+        <button
+          class="primary icon-action"
           :disabled="!selectedId"
           @click="$emit('confirm')"
+          title="确认"
+          aria-label="确认"
         >
-          确认
+          <font-awesome-icon icon="check-square" />
         </button>
       </div>
     </Modal>
@@ -53,7 +62,7 @@ export default {
 @import "../../vars.scss";
 
 .character-choice h3 {
-  margin: 4px 40px 14px;
+  margin: 2px 36px 8px;
   text-align: center;
 }
 
@@ -63,20 +72,33 @@ export default {
   bottom: auto;
   left: 50%;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   transform: translate(-50%, -50%);
 }
 
+.character-choice .modal {
+  max-width: 94vw;
+  max-height: calc(100dvh - 16px);
+  overflow: visible;
+}
+
+.character-choice .modal > .slot {
+  max-height: none;
+  overflow: visible;
+}
+
 ul.tokens {
-  max-width: min(720px, 72vw);
-  max-height: 58vh;
-  overflow-y: auto;
-  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: min(680px, 86vw);
+  padding: 4px;
+  overflow: visible;
 }
 
 ul.tokens li {
-  width: clamp(68px, 7vw, 100px);
-  margin: 9px;
+  width: clamp(52px, min(7vw, 8.5vh), 78px);
+  margin: clamp(3px, 0.6vw, 7px);
+  justify-self: center;
   border: 3px solid transparent;
   border-radius: 50%;
   transition:
@@ -109,11 +131,12 @@ ul.tokens li {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 7px;
 
   button {
+    width: 38px;
     min-height: 36px;
-    padding: 5px 16px;
+    padding: 5px;
     color: #fff;
     border: 1px solid rgba(255, 255, 255, 0.32);
     border-radius: 8px;
@@ -132,11 +155,26 @@ ul.tokens li {
 
 @media (max-width: 700px) {
   ul.tokens {
-    max-width: 88vw;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 88vw;
   }
   ul.tokens li {
-    width: clamp(62px, 18vw, 84px);
-    margin: 6px;
+    width: clamp(40px, min(15vw, 8vh), 62px);
+    margin: 3px;
+  }
+}
+
+@media (max-height: 600px) {
+  .character-choice h3 {
+    margin-bottom: 3px;
+    font-size: 0.9em;
+  }
+  ul.tokens li {
+    width: clamp(36px, 7.5vh, 50px);
+    margin: 2px;
+  }
+  .character-choice-actions {
+    margin-top: 3px;
   }
 }
 </style>

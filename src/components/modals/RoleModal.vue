@@ -94,11 +94,9 @@ export default {
       } else {
         if (this.session.isSpectator && role.team === "traveler") return;
         // assign to player
-        const player = this.$store.state.players.players[this.playerIndex];
-        this.$store.commit("players/update", {
-          player,
-          property: "role",
-          value: role,
+        this.$store.dispatch("changePlayerRole", {
+          playerIndex: this.playerIndex,
+          role,
         });
       }
       this.tab = "editionRoles";

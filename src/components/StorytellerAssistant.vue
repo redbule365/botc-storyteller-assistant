@@ -12,13 +12,19 @@
         class="collapse"
         @click="collapsed = !collapsed"
         :title="collapsed ? '展开说书助手' : '收起说书助手'"
+        :aria-label="collapsed ? '展开说书助手' : '收起说书助手'"
       >
         <font-awesome-icon :icon="collapsed ? 'plus-circle' : 'minus-circle'" />
       </button>
       <div>
         <strong>{{ phaseTitle }}</strong>
       </div>
-      <button class="close" @click="toggle(false)" title="关闭说书助手">
+      <button
+        class="close"
+        @click="toggle(false)"
+        title="关闭说书助手"
+        aria-label="关闭说书助手"
+      >
         <font-awesome-icon icon="times" />
       </button>
     </header>
@@ -42,25 +48,20 @@
             />
             <strong>镜像双子需要提前配置</strong>
           </div>
-          <p>开始游戏前，请指定一名善良玩家作为对立双子。</p>
-          <label>
-            <span>对立双子</span>
-            <select
-              :value="storyteller.setup.evilTwinPlayerIndex"
-              @change="configureEvilTwinPlayer(Number($event.target.value))"
-            >
-              <option :value="-1" disabled>请选择玩家</option>
-              <option
-                v-for="candidate in evilTwinCandidates"
-                :key="candidate.index"
-                :value="candidate.index"
-              >
-                {{ candidate.index + 1 }} 号 {{ candidate.player.name }}（{{
-                  candidate.player.role.name
-                }}）
-              </option>
-            </select>
-          </label>
+          <p v-if="isEvilTwinConfigured">
+            对立双子：{{ players[effectiveEvilTwinPlayerIndex].name }}
+          </p>
+          <button
+            class="manual-trigger icon-action"
+            :class="{
+              primary: storyteller.pendingEvilTwinConfiguration,
+            }"
+            @click="beginEvilTwinConfiguration"
+            title="点击魔典玩家选择对立双子"
+            aria-label="点击魔典玩家选择对立双子"
+          >
+            <font-awesome-icon icon="hand-point-right" />
+          </button>
           <p v-if="!evilTwinCandidates.length" class="warning">
             当前没有可选的善良玩家，请先检查角色分配。
           </p>
@@ -68,51 +69,48 @@
         <div class="actions">
           <button
             v-if="edition.id !== 'snv'"
-            class="primary"
+            class="primary icon-action"
             @click="selectSnv"
+            title="切换《梦殒春宵》"
+            aria-label="切换《梦殒春宵》"
           >
-            切换《梦殒春宵》
+            <font-awesome-icon icon="exchange-alt" />
           </button>
           <button
             v-else
-            class="primary"
+            class="primary icon-action"
             :disabled="!canStart"
             @click="startGame"
+            title="开始首夜"
+            aria-label="开始首夜"
           >
-            开始首夜
-          </button>
-          <button @click="openPlayers">添加玩家</button>
-          <button @click="openRoles" :disabled="players.length < 5">
-            分配角色
-          </button>
-          <button
-            v-if="storyteller.history.length"
-            @click="showHistory = !showHistory"
-          >
-            <font-awesome-icon icon="book-dead" /> 历史记录
+            <font-awesome-icon icon="play" />
           </button>
         </div>
         <p v-if="edition.id === 'snv' && !canStart" class="hint">
           {{ startHint }}
         </p>
-        <ol v-if="showHistory" class="history">
-          <li v-for="game in storyteller.history" :key="game.id">
-            <strong>{{ game.winner }}胜</strong>
-            <span
-              >{{ game.edition }} · {{ game.days }} 天 ·
-              {{ formatDate(game.endedAt) }}</span
-            >
-          </li>
-        </ol>
       </div>
 
       <div v-else-if="isNight" class="assistant-body night-step">
+        <p v-if="storyteller.arbitraryDeathsTonight" class="warning">
+          生死无常夜：所有死亡由说书人决定。{{
+            storyteller.arbitraryDeathRecommendation
+          }}
+        </p>
         <div class="progress" v-if="progress.total">
           <span
             :style="{ width: `${(progress.current / progress.total) * 100}%` }"
           ></span>
         </div>
-        <template v-if="currentStep">
+        <section
+          v-if="storyteller.pendingEvilTwinConfiguration"
+          class="action-selection manual"
+        >
+          <strong>为镜像双子选择对立双子</strong>
+          <font-awesome-icon icon="hand-point-right" />
+        </section>
+        <template v-else-if="currentStep">
           <div class="step-meta">
             <span :class="['team', currentStep.team]">{{
               currentStep.roleName
@@ -125,6 +123,27 @@
           >
             {{ currentStep.reminder }}
           </p>
+          <p
+            v-if="currentStep.informationPolicy === 'false'"
+            class="warning"
+          >
+            涡流生效：本次镇民信息必须错误。
+          </p>
+          <p
+            v-else-if="currentStep.informationPolicy === 'arbitrary'"
+            class="warning"
+          >
+            当前醉酒或中毒：信息可真可假。
+          </p>
+          <p
+            v-else-if="currentStep.abilityActive === false"
+            class="warning"
+          >
+            当前能力不生效，但仍需正常唤醒和操作。
+          </p>
+          <p v-if="currentStep.informationHint" class="reminder">
+            {{ currentStep.informationHint }}
+          </p>
           <section
             v-if="
               currentStep.roleId === 'philosopher' ||
@@ -135,15 +154,32 @@
             <template v-if="currentStep.roleId === 'philosopher'">
               <strong>是否使用技能？</strong>
               <div class="choice-actions">
-                <button @click="skipCurrent">否</button>
-                <button class="primary" @click="openPhilosopherChoice">
-                  是
+                <button
+                  class="icon-action"
+                  @click="skipCurrent"
+                  title="否"
+                  aria-label="否"
+                >
+                  <font-awesome-icon icon="times" />
+                </button>
+                <button
+                  class="primary icon-action"
+                  @click="openPhilosopherChoice"
+                  title="是"
+                  aria-label="是"
+                >
+                  <font-awesome-icon icon="check-square" />
                 </button>
               </div>
             </template>
             <template v-else>
-              <button class="role-choice-trigger" @click="openCharacterChoice">
-                {{ selectedActionCharacterName || "选择角色" }}
+              <button
+                class="role-choice-trigger icon-action"
+                @click="openCharacterChoice"
+                :title="selectedActionCharacterName || '选择角色'"
+                :aria-label="selectedActionCharacterName || '选择角色'"
+              >
+                <font-awesome-icon icon="theater-masks" />
               </button>
             </template>
           </section>
@@ -191,7 +227,14 @@
             >
               <font-awesome-icon icon="undo" />
             </button>
-            <button class="primary" @click="beginDay">进入黎明</button>
+            <button
+              class="primary icon-action"
+              @click="beginDay"
+              title="进入黎明"
+              aria-label="进入黎明"
+            >
+              <font-awesome-icon icon="sun" />
+            </button>
           </div>
         </template>
       </div>
@@ -200,22 +243,33 @@
         <section v-if="storyteller.manualStep" class="action-selection manual">
           <strong>{{ storyteller.manualStep.roleName }}公开选择</strong>
           <div class="actions">
-            <button @click="cancelManualRole">取消</button>
             <button
-              class="primary"
+              class="icon-action"
+              @click="cancelManualRole"
+              title="取消"
+              aria-label="取消"
+            >
+              <font-awesome-icon icon="times" />
+            </button>
+            <button
+              class="primary icon-action"
               :disabled="!isActionComplete"
               @click="completeManualRole"
+              title="确认选择"
+              aria-label="确认选择"
             >
-              确认选择
+              <font-awesome-icon icon="check-square" />
             </button>
           </div>
         </section>
         <button
           v-else-if="deadKlutz"
-          class="manual-trigger"
+          class="manual-trigger icon-action"
           @click="triggerKlutz"
+          title="触发呆瓜公开选择"
+          aria-label="触发呆瓜公开选择"
         >
-          触发呆瓜公开选择
+          <font-awesome-icon icon="hand-point-right" />
         </button>
         <p v-if="potentialEnd" class="warning">{{ potentialEnd }}</p>
         <p v-else>
@@ -235,9 +289,31 @@
           />
         </label>
         <div class="actions">
-          <button @click="addDayNote" :disabled="!dayNote">添加记录</button>
-          <button @click="showFinish = !showFinish">结束对局</button>
-          <button class="primary" @click="beginNight">入夜</button>
+          <button
+            class="icon-action"
+            @click="addDayNote"
+            :disabled="!dayNote"
+            title="添加记录"
+            aria-label="添加记录"
+          >
+            <font-awesome-icon icon="clipboard" />
+          </button>
+          <button
+            class="icon-action"
+            @click="showFinish = !showFinish"
+            :title="showFinish ? '取消结束对局' : '结束对局'"
+            :aria-label="showFinish ? '取消结束对局' : '结束对局'"
+          >
+            <font-awesome-icon :icon="showFinish ? 'times' : 'skull'" />
+          </button>
+          <button
+            class="primary icon-action"
+            @click="beginNight"
+            title="入夜"
+            aria-label="入夜"
+          >
+            <font-awesome-icon icon="cloud-moon" />
+          </button>
         </div>
         <div v-if="showFinish" class="finish-form">
           <select v-model="winner">
@@ -247,11 +323,13 @@
           </select>
           <input v-model.trim="resultReason" placeholder="结束原因" />
           <button
-            class="danger"
+            class="danger icon-action"
             :disabled="!winner || !resultReason"
             @click="finishGame"
+            title="确认结束对局"
+            aria-label="确认结束对局"
           >
-            确认结束并存档
+            <font-awesome-icon icon="book-dead" />
           </button>
         </div>
       </div>
@@ -260,20 +338,24 @@
         <h2>{{ storyteller.winner }}阵营获胜</h2>
         <p>{{ storyteller.resultReason }}</p>
         <div class="actions">
-          <button @click="showHistory = !showHistory">
-            <font-awesome-icon icon="book-dead" /> 历史记录
+          <button
+            v-if="storyteller.endUndo"
+            class="icon-action"
+            @click="undoGameEnd"
+            title="撤销导致结算的最后操作"
+            aria-label="撤销导致结算的最后操作"
+          >
+            <font-awesome-icon icon="undo" />
           </button>
-          <button class="primary" @click="newGame">准备新对局</button>
+          <button
+            class="primary icon-action"
+            @click="restartGame"
+            title="重新开始"
+            aria-label="重新开始"
+          >
+            <font-awesome-icon icon="redo-alt" />
+          </button>
         </div>
-        <ol v-if="showHistory" class="history">
-          <li v-for="game in storyteller.history" :key="game.id">
-            <strong>{{ game.winner }}胜</strong>
-            <span
-              >{{ game.edition }} · {{ game.days }} 天 ·
-              {{ formatDate(game.endedAt) }}</span
-            >
-          </li>
-        </ol>
       </div>
     </template>
 
@@ -292,6 +374,8 @@
 <script>
 import { mapGetters, mapMutations, mapState } from "vuex";
 import CharacterChoiceModal from "./modals/CharacterChoiceModal";
+import { getEvilTwinPlayerIndex } from "../storyteller/grimoire";
+import { getPlayerAlignment } from "../storyteller/rules";
 
 const phaseNames = {
   setup: "对局准备",
@@ -308,7 +392,6 @@ export default {
       collapsed: false,
       dayNote: "",
       showFinish: false,
-      showHistory: false,
       winner: "",
       resultReason: "",
       showCharacterChoice: false,
@@ -358,16 +441,25 @@ export default {
       return this.players.some((player) => player.role.id === "eviltwin");
     },
     evilTwinCandidates() {
+      const evilTwin = this.players.find(
+        (player) => player.role.id === "eviltwin",
+      );
+      if (!evilTwin) return [];
       return this.players
         .map((player, index) => ({ player, index }))
-        .filter(({ player }) =>
-          ["townsfolk", "outsider"].includes(player.role.team),
+        .filter(
+          ({ player }) =>
+            player !== evilTwin &&
+            getPlayerAlignment(player) !== getPlayerAlignment(evilTwin),
         );
+    },
+    effectiveEvilTwinPlayerIndex() {
+      return getEvilTwinPlayerIndex(this.players);
     },
     isEvilTwinConfigured() {
       if (!this.hasEvilTwin) return true;
       return this.evilTwinCandidates.some(
-        ({ index }) => index === this.storyteller.setup.evilTwinPlayerIndex,
+        ({ index }) => index === this.effectiveEvilTwinPlayerIndex,
       );
     },
     setupSummary() {
@@ -415,9 +507,15 @@ export default {
       });
     },
     deadKlutz() {
-      const index = this.players.findIndex(
-        (player) => player.role.id === "klutz" && player.isDead,
-      );
+      const index = this.players.findIndex((player, playerIndex) => {
+        const key =
+          player.storytellerId || player.id || String(playerIndex);
+        return (
+          player.role.id === "klutz" &&
+          player.isDead &&
+          !this.storyteller.roleStates[key]?.deathHandled
+        );
+      });
       return index < 0 ? null : { player: this.players[index], index };
     },
   },
@@ -426,42 +524,28 @@ export default {
     selectSnv() {
       this.$store.commit("setEdition", { id: "snv" });
     },
-    openPlayers() {
-      this.$emit("add-player");
-    },
-    openRoles() {
-      this.$store.commit("toggleModal", "roles");
-    },
-    configureEvilTwinPlayer(playerIndex) {
-      this.$store.commit("storyteller/setEvilTwinPlayer", playerIndex);
-      this.syncEvilTwinReminder();
-    },
-    syncEvilTwinReminder() {
-      this.$store.commit("players/clearStorytellerReminder", {
-        key: "setup-evil-twin",
-        role: "eviltwin",
-      });
-      const playerIndex = this.storyteller.setup.evilTwinPlayerIndex;
-      const evilTwin = this.players.find(
-        (player) => player.role.id === "eviltwin",
-      );
-      if (!evilTwin || playerIndex < 0 || !this.players[playerIndex]) return;
-      this.$store.commit("players/setStorytellerReminder", {
-        playerIndex,
-        reminder: {
-          role: "eviltwin",
-          imageAlt: "eviltwin",
-          name: evilTwin.role.reminders[0],
-          storytellerKey: "setup-evil-twin",
-        },
+    beginEvilTwinConfiguration() {
+      this.$store.dispatch("storyteller/beginEvilTwinConfiguration", {
+        reason: "setup",
       });
     },
     startGame() {
       if (!this.canStart) return;
-      this.$store.commit("storyteller/start");
+      this.$store.commit("players/initializeAlignments");
+      this.$store.commit(
+        "storyteller/start",
+        {
+          roleIds: this.players.map((player) => player.role.id),
+          alignments: this.players.map((player) => player.alignment),
+        },
+      );
+      this.$store.dispatch("storyteller/initializeGameEffects");
       if (this.hasEvilTwin) {
-        const twin = this.players[this.storyteller.setup.evilTwinPlayerIndex];
-        this.syncEvilTwinReminder();
+        const twin = this.players[this.effectiveEvilTwinPlayerIndex];
+        this.$store.commit(
+          "storyteller/setEvilTwinPlayer",
+          this.effectiveEvilTwinPlayerIndex,
+        );
         this.$store.commit("storyteller/addEvent", {
           type: "setup",
           text: `镜像双子的对立双子：${twin.name}（${twin.role.name}）`,
@@ -472,49 +556,32 @@ export default {
     },
     completeCurrent() {
       if (!this.currentStep || !this.isActionComplete) return;
-      if (this.currentStep.action) {
-        const selectedPlayers = this.currentStep.action.players
+      const step = this.currentStep;
+      const selectedCharacterId = this.currentSelection.characterId;
+      if (step.action) {
+        const selectedPlayers = step.action.players
           ? this.selectedPlayersLabel
           : "";
-        const character = this.currentSelection.characterId
-          ? this.roles.get(this.currentSelection.characterId).name
+        const character = selectedCharacterId
+          ? this.roles.get(selectedCharacterId).name
           : "";
         const selection = [selectedPlayers, character]
           .filter(Boolean)
           .join("；角色：");
         this.$store.commit("storyteller/addEvent", {
           type: "night",
-          text: `${this.currentStep.roleName}确认选择：${selection}`,
-          details: { stepId: this.currentStep.id },
+          text: `${step.roleName}确认选择：${selection}`,
+          details: { stepId: step.id },
         });
       }
-      if (
-        this.currentStep.team === "demon" &&
-        this.currentSelection.playerIndexes.length
-      ) {
-        const target = this.players[this.currentSelection.playerIndexes[0]];
-        this.$store.commit("players/update", {
-          player: target,
-          property: "isDead",
-          value: true,
-        });
-      }
-      this.$store.commit("storyteller/completeStep", this.currentStep.id);
+      this.$store.dispatch("storyteller/completeNightStep", step);
     },
     skipCurrent() {
       if (!this.currentStep) return;
-      this.$store.commit("players/clearStorytellerReminder", {
-        key: this.currentStep.id,
-      });
-      this.$store.commit("storyteller/skipStep", this.currentStep.id);
+      this.$store.dispatch("storyteller/skipNightStep", this.currentStep);
       this.closeCharacterChoice();
     },
     previous() {
-      if (this.currentStep) {
-        this.$store.commit("players/clearStorytellerReminder", {
-          key: this.currentStep.id,
-        });
-      }
       this.$store.commit("storyteller/previousStep");
       this.closeCharacterChoice();
     },
@@ -555,26 +622,7 @@ export default {
         !characterId
       )
         return;
-      const step = this.currentStep;
-      const philosopher = this.players[step.actorIndexes[0]];
-      const inPlayPlayerIndex = this.players.findIndex(
-        (player) => player.role.id === characterId,
-      );
       this.selectActionCharacter(characterId);
-      this.$store.commit("players/clearStorytellerReminder", {
-        key: step.id,
-      });
-      if (inPlayPlayerIndex >= 0 && philosopher.role.reminders[0]) {
-        this.$store.commit("players/setStorytellerReminder", {
-          playerIndex: inPlayPlayerIndex,
-          reminder: {
-            role: "philosopher",
-            imageAlt: "philosopher",
-            name: philosopher.role.reminders[0],
-            storytellerKey: step.id,
-          },
-        });
-      }
       this.closeCharacterChoice();
       this.completeCurrent();
     },
@@ -594,7 +642,7 @@ export default {
         type: "day",
         text: `${this.storyteller.manualStep.roleName}选择了${this.selectedPlayersLabel}`,
       });
-      this.$store.commit("storyteller/finishManualRole");
+      this.$store.dispatch("storyteller/completeManualRole");
     },
     beginDay() {
       this.$store.dispatch("setNight", { isNight: false });
@@ -617,7 +665,7 @@ export default {
           this.currentStep.id === stepId &&
           this.currentStep.skipDead
         ) {
-          this.$store.commit("storyteller/skipStep", stepId);
+          this.$store.dispatch("storyteller/skipNightStep", this.currentStep);
         }
       });
     },
@@ -645,20 +693,20 @@ export default {
       this.$store.dispatch("setNight", { isNight: false });
       this.showFinish = false;
     },
-    newGame() {
-      this.$store.commit("storyteller/newGame");
+    restartGame() {
+      this.$store.dispatch("restartGame");
       this.$store.dispatch("setNight", { isNight: false });
       this.winner = "";
       this.resultReason = "";
+    },
+    undoGameEnd() {
+      this.$store.dispatch("storyteller/undoGameEnd");
     },
     resetAssistantScroll() {
       this.$nextTick(() => {
         const body = this.$el.querySelector(".assistant-body");
         if (body) body.scrollTop = 0;
       });
-    },
-    formatDate(date) {
-      return new Date(date).toLocaleDateString("zh-CN");
     },
   },
   watch: {
@@ -681,24 +729,19 @@ export default {
   z-index: 70;
   top: 50%;
   left: 50%;
-  width: clamp(280px, 22vw, 360px);
-  max-height: min(340px, 44vh);
+  width: clamp(320px, 28vw, 440px);
   transform: translate(-50%, -50%);
   color: #fff;
   border: 2px solid rgba(255, 255, 255, 0.25);
   border-radius: 12px;
   background: rgba(5, 9, 16, 0.94);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-  overflow: hidden;
+  overflow: visible;
   backdrop-filter: blur(10px);
 
   &.collapsed {
     width: min(280px, 22vw);
   }
-  &.character-choice-open {
-    overflow: visible;
-  }
-
   header {
     min-height: 48px;
     display: grid;
@@ -770,9 +813,10 @@ export default {
   }
 
   .assistant-body {
-    max-height: calc(min(340px, 44vh) - 50px);
     padding: 12px 16px 14px;
-    overflow-y: auto;
+    overflow: visible;
+    border-radius: 0 0 10px 10px;
+    background: rgba(5, 9, 16, 0.94);
   }
   .setup-requirement {
     margin: 10px 0 12px;
@@ -867,8 +911,7 @@ export default {
     }
   }
   .reminder {
-    max-height: 26vh;
-    overflow: auto;
+    overflow: visible;
   }
   .action-selection {
     margin: 8px 0 10px;
@@ -895,7 +938,7 @@ export default {
     margin-top: 8px;
   }
   .role-choice-trigger {
-    width: 100%;
+    width: 38px;
     margin-top: 2px;
     border-color: rgba(121, 165, 255, 0.65);
   }
@@ -950,20 +993,6 @@ export default {
     gap: 8px;
     margin-top: 10px;
   }
-  .history {
-    max-height: 25vh;
-    overflow: auto;
-    margin: 10px 0 0;
-    padding-left: 22px;
-    font-size: 65%;
-  }
-  .history li {
-    margin: 5px 0;
-  }
-  .history span {
-    margin-left: 8px;
-    opacity: 0.65;
-  }
 }
 
 @media (max-width: 700px) {
@@ -973,14 +1002,12 @@ export default {
     left: 50%;
     transform: translate(-50%, -50%);
     width: calc(100vw - 96px);
-    max-height: 44dvh;
-    overflow: auto;
+    overflow: visible;
     font-size: 0.9em;
     &.collapsed {
       width: min(280px, calc(100vw - 96px));
     }
     .assistant-body {
-      max-height: calc(44dvh - 50px);
       padding: 10px 12px 12px;
     }
     .progress {
@@ -988,6 +1015,37 @@ export default {
     }
     .finish-form {
       grid-template-columns: 1fr;
+    }
+  }
+}
+
+@media (max-height: 620px) {
+  .storyteller-assistant {
+    font-size: 0.78em;
+
+    header {
+      min-height: 38px;
+    }
+    .assistant-body {
+      padding: 7px 10px 8px;
+    }
+    p,
+    label {
+      margin-top: 3px;
+      margin-bottom: 5px;
+    }
+    button,
+    input,
+    select {
+      min-height: 30px;
+    }
+    .progress {
+      margin: -7px -10px 6px;
+    }
+    .setup-requirement,
+    .action-selection {
+      margin: 5px 0;
+      padding: 6px 8px;
     }
   }
 }
