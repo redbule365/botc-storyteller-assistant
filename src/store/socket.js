@@ -906,6 +906,7 @@ export default store => {
       case "players/clear":
       case "players/add":
       case "players/bulkChangeRoles":
+      case "players/restoreSnapshot":
         session.sendGamestate("", true);
         break;
       case "players/update":

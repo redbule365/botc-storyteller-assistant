@@ -67,12 +67,8 @@ export default {
       reminders,
     };
   },
-  resolveNightRole({ baseRole, runtime, roles, night, players }) {
-    if (
-      !runtime.used ||
-      !runtime.selectedCharacterId ||
-      runtime.usedNight >= night
-    ) {
+  resolveNightRole({ baseRole, runtime, roles, players }) {
+    if (!runtime.used || !runtime.selectedCharacterId) {
       return baseRole;
     }
     const drunkPlayerIndex = findReminderHolderIndex(players, {

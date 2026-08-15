@@ -18,7 +18,6 @@ import {
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
   isSourceBoundReminder,
-  samePlayerSnapshot,
   snapshotPlayers,
 } from "../../storyteller/rules";
 import { getNoDashiiPoisonTargets } from "../../storyteller/roles/nodashii";
@@ -31,6 +30,7 @@ const emptySelection = () => ({
   stepId: "",
   playerIndexes: [],
   characterId: "",
+  abilityConfirmed: false,
 });
 
 const initialState = () => ({
@@ -79,6 +79,24 @@ const makeEvent = (type, text, details = {}) => ({
   timestamp: new Date().toISOString(),
 });
 
+const cloneState = (value) => JSON.parse(JSON.stringify(value));
+
+const snapshotStepState = (state) => {
+  const snapshot = {};
+  Object.keys(initialState()).forEach((key) => {
+    if (
+      [
+        "stepTransactions",
+        "isApplyingTransaction",
+        "roleChangeAnimationKeys",
+      ].includes(key)
+    )
+      return;
+    snapshot[key] = cloneState(state[key]);
+  });
+  return snapshot;
+};
+
 const buildNightSteps = (state, rootState) => {
   if (!["firstNight", "otherNight"].includes(state.phase)) return [];
   const orderKey = state.phase === "firstNight" ? "firstNight" : "otherNight";
@@ -97,7 +115,7 @@ const buildNightSteps = (state, rootState) => {
         playerIndexes: rootState.players.players
           .map((player, index) => (player.role.team === "minion" ? index : -1))
           .filter((index) => index >= 0),
-        reminder: "唤醒所有爪牙，让他们互相确认；向他们指出恶魔。",
+        reminder: "唤醒所有爪牙，展示“他是恶魔”信息标记并指向恶魔。",
       },
       {
         id: "firstNight-demon-info",
@@ -109,7 +127,7 @@ const buildNightSteps = (state, rootState) => {
           .map((player, index) => (player.role.team === "demon" ? index : -1))
           .filter((index) => index >= 0),
         reminder:
-          "唤醒恶魔，指出所有爪牙，并展示三个不在场的善良角色作为伪装。",
+          "唤醒恶魔，展示“他们是你的爪牙”信息标记并指向所有爪牙；展示“这些角色不在场”信息标记和三个不在场的善良角色。",
       },
     );
   }
@@ -319,6 +337,8 @@ const getters = {
     const action = step && step.action;
     const player = rootState.players.players[playerIndex];
     if (!action || !action.players || !player) return false;
+    if (action.confirmBeforeUse && !getters.currentSelection.abilityConfirmed)
+      return false;
     if (action.aliveOnly && player.isDead) return false;
     if (action.excludeTravelers && player.role.team === "traveler")
       return false;
@@ -357,6 +377,7 @@ const getters = {
         ? 1
         : action.players || 0;
     return (
+      (!action.confirmBeforeUse || selection.abilityConfirmed) &&
       selection.playerIndexes.length === requiredPlayers &&
       (!action.characters || Boolean(selection.characterId))
     );
@@ -470,10 +491,11 @@ const mutations = {
     {
       step,
       before,
-      beforeRoleStates,
       after,
-      afterRoleStates,
+      beforeStepState,
+      afterStepState,
       selection,
+      result,
     },
   ) {
     state.stepTransactions = {
@@ -481,12 +503,23 @@ const mutations = {
       [step.id]: {
         step,
         before,
-        beforeRoleStates,
         after,
-        afterRoleStates,
+        beforeStepState,
+        afterStepState,
         selection,
+        result,
       },
     };
+  },
+  restoreStepTransaction(state, { snapshot, step }) {
+    if (!snapshot || !step) return;
+    const transactions = state.stepTransactions;
+    Object.assign(state, cloneState(snapshot), {
+      stepTransactions: transactions,
+      reviewStep: step,
+      isApplyingTransaction: false,
+      roleChangeAnimationKeys: [],
+    });
   },
   restoreRoleStates(state, roleStates) {
     state.roleStates = roleStates ? JSON.parse(JSON.stringify(roleStates)) : {};
@@ -579,6 +612,12 @@ const mutations = {
       state.selection = { ...emptySelection(), stepId };
     }
     state.selection.characterId = characterId;
+  },
+  confirmSelectionAbility(state, stepId) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.abilityConfirmed = true;
   },
   clearSelection(state) {
     state.selection = emptySelection();
@@ -740,19 +779,6 @@ const mutations = {
     }
     state.stepIndex = state.stepHistoryIds.length;
     state.reviewStep = null;
-    state.selection = emptySelection();
-  },
-  previousStep(state) {
-    const stepId = state.stepHistoryIds.pop();
-    if (!stepId) return;
-    state.completedStepIds = state.completedStepIds.filter(
-      (completedId) => completedId !== stepId,
-    );
-    state.skippedStepIds = state.skippedStepIds.filter(
-      (skippedId) => skippedId !== stepId,
-    );
-    state.reviewStep = state.stepTransactions[stepId]?.step || null;
-    state.stepIndex = state.stepHistoryIds.length;
     state.selection = emptySelection();
   },
   addEvent(state, { type = "note", text, details = {} }) {
@@ -1013,39 +1039,32 @@ const actions = {
   },
   completeNightStep({ state, rootState, getters, commit, dispatch }, step) {
     if (!step) return;
-    const transaction = state.stepTransactions[step.id];
-    const currentPlayers = snapshotPlayers(rootState.players.players);
-    let beforePlayers = currentPlayers;
-    let beforeRoleStates = JSON.parse(JSON.stringify(state.roleStates));
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const beforeStepState = snapshotStepState(state);
+    const previousRoleStates = cloneState(state.roleStates);
 
     commit("setApplyingTransaction", true);
-    if (transaction) {
-      if (samePlayerSnapshot(currentPlayers, transaction.after)) {
-        commit(
-          "players/restoreSnapshot",
-          { snapshot: transaction.before, roles: rootState.roles },
-          { root: true },
-        );
-        commit("restoreRoleStates", transaction.beforeRoleStates || {});
-        beforePlayers = transaction.before;
-        beforeRoleStates = transaction.beforeRoleStates || {};
-      } else {
-        commit("addEvent", {
-          type: "warning",
-          text: `${step.roleName}的原步骤效果已被手动修改，本次确认不会覆盖手动状态`,
-        });
-        commit(
-          "players/clearStorytellerReminder",
-          { key: step.id },
-          { root: true },
-        );
-      }
-    }
-
     const selection = {
       ...getters.currentSelection,
       playerIndexes: [...getters.currentSelection.playerIndexes],
     };
+    if (step.action) {
+      const selectedPlayers = selection.playerIndexes
+        .map((playerIndex) => rootState.players.players[playerIndex]?.name)
+        .filter(Boolean)
+        .join("、");
+      const character = selection.characterId
+        ? rootState.roles.get(selection.characterId)?.name
+        : "";
+      const description = [selectedPlayers, character]
+        .filter(Boolean)
+        .join("；角色：");
+      commit("addEvent", {
+        type: "night",
+        text: `${step.roleName}确认选择：${description}`,
+        details: { stepId: step.id },
+      });
+    }
     if (step.actorIndexes?.length) {
       dispatch("completeRoleAction", {
         step,
@@ -1054,42 +1073,31 @@ const actions = {
       });
     }
     commit("completeStep", step);
-    const afterPlayers = snapshotPlayers(rootState.players.players);
-    commit("saveStepTransaction", {
-      step,
-      before: beforePlayers,
-      beforeRoleStates,
-      after: afterPlayers,
-      afterRoleStates: JSON.parse(JSON.stringify(state.roleStates)),
-      selection,
-    });
     dispatch("reconcileGameState", {
       mutationType: "storyteller/completeNightStep",
       previousPlayers: beforePlayers,
-      previousRoleStates: beforeRoleStates,
+      previousRoleStates,
+    });
+    commit("saveStepTransaction", {
+      step,
+      before: beforePlayers,
+      after: snapshotPlayers(rootState.players.players),
+      beforeStepState,
+      afterStepState: snapshotStepState(state),
+      selection,
+      result: "completed",
     });
     commit("setApplyingTransaction", false);
   },
-  skipNightStep({ state, rootState, commit, dispatch }, step) {
+  skipNightStep({ state, rootState, commit, dispatch }, payload) {
+    const step = payload?.step || payload;
+    const automatic = Boolean(payload?.automatic);
     if (!step) return;
-    const transaction = state.stepTransactions[step.id];
-    const currentPlayers = snapshotPlayers(rootState.players.players);
-    const beforePlayers = transaction?.before || currentPlayers;
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const beforeStepState = snapshotStepState(state);
+    const previousRoleStates = cloneState(state.roleStates);
+    const selection = cloneState(state.selection);
     commit("setApplyingTransaction", true);
-    if (transaction && samePlayerSnapshot(currentPlayers, transaction.after)) {
-      commit(
-        "players/restoreSnapshot",
-        { snapshot: transaction.before, roles: rootState.roles },
-        { root: true },
-      );
-      commit("restoreRoleStates", transaction.beforeRoleStates || {});
-    } else {
-      commit(
-        "players/clearStorytellerReminder",
-        { key: step.id },
-        { root: true },
-      );
-    }
     if (step.deathTrigger && step.actorIndexes?.length) {
       const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes[0];
       const actor = rootState.players.players[actorIndex];
@@ -1103,8 +1111,41 @@ const actions = {
     dispatch("reconcileGameState", {
       mutationType: "storyteller/skipNightStep",
       previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit("saveStepTransaction", {
+      step,
+      before: beforePlayers,
+      after: snapshotPlayers(rootState.players.players),
+      beforeStepState,
+      afterStepState: snapshotStepState(state),
+      selection,
+      result: automatic ? "automatic-skipped" : "skipped",
     });
     commit("setApplyingTransaction", false);
+  },
+  undoPreviousNightStep({ state, rootState, commit }) {
+    let restored = false;
+    let transaction;
+    do {
+      const stepId = state.stepHistoryIds[state.stepHistoryIds.length - 1];
+      transaction = stepId && state.stepTransactions[stepId];
+      if (!transaction?.beforeStepState || !transaction?.before)
+        return restored;
+
+      commit("setApplyingTransaction", true);
+      commit(
+        "players/restoreSnapshot",
+        { snapshot: transaction.before, roles: rootState.roles },
+        { root: true },
+      );
+      commit("restoreStepTransaction", {
+        snapshot: transaction.beforeStepState,
+        step: transaction.step,
+      });
+      restored = true;
+    } while (transaction.result === "automatic-skipped");
+    return restored;
   },
   reconcileGameState(
     { state, rootState, commit, dispatch },

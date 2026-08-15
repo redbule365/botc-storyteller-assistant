@@ -147,6 +147,7 @@
           <section
             v-if="
               currentStep.roleId === 'philosopher' ||
+              requiresUseConfirmation ||
               (currentStep.action && currentStep.action.characters)
             "
             class="action-selection"
@@ -172,7 +173,28 @@
                 </button>
               </div>
             </template>
-            <template v-else>
+            <template v-else-if="requiresUseConfirmation">
+              <strong>是否使用技能？</strong>
+              <div class="choice-actions">
+                <button
+                  class="icon-action"
+                  @click="skipCurrent"
+                  title="否"
+                  aria-label="否"
+                >
+                  <font-awesome-icon icon="times" />
+                </button>
+                <button
+                  class="primary icon-action"
+                  @click="confirmCurrentAbilityUse"
+                  title="是"
+                  aria-label="是"
+                >
+                  <font-awesome-icon icon="check-square" />
+                </button>
+              </div>
+            </template>
+            <template v-else-if="currentStep.action.characters">
               <button
                 class="role-choice-trigger icon-action"
                 @click="openCharacterChoice"
@@ -185,7 +207,6 @@
           </section>
           <div class="actions">
             <button
-              v-if="currentStep.roleId !== 'philosopher'"
               class="icon-action"
               title="上一步"
               aria-label="上一步"
@@ -426,6 +447,12 @@ export default {
     currentStepSkipDead() {
       return Boolean(this.currentStep && this.currentStep.skipDead);
     },
+    requiresUseConfirmation() {
+      return Boolean(
+        this.currentStep?.action?.confirmBeforeUse &&
+          !this.currentSelection.abilityConfirmed,
+      );
+    },
     assignedCount() {
       return this.players.filter((player) => player.role && player.role.id)
         .length;
@@ -556,25 +583,7 @@ export default {
     },
     completeCurrent() {
       if (!this.currentStep || !this.isActionComplete) return;
-      const step = this.currentStep;
-      const selectedCharacterId = this.currentSelection.characterId;
-      if (step.action) {
-        const selectedPlayers = step.action.players
-          ? this.selectedPlayersLabel
-          : "";
-        const character = selectedCharacterId
-          ? this.roles.get(selectedCharacterId).name
-          : "";
-        const selection = [selectedPlayers, character]
-          .filter(Boolean)
-          .join("；角色：");
-        this.$store.commit("storyteller/addEvent", {
-          type: "night",
-          text: `${step.roleName}确认选择：${selection}`,
-          details: { stepId: step.id },
-        });
-      }
-      this.$store.dispatch("storyteller/completeNightStep", step);
+      this.$store.dispatch("storyteller/completeNightStep", this.currentStep);
     },
     skipCurrent() {
       if (!this.currentStep) return;
@@ -582,7 +591,7 @@ export default {
       this.closeCharacterChoice();
     },
     previous() {
-      this.$store.commit("storyteller/previousStep");
+      this.$store.dispatch("storyteller/undoPreviousNightStep");
       this.closeCharacterChoice();
     },
     selectActionCharacter(characterId) {
@@ -596,6 +605,13 @@ export default {
       this.characterChoiceMode = "philosopher";
       this.pendingCharacterId = "";
       this.showCharacterChoice = true;
+    },
+    confirmCurrentAbilityUse() {
+      if (!this.currentStep?.action?.confirmBeforeUse) return;
+      this.$store.commit(
+        "storyteller/confirmSelectionAbility",
+        this.currentStep.id,
+      );
     },
     openCharacterChoice() {
       this.characterChoiceMode = "action";
@@ -665,7 +681,10 @@ export default {
           this.currentStep.id === stepId &&
           this.currentStep.skipDead
         ) {
-          this.$store.dispatch("storyteller/skipNightStep", this.currentStep);
+          this.$store.dispatch("storyteller/skipNightStep", {
+            step: this.currentStep,
+            automatic: true,
+          });
         }
       });
     },
@@ -700,7 +719,14 @@ export default {
       this.resultReason = "";
     },
     undoGameEnd() {
-      this.$store.dispatch("storyteller/undoGameEnd");
+      const stepId = this.storyteller.stepHistoryIds[
+        this.storyteller.stepHistoryIds.length - 1
+      ];
+      if (stepId && this.storyteller.stepTransactions[stepId]) {
+        this.$store.dispatch("storyteller/undoPreviousNightStep");
+      } else {
+        this.$store.dispatch("storyteller/undoGameEnd");
+      }
     },
     resetAssistantScroll() {
       this.$nextTick(() => {

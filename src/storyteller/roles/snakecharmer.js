@@ -4,22 +4,15 @@ export default {
   reminders: {
     0: { lifecycle: "continuous", effect: "poisoned" },
   },
-  onUse({ players, step, selectedPlayerIndexes }) {
+  onUse({ players, roles, step, selectedPlayerIndexes }) {
     const actorIndex = step.actorIndexes[0];
     const targetIndex = selectedPlayerIndexes[0];
     const actor = players[actorIndex];
     const target = players[targetIndex];
     if (!actor || !target || target.role.team !== "demon") return {};
 
-    return {
+    const sharedEffects = {
       clearReminders: [{ key: "snakecharmer-poisoned", role: "snakecharmer" }],
-      roleSwaps: [
-        {
-          firstPlayerIndex: actorIndex,
-          secondPlayerIndex: targetIndex,
-          swapAlignments: true,
-        },
-      ],
       reminders: [
         {
           playerIndex: targetIndex,
@@ -34,6 +27,61 @@ export default {
         },
       ],
       eventText: `${actor.name}的舞蛇人选中了恶魔${target.name}，双方交换角色与阵营`,
+    };
+
+    if (step.sourceRoleId === "philosopher") {
+      const philosopher = roles.get("philosopher");
+      if (!philosopher) return {};
+      const actorAlignment =
+        actor.alignment ||
+        (["minion", "demon"].includes(actor.role.team) ? "evil" : "good");
+      const targetAlignment =
+        target.alignment ||
+        (["minion", "demon"].includes(target.role.team) ? "evil" : "good");
+      return {
+        ...sharedEffects,
+        reminders: [
+          {
+            playerIndex: targetIndex,
+            reminder: {
+              role: "philosopher",
+              imageAlt: "philosopher",
+              name: "中毒",
+              lifecycle: "continuous",
+              effect: "poisoned",
+              storytellerKey: "snakecharmer-poisoned",
+            },
+          },
+        ],
+        roleChanges: [
+          {
+            playerIndex: actorIndex,
+            role: target.role,
+            preserveAlignment: true,
+          },
+          {
+            playerIndex: targetIndex,
+            role: philosopher,
+            preserveAlignment: true,
+          },
+        ],
+        alignmentChanges: [
+          { playerIndex: actorIndex, alignment: targetAlignment },
+          { playerIndex: targetIndex, alignment: actorAlignment },
+        ],
+        eventText: `${actor.name}以哲学家获得的舞蛇人能力选中了恶魔${target.name}；前者变成恶魔，后者变成中毒的哲学家，双方交换阵营`,
+      };
+    }
+
+    return {
+      ...sharedEffects,
+      roleSwaps: [
+        {
+          firstPlayerIndex: actorIndex,
+          secondPlayerIndex: targetIndex,
+          swapAlignments: true,
+        },
+      ],
     };
   },
 };

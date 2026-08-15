@@ -52,6 +52,9 @@
               })`,
             }"
           ></span>
+          <span class="icon system" v-else-if="role.iconName">
+            <font-awesome-icon :icon="role.iconName" />
+          </span>
           <span class="reminder" v-if="role.firstNightReminder">
             {{ role.firstNightReminder }}
           </span>
@@ -79,6 +82,9 @@
               })`,
             }"
           ></span>
+          <span class="icon system" v-else-if="role.iconName">
+            <font-awesome-icon :icon="role.iconName" />
+          </span>
           <span class="name">
             {{ role.name }}
             <span class="player" v-if="role.players.length">
@@ -112,7 +118,17 @@ export default {
   },
   computed: {
     rolesFirstNight: function () {
-      const rolesFirstNight = [];
+      const rolesFirstNight = [
+        {
+          name: "黄昏",
+          firstNight: 0,
+          team: "fabled",
+          players: [],
+          iconName: "cloud-moon",
+          firstNightReminder:
+            "检查所有玩家是否闭上眼睛。部分旅行者和传奇角色会在这时行动。",
+        },
+      ];
       // add minion / demon infos to night order sheet
       if (this.players.length > 6) {
         rolesFirstNight.push(
@@ -123,7 +139,7 @@ export default {
             team: "minion",
             players: this.players.filter((p) => p.role.team === "minion"),
             firstNightReminder:
-              "如果有多名爪牙，让他们互相确认；展示“这是恶魔”信息牌并指出恶魔。",
+              "唤醒所有爪牙：展示“他是恶魔”信息标记，并指向恶魔。",
           },
           {
             id: "evil",
@@ -132,7 +148,7 @@ export default {
             team: "demon",
             players: this.players.filter((p) => p.role.team === "demon"),
             firstNightReminder:
-              "向恶魔指出所有爪牙；展示三个不在场的善良角色作为伪装。",
+              "唤醒恶魔：展示“他们是你的爪牙”信息标记并指向所有爪牙；展示“这些角色不在场”信息标记和三个不在场的善良角色。",
           },
         );
       }
@@ -147,11 +163,29 @@ export default {
         .forEach((fabled) => {
           rolesFirstNight.push(Object.assign({ players: [] }, fabled));
         });
+      rolesFirstNight.push({
+        name: "黎明",
+        firstNight: 999,
+        team: "fabled",
+        players: [],
+        iconName: "sun",
+        firstNightReminder: "等待数秒。让所有玩家睁眼。",
+      });
       rolesFirstNight.sort((a, b) => a.firstNight - b.firstNight);
       return rolesFirstNight;
     },
     rolesOtherNight: function () {
-      const rolesOtherNight = [];
+      const rolesOtherNight = [
+        {
+          name: "黄昏",
+          otherNight: 0,
+          team: "fabled",
+          players: [],
+          iconName: "cloud-moon",
+          otherNightReminder:
+            "检查所有玩家是否闭上眼睛。部分旅行者和传奇角色会在这时行动。",
+        },
+      ];
       this.roles.forEach((role) => {
         const players = this.players.filter((p) => p.role.id === role.id);
         if (role.otherNight && (role.team !== "traveler" || players.length)) {
@@ -163,6 +197,15 @@ export default {
         .forEach((fabled) => {
           rolesOtherNight.push(Object.assign({ players: [] }, fabled));
         });
+      rolesOtherNight.push({
+        name: "黎明",
+        otherNight: 999,
+        team: "fabled",
+        players: [],
+        iconName: "sun",
+        otherNightReminder:
+          "等待数秒。让所有玩家睁眼，并立即说出有谁死亡。",
+      });
       rolesOtherNight.sort((a, b) => a.otherNight - b.otherNight);
       return rolesOtherNight;
     },
@@ -272,6 +315,16 @@ ul {
         content: " ";
         display: block;
         padding-top: 66%;
+      }
+      &.system {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 180%;
+        color: $fabled;
+        &:after {
+          display: none;
+        }
       }
     }
     .name {

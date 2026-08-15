@@ -57,6 +57,7 @@ export const snapshotPlayers = (players = []) =>
     alignment: getPlayerAlignment(player),
     isDead: Boolean(player.isDead),
     isVoteless: Boolean(player.isVoteless),
+    isMarked: Boolean(player.isMarked),
     reminders: (player.reminders || []).map((reminder) => ({ ...reminder })),
   }));
 

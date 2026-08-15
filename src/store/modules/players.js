@@ -279,6 +279,7 @@ const mutations = {
       player.alignment = saved.alignment;
       player.isDead = saved.isDead;
       player.isVoteless = saved.isVoteless;
+      player.isMarked = saved.isMarked;
       player.reminders = (saved.reminders || []).map((reminder) => ({
         ...reminder,
       }));
