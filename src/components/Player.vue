@@ -423,6 +423,45 @@ export default {
   }
 }
 
+#app.night .player.storyteller-current:not(.storyteller-target) {
+  .token {
+    outline: 3px solid rgba(255, 225, 139, 0.78);
+    outline-offset: 0;
+    filter: drop-shadow(0 0 8px rgba(255, 225, 139, 0.5));
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border: 3px solid #ffe18b;
+      border-radius: 50%;
+      box-shadow: 0 0 18px 7px rgba(255, 225, 139, 0.58);
+      opacity: 0.5;
+      pointer-events: none;
+      will-change: opacity;
+      animation: storyteller-wake-breathe 3.2s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes storyteller-wake-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app.night .player.storyteller-current:not(.storyteller-target)
+    .token::after {
+    animation: none;
+    opacity: 0.72;
+  }
+}
+
 .player.storyteller-selectable {
   cursor: crosshair;
 
