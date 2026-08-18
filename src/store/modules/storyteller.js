@@ -1577,7 +1577,11 @@ const actions = {
         roleId: step.sourceRoleId || step.roleId,
       });
     }
-    if (!step.oncePerGame || !step.abilityActive) return;
+    if (
+      !step.oncePerGame ||
+      (!step.abilityActive && !behavior.consumesWhenInactive)
+    )
+      return;
 
     commit("useRoleAbility", {
       playerIndex,

@@ -31,8 +31,8 @@
     <Menu ref="menu"></Menu>
     <EditionModal />
     <FabledModal />
+    <LegacyRolesModal />
     <RolesModal />
-    <RoleEntryModal />
     <ReferenceModal />
     <NightOrderModal />
     <VoteHistoryModal />
@@ -44,12 +44,12 @@
 
 <script>
 import { mapState } from "vuex";
-import { version } from "../package.json";
+import packageInfo from "../package.json";
 import TownSquare from "./components/TownSquare";
 import TownInfo from "./components/TownInfo";
 import Menu from "./components/Menu";
 import RolesModal from "./components/modals/RolesModal";
-import RoleEntryModal from "./components/modals/RoleEntryModal";
+import LegacyRolesModal from "./components/modals/LegacyRolesModal";
 import EditionModal from "./components/modals/EditionModal";
 import Intro from "./components/Intro";
 import ReferenceModal from "./components/modals/ReferenceModal";
@@ -75,8 +75,8 @@ export default {
     TownSquare,
     Menu,
     EditionModal,
+    LegacyRolesModal,
     RolesModal,
-    RoleEntryModal,
     Gradients,
   },
   computed: {
@@ -85,7 +85,7 @@ export default {
   },
   data() {
     return {
-      version,
+      version: packageInfo.version,
     };
   },
   methods: {

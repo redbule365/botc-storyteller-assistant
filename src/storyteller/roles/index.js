@@ -3,6 +3,7 @@ import artist from "./artist";
 import barber from "./barber";
 import cerenovus from "./cerenovus";
 import fanggu from "./fanggu";
+import juggler from "./juggler";
 import klutz from "./klutz";
 import nodashii from "./nodashii";
 import pithag from "./pithag";
@@ -20,6 +21,7 @@ const SPECIAL_ROLE_BEHAVIORS = {
   barber,
   cerenovus,
   fanggu,
+  juggler,
   klutz,
   nodashii,
   pithag,
@@ -73,7 +75,7 @@ export const isRoleAbilitySpent = ({
   const sourceBehavior = getRoleBehavior(sourceRoleId);
   if (sourceBehavior.usedReminderIndex !== undefined) {
     if (runtime.used && runtime.usedNight >= night) return false;
-    return hasUsedReminder;
+    return Boolean(hasUsedReminder || runtime.used);
   }
   if (!runtime.used || runtime.usedNight >= night) return false;
   if (sourceRoleId === "philosopher" && effectiveRoleId !== sourceRoleId) {

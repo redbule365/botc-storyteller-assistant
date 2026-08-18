@@ -189,10 +189,10 @@
             <em>[C]</em>
           </li>
           <li
+            @click="toggleModal('rolesNew')"
             v-if="!session.isSpectator && players.length"
-            @click="toggleModal('roleEntry')"
           >
-            录入角色
+            配置角色·新
             <em><font-awesome-icon icon="list-ol" /></em>
           </li>
           <li v-if="!session.isSpectator" @click="toggleModal('fabled')">
