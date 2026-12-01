@@ -1,0 +1,22 @@
+import {
+  isPlayerSoberAndHealthy,
+  isRoleAbilityActive,
+} from "./players";
+
+export const INFORMATION_POLICY = Object.freeze({
+  TRUE: "true",
+  ARBITRARY: "arbitrary",
+  FALSE: "false",
+});
+
+export const getInformationPolicy = ({ actor, players, roles }) => {
+  const vortoxForcesFalse =
+    actor?.role?.team === "townsfolk" &&
+    isRoleAbilityActive(players, "vortox", roles);
+  if (vortoxForcesFalse) return INFORMATION_POLICY.FALSE;
+  if (!isPlayerSoberAndHealthy(actor, roles)) {
+    return INFORMATION_POLICY.ARBITRARY;
+  }
+  return INFORMATION_POLICY.TRUE;
+};
+

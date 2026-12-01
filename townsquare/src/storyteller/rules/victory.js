@@ -1,0 +1,82 @@
+import {
+  getPlayerAlignment,
+  isPlayerAbilityActive,
+} from "./players";
+import { getEvilTwinPlayerIndex } from "../grimoire";
+
+const GOOD = "good";
+const EVIL = "evil";
+
+const pickWinner = (candidates) => {
+  const good = candidates.some((candidate) => candidate.team === GOOD);
+  const evil = candidates.some((candidate) => candidate.team === EVIL);
+  if (good) return candidates.find((candidate) => candidate.team === GOOD);
+  if (evil) return candidates.find((candidate) => candidate.team === EVIL);
+  return null;
+};
+
+const activeGoodWinBlocker = (players, roles) => {
+  const evilTwinIndex = players.findIndex(
+    (player) =>
+      player.role?.id === "eviltwin" && isPlayerAbilityActive(player, roles),
+  );
+  if (evilTwinIndex < 0) return false;
+  const goodTwinIndex = getEvilTwinPlayerIndex(players);
+  if (goodTwinIndex < 0) return false;
+  return !players[evilTwinIndex].isDead && !players[goodTwinIndex].isDead;
+};
+
+export const evaluateVictory = ({
+  players = [],
+  roles,
+  specialCandidates = [],
+}) => {
+  if (!players.length) return null;
+
+  const goodBlocked = activeGoodWinBlocker(players, roles);
+  const unblockedSpecial = specialCandidates.filter(
+    (candidate) => candidate.team !== GOOD || !goodBlocked,
+  );
+  const specialWinner = pickWinner(unblockedSpecial);
+  if (specialWinner) return { ...specialWinner, priority: "special" };
+
+  const livingNonTravelers = players.filter(
+    (player) => !player.isDead && player.role?.team !== "traveler",
+  );
+  const livingDemons = players.filter(
+    (player) => !player.isDead && player.role?.team === "demon",
+  );
+  const normalCandidates = [];
+  if (!livingDemons.length && !goodBlocked) {
+    normalCandidates.push({
+      team: GOOD,
+      reason: "所有恶魔均已死亡",
+    });
+  }
+  if (livingNonTravelers.length <= 2) {
+    normalCandidates.push({
+      team: EVIL,
+      reason: "场上只剩两名非旅行者玩家存活",
+    });
+  }
+
+  const normalWinner = pickWinner(normalCandidates);
+  return normalWinner ? { ...normalWinner, priority: "normal" } : null;
+};
+
+export const makeRoleWinCandidate = ({
+  roleId,
+  player,
+  condition,
+  loses = false,
+  reason,
+}) => {
+  const alignment = getPlayerAlignment(player);
+  const team = loses
+    ? alignment === GOOD
+      ? EVIL
+      : GOOD
+    : alignment;
+  return { roleId, condition, team, reason };
+};
+
