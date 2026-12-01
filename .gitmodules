@@ -1,0 +1,3 @@
+[submodule "bloodontower"]
+	path = bloodontower
+	url = https://github.com/ClydeShen/bloodontower.git

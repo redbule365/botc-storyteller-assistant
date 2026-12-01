@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>梦殒春宵夜间流程助手</title>
+    <style>
+        :root {
+            --bg: #121018;
+            --surface: #1d1924;
+            --surface-2: #282231;
+            --surface-3: #352d3f;
+            --line: #514762;
+            --line-strong: #75648d;
+            --text: #f5f0e8;
+            --muted: #b9adca;
+            --soft: #8d819c;
+            --accent: #d7b56d;
+            --accent-2: #f0d897;
+            --danger: #b94f5a;
+            --good: #5f986b;
+            --evil: #9e4d66;
+            --radius: 8px;
+            --shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html,
+        body {
+            margin: 0;
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", Arial, sans-serif;
+        }
+
+        body {
+            min-height: 100dvh;
+            overflow: hidden;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background:
+                linear-gradient(180deg, rgba(18, 16, 24, 0.42), rgba(18, 16, 24, 0.92)),
+                url("454fed49b64655e0ff37d0e45f29446c.jpg") center top / cover no-repeat;
+            filter: brightness(0.45) saturate(0.75);
+            z-index: -2;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(circle at 50% 18%, rgba(215, 181, 109, 0.12), transparent 28%),
+                linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.32));
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        button,
+        input,
+        select,
+        textarea {
+            font: inherit;
+        }
+
+        button,
+        select,
+        input,
+        textarea {
+            border-radius: var(--radius);
+        }
+
+        button {
+            min-height: 42px;
+            border: 1px solid var(--line);
+            background: var(--surface-3);
+            color: var(--text);
+            padding: 0 12px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
+            outline: 2px solid var(--accent-2);
+            outline-offset: 2px;
+        }
+
+        select,
+        input,
+        textarea {
+            width: 100%;
+            border: 1px solid var(--line);
+            background: rgba(13, 11, 18, 0.82);
+            color: var(--text);
+            padding: 10px 11px;
+        }
+
+        textarea {
+            min-height: 88px;
+            resize: vertical;
+            line-height: 1.48;
+        }
+
+        label {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .app {
+            height: 100dvh;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            gap: 10px;
+            padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand {
+            min-width: 0;
+        }
+
+        .brand h1 {
+            margin: 0;
+            color: var(--accent-2);
+            font-family: "STKaiti", "KaiTi", "Microsoft YaHei", sans-serif;
+            font-size: clamp(22px, 7vw, 34px);
+            line-height: 1.02;
+            letter-spacing: 0;
+        }
+
+        .brand p {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .top-actions,
+        .tabs,
+        .phase-tabs,
+        .modal-actions,
+        .field-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .icon-btn {
+            width: 42px;
+            padding: 0;
+            display: grid;
+            place-items: center;
+            font-weight: 800;
+        }
+
+        .primary {
+            background: linear-gradient(180deg, #a84753, #7f3441);
+            border-color: rgba(240, 216, 151, 0.48);
+            color: #fff8df;
+            font-weight: 700;
+        }
+
+        .ghost {
+            background: rgba(18, 15, 24, 0.7);
+        }
+
+        .workbench {
+            min-height: 0;
+            display: grid;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        .view {
+            min-height: 0;
+            display: none;
+            overflow: hidden;
+        }
+
+        .view.active {
+            display: grid;
+        }
+
+        .panel {
+            border: 1px solid rgba(117, 100, 141, 0.7);
+            background: rgba(29, 25, 36, 0.92);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 10px;
+            border-bottom: 1px solid rgba(117, 100, 141, 0.42);
+        }
+
+        .panel-title {
+            min-width: 0;
+        }
+
+        .panel-title strong {
+            display: block;
+            color: var(--accent-2);
+            font-size: 15px;
+        }
+
+        .panel-title span {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 3px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tabs {
+            border: 1px solid var(--line);
+            background: rgba(10, 8, 14, 0.72);
+            border-radius: var(--radius);
+            padding: 3px;
+        }
+
+        .tab-btn,
+        .phase-btn {
+            min-height: 36px;
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            padding: 0 10px;
+        }
+
+        .tab-btn.active,
+        .phase-btn.active {
+            background: var(--surface-3);
+            color: var(--accent-2);
+        }
+
+        .grimoire-view {
+            grid-template-rows: minmax(0, 1fr) auto;
+        }
+
+        .circle-panel {
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        .circle-wrap {
+            position: relative;
+            min-height: 0;
+            margin: 8px;
+            border: 1px solid rgba(117, 100, 141, 0.4);
+            border-radius: var(--radius);
+            background:
+                radial-gradient(circle at 50% 50%, rgba(215, 181, 109, 0.16), transparent 34%),
+                rgba(10, 8, 14, 0.42);
+            overflow: hidden;
+        }
+
+        .circle-wrap::before {
+            content: "";
+            position: absolute;
+            inset: 15%;
+            border: 1px solid rgba(215, 181, 109, 0.26);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        .seat {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: clamp(76px, 21vw, 112px);
+            min-height: 76px;
+            transform: translate(-50%, -50%) rotate(var(--angle)) translateY(var(--radius-y)) rotate(calc(-1 * var(--angle)));
+            border: 1px solid var(--line);
+            background: rgba(29, 25, 36, 0.94);
+            color: var(--text);
+            padding: 7px;
+            border-radius: var(--radius);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+            text-align: left;
+        }
+
+        .seat.selected {
+            border-color: var(--accent-2);
+            box-shadow: 0 0 0 2px rgba(215, 181, 109, 0.22), 0 12px 28px rgba(0, 0, 0, 0.36);
+        }
+
+        .seat.dead {
+            opacity: 0.58;
+        }
+
+        .seat small,
+        .seat strong,
+        .seat span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .seat small {
+            color: var(--accent);
+            font-size: 10px;
+        }
+
+        .seat strong {
+            margin-top: 2px;
+            font-size: 13px;
+        }
+
+        .seat span {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .seat .team-dot {
+            position: absolute;
+            right: 7px;
+            top: 7px;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--soft);
+        }
+
+        .seat .team-dot.good {
+            background: var(--good);
+        }
+
+        .seat .team-dot.evil {
+            background: var(--evil);
+        }
+
+        .editor-panel {
+            margin-top: 10px;
+            display: grid;
+            gap: 8px;
+            padding: 10px;
+        }
+
+        .count-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            align-items: end;
+        }
+
+        .player-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .field {
+            display: grid;
+            gap: 5px;
+        }
+
+        .role-select optgroup {
+            color: #141018;
+        }
+
+        .flow-view {
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        .flow-toolbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px;
+        }
+
+        .phase-tabs {
+            border: 1px solid var(--line);
+            background: rgba(10, 8, 14, 0.72);
+            border-radius: var(--radius);
+            padding: 3px;
+        }
+
+        .flow-list {
+            min-height: 0;
+            overflow: auto;
+            padding: 10px;
+            display: grid;
+            gap: 10px;
+        }
+
+        .step {
+            border: 1px solid rgba(117, 100, 141, 0.62);
+            background: rgba(40, 34, 49, 0.92);
+            border-radius: var(--radius);
+            padding: 11px;
+            display: grid;
+            gap: 9px;
+        }
+
+        .step.done {
+            border-color: rgba(95, 152, 107, 0.72);
+            background: rgba(35, 51, 40, 0.82);
+        }
+
+        .step-head {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            gap: 9px;
+            align-items: center;
+        }
+
+        .step-index {
+            width: 30px;
+            height: 30px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            background: rgba(215, 181, 109, 0.15);
+            color: var(--accent-2);
+            border: 1px solid rgba(215, 181, 109, 0.34);
+            font-weight: 800;
+            font-size: 13px;
+        }
+
+        .step-title {
+            min-width: 0;
+        }
+
+        .step-title strong {
+            display: block;
+            color: var(--text);
+            font-size: 15px;
+        }
+
+        .step-title span {
+            display: block;
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 12px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .step p {
+            margin: 0;
+            color: #eee5dc;
+            line-height: 1.52;
+            font-size: 14px;
+        }
+
+        .hint {
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.42;
+        }
+
+        .step textarea {
+            min-height: 66px;
+        }
+
+        .step-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .empty {
+            min-height: 220px;
+            display: grid;
+            place-items: center;
+            text-align: center;
+            color: var(--muted);
+            line-height: 1.5;
+            padding: 24px;
+        }
+
+        .cards-view {
+            grid-template-rows: auto minmax(0, 1fr);
+        }
+
+        .card-list {
+            min-height: 0;
+            overflow: auto;
+            padding: 10px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .quick-card {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+            text-align: left;
+            padding: 11px;
+            border: 1px solid rgba(117, 100, 141, 0.62);
+            background: rgba(40, 34, 49, 0.92);
+            color: var(--text);
+        }
+
+        .quick-card strong,
+        .quick-card span {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .quick-card strong {
+            color: var(--accent-2);
+        }
+
+        .quick-card span {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .bottom-nav {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: none;
+            place-items: center;
+            padding: 14px;
+            background: rgba(0, 0, 0, 0.72);
+        }
+
+        .modal.active {
+            display: grid;
+        }
+
+        .modal-box {
+            width: min(520px, 100%);
+            max-height: calc(100dvh - 28px);
+            overflow: auto;
+            border: 1px solid var(--line-strong);
+            border-radius: var(--radius);
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            padding: 14px;
+            display: grid;
+            gap: 12px;
+        }
+
+        .modal-box h2 {
+            margin: 0;
+            color: var(--accent-2);
+            font-size: 20px;
+        }
+
+        .modal-box p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.48;
+        }
+
+        .preview-card {
+            border: 1px solid rgba(215, 181, 109, 0.38);
+            border-radius: var(--radius);
+            background: #f4ead9;
+            color: #2a2020;
+            min-height: 180px;
+            display: grid;
+            place-items: center;
+            padding: 22px;
+            text-align: center;
+            font-size: clamp(28px, 9vw, 54px);
+            font-weight: 800;
+            line-height: 1.18;
+            white-space: pre-wrap;
+        }
+
+        .player-display {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            display: none;
+            place-items: center;
+            background: #f4ead9;
+            color: #2a2020;
+            padding: 28px;
+            text-align: center;
+            font-size: clamp(34px, 12vw, 88px);
+            font-weight: 900;
+            line-height: 1.16;
+            white-space: pre-wrap;
+        }
+
+        .player-display.active {
+            display: grid;
+        }
+
+        .player-display button {
+            position: fixed;
+            right: 14px;
+            top: 14px;
+            background: #2a2020;
+            color: #fff8df;
+            border-color: #2a2020;
+        }
+
+        @media (min-width: 780px) {
+            body {
+                overflow: auto;
+            }
+
+            .app {
+                width: min(1060px, 100%);
+                margin: 0 auto;
+                grid-template-rows: auto minmax(0, 1fr);
+            }
+
+            .workbench {
+                grid-template-columns: minmax(410px, 1fr) minmax(330px, 0.78fr);
+                align-items: stretch;
+            }
+
+            .grimoire-view {
+                display: grid;
+            }
+
+            .flow-view.active,
+            .cards-view.active {
+                display: grid;
+            }
+
+            .bottom-nav {
+                display: none;
+            }
+
+            .view {
+                display: grid;
+            }
+
+            .cards-view:not(.active) {
+                display: none;
+            }
+
+            .editor-panel {
+                grid-template-columns: 120px 1fr;
+                align-items: start;
+            }
+        }
+
+        @media (max-height: 720px) {
+            .brand p {
+                display: none;
+            }
+
+            .circle-wrap {
+                margin: 6px;
+            }
+
+            .seat {
+                width: 74px;
+                min-height: 68px;
+                padding: 6px;
+            }
+
+            .step p {
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header class="topbar">
+            <div class="brand">
+                <h1>梦殒春宵夜间流程助手</h1>
+                <p>给新手说书人的魔典与夜晚提词器</p>
+            </div>
+            <div class="top-actions">
+                <button class="icon-btn ghost" id="resetNightBtn" aria-label="重置夜晚记录">重</button>
+                <button class="icon-btn ghost" id="saveBtn" aria-label="保存">存</button>
+            </div>
+        </header>
+
+        <section class="workbench">
+            <section class="view grimoire-view active" id="grimoireView">
+                <div class="panel circle-panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <strong>圆形魔典</strong>
+                            <span id="scriptSummary">梦殒春宵，7-15 人，手动分配角色</span>
+                        </div>
+                        <div class="count-row">
+                            <select id="playerCount" aria-label="玩家人数"></select>
+                            <button class="ghost" id="applyCountBtn">应用</button>
+                        </div>
+                    </div>
+                    <div class="circle-wrap" id="seatCircle" aria-label="玩家座位图"></div>
+                </div>
+
+                <div class="panel editor-panel">
+                    <div class="panel-title">
+                        <strong id="editingSeatTitle">座位 1</strong>
+                        <span>玩家、角色、状态和私密备注</span>
+                    </div>
+                    <div class="player-grid">
+                        <div class="field">
+                            <label for="playerName">玩家名</label>
+                            <input id="playerName" autocomplete="off">
+                        </div>
+                        <div class="field">
+                            <label for="playerStatus">状态</label>
+                            <select id="playerStatus">
+                                <option value="alive">存活</option>
+                                <option value="dead">死亡</option>
+                                <option value="drunk">醉酒</option>
+                                <option value="poisoned">中毒</option>
+                                <option value="protected">受保护</option>
+                            </select>
+                        </div>
+                        <div class="field" style="grid-column: 1 / -1;">
+                            <label for="roleSelect">角色</label>
+                            <select class="role-select" id="roleSelect"></select>
+                        </div>
+                        <div class="field" style="grid-column: 1 / -1;">
+                            <label for="playerNote">备注</label>
+                            <textarea id="playerNote" placeholder="记录私密信息，例如中毒来源、交换结果、洗脑目标"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="view flow-view" id="flowView">
+                <div class="panel">
+                    <div class="flow-toolbar">
+                        <div class="phase-tabs" aria-label="夜晚类型">
+                            <button class="phase-btn active" data-phase="first">首夜</button>
+                            <button class="phase-btn" data-phase="other">其他夜</button>
+                        </div>
+                        <button class="ghost" id="clearDoneBtn">清空完成</button>
+                    </div>
+                </div>
+                <div class="panel flow-list" id="flowList"></div>
+            </section>
+
+            <section class="view cards-view" id="cardsView">
+                <div class="panel panel-header">
+                    <div class="panel-title">
+                        <strong>安全展示卡片</strong>
+                        <span>先预览确认，再给玩家看</span>
+                    </div>
+                </div>
+                <div class="panel card-list" id="cardList"></div>
+            </section>
+        </section>
+
+        <nav class="bottom-nav" aria-label="主导航">
+            <button class="tab-btn active" data-view="grimoireView">魔典</button>
+            <button class="tab-btn" data-view="flowView">流程</button>
+            <button class="tab-btn" data-view="cardsView">展示</button>
+        </nav>
+    </main>
+
+    <div class="modal" id="previewModal" aria-modal="true" role="dialog">
+        <div class="modal-box">
+            <h2>确认给玩家展示</h2>
+            <p>请先确认内容没有泄露说书人私密信息。确认后会进入全屏玩家展示。</p>
+            <div class="preview-card" id="previewText"></div>
+            <textarea id="previewEditor" aria-label="展示内容"></textarea>
+            <div class="modal-actions">
+                <button class="ghost" id="cancelPreviewBtn">取消</button>
+                <button class="primary" id="confirmPreviewBtn">全屏展示</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="player-display" id="playerDisplay">
+        <button id="closeDisplayBtn">关闭</button>
+        <div id="playerDisplayText"></div>
+    </div>
+
+    <script src="night_flow_data.js"></script>
+    <script>
+        const {
+            SCRIPT,
+            ROLES,
+            TEAM_ORDER,
+            createDefaultPlayers,
+            generateNightSteps,
+            getRoleById,
+            rolesByTeam,
+        } = window.NightFlowData;
+
+        const STORE_KEY = "botc-dreaming-spring-night-helper";
+        const QUICK_CARDS = [
+            {
+                title: "洗脑师",
+                content: "你被洗脑为：\n（填写善良角色）",
+            },
+            {
+                title: "筑梦师",
+                content: "你看到的两个可能角色是：\n（填写两个角色）",
+            },
+            {
+                title: "数学家",
+                content: "数字是：\n（填写数字）",
+            },
+            {
+                title: "恶魔信息",
+                content: "你的爪牙是：\n（填写玩家）\n\n不在场角色是：\n（填写角色）",
+            },
+            {
+                title: "是或否",
+                content: "答案是：\n是 / 否",
+            },
+        ];
+
+        let state = loadState();
+        let selectedSeat = state.players[0]?.id || null;
+        let activeView = "grimoireView";
+        let activePhase = state.phase || "first";
+        let pendingDisplay = "";
+
+        const playerCount = document.getElementById("playerCount");
+        const seatCircle = document.getElementById("seatCircle");
+        const editingSeatTitle = document.getElementById("editingSeatTitle");
+        const playerName = document.getElementById("playerName");
+        const playerStatus = document.getElementById("playerStatus");
+        const roleSelect = document.getElementById("roleSelect");
+        const playerNote = document.getElementById("playerNote");
+        const flowList = document.getElementById("flowList");
+        const cardList = document.getElementById("cardList");
+        const previewModal = document.getElementById("previewModal");
+        const previewText = document.getElementById("previewText");
+        const previewEditor = document.getElementById("previewEditor");
+        const playerDisplay = document.getElementById("playerDisplay");
+        const playerDisplayText = document.getElementById("playerDisplayText");
+
+        function loadState() {
+            const fallback = {
+                players: createDefaultPlayers(7),
+                records: {},
+                done: {},
+                phase: "first",
+            };
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+                if (!saved || !Array.isArray(saved.players)) return fallback;
+                return {
+                    players: saved.players.length ? saved.players : fallback.players,
+                    records: saved.records || {},
+                    done: saved.done || {},
+                    phase: saved.phase === "other" ? "other" : "first",
+                };
+            } catch (error) {
+                return fallback;
+            }
+        }
+
+        function saveState() {
+            state.phase = activePhase;
+            localStorage.setItem(STORE_KEY, JSON.stringify(state));
+        }
+
+        function escapeHtml(value) {
+            return String(value)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function selectedPlayer() {
+            return state.players.find(player => player.id === selectedSeat) || state.players[0];
+        }
+
+        function roleLabel(roleId) {
+            const role = getRoleById(roleId);
+            return role ? role.name : "未分配";
+        }
+
+        function teamClass(roleId) {
+            const role = getRoleById(roleId);
+            if (!role) return "";
+            return role.team === "镇民" || role.team === "外来者" ? "good" : "evil";
+        }
+
+        function statusLabel(status) {
+            return {
+                alive: "存活",
+                dead: "死亡",
+                drunk: "醉酒",
+                poisoned: "中毒",
+                protected: "受保护",
+            }[status] || "存活";
+        }
+
+        function populateControls() {
+            playerCount.innerHTML = "";
+            for (let count = SCRIPT.minPlayers; count <= SCRIPT.maxPlayers; count += 1) {
+                const option = document.createElement("option");
+                option.value = String(count);
+                option.textContent = count + " 人";
+                playerCount.appendChild(option);
+            }
+            playerCount.value = String(state.players.length);
+
+            roleSelect.innerHTML = '<option value="">未分配</option>';
+            rolesByTeam().forEach(group => {
+                const optgroup = document.createElement("optgroup");
+                optgroup.label = group.team;
+                group.roles.forEach(role => {
+                    const option = document.createElement("option");
+                    option.value = role.id;
+                    option.textContent = role.name;
+                    optgroup.appendChild(option);
+                });
+                roleSelect.appendChild(optgroup);
+            });
+        }
+
+        function renderSeats() {
+            const count = state.players.length;
+            const circleBox = seatCircle.getBoundingClientRect();
+            const circleRadius = Math.max(92, Math.min(circleBox.width, circleBox.height) * 0.34);
+            seatCircle.innerHTML = "";
+            state.players.forEach((player, index) => {
+                const seat = document.createElement("button");
+                const angle = (360 / count) * index;
+                seat.type = "button";
+                seat.className = [
+                    "seat",
+                    player.id === selectedSeat ? "selected" : "",
+                    player.status === "dead" ? "dead" : "",
+                ].filter(Boolean).join(" ");
+                seat.style.setProperty("--angle", angle + "deg");
+                seat.style.setProperty("--radius-y", circleRadius + "px");
+                seat.innerHTML = `
+                    <span class="team-dot ${teamClass(player.roleId)}"></span>
+                    <small>${player.seat} 号位</small>
+                    <strong>${escapeHtml(player.name || ("玩家 " + player.seat))}</strong>
+                    <span>${escapeHtml(roleLabel(player.roleId))} · ${escapeHtml(statusLabel(player.status))}</span>
+                `;
+                seat.addEventListener("click", () => {
+                    selectedSeat = player.id;
+                    render();
+                });
+                seatCircle.appendChild(seat);
+            });
+        }
+
+        function renderEditor() {
+            const player = selectedPlayer();
+            if (!player) return;
+            editingSeatTitle.textContent = "座位 " + player.seat;
+            playerName.value = player.name || "";
+            playerStatus.value = player.status || "alive";
+            roleSelect.value = player.roleId || "";
+            playerNote.value = player.note || "";
+        }
+
+        function stepRecordKey(step) {
+            return activePhase + ":" + step.roleId;
+        }
+
+        function renderFlow() {
+            const steps = generateNightSteps(state.players, activePhase);
+            flowList.innerHTML = "";
+
+            if (steps.length === 0) {
+                flowList.innerHTML = '<div class="empty">还没有可生成的夜晚步骤。先回到魔典，为玩家分配《梦殒春宵》角色。</div>';
+                return;
+            }
+
+            steps.forEach((step, index) => {
+                const key = stepRecordKey(step);
+                const item = document.createElement("article");
+                item.className = "step" + (state.done[key] ? " done" : "");
+                item.innerHTML = `
+                    <div class="step-head">
+                        <div class="step-index">${index + 1}</div>
+                        <div class="step-title">
+                            <strong>${escapeHtml(step.roleName)}</strong>
+                            <span>${escapeHtml(step.team)} · ${escapeHtml(step.target)}</span>
+                        </div>
+                        <button class="ghost done-btn">${state.done[key] ? "撤销" : "完成"}</button>
+                    </div>
+                    <p>${escapeHtml(step.action)}</p>
+                    <div class="hint">${escapeHtml(step.recordHint)}</div>
+                    <textarea class="record-input" placeholder="记录关键结果">${escapeHtml(state.records[key] || "")}</textarea>
+                    <div class="step-actions">
+                        <button class="ghost copy-btn">复制话术</button>
+                        <button class="primary display-btn" ${step.displayTemplate ? "" : "disabled"}>给玩家看</button>
+                    </div>
+                `;
+
+                item.querySelector(".done-btn").addEventListener("click", () => {
+                    state.done[key] = !state.done[key];
+                    saveState();
+                    renderFlow();
+                });
+                item.querySelector(".record-input").addEventListener("input", event => {
+                    state.records[key] = event.target.value;
+                    saveState();
+                });
+                item.querySelector(".copy-btn").addEventListener("click", () => {
+                    state.records[key] = step.action;
+                    saveState();
+                    renderFlow();
+                });
+                item.querySelector(".display-btn").addEventListener("click", () => {
+                    openPreview(step.displayTemplate);
+                });
+                flowList.appendChild(item);
+            });
+        }
+
+        function renderCards() {
+            cardList.innerHTML = "";
+            QUICK_CARDS.forEach(card => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "quick-card";
+                button.innerHTML = `
+                    <span>
+                        <strong>${escapeHtml(card.title)}</strong>
+                        <span>${escapeHtml(card.content).replace(/\n/g, " ")}</span>
+                    </span>
+                    <span>预览</span>
+                `;
+                button.addEventListener("click", () => openPreview(card.content));
+                cardList.appendChild(button);
+            });
+        }
+
+        function renderTabs() {
+            document.querySelectorAll(".tab-btn").forEach(button => {
+                button.classList.toggle("active", button.dataset.view === activeView);
+            });
+            document.querySelectorAll(".view").forEach(view => {
+                view.classList.toggle("active", view.id === activeView);
+            });
+            document.querySelectorAll(".phase-btn").forEach(button => {
+                button.classList.toggle("active", button.dataset.phase === activePhase);
+            });
+        }
+
+        function render() {
+            playerCount.value = String(state.players.length);
+            renderTabs();
+            renderSeats();
+            renderEditor();
+            renderFlow();
+            renderCards();
+        }
+
+        function updateSelectedPlayer(patch) {
+            const player = selectedPlayer();
+            if (!player) return;
+            Object.assign(player, patch);
+            saveState();
+            renderSeats();
+            renderFlow();
+        }
+
+        function openPreview(content) {
+            pendingDisplay = content || "";
+            previewEditor.value = pendingDisplay;
+            previewText.textContent = pendingDisplay;
+            previewModal.classList.add("active");
+        }
+
+        function closePreview() {
+            previewModal.classList.remove("active");
+        }
+
+        function showPlayerDisplay(content) {
+            playerDisplayText.textContent = content;
+            playerDisplay.classList.add("active");
+        }
+
+        document.querySelectorAll(".tab-btn").forEach(button => {
+            button.addEventListener("click", () => {
+                activeView = button.dataset.view;
+                renderTabs();
+            });
+        });
+
+        document.querySelectorAll(".phase-btn").forEach(button => {
+            button.addEventListener("click", () => {
+                activePhase = button.dataset.phase;
+                saveState();
+                render();
+            });
+        });
+
+        document.getElementById("applyCountBtn").addEventListener("click", () => {
+            const nextCount = Number(playerCount.value);
+            const nextPlayers = createDefaultPlayers(nextCount);
+            state.players.forEach((player, index) => {
+                if (nextPlayers[index]) {
+                    nextPlayers[index] = {
+                        ...nextPlayers[index],
+                        name: player.name || nextPlayers[index].name,
+                        roleId: player.roleId || "",
+                        status: player.status || "alive",
+                        note: player.note || "",
+                    };
+                }
+            });
+            state.players = nextPlayers;
+            selectedSeat = state.players[0].id;
+            saveState();
+            render();
+        });
+
+        playerName.addEventListener("input", event => updateSelectedPlayer({ name: event.target.value }));
+        playerStatus.addEventListener("change", event => updateSelectedPlayer({ status: event.target.value }));
+        roleSelect.addEventListener("change", event => updateSelectedPlayer({ roleId: event.target.value }));
+        playerNote.addEventListener("input", event => updateSelectedPlayer({ note: event.target.value }));
+
+        document.getElementById("saveBtn").addEventListener("click", () => {
+            saveState();
+            document.getElementById("saveBtn").textContent = "已";
+            window.setTimeout(() => {
+                document.getElementById("saveBtn").textContent = "存";
+            }, 900);
+        });
+
+        document.getElementById("resetNightBtn").addEventListener("click", () => {
+            state.records = {};
+            state.done = {};
+            saveState();
+            renderFlow();
+        });
+
+        document.getElementById("clearDoneBtn").addEventListener("click", () => {
+            state.done = {};
+            saveState();
+            renderFlow();
+        });
+
+        previewEditor.addEventListener("input", event => {
+            pendingDisplay = event.target.value;
+            previewText.textContent = pendingDisplay;
+        });
+
+        document.getElementById("cancelPreviewBtn").addEventListener("click", closePreview);
+        document.getElementById("confirmPreviewBtn").addEventListener("click", () => {
+            closePreview();
+            showPlayerDisplay(pendingDisplay);
+        });
+        document.getElementById("closeDisplayBtn").addEventListener("click", () => {
+            playerDisplay.classList.remove("active");
+        });
+
+        previewModal.addEventListener("click", event => {
+            if (event.target === previewModal) closePreview();
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                closePreview();
+                playerDisplay.classList.remove("active");
+            }
+        });
+
+        window.addEventListener("resize", renderSeats);
+
+        populateControls();
+        render();
+    </script>
+</body>
+</html>

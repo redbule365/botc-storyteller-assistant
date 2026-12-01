@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+townsquare/dist/
+
+# Local AI tools & IDE configs
+.claude/
+.agents/
+.idea/
+.vscode/
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db
+/package-lock.json
+
+# Secrets & certificates
+*.pem
+*.key
+.env
+.env.*
