@@ -1,3 +1,6 @@
+# External reference repos (local only)
+bloodontower/
+
 # Dependencies & build outputs
 node_modules/
 dist/
