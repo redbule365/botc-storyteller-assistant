@@ -57,16 +57,6 @@ module.exports = (store) => {
       })),
     );
   }
-  if (localStorage.getItem("storyteller")) {
-    try {
-      store.commit(
-        "storyteller/restore",
-        JSON.parse(localStorage.getItem("storyteller")),
-      );
-    } catch (e) {
-      localStorage.removeItem("storyteller");
-    }
-  }
   /**** Session related data *****/
   if (localStorage.getItem("playerId")) {
     store.commit("session/setPlayerId", localStorage.getItem("playerId"));
@@ -79,8 +69,26 @@ module.exports = (store) => {
 
   // listen to mutations
   store.subscribe(({ type, payload }, state) => {
-    if (type.startsWith("storyteller/")) {
-      localStorage.setItem("storyteller", JSON.stringify(state.storyteller));
+    if (
+      type.startsWith("players/") &&
+      type !== "players/setBluff" &&
+      type !== "players/setFabled"
+    ) {
+      if (state.players.players.length) {
+        localStorage.setItem(
+          "players",
+          JSON.stringify(
+            state.players.players.map((player) => ({
+              ...player,
+              // simplify the stored data
+              role: player.role.id || {},
+            })),
+          ),
+        );
+      } else {
+        localStorage.removeItem("players");
+      }
+      return;
     }
     switch (type) {
       case "toggleGrimoire":
@@ -154,42 +162,6 @@ module.exports = (store) => {
             ),
           ),
         );
-        break;
-      case "players/add":
-      case "players/update":
-      case "players/remove":
-      case "players/clear":
-      case "players/set":
-      case "players/swap":
-      case "players/swapRoles":
-      case "players/restoreRoles":
-      case "players/move":
-      case "players/resetGameState":
-      case "players/setStorytellerReminder":
-      case "players/restoreSuspendedReminder":
-      case "players/clearStorytellerReminder":
-      case "players/clearRoleReminder":
-      case "players/changeRole":
-      case "players/bulkChangeRoles":
-      case "players/initializeAlignments":
-      case "players/restoreSnapshot":
-      case "players/clearInactiveContinuousReminders":
-      case "players/normalizeReminderMetadata":
-      case "players/expireRoleReminders":
-        if (state.players.players.length) {
-          localStorage.setItem(
-            "players",
-            JSON.stringify(
-              state.players.players.map((player) => ({
-                ...player,
-                // simplify the stored data
-                role: player.role.id || {},
-              })),
-            ),
-          );
-        } else {
-          localStorage.removeItem("players");
-        }
         break;
       case "session/setSessionId":
         if (payload) {

@@ -1,4 +1,4 @@
-import { snapshotPlayers } from "../storyteller/rules";
+import { snapshotPlayers } from "../engine/rules";
 
 const RELEVANT_MUTATIONS = [
   "players/update",
@@ -7,12 +7,10 @@ const RELEVANT_MUTATIONS = [
   "players/bulkChangeRoles",
   "players/swapRoles",
   "players/move",
-  "players/setStorytellerReminder",
-  "players/clearStorytellerReminder",
-  "players/clearRoleReminder",
-  "players/clearInactiveContinuousReminders",
-  "players/normalizeReminderMetadata",
-  "players/expireRoleReminders",
+  "players/setManagedReminder",
+  "players/addReminderIfMissing",
+  "players/filterAllReminders",
+  "players/mapAllReminders",
 ];
 
 export default (store) => {
@@ -26,14 +24,15 @@ export default (store) => {
 
     if (
       ["session/vote", "session/voteSync"].includes(type) &&
-      state.storyteller.enabled
+      state.storyteller?.enabled
     ) {
       store.dispatch("storyteller/recordVote", payload?.[0]);
     }
 
     if (reconciling || !RELEVANT_MUTATIONS.includes(type)) return;
-    if (state.storyteller.isApplyingTransaction) return;
-    if (!state.storyteller.enabled || state.storyteller.phase === "setup") return;
+    if (!state.storyteller || state.storyteller.isApplyingTransaction) return;
+    if (!state.storyteller.enabled || state.storyteller.phase === "setup")
+      return;
 
     reconciling = true;
     Promise.resolve(

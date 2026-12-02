@@ -31,9 +31,11 @@ node night-assistant/tests/night_flow_data.test.js
 
 ---
 
-### 2. `townsquare/`（Vue 电子魔典 + 线下说书助手）
+### 2. `townsquare/`（Vue 电子魔典 + 插件化线下说书助手）
 
-基于开源项目 `bra1n/townsquare` 汉化并扩展了线下说书助手工作流（含角色能力确认、夜间步骤事务撤销、魔典高亮提示等）。
+基于开源项目 `bra1n/townsquare` 汉化，并将“线下说书助手”以独立插件子文件夹的形式存放在 `townsquare/plugins/storyteller-assistant/` 中（通过 `townsquare/src/pluginHost.js` 与 `townsquare/plugins/index.js` 与宿主解耦，包含角色能力确认、夜间步骤事务撤销、魔典高亮提示与视觉评审页）。
+
+详见插件说明：[townsquare/plugins/storyteller-assistant/README.md](townsquare/plugins/storyteller-assistant/README.md)。
 
 启动前端开发服务：
 

@@ -36,8 +36,8 @@
 </template>
 
 <script>
-import Modal from "./Modal";
-import Token from "../Token";
+import Modal from "@/components/modals/Modal";
+import Token from "@/components/Token";
 
 export default {
   components: { Modal, Token },
@@ -59,7 +59,7 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "../../vars.scss";
+@import "@/vars.scss";
 
 .character-choice h3 {
   margin: 2px 36px 8px;

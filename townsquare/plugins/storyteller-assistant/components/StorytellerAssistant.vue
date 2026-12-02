@@ -394,9 +394,9 @@
 
 <script>
 import { mapGetters, mapMutations, mapState } from "vuex";
-import CharacterChoiceModal from "./modals/CharacterChoiceModal";
-import { getEvilTwinPlayerIndex } from "../storyteller/grimoire";
-import { getPlayerAlignment } from "../storyteller/rules";
+import CharacterChoiceModal from "./CharacterChoiceModal";
+import { getEvilTwinPlayerIndex } from "../engine/grimoire";
+import { getPlayerAlignment } from "../engine/rules";
 
 const phaseNames = {
   setup: "对局准备",
@@ -748,7 +748,7 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "../vars.scss";
+@import "@/vars.scss";
 
 .storyteller-assistant {
   position: fixed;

@@ -322,9 +322,11 @@ export default {
         : this.randomAllowMultiple;
     },
     isGameInProgress() {
-      return this.storyteller.phase !== "setup";
+      return this.$plugins
+        ? this.$plugins.isGameInProgress(this.$store.state)
+        : false;
     },
-    ...mapState(["roles", "modals", "storyteller"]),
+    ...mapState(["roles", "modals"]),
     ...mapState("players", ["players"]),
   },
   methods: {

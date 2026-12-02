@@ -11,13 +11,8 @@
           you: session.sessionId && player.id && player.id === session.playerId,
           'vote-yes': session.votes[index],
           'vote-lock': voteLocked,
-          'storyteller-current':
-            storytellerEnabled && highlightedPlayerIndexes.includes(index),
-          'storyteller-selectable':
-            storytellerEnabled && canSelectStorytellerPlayer(index),
-          'storyteller-target':
-            storytellerEnabled && selectedTargetPlayerIndexes.includes(index),
         },
+        pluginPlayerClasses,
         player.role.team,
       ]"
     >
@@ -46,7 +41,7 @@
       <transition
         name="role-change"
         mode="out-in"
-        :css="isStorytellerRoleChanging"
+        :css="isPluginRoleChanging"
       >
         <Token
           :key="player.role.id"
@@ -234,23 +229,25 @@ export default {
   computed: {
     ...mapState("players", ["players"]),
     ...mapState(["grimoire", "session"]),
-    ...mapState("storyteller", {
-      storytellerEnabled: "enabled",
-      roleChangeAnimationKeys: "roleChangeAnimationKeys",
-    }),
     ...mapGetters({
       nightOrder: "players/nightOrder",
-      highlightedPlayerIndexes: "storyteller/highlightedPlayerIndexes",
-      selectedTargetPlayerIndexes: "storyteller/selectedTargetPlayerIndexes",
-      canSelectStorytellerPlayer: "storyteller/canSelectPlayer",
     }),
     index: function () {
       return this.players.indexOf(this.player);
     },
-    isStorytellerRoleChanging() {
-      const playerKey =
-        this.player.storytellerId || this.player.id || String(this.index);
-      return this.roleChangeAnimationKeys.includes(playerKey);
+    pluginPlayerClasses() {
+      return this.$plugins
+        ? this.$plugins.getPlayerClasses(this.$store, this.player, this.index)
+        : {};
+    },
+    isPluginRoleChanging() {
+      return this.$plugins
+        ? this.$plugins.shouldAnimateRoleChange(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : false;
     },
     voteLocked: function () {
       const session = this.session;
@@ -282,10 +279,13 @@ export default {
   methods: {
     handleTokenClick() {
       if (
-        this.storytellerEnabled &&
-        this.canSelectStorytellerPlayer(this.index)
+        this.$plugins &&
+        this.$plugins.handlePlayerTokenClick(
+          this.$store,
+          this.player,
+          this.index,
+        )
       ) {
-        this.$emit("trigger", ["selectStorytellerTarget"]);
         return;
       }
       this.$emit("trigger", ["openRoleModal"]);
@@ -345,22 +345,13 @@ export default {
         property,
         value,
       });
-      if (
-        this.storytellerEnabled &&
-        ["isDead", "isVoteless"].includes(property)
-      ) {
-        const status =
-          property === "isDead"
-            ? value
-              ? "死亡"
-              : "复活"
-            : value
-            ? "失去投票权"
-            : "恢复投票权";
-        this.$store.commit("storyteller/addEvent", {
-          type: "status",
-          text: `${this.player.name}：${status}`,
-          details: { playerIndex: this.index, property, value },
+      if (this.$plugins) {
+        this.$plugins.notify("onPlayerPropertyUpdated", {
+          store: this.$store,
+          player: this.player,
+          playerIndex: this.index,
+          property,
+          value,
         });
       }
       if (closeMenu) {
@@ -407,84 +398,6 @@ export default {
 
 <style lang="scss">
 @import "../vars.scss";
-
-.player.storyteller-current {
-  z-index: 30;
-
-  .token {
-    outline: 4px solid #ffe18b;
-    outline-offset: 4px;
-    filter: drop-shadow(0 0 14px rgba(255, 225, 139, 0.95));
-  }
-
-  .name {
-    color: #ffe18b;
-    text-shadow: 0 0 8px #000;
-  }
-}
-
-#app.night .player.storyteller-current:not(.storyteller-target) {
-  .token {
-    outline: 3px solid rgba(255, 225, 139, 0.78);
-    outline-offset: 0;
-    filter: drop-shadow(0 0 8px rgba(255, 225, 139, 0.5));
-
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -3px;
-      border: 3px solid #ffe18b;
-      border-radius: 50%;
-      box-shadow: 0 0 18px 7px rgba(255, 225, 139, 0.58);
-      opacity: 0.5;
-      pointer-events: none;
-      will-change: opacity;
-      animation: storyteller-wake-breathe 3.2s ease-in-out infinite;
-    }
-  }
-}
-
-@keyframes storyteller-wake-breathe {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #app.night .player.storyteller-current:not(.storyteller-target)
-    .token::after {
-    animation: none;
-    opacity: 0.72;
-  }
-}
-
-.player.storyteller-selectable {
-  cursor: crosshair;
-
-  .token:hover {
-    outline: 4px solid #79d6ff;
-    outline-offset: 4px;
-  }
-}
-
-.player.storyteller-target {
-  z-index: 31;
-
-  .token {
-    outline: 5px solid #68f0b0;
-    outline-offset: 5px;
-    filter: drop-shadow(0 0 15px rgba(104, 240, 176, 0.95));
-  }
-
-  .name {
-    color: #82f5bd;
-    text-shadow: 0 0 8px #000;
-  }
-}
 
 .fold-enter-active,
 .fold-leave-active {

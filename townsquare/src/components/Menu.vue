@@ -42,12 +42,14 @@
         <template v-if="tab === 'grimoire'">
           <!-- Grimoire -->
           <li class="headline">魔典</li>
-          <li @click="toggleStoryteller" v-if="!session.isSpectator">
-            线下说书助手
+          <li
+            v-for="item in grimoirePluginMenuItems"
+            :key="item.id"
+            @click="item.action($store)"
+          >
+            {{ item.label }}
             <em>
-              <font-awesome-icon
-                :icon="['fas', storyteller.enabled ? 'check-square' : 'square']"
-              />
+              <font-awesome-icon :icon="item.icon($store)" />
             </em>
           </li>
           <li @click="toggleGrimoire" v-if="players.length">
@@ -251,8 +253,13 @@ import { mapActions, mapMutations, mapState } from "vuex";
 
 export default {
   computed: {
-    ...mapState(["grimoire", "session", "edition", "storyteller"]),
+    ...mapState(["grimoire", "session", "edition"]),
     ...mapState("players", ["players"]),
+    grimoirePluginMenuItems() {
+      return this.$plugins
+        ? this.$plugins.getMenuItems("grimoire", this.$store)
+        : [];
+    },
   },
   data() {
     return {
@@ -260,12 +267,6 @@ export default {
     };
   },
   methods: {
-    toggleStoryteller() {
-      this.$store.commit("storyteller/toggle");
-      if (this.storyteller.enabled) {
-        this.$store.commit("toggleGrimoire", false);
-      }
-    },
     setBackground() {
       const background = prompt("请输入自定义背景图片地址");
       if (background || background === "") {

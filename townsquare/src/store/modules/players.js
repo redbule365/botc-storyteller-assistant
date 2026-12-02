@@ -1,9 +1,11 @@
-import {
-  defaultAlignmentForRole,
-  getReminderDefinition,
-  isSourceBoundReminder,
-  reminderHasEffect,
-} from "../../storyteller/rules";
+const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
+const EVIL_TEAMS = new Set(["minion", "demon"]);
+
+const defaultAlignmentForRole = (role = {}) => {
+  if (GOOD_TEAMS.has(role.team)) return "good";
+  if (EVIL_TEAMS.has(role.team)) return "evil";
+  return role.team === "traveler" ? "traveler" : "";
+};
 
 const makeStorytellerId = () =>
   `st-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -159,6 +161,7 @@ const mutations = {
       sourceRoleId = "",
       abilityProjection = false,
       roles,
+      shouldKeepReminder = () => false,
     },
   ) {
     const player = state.players[playerIndex];
@@ -173,7 +176,7 @@ const mutations = {
         candidate.reminders = (candidate.reminders || []).filter(
           (reminder) =>
             reminder.role !== previousRoleId ||
-            reminderHasEffect(reminder, "killedByDemon", roles),
+            shouldKeepReminder(reminder, roles),
         );
       });
     }
@@ -185,7 +188,12 @@ const mutations = {
   },
   bulkChangeRoles(
     state,
-    { assignments = [], preserveAlignment = true, roles },
+    {
+      assignments = [],
+      preserveAlignment = true,
+      roles,
+      shouldKeepReminder = () => false,
+    },
   ) {
     const changedAssignments = assignments.filter(({ playerIndex, role }) => {
       const player = state.players[playerIndex];
@@ -202,7 +210,7 @@ const mutations = {
         player.reminders = (player.reminders || []).filter(
           (reminder) =>
             !departingRoleIds.has(reminder.role) ||
-            reminderHasEffect(reminder, "killedByDemon", roles),
+            shouldKeepReminder(reminder, roles),
         );
       });
     }
@@ -225,6 +233,7 @@ const mutations = {
       swapAlignments = false,
       roles,
       sourceRoleIds = [],
+      shouldKeepReminder = () => false,
     },
   ) {
     const firstPlayer = state.players[firstPlayerIndex];
@@ -243,7 +252,7 @@ const mutations = {
         candidate.reminders = (candidate.reminders || []).filter(
           (reminder) =>
             !departingRoleIds.has(reminder.role) ||
-            reminderHasEffect(reminder, "killedByDemon", roles),
+            shouldKeepReminder(reminder, roles),
         );
       });
     }
@@ -286,91 +295,46 @@ const mutations = {
     });
     state.players.splice(0, 0);
   },
-  setStorytellerReminder(state, { playerIndex, reminder }) {
+  setManagedReminder(
+    state,
+    { playerIndex, reminder, matchKey = "storytellerKey" },
+  ) {
     const player = state.players[playerIndex];
     if (!player || !reminder || !reminder.name) return;
     const reminders = (player.reminders || []).filter(
-      item => item.storytellerKey !== reminder.storytellerKey
+      (item) =>
+        !reminder[matchKey] || item[matchKey] !== reminder[matchKey],
     );
     player.reminders = [...reminders, reminder];
   },
-  restoreSuspendedReminder(state, { playerIndex, reminder }) {
+  addReminderIfMissing(
+    state,
+    { playerIndex, reminder, matchKey = "storytellerKey" },
+  ) {
     const player = state.players[playerIndex];
     if (!player || !reminder || !reminder.name) return;
     const exists = (player.reminders || []).some(
       (item) =>
         item.role === reminder.role &&
         item.name === reminder.name &&
-        item.storytellerKey === reminder.storytellerKey,
+        item[matchKey] === reminder[matchKey],
     );
     if (!exists) player.reminders = [...(player.reminders || []), reminder];
   },
-  clearStorytellerReminder(state, { key, role }) {
-    state.players.forEach(player => {
-      player.reminders = (player.reminders || []).filter(
-        reminder =>
-          reminder.storytellerKey !== key &&
-          (!role || reminder.role !== role || !reminder.storytellerKey)
+  filterAllReminders(state, predicate) {
+    if (typeof predicate !== "function") return;
+    state.players.forEach((player, index) => {
+      player.reminders = (player.reminders || []).filter((reminder) =>
+        predicate(reminder, player, index),
       );
     });
   },
-  clearRoleReminder(state, { role, name = "" }) {
-    state.players.forEach(player => {
-      player.reminders = (player.reminders || []).filter(
-        reminder =>
-          reminder.role !== role || (name && reminder.name !== name)
+  mapAllReminders(state, mapper) {
+    if (typeof mapper !== "function") return;
+    state.players.forEach((player, index) => {
+      player.reminders = (player.reminders || []).map((reminder) =>
+        mapper(reminder, player, index),
       );
-    });
-  },
-  clearInactiveContinuousReminders(state, { inactiveRoleIds, roles }) {
-    const inactive = new Set(inactiveRoleIds || []);
-    state.players.forEach((player) => {
-      player.reminders = (player.reminders || []).filter(
-        (reminder) =>
-          !inactive.has(reminder.role) ||
-          !isSourceBoundReminder(reminder, roles),
-      );
-    });
-  },
-  normalizeReminderMetadata(state, { roles, night }) {
-    state.players.forEach((player) => {
-      player.reminders = (player.reminders || []).map((reminder) => {
-        const definition = getReminderDefinition(reminder, roles);
-        if (!definition.lifecycle && !definition.effect) return reminder;
-        return {
-          ...reminder,
-          ...definition,
-          storytellerNight:
-            reminder.storytellerNight ||
-            (definition.lifecycle === "duration" ||
-            definition.effect === "killedByDemon"
-              ? night
-              : undefined),
-        };
-      });
-    });
-  },
-  expireRoleReminders(state, { timing, night, roles }) {
-    state.players.forEach((player) => {
-      player.reminders = (player.reminders || []).filter((reminder) => {
-        const definition = getReminderDefinition(reminder, roles);
-        if (!reminder.storytellerNight) return true;
-        if (
-          timing === "dawn" &&
-          definition.expires === "secondDawn" &&
-          reminder.storytellerNight < night
-        ) {
-          return false;
-        }
-        if (
-          timing === "night" &&
-          definition.expires === "nextDusk" &&
-          reminder.storytellerNight < night
-        ) {
-          return false;
-        }
-        return true;
-      });
     });
   },
   add(state, name) {

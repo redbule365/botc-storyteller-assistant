@@ -27,7 +27,12 @@
       <Vote v-if="session.nomination"></Vote>
     </transition>
     <TownSquare></TownSquare>
-    <StorytellerAssistant @add-player="$refs.menu.addPlayer()" />
+    <component
+      v-for="overlay in pluginOverlays"
+      :key="overlay.id"
+      :is="overlay.component"
+      @add-player="$refs.menu.addPlayer()"
+    />
     <Menu ref="menu"></Menu>
     <EditionModal />
     <FabledModal />
@@ -59,11 +64,9 @@ import NightOrderModal from "./components/modals/NightOrderModal";
 import FabledModal from "@/components/modals/FabledModal";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal";
 import GameStateModal from "@/components/modals/GameStateModal";
-import StorytellerAssistant from "./components/StorytellerAssistant";
 
 export default {
   components: {
-    StorytellerAssistant,
     GameStateModal,
     VoteHistoryModal,
     FabledModal,
@@ -82,6 +85,9 @@ export default {
   computed: {
     ...mapState(["grimoire", "session"]),
     ...mapState("players", ["players"]),
+    pluginOverlays() {
+      return this.$plugins ? this.$plugins.getOverlayComponents() : [];
+    },
   },
   data() {
     return {

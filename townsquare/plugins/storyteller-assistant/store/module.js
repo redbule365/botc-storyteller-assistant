@@ -2,29 +2,113 @@ import {
   getRoleBehavior,
   isRoleAbilitySpent,
   resolveNightRole,
-} from "../../storyteller/roles";
+} from "../engine/roles";
 import {
   getEvilTwinPlayerIndex,
   getPlayerSourceRoleId,
   hasRoleReminder,
-} from "../../storyteller/grimoire";
+} from "../engine/grimoire";
 import {
   evaluateVictory,
   getInformationPolicy,
   getPlayerAlignment,
+  getReminderDefinition,
   hydratePlayerSnapshot,
   hasRetainedAbility,
   isRoleAbilityActive,
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
   isSourceBoundReminder,
+  reminderHasEffect,
   snapshotPlayers,
-} from "../../storyteller/rules";
-import { getNoDashiiPoisonTargets } from "../../storyteller/roles/nodashii";
-import { getVigormortisPoisonCandidates } from "../../storyteller/roles/vigormortis";
+} from "../engine/rules";
+import { getNoDashiiPoisonTargets } from "../engine/roles/nodashii";
+import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 
 const DEMON_KILLERS = new Set(["fanggu", "vigormortis", "nodashii", "vortox"]);
 const SUSPENDED_EFFECTS_KEY = "__suspendedContinuousEffects";
+
+const keepDemonKillReminder = (reminder, roles) =>
+  reminderHasEffect(reminder, "killedByDemon", roles);
+
+const clearRoleReminder = (commit, { role, name = "" }) => {
+  commit(
+    "players/filterAllReminders",
+    (reminder) =>
+      reminder.role !== role || (Boolean(name) && reminder.name !== name),
+    { root: true },
+  );
+};
+
+const clearStorytellerReminder = (commit, { key, role }) => {
+  commit(
+    "players/filterAllReminders",
+    (reminder) =>
+      reminder.storytellerKey !== key &&
+      (!role || reminder.role !== role || !reminder.storytellerKey),
+    { root: true },
+  );
+};
+
+const clearInactiveContinuousReminders = (
+  commit,
+  { inactiveRoleIds, roles },
+) => {
+  const inactive = new Set(inactiveRoleIds || []);
+  commit(
+    "players/filterAllReminders",
+    (reminder) =>
+      !inactive.has(reminder.role) || !isSourceBoundReminder(reminder, roles),
+    { root: true },
+  );
+};
+
+const normalizeReminderMetadata = (commit, { roles, night }) => {
+  commit(
+    "players/mapAllReminders",
+    (reminder) => {
+      const definition = getReminderDefinition(reminder, roles);
+      if (!definition.lifecycle && !definition.effect) return reminder;
+      return {
+        ...reminder,
+        ...definition,
+        storytellerNight:
+          reminder.storytellerNight ||
+          (definition.lifecycle === "duration" ||
+          definition.effect === "killedByDemon"
+            ? night
+            : undefined),
+      };
+    },
+    { root: true },
+  );
+};
+
+const expireRoleReminders = (commit, { timing, night, roles }) => {
+  commit(
+    "players/filterAllReminders",
+    (reminder) => {
+      const definition = getReminderDefinition(reminder, roles);
+      if (!reminder.storytellerNight) return true;
+      if (
+        timing === "dawn" &&
+        definition.expires === "secondDawn" &&
+        reminder.storytellerNight < night
+      ) {
+        return false;
+      }
+      if (
+        timing === "night" &&
+        definition.expires === "nextDusk" &&
+        reminder.storytellerNight < night
+      ) {
+        return false;
+      }
+      return true;
+    },
+    { root: true },
+  );
+};
 
 const emptySelection = () => ({
   stepId: "",
@@ -834,11 +918,7 @@ const actions = {
     });
     const role = rootState.roles.get("eviltwin");
     if (role?.reminders?.[0]) {
-      commit(
-        "players/clearRoleReminder",
-        { role: "eviltwin", name: role.reminders[0] },
-        { root: true },
-      );
+      clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
     }
     commit("setEvilTwinPlayer", -1);
   },
@@ -856,13 +936,9 @@ const actions = {
       getPlayerAlignment(source) === getPlayerAlignment(target)
     )
       return;
+    clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
     commit(
-      "players/clearRoleReminder",
-      { role: "eviltwin", name: role.reminders[0] },
-      { root: true },
-    );
-    commit(
-      "players/setStorytellerReminder",
+      "players/setManagedReminder",
       {
         playerIndex,
         reminder: {
@@ -918,11 +994,11 @@ const actions = {
       timing: "dawn",
       night: state.night,
     });
-    commit(
-      "players/expireRoleReminders",
-      { timing: "dawn", night: state.night, roles: rootState.roles },
-      { root: true },
-    );
+    expireRoleReminders(commit, {
+      timing: "dawn",
+      night: state.night,
+      roles: rootState.roles,
+    });
     dispatch("reconcileGameState", {
       mutationType: "storyteller/beginDay",
       previousPlayers: snapshotPlayers(rootState.players.players),
@@ -988,11 +1064,11 @@ const actions = {
       timing: "night",
       night: state.night,
     });
-    commit(
-      "players/expireRoleReminders",
-      { timing: "night", night: state.night, roles: rootState.roles },
-      { root: true },
-    );
+    expireRoleReminders(commit, {
+      timing: "night",
+      night: state.night,
+      roles: rootState.roles,
+    });
     dispatch("reconcileGameState", {
       mutationType: "storyteller/beginNight",
       previousPlayers,
@@ -1009,15 +1085,11 @@ const actions = {
     const role = rootState.roles.get("nodashii");
     const reminderName = role?.reminders?.[1];
     if (!reminderName) return;
-    commit(
-      "players/clearRoleReminder",
-      { role: "nodashii", name: reminderName },
-      { root: true },
-    );
+    clearRoleReminder(commit, { role: "nodashii", name: reminderName });
     if (demonIndex < 0) return;
     getNoDashiiPoisonTargets(players, demonIndex).forEach((playerIndex) => {
       commit(
-        "players/setStorytellerReminder",
+        "players/setManagedReminder",
         {
           playerIndex,
           reminder: {
@@ -1182,11 +1254,10 @@ const actions = {
           String(players.indexOf(revived)),
       );
     }
-    commit(
-      "players/normalizeReminderMetadata",
-      { roles: rootState.roles, night: state.night },
-      { root: true },
-    );
+    normalizeReminderMetadata(commit, {
+      roles: rootState.roles,
+      night: state.night,
+    });
     const sourceRoleIds = new Set();
     players.forEach((player) => {
       (player.reminders || []).forEach((reminder) => {
@@ -1244,11 +1315,10 @@ const actions = {
       if (currentEntries.length) suspended[roleId] = currentEntries;
     });
     if (inactiveRoleIds.length) {
-      commit(
-        "players/clearInactiveContinuousReminders",
-        { inactiveRoleIds, roles: rootState.roles },
-        { root: true },
-      );
+      clearInactiveContinuousReminders(commit, {
+        inactiveRoleIds,
+        roles: rootState.roles,
+      });
     }
 
     Object.entries(suspended).forEach(([roleId, entries]) => {
@@ -1260,7 +1330,7 @@ const actions = {
         );
         if (playerIndex >= 0) {
           commit(
-            "players/restoreSuspendedReminder",
+            "players/addReminderIfMissing",
             { playerIndex, reminder },
             { root: true },
           );
@@ -1396,11 +1466,7 @@ const actions = {
         action.reminderIndex
       ];
       if (action.uniqueReminder && reminderName) {
-        commit(
-          "players/clearRoleReminder",
-          { role: step.roleId, name: reminderName },
-          { root: true },
-        );
+        clearRoleReminder(commit, { role: step.roleId, name: reminderName });
       }
       if (reminderName) {
         const reminderTargets =
@@ -1409,7 +1475,7 @@ const actions = {
             : selectedPlayerIndexes;
         reminderTargets.forEach((selectedPlayerIndex) => {
           commit(
-            "players/setStorytellerReminder",
+            "players/setManagedReminder",
             {
               playerIndex: selectedPlayerIndex,
               reminder: {
@@ -1445,15 +1511,11 @@ const actions = {
     }
 
     if (step.oncePerGame) {
-      commit(
-        "players/clearStorytellerReminder",
-        { key: step.id },
-        { root: true },
-      );
+      clearStorytellerReminder(commit, { key: step.id });
     }
     (effects.clearReminders || []).forEach((payload) => {
       if (!step.abilityActive) return;
-      commit("players/clearStorytellerReminder", payload, { root: true });
+      clearStorytellerReminder(commit, payload);
     });
     (effects.roleSwaps || []).forEach((payload) => {
       if (!step.abilityActive) return;
@@ -1486,6 +1548,7 @@ const actions = {
           ...payload,
           roles: rootState.roles,
           sourceRoleIds: swappedSourceRoleIds,
+          shouldKeepReminder: keepDemonKillReminder,
         },
         { root: true },
       );
@@ -1516,6 +1579,7 @@ const actions = {
               ? currentSourceRoleId
               : ""),
           roles: rootState.roles,
+          shouldKeepReminder: keepDemonKillReminder,
         },
         { root: true },
       );
@@ -1524,7 +1588,12 @@ const actions = {
       if (!step.abilityActive) return;
       commit(
         "players/changeRole",
-        { ...payload, abilityProjection: true, roles: rootState.roles },
+        {
+          ...payload,
+          abilityProjection: true,
+          roles: rootState.roles,
+          shouldKeepReminder: keepDemonKillReminder,
+        },
         { root: true },
       );
     });
@@ -1560,7 +1629,7 @@ const actions = {
     });
     (effects.reminders || []).forEach((reminder) => {
       if (!step.abilityActive) return;
-      commit("players/setStorytellerReminder", reminder, { root: true });
+      commit("players/setManagedReminder", reminder, { root: true });
     });
     if (step.abilityActive && effects.eventText) {
       commit("addEvent", { type: "night", text: effects.eventText });
@@ -1593,7 +1662,7 @@ const actions = {
     });
     if (step.usedReminderName) {
       commit(
-        "players/setStorytellerReminder",
+        "players/setManagedReminder",
         {
           playerIndex,
           reminder: {

@@ -4,14 +4,13 @@ import persistence from "./persistence";
 import socket from "./socket";
 import players from "./modules/players";
 import session from "./modules/session";
-import storyteller from "./modules/storyteller";
-import storytellerRuntime from "./storytellerRuntime";
+import pluginHost from "../pluginHost";
+import plugins from "../../plugins";
 import editionJSON from "../editions.json";
 import rolesJSON from "../roles.json";
 import fabledJSON from "../fabled.json";
 import jinxesJSON from "../hatred.json";
 import snvZhCN from "../locales/snv.zh-CN";
-import { getPlayerSourceRoleId } from "../storyteller/grimoire";
 
 Vue.use(Vuex);
 
@@ -106,11 +105,10 @@ const customRole = {
   isCustom: true,
 };
 
-export default new Vuex.Store({
+const store = new Vuex.Store({
   modules: {
     players,
     session,
-    storyteller,
   },
   state: {
     grimoire: {
@@ -180,18 +178,10 @@ export default new Vuex.Store({
   },
   actions: {
     restartGame({ state, commit }) {
-      const initialRoleIds = state.storyteller.setup.initialRoleIds;
-      const initialAlignments = state.storyteller.setup.initialAlignments;
-      if (initialRoleIds.length) {
-        commit("players/restoreRoles", {
-          roleIds: initialRoleIds,
-          alignments: initialAlignments,
-          roles: state.roles,
-        });
-      }
+      pluginHost.notify("onBeforeRestartGame", { state, commit });
       commit("players/resetGameState");
       commit("session/resetGameState");
-      commit("storyteller/restart");
+      pluginHost.notify("onAfterRestartGame", { state, commit });
       commit("toggleNight", false);
     },
     bulkAssignPlayerRoles({ state, commit }, { assignments = [] }) {
@@ -205,26 +195,29 @@ export default new Vuex.Store({
           return player && role && player.role?.id !== role.id;
         });
 
-      resolvedAssignments.forEach(({ playerIndex }) => {
-        const player = state.players.players[playerIndex];
-        commit(
-          "storyteller/clearPlayerRoleState",
-          player.storytellerId || player.id || String(playerIndex),
-        );
+      pluginHost.notify("onBeforeBulkRoleChange", {
+        state,
+        commit,
+        assignments: resolvedAssignments,
       });
 
       commit("players/bulkChangeRoles", {
         assignments: resolvedAssignments,
-        preserveAlignment: state.storyteller.phase !== "setup",
+        preserveAlignment: pluginHost.isGameInProgress(state),
         roles: state.roles,
+        shouldKeepReminder: (reminder, roles) =>
+          pluginHost.shouldKeepReminderOnRoleChange(reminder, roles),
       });
 
       return resolvedAssignments.length;
     },
     changePlayerRole({ state, commit }, { playerIndex, role }) {
-      const preserveAlignment = state.storyteller.phase !== "setup";
+      const preserveAlignment = pluginHost.isGameInProgress(state);
       const currentPlayer = state.players.players[playerIndex];
-      const sourceRoleId = getPlayerSourceRoleId(currentPlayer, state.roles);
+      const sourceRoleId = pluginHost.resolvePlayerSourceRoleId(
+        currentPlayer,
+        state.roles,
+      );
       commit("players/changeRole", {
         playerIndex,
         role,
@@ -234,34 +227,29 @@ export default new Vuex.Store({
             ? sourceRoleId
             : "",
         roles: state.roles,
+        shouldKeepReminder: (reminder, roles) =>
+          pluginHost.shouldKeepReminderOnRoleChange(reminder, roles),
       });
       const player = state.players.players[playerIndex];
-      if (player) {
-        commit(
-          "storyteller/clearPlayerRoleState",
-          player.storytellerId || player.id || String(playerIndex),
-        );
-      }
+      pluginHost.notify("onAfterRoleChange", {
+        state,
+        commit,
+        playerIndex,
+        player,
+      });
     },
     async setNight(
       { state, commit, dispatch },
       { isNight, deadPlayerIndexes = [] },
     ) {
       commit("toggleNight", isNight);
-      if (!state.storyteller.enabled) return;
-      if (isNight && state.storyteller.phase === "day") {
-        const ended = await dispatch("storyteller/beginNight", {
-          deadPlayerIndexes,
-          executedPlayerIndex: state.session.markedPlayer,
-        });
-        commit("session/setMarkedPlayer", -1);
-        if (ended) commit("toggleNight", false);
-      } else if (
-        !isNight &&
-        ["firstNight", "otherNight"].includes(state.storyteller.phase)
-      ) {
-        dispatch("storyteller/beginDay");
-      }
+      await pluginHost.notifyAsync("onNightChanged", {
+        state,
+        commit,
+        dispatch,
+        isNight,
+        deadPlayerIndexes,
+      });
     },
   },
   mutations: {
@@ -369,5 +357,10 @@ export default new Vuex.Store({
       state.modals.edition = false;
     },
   },
-  plugins: [persistence, socket, storytellerRuntime],
+  plugins: [persistence, socket],
 });
+
+pluginHost.registerAll(plugins);
+pluginHost.installStore(store);
+
+export default store;

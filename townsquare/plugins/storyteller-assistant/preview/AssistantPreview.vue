@@ -198,18 +198,18 @@
 </template>
 
 <script>
-import tokenPaper from "../assets/token.png";
-import clockmaker from "../assets/icons/clockmaker.png";
-import dreamer from "../assets/icons/dreamer.png";
-import oracle from "../assets/icons/oracle.png";
-import artist from "../assets/icons/artist.png";
-import philosopher from "../assets/icons/philosopher.png";
-import eviltwin from "../assets/icons/eviltwin.png";
-import witch from "../assets/icons/witch.png";
-import fanggu from "../assets/icons/fanggu.png";
-import savant from "../assets/icons/savant.png";
-import snakecharmer from "../assets/icons/snakecharmer.png";
-import seamstress from "../assets/icons/seamstress.png";
+import tokenPaper from "@/assets/token.png";
+import clockmaker from "@/assets/icons/clockmaker.png";
+import dreamer from "@/assets/icons/dreamer.png";
+import oracle from "@/assets/icons/oracle.png";
+import artist from "@/assets/icons/artist.png";
+import philosopher from "@/assets/icons/philosopher.png";
+import eviltwin from "@/assets/icons/eviltwin.png";
+import witch from "@/assets/icons/witch.png";
+import fanggu from "@/assets/icons/fanggu.png";
+import savant from "@/assets/icons/savant.png";
+import snakecharmer from "@/assets/icons/snakecharmer.png";
+import seamstress from "@/assets/icons/seamstress.png";
 
 const variants = ["dock", "overlay"];
 const phases = ["setup", "firstNight", "day", "ended"];
@@ -434,11 +434,11 @@ export default {
 </script>
 
 <style lang="scss">
-@import "../vars.scss";
+@import "@/vars.scss";
 
 @font-face {
   font-family: PiratesBay;
-  src: url("../assets/fonts/piratesbay.ttf") format("truetype");
+  src: url("~@/assets/fonts/piratesbay.ttf") format("truetype");
   font-display: swap;
 }
 
@@ -511,7 +511,7 @@ input:focus-visible {
   z-index: 0;
   background:
     linear-gradient(180deg, rgba(4, 10, 16, 0.28), rgba(2, 7, 12, 0.76)),
-    url("../assets/background.jpg") center / cover no-repeat;
+    url("~@/assets/background.jpg") center / cover no-repeat;
 }
 
 .scene-clouds {
@@ -519,7 +519,7 @@ input:focus-visible {
   opacity: 0.2;
   background:
     linear-gradient(90deg, rgba(8, 17, 28, 0.2), rgba(17, 37, 57, 0.44)),
-    url("../assets/clouds.png") center / 1400px auto repeat-x;
+    url("~@/assets/clouds.png") center / 1400px auto repeat-x;
 }
 
 .preview-toolbar {
@@ -643,7 +643,7 @@ input:focus-visible {
   border: 1px solid rgba(215, 224, 234, 0.12);
   border-radius: 50%;
   opacity: 0.17;
-  background: url("../assets/demon-head.png") center / 78% no-repeat;
+  background: url("~@/assets/demon-head.png") center / 78% no-repeat;
   filter: grayscale(1);
 }
 

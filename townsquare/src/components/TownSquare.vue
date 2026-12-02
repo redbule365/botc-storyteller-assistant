@@ -151,9 +151,6 @@ export default {
       this.selectedPlayer = playerIndex;
       this.$store.commit("toggleModal", "role");
     },
-    selectStorytellerTarget(playerIndex) {
-      this.$store.dispatch("storyteller/selectPlayer", playerIndex);
-    },
     removePlayer(playerIndex) {
       if (this.session.isSpectator || this.session.lockedVote) return;
       if (confirm(`确定要移除“${this.players[playerIndex].name}”吗？`)) {
@@ -243,8 +240,11 @@ export default {
       } else {
         const nomination = [this.nominate, this.players.indexOf(to)];
         this.$store.commit("session/nomination", { nomination });
-        if (this.$store.state.storyteller.enabled) {
-          this.$store.dispatch("storyteller/recordNomination", nomination);
+        if (this.$plugins) {
+          this.$plugins.notify("onNomination", {
+            store: this.$store,
+            nomination,
+          });
         }
         this.cancel();
       }

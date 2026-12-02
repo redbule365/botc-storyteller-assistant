@@ -226,16 +226,13 @@ export default {
     finish() {
       clearInterval(this.voteTimer);
       this.$store.commit("session/addHistory", this.players);
-      if (this.$store.state.storyteller.enabled) {
+      if (this.$plugins) {
         const result =
           this.session.voteHistory[this.session.voteHistory.length - 1];
-        if (result) {
-          this.$store.commit("storyteller/addEvent", {
-            type: "vote",
-            text: `${result.nominee} 获得 ${result.votes.length} 票（需要 ${result.majority} 票）`,
-            details: result,
-          });
-        }
+        this.$plugins.notify("onVoteFinished", {
+          store: this.$store,
+          result,
+        });
       }
       this.$store.commit("session/nomination");
     },
