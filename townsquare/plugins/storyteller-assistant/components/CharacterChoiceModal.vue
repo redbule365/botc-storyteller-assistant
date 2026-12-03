@@ -13,22 +13,17 @@
         </li>
       </ul>
       <div class="character-choice-actions">
-        <button
-          class="icon-action"
-          @click="$emit('close')"
-          title="取消"
-          aria-label="取消"
-        >
+        <button class="btn secondary" @click="$emit('close')">
           <font-awesome-icon icon="times" />
+          <span>取消</span>
         </button>
         <button
-          class="primary icon-action"
+          class="btn primary"
           :disabled="!selectedId"
           @click="$emit('confirm')"
-          title="确认"
-          aria-label="确认"
         >
-          <font-awesome-icon icon="check-square" />
+          <font-awesome-icon icon="check" />
+          <span>确认选择</span>
         </button>
       </div>
     </Modal>
@@ -61,24 +56,24 @@ export default {
 <style scoped lang="scss">
 @import "@/vars.scss";
 
-.character-choice h3 {
-  margin: 2px 36px 8px;
-  text-align: center;
-}
+$gold: #d8b26e;
+$gold-bright: #f3dca8;
 
-.character-choice .modal-backdrop {
-  top: 50%;
-  right: auto;
-  bottom: auto;
-  left: 50%;
-  width: 100vw;
-  height: 100dvh;
-  transform: translate(-50%, -50%);
+.character-choice h3 {
+  margin: 4px 36px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba($gold, 0.25);
+  color: #fff6e0;
+  text-align: center;
 }
 
 .character-choice .modal {
   max-width: 94vw;
-  max-height: calc(100dvh - 16px);
+  max-height: calc(100dvh - 24px);
+  border: 2px solid rgba(0, 0, 0, 0.92);
+  box-shadow:
+    inset 0 0 0 1px rgba($gold, 0.3),
+    0 18px 44px rgba(0, 0, 0, 0.78);
   overflow: visible;
 }
 
@@ -121,9 +116,9 @@ ul.tokens li {
     transform: scale(1.08);
   }
   &.selected {
-    border-color: #ffe18b;
+    border-color: $gold-bright;
     transform: scale(1.08);
-    box-shadow: 0 0 18px rgba(255, 225, 139, 0.95);
+    box-shadow: 0 0 18px rgba($gold-bright, 0.92);
   }
 }
 
@@ -131,25 +126,48 @@ ul.tokens li {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 7px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba($gold, 0.22);
 
-  button {
-    width: 38px;
+  .btn {
     min-height: 36px;
-    padding: 5px;
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.32);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.08);
+    padding: 6px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba($gold, 0.34);
+    background: linear-gradient(
+      180deg,
+      rgba(56, 48, 44, 0.85),
+      rgba(18, 14, 17, 0.94)
+    );
+    color: #efe4cc;
+    font: inherit;
+    font-size: 74%;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     cursor: pointer;
-  }
-  button.primary {
-    border-color: #5d8fff;
-    background: #1655ce;
-  }
-  button:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+
+    &:hover:not(:disabled) {
+      border-color: rgba($gold-bright, 0.8);
+      color: #fff;
+    }
+
+    &.primary {
+      border-color: rgba(#7aa5ff, 0.75);
+      background: linear-gradient(
+        180deg,
+        rgba($townsfolk, 0.92),
+        rgba(#10358a, 0.95)
+      );
+      color: #fff;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
   }
 }
 
@@ -174,7 +192,7 @@ ul.tokens li {
     margin: 2px;
   }
   .character-choice-actions {
-    margin-top: 3px;
+    margin-top: 4px;
   }
 }
 </style>

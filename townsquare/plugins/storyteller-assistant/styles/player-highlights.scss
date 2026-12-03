@@ -2,30 +2,30 @@
   z-index: 30;
 
   .token {
-    outline: 4px solid #ffe18b;
+    outline: 3px solid #f3dca8;
     outline-offset: 4px;
-    filter: drop-shadow(0 0 14px rgba(255, 225, 139, 0.95));
+    filter: drop-shadow(0 0 14px rgba(243, 220, 168, 0.88));
   }
 
   .name {
-    color: #ffe18b;
+    color: #f3dca8;
     text-shadow: 0 0 8px #000;
   }
 }
 
 #app.night .player.storyteller-current:not(.storyteller-target) {
   .token {
-    outline: 3px solid rgba(255, 225, 139, 0.78);
+    outline: 3px solid rgba(243, 220, 168, 0.82);
     outline-offset: 0;
-    filter: drop-shadow(0 0 8px rgba(255, 225, 139, 0.5));
+    filter: drop-shadow(0 0 10px rgba(216, 178, 110, 0.56));
 
     &::after {
       content: "";
       position: absolute;
       inset: -3px;
-      border: 3px solid #ffe18b;
+      border: 3px solid #f3dca8;
       border-radius: 50%;
-      box-shadow: 0 0 18px 7px rgba(255, 225, 139, 0.58);
+      box-shadow: 0 0 18px 6px rgba(216, 178, 110, 0.6);
       opacity: 0.5;
       pointer-events: none;
       will-change: opacity;
@@ -57,8 +57,9 @@
   cursor: crosshair;
 
   .token:hover {
-    outline: 4px solid #79d6ff;
+    outline: 3px solid #8cb5ff;
     outline-offset: 4px;
+    filter: drop-shadow(0 0 12px rgba(140, 181, 255, 0.72));
   }
 }
 
@@ -66,13 +67,13 @@
   z-index: 31;
 
   .token {
-    outline: 5px solid #68f0b0;
-    outline-offset: 5px;
-    filter: drop-shadow(0 0 15px rgba(104, 240, 176, 0.95));
+    outline: 4px solid #6ee7b7;
+    outline-offset: 4px;
+    filter: drop-shadow(0 0 14px rgba(110, 231, 183, 0.88));
   }
 
   .name {
-    color: #82f5bd;
+    color: #93f0c8;
     text-shadow: 0 0 8px #000;
   }
 }

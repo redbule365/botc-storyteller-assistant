@@ -1,384 +1,594 @@
 <template>
-  <aside
-    v-if="storyteller.enabled"
-    class="storyteller-assistant"
-    :class="[
-      `phase-${storyteller.phase}`,
-      { collapsed, 'character-choice-open': showCharacterChoice },
-    ]"
-  >
-    <header>
-      <button
-        class="collapse"
-        @click="collapsed = !collapsed"
-        :title="collapsed ? '展开说书助手' : '收起说书助手'"
-        :aria-label="collapsed ? '展开说书助手' : '收起说书助手'"
-      >
-        <font-awesome-icon :icon="collapsed ? 'plus-circle' : 'minus-circle'" />
-      </button>
-      <div>
-        <strong>{{ phaseTitle }}</strong>
-      </div>
-      <button
-        class="close"
-        @click="toggle(false)"
-        title="关闭说书助手"
-        aria-label="关闭说书助手"
-      >
-        <font-awesome-icon icon="times" />
-      </button>
-    </header>
-
-    <template v-if="!collapsed">
-      <div v-if="storyteller.phase === 'setup'" class="assistant-body setup">
-        <p v-if="edition.id !== 'snv'" class="warning">
-          首版说书助手仅支持《梦殒春宵》。切换剧本后再配置玩家和角色。
-        </p>
-        <p v-else>{{ setupSummary }}</p>
-        <section
-          v-if="edition.id === 'snv' && hasEvilTwin"
-          class="setup-requirement"
-          :class="{ complete: isEvilTwinConfigured }"
-        >
-          <div class="requirement-title">
-            <font-awesome-icon
-              :icon="
-                isEvilTwinConfigured ? 'check-square' : 'exclamation-triangle'
-              "
-            />
-            <strong>镜像双子需要提前配置</strong>
+  <div v-if="storyteller.enabled" class="storyteller-assistant-root">
+    <aside
+      class="storyteller-assistant"
+      :class="[
+        `phase-${storyteller.phase}`,
+        `layout-${layoutMode}`,
+        currentStep && currentStep.team ? `team-${currentStep.team}` : '',
+        {
+          collapsed,
+          'character-choice-open': showCharacterChoice,
+        },
+      ]"
+    >
+      <header @click="collapsed && (collapsed = false)">
+        <div class="header-brand">
+          <span class="phase-emblem" aria-hidden="true">
+            <font-awesome-icon :icon="phaseIcon" />
+          </span>
+          <div class="header-titles">
+            <small>{{ collapsed ? "点击展开手札" : "说书人手札" }}</small>
+            <strong>{{ collapsed ? collapsedSummary : phaseTitle }}</strong>
           </div>
-          <p v-if="isEvilTwinConfigured">
-            对立双子：{{ players[effectiveEvilTwinPlayerIndex].name }}
-          </p>
+        </div>
+        <div class="header-controls" @click.stop>
           <button
-            class="manual-trigger icon-action"
-            :class="{
-              primary: storyteller.pendingEvilTwinConfiguration,
-            }"
-            @click="beginEvilTwinConfiguration"
-            title="点击魔典玩家选择对立双子"
-            aria-label="点击魔典玩家选择对立双子"
-          >
-            <font-awesome-icon icon="hand-point-right" />
-          </button>
-          <p v-if="!evilTwinCandidates.length" class="warning">
-            当前没有可选的善良玩家，请先检查角色分配。
-          </p>
-        </section>
-        <div class="actions">
-          <button
-            v-if="edition.id !== 'snv'"
-            class="primary icon-action"
-            @click="selectSnv"
-            title="切换《梦殒春宵》"
-            aria-label="切换《梦殒春宵》"
+            v-if="!collapsed"
+            class="header-btn"
+            @click="toggleLayoutMode"
+            :title="layoutMode === 'dock' ? '移至圆桌中央' : '停靠右下魔典边栏'"
+            :aria-label="
+              layoutMode === 'dock' ? '移至圆桌中央' : '停靠右下魔典边栏'
+            "
           >
             <font-awesome-icon icon="exchange-alt" />
           </button>
           <button
-            v-else
-            class="primary icon-action"
-            :disabled="!canStart"
-            @click="startGame"
-            title="开始首夜"
-            aria-label="开始首夜"
+            class="header-btn"
+            @click="collapsed = !collapsed"
+            :title="collapsed ? '展开说书助手' : '收起为角标'"
+            :aria-label="collapsed ? '展开说书助手' : '收起为角标'"
           >
-            <font-awesome-icon icon="play" />
+            <font-awesome-icon
+              :icon="collapsed ? 'plus-circle' : 'minus-circle'"
+            />
+          </button>
+          <button
+            class="header-btn close"
+            @click="toggle(false)"
+            title="关闭说书助手"
+            aria-label="关闭说书助手"
+          >
+            <font-awesome-icon icon="times" />
           </button>
         </div>
-        <p v-if="edition.id === 'snv' && !canStart" class="hint">
-          {{ startHint }}
-        </p>
-      </div>
+      </header>
 
-      <div v-else-if="isNight" class="assistant-body night-step">
-        <p v-if="storyteller.arbitraryDeathsTonight" class="warning">
-          生死无常夜：所有死亡由说书人决定。{{
-            storyteller.arbitraryDeathRecommendation
-          }}
-        </p>
-        <div class="progress" v-if="progress.total">
-          <span
-            :style="{ width: `${(progress.current / progress.total) * 100}%` }"
-          ></span>
-        </div>
-        <section
-          v-if="storyteller.pendingEvilTwinConfiguration"
-          class="action-selection manual"
-        >
-          <strong>为镜像双子选择对立双子</strong>
-          <font-awesome-icon icon="hand-point-right" />
-        </section>
-        <template v-else-if="currentStep">
-          <div class="step-meta">
-            <span :class="['team', currentStep.team]">{{
-              currentStep.roleName
-            }}</span>
-            <span>{{ progress.current }} / {{ progress.total }}</span>
+      <template v-if="!collapsed">
+        <!-- SETUP PHASE -->
+        <div v-if="storyteller.phase === 'setup'" class="assistant-body setup">
+          <div v-if="edition.id !== 'snv'" class="ledger-alert warning">
+            <font-awesome-icon icon="exclamation-triangle" />
+            <div>
+              <strong>当前剧本尚未接入助手</strong>
+              <p>首版说书助手仅支持《梦殒春宵》，请先切换剧本再配置角色。</p>
+            </div>
           </div>
-          <p
-            v-if="!currentStep.action && currentStep.reminder"
-            class="reminder"
-          >
-            {{ currentStep.reminder }}
-          </p>
-          <p
-            v-if="currentStep.informationPolicy === 'false'"
-            class="warning"
-          >
-            涡流生效：本次镇民信息必须错误。
-          </p>
-          <p
-            v-else-if="currentStep.informationPolicy === 'arbitrary'"
-            class="warning"
-          >
-            当前醉酒或中毒：信息可真可假。
-          </p>
-          <p
-            v-else-if="currentStep.abilityActive === false"
-            class="warning"
-          >
-            当前能力不生效，但仍需正常唤醒和操作。
-          </p>
-          <p v-if="currentStep.informationHint" class="reminder">
-            {{ currentStep.informationHint }}
-          </p>
+
+          <template v-else>
+            <div class="setup-stats">
+              <div class="stat-pill">
+                <span class="stat-label">已入座</span>
+                <strong>{{ players.length }}</strong>
+                <small>/ 20</small>
+              </div>
+              <div class="stat-pill">
+                <span class="stat-label">已分配角色</span>
+                <strong
+                  :class="{
+                    ready:
+                      players.length >= 5 && assignedCount === players.length,
+                  }"
+                >
+                  {{ assignedCount }}
+                </strong>
+                <small>/ {{ players.length }}</small>
+              </div>
+            </div>
+            <p class="ledger-note">
+              点击魔典座位可随时改名或分配角色，同时请在左下角确认三个恶魔伪装。
+            </p>
+          </template>
+
           <section
-            v-if="
-              currentStep.roleId === 'philosopher' ||
-              requiresUseConfirmation ||
-              (currentStep.action && currentStep.action.characters)
-            "
-            class="action-selection"
+            v-if="edition.id === 'snv' && hasEvilTwin"
+            class="ledger-card requirement"
+            :class="{ complete: isEvilTwinConfigured }"
           >
-            <template v-if="currentStep.roleId === 'philosopher'">
-              <strong>是否使用技能？</strong>
-              <div class="choice-actions">
-                <button
-                  class="icon-action"
-                  @click="skipCurrent"
-                  title="否"
-                  aria-label="否"
-                >
-                  <font-awesome-icon icon="times" />
-                </button>
-                <button
-                  class="primary icon-action"
-                  @click="openPhilosopherChoice"
-                  title="是"
-                  aria-label="是"
-                >
-                  <font-awesome-icon icon="check-square" />
-                </button>
-              </div>
-            </template>
-            <template v-else-if="requiresUseConfirmation">
-              <strong>是否使用技能？</strong>
-              <div class="choice-actions">
-                <button
-                  class="icon-action"
-                  @click="skipCurrent"
-                  title="否"
-                  aria-label="否"
-                >
-                  <font-awesome-icon icon="times" />
-                </button>
-                <button
-                  class="primary icon-action"
-                  @click="confirmCurrentAbilityUse"
-                  title="是"
-                  aria-label="是"
-                >
-                  <font-awesome-icon icon="check-square" />
-                </button>
-              </div>
-            </template>
-            <template v-else-if="currentStep.action.characters">
+            <div class="card-title">
+              <font-awesome-icon
+                :icon="
+                  isEvilTwinConfigured ? 'check-square' : 'exclamation-triangle'
+                "
+              />
+              <strong>镜像双子 · 对立双子</strong>
+            </div>
+            <p v-if="isEvilTwinConfigured" class="card-desc">
+              已指定：
+              <span class="target-chip">
+                {{ formatPlayerLabel(effectiveEvilTwinPlayerIndex) }}
+              </span>
+            </p>
+            <p v-else-if="!evilTwinCandidates.length" class="card-desc warning">
+              当前没有可选的善良玩家，请先检查角色分配。
+            </p>
+            <p v-else class="card-desc">
+              开局前需在魔典中为镜像双子指定一名善良对立双子。
+            </p>
+            <button
+              v-if="evilTwinCandidates.length"
+              class="btn secondary full"
+              :class="{ active: storyteller.pendingEvilTwinConfiguration }"
+              @click="beginEvilTwinConfiguration"
+            >
+              <font-awesome-icon icon="hand-point-right" />
+              <span>{{
+                storyteller.pendingEvilTwinConfiguration
+                  ? "请点击魔典中的善良玩家…"
+                  : isEvilTwinConfigured
+                  ? "重新选择对立双子"
+                  : "点选对立双子"
+              }}</span>
+            </button>
+          </section>
+
+          <p v-if="edition.id === 'snv' && !canStart" class="hint-line">
+            {{ startHint }}
+          </p>
+
+          <div class="actions">
+            <button
+              v-if="edition.id !== 'snv'"
+              class="btn primary grow"
+              @click="selectSnv"
+            >
+              <font-awesome-icon icon="exchange-alt" />
+              <span>切换《梦殒春宵》</span>
+            </button>
+            <template v-else>
               <button
-                class="role-choice-trigger icon-action"
-                @click="openCharacterChoice"
-                :title="selectedActionCharacterName || '选择角色'"
-                :aria-label="selectedActionCharacterName || '选择角色'"
+                v-if="players.length < 20"
+                class="btn secondary"
+                @click="$emit('add-player')"
+                title="快速添加一个新座位"
               >
-                <font-awesome-icon icon="theater-masks" />
+                <font-awesome-icon icon="plus-circle" />
+                <span>添加座位</span>
+              </button>
+              <button
+                class="btn primary grow"
+                :disabled="!canStart"
+                @click="startGame"
+              >
+                <font-awesome-icon icon="play" />
+                <span>开始首夜</span>
               </button>
             </template>
+          </div>
+        </div>
+
+        <!-- NIGHT PHASE -->
+        <div v-else-if="isNight" class="assistant-body night-step">
+          <div class="progress-rail" v-if="progress.total">
+            <div class="progress-meta">
+              <span>夜间进程</span>
+              <strong>{{ progress.current }} / {{ progress.total }}</strong>
+            </div>
+            <div v-if="progress.total <= 18" class="progress-segments">
+              <span
+                v-for="idx in progress.total"
+                :key="idx"
+                :class="{
+                  done: idx < progress.current,
+                  active: idx === progress.current,
+                }"
+              ></span>
+            </div>
+            <div v-else class="progress-bar">
+              <span
+                :style="{
+                  width: `${(progress.current / progress.total) * 100}%`,
+                }"
+              ></span>
+            </div>
+          </div>
+
+          <div
+            v-if="storyteller.arbitraryDeathsTonight"
+            class="ledger-alert danger"
+          >
+            <font-awesome-icon icon="skull" />
+            <div>
+              <strong>生死无常夜</strong>
+              <p>
+                所有死亡由说书人决定。{{
+                  storyteller.arbitraryDeathRecommendation
+                }}
+              </p>
+            </div>
+          </div>
+
+          <section
+            v-if="storyteller.pendingEvilTwinConfiguration"
+            class="ledger-card selection-card"
+          >
+            <div class="card-title">
+              <font-awesome-icon icon="hand-point-right" />
+              <strong>为镜像双子选择对立双子</strong>
+            </div>
+            <p class="card-desc">请直接点击魔典中任意一名善良玩家。</p>
           </section>
+
+          <template v-else-if="currentStep">
+            <div class="step-hero">
+              <div
+                class="role-medallion"
+                :class="[currentStep.team || 'system']"
+              >
+                <Token v-if="currentStepRole" :role="currentStepRole" />
+                <div v-else class="system-sigil">
+                  <font-awesome-icon
+                    :icon="
+                      currentStep.team === 'demon' ? 'skull' : 'user-friends'
+                    "
+                  />
+                </div>
+              </div>
+              <div class="step-identity">
+                <div class="step-badges">
+                  <span :class="['team-pill', currentStep.team]">
+                    {{ teamLabel(currentStep.team) }}
+                  </span>
+                  <span v-if="actorSeatSummary" class="actor-pill">
+                    {{ actorSeatSummary }}
+                  </span>
+                </div>
+                <h2 class="role-title">{{ currentStep.roleName }}</h2>
+              </div>
+            </div>
+
+            <div
+              v-if="currentStep.informationPolicy === 'false'"
+              class="ledger-alert danger"
+            >
+              <font-awesome-icon icon="exclamation-triangle" />
+              <span>涡流生效：本次镇民信息必须错误。</span>
+            </div>
+            <div
+              v-else-if="currentStep.informationPolicy === 'arbitrary'"
+              class="ledger-alert warning"
+            >
+              <font-awesome-icon icon="exclamation-triangle" />
+              <span>当前醉酒或中毒：信息可真可假。</span>
+            </div>
+            <div
+              v-else-if="currentStep.abilityActive === false"
+              class="ledger-alert warning"
+            >
+              <font-awesome-icon icon="exclamation-triangle" />
+              <span>当前能力不生效，但仍需正常唤醒和操作。</span>
+            </div>
+
+            <div v-if="currentStep.informationHint" class="info-verdict">
+              <span class="verdict-label">判定参考</span>
+              <strong>{{ currentStep.informationHint }}</strong>
+            </div>
+
+            <div v-if="currentStep.reminder" class="parchment-guide">
+              <span class="guide-label">唤醒指引</span>
+              <p>{{ currentStep.reminder }}</p>
+            </div>
+
+            <!-- Interactive step controls -->
+            <section
+              v-if="showInteractiveCard"
+              class="ledger-card selection-card"
+            >
+              <template v-if="currentStep.roleId === 'philosopher'">
+                <div class="card-title">
+                  <font-awesome-icon icon="theater-masks" />
+                  <strong>是否发动哲学家技能？</strong>
+                </div>
+                <div class="inline-actions">
+                  <button class="btn secondary grow" @click="skipCurrent">
+                    <font-awesome-icon icon="times" />
+                    <span>本夜不用</span>
+                  </button>
+                  <button
+                    class="btn primary grow"
+                    @click="openPhilosopherChoice"
+                  >
+                    <font-awesome-icon icon="check" />
+                    <span>选择善良角色</span>
+                  </button>
+                </div>
+              </template>
+
+              <template v-else-if="requiresUseConfirmation">
+                <div class="card-title">
+                  <font-awesome-icon icon="hand-point-right" />
+                  <strong>是否发动一次性技能？</strong>
+                </div>
+                <div class="inline-actions">
+                  <button class="btn secondary grow" @click="skipCurrent">
+                    <font-awesome-icon icon="times" />
+                    <span>本夜不用</span>
+                  </button>
+                  <button
+                    class="btn primary grow"
+                    @click="confirmCurrentAbilityUse"
+                  >
+                    <font-awesome-icon icon="check" />
+                    <span>确认发动</span>
+                  </button>
+                </div>
+              </template>
+
+              <template v-else>
+                <div v-if="currentStep.action.players" class="target-tracker">
+                  <div class="tracker-head">
+                    <span class="tracker-title">
+                      <font-awesome-icon icon="hand-point-right" />
+                      魔典点选目标
+                    </span>
+                    <span
+                      class="tracker-count"
+                      :class="{
+                        ready:
+                          currentSelection.playerIndexes.length ===
+                          currentStep.action.players,
+                      }"
+                    >
+                      {{ currentSelection.playerIndexes.length }} /
+                      {{ currentStep.action.players }}
+                    </span>
+                  </div>
+                  <div
+                    v-if="currentSelection.playerIndexes.length"
+                    class="target-chips"
+                  >
+                    <span
+                      v-for="idx in currentSelection.playerIndexes"
+                      :key="idx"
+                      class="target-chip"
+                    >
+                      {{ formatPlayerLabel(idx) }}
+                    </span>
+                  </div>
+                  <p v-else class="tracker-empty">
+                    请直接点击圆桌中可高亮选择的玩家圆牌
+                  </p>
+                </div>
+
+                <div
+                  v-if="currentStep.action.characters"
+                  class="character-picker-row"
+                >
+                  <button
+                    class="btn secondary full"
+                    @click="openCharacterChoice"
+                  >
+                    <font-awesome-icon icon="theater-masks" />
+                    <span>
+                      {{
+                        selectedActionCharacterName
+                          ? `已选角色：${selectedActionCharacterName}（点击更换）`
+                          : "选择目标角色"
+                      }}
+                    </span>
+                  </button>
+                </div>
+              </template>
+            </section>
+
+            <div class="actions night-actions">
+              <button
+                class="btn secondary"
+                title="撤销上一步"
+                @click="previous"
+                :disabled="storyteller.stepIndex === 0"
+              >
+                <font-awesome-icon icon="undo" />
+                <span>上一步</span>
+              </button>
+              <button
+                class="btn secondary"
+                title="跳过当前步骤"
+                @click="skipCurrent"
+              >
+                <font-awesome-icon icon="forward" />
+                <span>跳过</span>
+              </button>
+              <button
+                v-if="currentStep.roleId !== 'philosopher'"
+                class="btn primary grow"
+                :disabled="!isActionComplete"
+                @click="completeCurrent"
+              >
+                <font-awesome-icon icon="check" />
+                <span>完成</span>
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <div class="night-complete">
+              <span class="complete-crest">
+                <font-awesome-icon icon="sun" />
+              </span>
+              <h2>本夜流程已完成</h2>
+              <p>确认魔典中的死亡与状态标记无误后，唤醒所有玩家迎接黎明。</p>
+            </div>
+            <div class="actions">
+              <button
+                class="btn secondary"
+                @click="previous"
+                :disabled="!progress.total"
+              >
+                <font-awesome-icon icon="undo" />
+                <span>返回检查</span>
+              </button>
+              <button class="btn primary grow" @click="beginDay">
+                <font-awesome-icon icon="sun" />
+                <span>进入黎明</span>
+              </button>
+            </div>
+          </template>
+        </div>
+
+        <!-- DAY PHASE -->
+        <div v-else-if="storyteller.phase === 'day'" class="assistant-body day">
+          <section
+            v-if="storyteller.manualStep"
+            class="ledger-card selection-card"
+          >
+            <div class="card-title">
+              <font-awesome-icon icon="hand-point-right" />
+              <strong>{{ storyteller.manualStep.roleName }} · 公开选择</strong>
+            </div>
+            <p class="card-desc">
+              已选：
+              <span class="target-chip">{{ selectedPlayersLabel }}</span>
+            </p>
+            <div class="inline-actions">
+              <button class="btn secondary grow" @click="cancelManualRole">
+                <font-awesome-icon icon="times" />
+                <span>取消</span>
+              </button>
+              <button
+                class="btn primary grow"
+                :disabled="!isActionComplete"
+                @click="completeManualRole"
+              >
+                <font-awesome-icon icon="check" />
+                <span>确认选择</span>
+              </button>
+            </div>
+          </section>
+
+          <button
+            v-else-if="deadKlutz"
+            class="btn secondary full klutz-trigger"
+            @click="triggerKlutz"
+          >
+            <font-awesome-icon icon="hand-point-right" />
+            <span>触发呆瓜公开选择</span>
+          </button>
+
+          <div v-if="potentialEnd" class="ledger-alert warning">
+            <font-awesome-icon icon="exclamation-triangle" />
+            <span>{{ potentialEnd }}</span>
+          </div>
+          <p v-else class="ledger-note">
+            在魔典圆桌上直接操作死亡、提名与处决，所有状态均可随时修正。
+          </p>
+
+          <div v-if="session.nomination" class="nomination-banner">
+            <span class="nom-actor">
+              {{ formatPlayerLabel(session.nomination[0]) }}
+            </span>
+            <span class="nom-verb">提名</span>
+            <span class="nom-target">
+              {{ formatPlayerLabel(session.nomination[1]) }}
+            </span>
+          </div>
+
+          <div class="note-composer">
+            <label for="storyteller-day-note">白天手记</label>
+            <div class="note-row">
+              <input
+                id="storyteller-day-note"
+                v-model.trim="dayNote"
+                @keyup.enter="addDayNote"
+                placeholder="记录私聊、疯狂判定或处决备注…"
+              />
+              <button
+                class="btn secondary compact"
+                @click="addDayNote"
+                :disabled="!dayNote"
+                title="记录到本局手记"
+              >
+                <font-awesome-icon icon="clipboard" />
+                <span>记下</span>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="recentEvents.length" class="recent-log">
+            <div class="log-head">
+              <span>近期手记</span>
+              <small>共 {{ storyteller.events.length }} 条</small>
+            </div>
+            <ul>
+              <li v-for="event in recentEvents" :key="event.id">
+                {{ event.text }}
+              </li>
+            </ul>
+          </div>
+
+          <div class="actions day-actions">
+            <button
+              class="btn secondary"
+              @click="showFinish = !showFinish"
+              :class="{ active: showFinish }"
+            >
+              <font-awesome-icon :icon="showFinish ? 'times' : 'skull'" />
+              <span>{{ showFinish ? "取消结局" : "结束对局" }}</span>
+            </button>
+            <button class="btn primary grow" @click="beginNight">
+              <font-awesome-icon icon="cloud-moon" />
+              <span>进入夜晚</span>
+            </button>
+          </div>
+
+          <div v-if="showFinish" class="finish-form">
+            <select v-model="winner">
+              <option value="">选择获胜阵营</option>
+              <option value="善良">善良阵营</option>
+              <option value="邪恶">邪恶阵营</option>
+            </select>
+            <input v-model.trim="resultReason" placeholder="输入获胜原因" />
+            <button
+              class="btn danger full"
+              :disabled="!winner || !resultReason"
+              @click="finishGame"
+            >
+              <font-awesome-icon icon="book-dead" />
+              <span>确认结束对局</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ENDED PHASE -->
+        <div v-else class="assistant-body ended">
+          <div
+            class="winner-crest"
+            :class="storyteller.winner === '善良' ? 'good' : 'evil'"
+          >
+            <font-awesome-icon
+              :icon="storyteller.winner === '善良' ? 'sun' : 'skull'"
+            />
+            <h2>{{ storyteller.winner }}阵营获胜</h2>
+            <p>{{ storyteller.resultReason }}</p>
+          </div>
           <div class="actions">
             <button
-              class="icon-action"
-              title="上一步"
-              aria-label="上一步"
-              @click="previous"
-              :disabled="storyteller.stepIndex === 0"
+              v-if="storyteller.endUndo"
+              class="btn secondary"
+              @click="undoGameEnd"
             >
               <font-awesome-icon icon="undo" />
+              <span>撤销终局</span>
             </button>
-            <button
-              class="icon-action"
-              title="跳过"
-              aria-label="跳过"
-              @click="skipCurrent"
-            >
-              <font-awesome-icon icon="forward" />
-            </button>
-            <button
-              v-if="currentStep.roleId !== 'philosopher'"
-              class="primary icon-action"
-              title="完成"
-              aria-label="完成"
-              :disabled="!isActionComplete"
-              @click="completeCurrent"
-            >
-              <font-awesome-icon icon="check-square" />
+            <button class="btn primary grow" @click="restartGame">
+              <font-awesome-icon icon="redo-alt" />
+              <span>重新开始</span>
             </button>
           </div>
-        </template>
-        <template v-else>
-          <h2>本夜流程已完成</h2>
-          <p>检查魔典中的死亡与状态标记，然后唤醒所有玩家。</p>
-          <div class="actions">
-            <button
-              class="icon-action"
-              title="返回检查"
-              aria-label="返回检查"
-              @click="previous"
-              :disabled="!progress.total"
-            >
-              <font-awesome-icon icon="undo" />
-            </button>
-            <button
-              class="primary icon-action"
-              @click="beginDay"
-              title="进入黎明"
-              aria-label="进入黎明"
-            >
-              <font-awesome-icon icon="sun" />
-            </button>
-          </div>
-        </template>
-      </div>
-
-      <div v-else-if="storyteller.phase === 'day'" class="assistant-body day">
-        <section v-if="storyteller.manualStep" class="action-selection manual">
-          <strong>{{ storyteller.manualStep.roleName }}公开选择</strong>
-          <div class="actions">
-            <button
-              class="icon-action"
-              @click="cancelManualRole"
-              title="取消"
-              aria-label="取消"
-            >
-              <font-awesome-icon icon="times" />
-            </button>
-            <button
-              class="primary icon-action"
-              :disabled="!isActionComplete"
-              @click="completeManualRole"
-              title="确认选择"
-              aria-label="确认选择"
-            >
-              <font-awesome-icon icon="check-square" />
-            </button>
-          </div>
-        </section>
-        <button
-          v-else-if="deadKlutz"
-          class="manual-trigger icon-action"
-          @click="triggerKlutz"
-          title="触发呆瓜公开选择"
-          aria-label="触发呆瓜公开选择"
-        >
-          <font-awesome-icon icon="hand-point-right" />
-        </button>
-        <p v-if="potentialEnd" class="warning">{{ potentialEnd }}</p>
-        <p v-else>
-          在圆桌上记录死亡、提名与投票。所有状态都可以直接在原魔典中修正。
-        </p>
-        <div v-if="session.nomination" class="nomination">
-          <strong>{{ players[session.nomination[0]].name }}</strong>
-          <span>提名</span>
-          <strong>{{ players[session.nomination[1]].name }}</strong>
         </div>
-        <label>
-          <span>白天事件记录</span>
-          <input
-            v-model.trim="dayNote"
-            @keyup.enter="addDayNote"
-            placeholder="记录私聊信息、疯狂判定或特殊处决"
-          />
-        </label>
-        <div class="actions">
-          <button
-            class="icon-action"
-            @click="addDayNote"
-            :disabled="!dayNote"
-            title="添加记录"
-            aria-label="添加记录"
-          >
-            <font-awesome-icon icon="clipboard" />
-          </button>
-          <button
-            class="icon-action"
-            @click="showFinish = !showFinish"
-            :title="showFinish ? '取消结束对局' : '结束对局'"
-            :aria-label="showFinish ? '取消结束对局' : '结束对局'"
-          >
-            <font-awesome-icon :icon="showFinish ? 'times' : 'skull'" />
-          </button>
-          <button
-            class="primary icon-action"
-            @click="beginNight"
-            title="入夜"
-            aria-label="入夜"
-          >
-            <font-awesome-icon icon="cloud-moon" />
-          </button>
-        </div>
-        <div v-if="showFinish" class="finish-form">
-          <select v-model="winner">
-            <option value="">选择获胜阵营</option>
-            <option value="善良">善良阵营</option>
-            <option value="邪恶">邪恶阵营</option>
-          </select>
-          <input v-model.trim="resultReason" placeholder="结束原因" />
-          <button
-            class="danger icon-action"
-            :disabled="!winner || !resultReason"
-            @click="finishGame"
-            title="确认结束对局"
-            aria-label="确认结束对局"
-          >
-            <font-awesome-icon icon="book-dead" />
-          </button>
-        </div>
-      </div>
-
-      <div v-else class="assistant-body ended">
-        <h2>{{ storyteller.winner }}阵营获胜</h2>
-        <p>{{ storyteller.resultReason }}</p>
-        <div class="actions">
-          <button
-            v-if="storyteller.endUndo"
-            class="icon-action"
-            @click="undoGameEnd"
-            title="撤销导致结算的最后操作"
-            aria-label="撤销导致结算的最后操作"
-          >
-            <font-awesome-icon icon="undo" />
-          </button>
-          <button
-            class="primary icon-action"
-            @click="restartGame"
-            title="重新开始"
-            aria-label="重新开始"
-          >
-            <font-awesome-icon icon="redo-alt" />
-          </button>
-        </div>
-      </div>
-    </template>
+      </template>
+    </aside>
 
     <CharacterChoiceModal
       v-if="showCharacterChoice"
@@ -389,14 +599,17 @@
       @close="closeCharacterChoice"
       @confirm="confirmCharacterChoice"
     />
-  </aside>
+  </div>
 </template>
 
 <script>
 import { mapGetters, mapMutations, mapState } from "vuex";
+import Token from "@/components/Token";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { getPlayerAlignment } from "../engine/rules";
+
+const LAYOUT_STORAGE_KEY = "storyteller_layout_mode";
 
 const phaseNames = {
   setup: "对局准备",
@@ -406,11 +619,30 @@ const phaseNames = {
   ended: "对局结束",
 };
 
+const teamLabels = {
+  townsfolk: "镇民",
+  outsider: "外来者",
+  minion: "爪牙",
+  demon: "恶魔",
+  traveler: "旅行者",
+  fabled: "传奇",
+};
+
+const readStoredLayout = () => {
+  try {
+    const saved = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+    return saved === "center" ? "center" : "dock";
+  } catch (e) {
+    return "dock";
+  }
+};
+
 export default {
-  components: { CharacterChoiceModal },
+  components: { CharacterChoiceModal, Token },
   data() {
     return {
       collapsed: false,
+      layoutMode: readStoredLayout(),
       dayNote: "",
       showFinish: false,
       winner: "",
@@ -438,6 +670,18 @@ export default {
         return `第 ${this.storyteller.night} 夜`;
       return phaseNames[this.storyteller.phase];
     },
+    phaseIcon() {
+      if (this.storyteller.phase === "setup") return "book-open";
+      if (this.isNight) return "cloud-moon";
+      if (this.storyteller.phase === "day") return "sun";
+      return "book-dead";
+    },
+    collapsedSummary() {
+      if (this.isNight && this.currentStep) {
+        return `${this.phaseTitle} · ${this.progress.current}/${this.progress.total} ${this.currentStep.roleName}`;
+      }
+      return this.phaseTitle;
+    },
     isNight() {
       return ["firstNight", "otherNight"].includes(this.storyteller.phase);
     },
@@ -447,10 +691,36 @@ export default {
     currentStepSkipDead() {
       return Boolean(this.currentStep && this.currentStep.skipDead);
     },
+    currentStepRole() {
+      if (!this.currentStep || !this.currentStep.roleId) return null;
+      return this.roles.get(this.currentStep.roleId) || null;
+    },
+    actorSeatSummary() {
+      if (!this.currentStep) return "";
+      const indexes =
+        this.currentStep.actorIndexes && this.currentStep.actorIndexes.length
+          ? this.currentStep.actorIndexes
+          : this.currentStep.playerIndexes || [];
+      if (!indexes.length) return "";
+      return indexes
+        .filter((index) => this.players[index])
+        .map((index) => this.formatPlayerLabel(index))
+        .join("、");
+    },
     requiresUseConfirmation() {
       return Boolean(
         this.currentStep?.action?.confirmBeforeUse &&
           !this.currentSelection.abilityConfirmed,
+      );
+    },
+    showInteractiveCard() {
+      if (!this.currentStep) return false;
+      return Boolean(
+        this.currentStep.roleId === "philosopher" ||
+          this.requiresUseConfirmation ||
+          (this.currentStep.action &&
+            (this.currentStep.action.players ||
+              this.currentStep.action.characters)),
       );
     },
     assignedCount() {
@@ -489,13 +759,10 @@ export default {
         ({ index }) => index === this.effectiveEvilTwinPlayerIndex,
       );
     },
-    setupSummary() {
-      return `已添加 ${this.players.length} 名玩家，已分配 ${this.assignedCount} 个角色。请同时确认三个恶魔伪装。`;
-    },
     startHint() {
-      if (this.players.length < 5) return "至少需要 5 名玩家。";
+      if (this.players.length < 5) return "至少需要 5 名玩家才能开始首夜。";
       if (this.assignedCount !== this.players.length)
-        return "请为每名玩家分配角色。";
+        return "还有座位未分配角色，请在魔典中点击圆牌分配。";
       if (!this.isEvilTwinConfigured) return "请先为镜像双子指定对立双子。";
       return "";
     },
@@ -514,8 +781,11 @@ export default {
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
       return this.currentSelection.playerIndexes
-        .map((index) => `${index + 1} 号 ${this.players[index].name}`)
+        .map((index) => this.formatPlayerLabel(index))
         .join("、");
+    },
+    recentEvents() {
+      return (this.storyteller.events || []).slice(-3).reverse();
     },
     availableActionCharacters() {
       const action = this.actionStep && this.actionStep.action;
@@ -535,8 +805,7 @@ export default {
     },
     deadKlutz() {
       const index = this.players.findIndex((player, playerIndex) => {
-        const key =
-          player.storytellerId || player.id || String(playerIndex);
+        const key = player.storytellerId || player.id || String(playerIndex);
         return (
           player.role.id === "klutz" &&
           player.isDead &&
@@ -548,6 +817,25 @@ export default {
   },
   methods: {
     ...mapMutations("storyteller", ["toggle"]),
+    teamLabel(team) {
+      return teamLabels[team] || "系统";
+    },
+    formatPlayerLabel(index) {
+      const player = this.players[index];
+      if (!player) return `${index + 1}号`;
+      const seatLabel = `${index + 1}号`;
+      const trimmed = (player.name || "").trim();
+      if (!trimmed || trimmed === seatLabel) return seatLabel;
+      return `${seatLabel} · ${trimmed}`;
+    },
+    toggleLayoutMode() {
+      this.layoutMode = this.layoutMode === "dock" ? "center" : "dock";
+      try {
+        window.localStorage.setItem(LAYOUT_STORAGE_KEY, this.layoutMode);
+      } catch (e) {
+        // ignore storage errors
+      }
+    },
     selectSnv() {
       this.$store.commit("setEdition", { id: "snv" });
     },
@@ -559,13 +847,10 @@ export default {
     startGame() {
       if (!this.canStart) return;
       this.$store.commit("players/initializeAlignments");
-      this.$store.commit(
-        "storyteller/start",
-        {
-          roleIds: this.players.map((player) => player.role.id),
-          alignments: this.players.map((player) => player.alignment),
-        },
-      );
+      this.$store.commit("storyteller/start", {
+        roleIds: this.players.map((player) => player.role.id),
+        alignments: this.players.map((player) => player.alignment),
+      });
       this.$store.dispatch("storyteller/initializeGameEffects");
       if (this.hasEvilTwin) {
         const twin = this.players[this.effectiveEvilTwinPlayerIndex];
@@ -719,9 +1004,10 @@ export default {
       this.resultReason = "";
     },
     undoGameEnd() {
-      const stepId = this.storyteller.stepHistoryIds[
-        this.storyteller.stepHistoryIds.length - 1
-      ];
+      const stepId =
+        this.storyteller.stepHistoryIds[
+          this.storyteller.stepHistoryIds.length - 1
+        ];
       if (stepId && this.storyteller.stepTransactions[stepId]) {
         this.$store.dispatch("storyteller/undoPreviousNightStep");
       } else {
@@ -750,53 +1036,230 @@ export default {
 <style scoped lang="scss">
 @import "@/vars.scss";
 
+$gold: #d8b26e;
+$gold-bright: #f3dca8;
+$parchment-ink: #efe4cc;
+$parchment-muted: rgba(239, 228, 204, 0.72);
+$obsidian-bg: rgba(14, 11, 14, 0.88);
+$obsidian-surface: rgba(255, 240, 212, 0.045);
+
+.storyteller-assistant-root {
+  position: static;
+}
+
 .storyteller-assistant {
   position: fixed;
   z-index: 70;
-  top: 50%;
-  left: 50%;
-  width: clamp(320px, 28vw, 440px);
-  transform: translate(-50%, -50%);
-  color: #fff;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  border-radius: 12px;
-  background: rgba(5, 9, 16, 0.94);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
-  overflow: visible;
-  backdrop-filter: blur(10px);
+  width: clamp(316px, 26vw, 372px);
+  max-height: calc(100dvh - 112px);
+  display: flex;
+  flex-direction: column;
+  color: $parchment-ink;
+  border: 2px solid rgba(0, 0, 0, 0.92);
+  border-radius: 14px;
+  background: radial-gradient(
+      120% 60% at 50% 0%,
+      rgba($gold, 0.11),
+      rgba(14, 11, 14, 0) 64%
+    ),
+    $obsidian-bg;
+  box-shadow:
+    inset 0 0 0 1px rgba($gold, 0.3),
+    inset 0 1px 0 rgba($gold-bright, 0.22),
+    0 18px 42px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  transition:
+    top 220ms ease,
+    right 220ms ease,
+    bottom 220ms ease,
+    left 220ms ease,
+    width 220ms ease,
+    transform 220ms ease;
+
+  &.layout-dock {
+    top: auto;
+    bottom: 34px;
+    right: 16px;
+    transform: none;
+  }
+
+  &.layout-center {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  &.phase-firstNight {
+    background: radial-gradient(
+        115% 55% at 50% 0%,
+        rgba($townsfolk, 0.2),
+        rgba(14, 11, 14, 0) 62%
+      ),
+      $obsidian-bg;
+  }
+
+  &.phase-otherNight {
+    background: radial-gradient(
+        115% 55% at 50% 0%,
+        rgba($demon, 0.2),
+        rgba(14, 11, 14, 0) 62%
+      ),
+      $obsidian-bg;
+  }
+
+  &.phase-day {
+    background: radial-gradient(
+        115% 55% at 50% 0%,
+        rgba(#d99b43, 0.16),
+        rgba(14, 11, 14, 0) 62%
+      ),
+      $obsidian-bg;
+  }
 
   &.collapsed {
-    width: min(280px, 22vw);
-  }
-  header {
-    min-height: 48px;
-    display: grid;
-    grid-template-columns: 36px 1fr 36px;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-    background: linear-gradient(
-      90deg,
-      rgba($townsfolk, 0.45),
-      rgba(0, 0, 0, 0.2) 48%,
-      rgba($demon, 0.45)
-    );
+    top: auto;
+    left: auto;
+    right: 16px;
+    bottom: 34px;
+    width: auto;
+    max-width: min(320px, calc(100vw - 32px));
+    transform: none;
+    border-radius: 999px;
 
-    div {
-      display: flex;
-      flex-direction: column;
-      text-align: center;
-      line-height: 1.15;
+    header {
+      border-bottom: none;
+      padding: 6px 10px 6px 12px;
+      cursor: pointer;
     }
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px 9px 14px;
+    border-bottom: 1px solid rgba($gold, 0.22);
+    background: linear-gradient(180deg, rgba($gold, 0.1), rgba(0, 0, 0, 0.18));
+  }
+
+  .header-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .phase-emblem {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: $gold-bright;
+    font-size: 72%;
+    border: 1px solid rgba($gold, 0.45);
+    background: radial-gradient(
+      circle at 35% 30%,
+      rgba($gold, 0.26),
+      rgba(0, 0, 0, 0.72)
+    );
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  &.phase-firstNight .phase-emblem {
+    color: #9ec0ff;
+    border-color: rgba($townsfolk, 0.75);
+    background: radial-gradient(
+      circle at 35% 30%,
+      rgba($townsfolk, 0.45),
+      rgba(0, 0, 0, 0.78)
+    );
+  }
+
+  &.phase-otherNight .phase-emblem {
+    color: #ff9c9c;
+    border-color: rgba($demon, 0.75);
+    background: radial-gradient(
+      circle at 35% 30%,
+      rgba($demon, 0.45),
+      rgba(0, 0, 0, 0.78)
+    );
+  }
+
+  .header-titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+
     small {
-      opacity: 0.72;
-      font-size: 55%;
+      font-size: 54%;
+      letter-spacing: 0.08em;
+      color: $gold;
+      opacity: 0.88;
     }
+
     strong {
-      font-family: PiratesBay, sans-serif;
-      letter-spacing: 1px;
+      font-family: PiratesBay, "Papyrus", serif;
+      font-size: 86%;
+      letter-spacing: 0.04em;
+      color: #fff8e7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .header-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba($gold, 0.26);
+    background: rgba(0, 0, 0, 0.42);
+    color: $parchment-muted;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 66%;
+    cursor: pointer;
+    transition:
+      border-color 160ms ease,
+      color 160ms ease,
+      background-color 160ms ease;
+
+    &:hover {
+      border-color: rgba($gold-bright, 0.75);
+      color: $gold-bright;
+      background: rgba($gold, 0.14);
+    }
+
+    &.close:hover {
+      border-color: rgba($demon, 0.8);
+      color: #ff9c9c;
+      background: rgba($demon, 0.22);
+    }
+  }
+
+  .assistant-body {
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba($gold, 0.35) transparent;
   }
 
   button,
@@ -804,279 +1267,808 @@ export default {
   select {
     font: inherit;
   }
-  button {
+
+  /* Grimoire beveled buttons */
+  .btn {
     min-height: 36px;
-    padding: 5px 12px;
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.32);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.08);
+    padding: 6px 12px;
+    border-radius: 9px;
+    border: 1px solid rgba($gold, 0.34);
+    background: linear-gradient(
+      180deg,
+      rgba(56, 48, 44, 0.85),
+      rgba(18, 14, 17, 0.94)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 212, 0.16),
+      0 3px 10px rgba(0, 0, 0, 0.42);
+    color: $parchment-ink;
+    font-size: 72%;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     cursor: pointer;
+    white-space: nowrap;
+    transition:
+      border-color 160ms ease,
+      background 160ms ease,
+      transform 120ms ease,
+      box-shadow 160ms ease;
+
     &:hover:not(:disabled) {
-      border-color: #fff;
-      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba($gold-bright, 0.8);
+      color: #fff;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 244, 218, 0.28),
+        0 4px 14px rgba(0, 0, 0, 0.56);
     }
+
     &:active:not(:disabled) {
       transform: translateY(1px);
     }
+
     &:disabled {
-      opacity: 0.4;
+      opacity: 0.38;
       cursor: not-allowed;
     }
+
     &.primary {
-      background: #1655ce;
-      border-color: #5d8fff;
+      border-color: rgba(#7aa5ff, 0.75);
+      background: linear-gradient(
+        180deg,
+        rgba($townsfolk, 0.92),
+        rgba(#10358a, 0.95)
+      );
+      color: #fff;
+
+      &:hover:not(:disabled) {
+        border-color: #b8d0ff;
+        background: linear-gradient(
+          180deg,
+          rgba(#2b72ff, 0.96),
+          rgba(#1543ad, 0.98)
+        );
+      }
     }
+
     &.danger {
-      background: #a20d0d;
-      border-color: #ef6d6d;
+      border-color: rgba(#ff7a7a, 0.72);
+      background: linear-gradient(
+        180deg,
+        rgba($demon, 0.9),
+        rgba(#720303, 0.96)
+      );
+      color: #fff;
     }
-  }
-  .collapse,
-  .close {
-    padding: 0;
-    min-height: 34px;
+
+    &.active {
+      border-color: $gold-bright;
+      box-shadow:
+        inset 0 0 0 1px rgba($gold-bright, 0.35),
+        0 0 12px rgba($gold, 0.32);
+    }
+
+    &.grow {
+      flex: 1 1 auto;
+    }
+
+    &.full {
+      width: 100%;
+    }
+
+    &.compact {
+      padding: 6px 10px;
+    }
   }
 
-  .assistant-body {
-    padding: 12px 16px 14px;
-    overflow: visible;
-    border-radius: 0 0 10px 10px;
-    background: rgba(5, 9, 16, 0.94);
-  }
-  .setup-requirement {
-    margin: 10px 0 12px;
-    padding: 10px 12px;
-    border: 1px solid rgba(255, 197, 94, 0.6);
-    border-radius: 8px;
-    background: rgba(112, 65, 0, 0.25);
+  &.phase-otherNight .btn.primary {
+    border-color: rgba(#ff8080, 0.75);
+    background: linear-gradient(180deg, rgba($demon, 0.9), rgba(#7a0808, 0.96));
 
-    &.complete {
-      border-color: rgba(98, 194, 132, 0.65);
-      background: rgba(18, 91, 50, 0.22);
-    }
-    p {
-      margin: 4px 0 8px;
-    }
-    label {
-      margin: 6px 0 0;
+    &:hover:not(:disabled) {
+      border-color: #ffb2b2;
     }
   }
-  .requirement-title {
+
+  .actions {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 75%;
-    color: #ffd28b;
-  }
-  .setup-requirement.complete .requirement-title {
-    color: #91e1ad;
-  }
-  p {
-    margin: 4px 0 12px;
-    font-size: 75%;
-    line-height: 1.45;
-  }
-  h2 {
-    margin: 4px 0 8px;
-    font-family: inherit;
-    text-align: left;
-    font-size: 105%;
-    font-weight: 700;
-  }
-  .warning {
-    color: #ffd28b;
-  }
-  .hint {
-    opacity: 0.65;
-    font-size: 65%;
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
     flex-wrap: wrap;
-  }
-  .icon-action {
-    flex: 0 0 38px;
-    width: 38px;
-    padding: 5px;
+    padding-top: 2px;
   }
 
-  .progress {
-    height: 4px;
-    margin: -12px -16px 10px;
-    background: rgba(255, 255, 255, 0.12);
-  }
-  .progress span {
-    display: block;
-    height: 100%;
-    background: $townsfolk;
-    transition: width 180ms ease-out;
-  }
-  .step-meta {
+  .inline-actions {
     display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    font-size: 65%;
-    opacity: 0.8;
-  }
-  .team {
-    font-weight: 700;
-    &.townsfolk {
-      color: #79a5ff;
-    }
-    &.outsider {
-      color: $outsider;
-    }
-    &.minion {
-      color: #ffad73;
-    }
-    &.demon {
-      color: #ff7777;
-    }
-  }
-  .reminder {
-    overflow: visible;
-  }
-  .action-selection {
-    margin: 8px 0 10px;
-    padding: 9px 10px;
-    border: 1px solid rgba(104, 240, 176, 0.5);
-    border-radius: 8px;
-    background: rgba(20, 100, 70, 0.2);
-
-    > strong {
-      color: #82f5bd;
-      font-size: 72%;
-    }
-    p {
-      margin: 5px 0;
-    }
-    label {
-      margin-bottom: 0;
-    }
-  }
-  .choice-actions {
-    display: flex;
-    justify-content: flex-end;
     gap: 8px;
     margin-top: 8px;
   }
-  .role-choice-trigger {
-    width: 38px;
-    margin-top: 2px;
-    border-color: rgba(121, 165, 255, 0.65);
-  }
-  .manual-trigger {
-    margin-bottom: 10px;
-    border-color: rgba(104, 240, 176, 0.6);
+
+  /* Setup stats */
+  .setup-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
-  label {
-    display: block;
-    margin: 10px 0;
+  .stat-pill {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba($gold, 0.22);
+    background: $obsidian-surface;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+
+    .stat-label {
+      font-size: 62%;
+      color: $parchment-muted;
+      margin-right: auto;
+    }
+
+    strong {
+      font-size: 102%;
+      color: $gold-bright;
+
+      &.ready {
+        color: #7ee8b2;
+      }
+    }
+
+    small {
+      font-size: 62%;
+      color: $parchment-muted;
+    }
   }
-  label span {
-    display: block;
-    margin-bottom: 4px;
+
+  .ledger-note {
+    margin: 0;
+    font-size: 68%;
+    line-height: 1.5;
+    color: $parchment-muted;
+  }
+
+  .hint-line {
+    margin: 0;
+    font-size: 66%;
+    color: $gold;
+    text-align: center;
+  }
+
+  /* Progress rail */
+  .progress-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     font-size: 60%;
-    opacity: 0.7;
+    color: $parchment-muted;
+
+    strong {
+      color: $gold-bright;
+      letter-spacing: 0.04em;
+    }
   }
+
+  .progress-segments {
+    display: flex;
+    gap: 4px;
+
+    span {
+      flex: 1;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 240, 212, 0.14);
+      transition:
+        background-color 200ms ease,
+        box-shadow 200ms ease;
+
+      &.done {
+        background: rgba($gold, 0.72);
+      }
+
+      &.active {
+        background: $gold-bright;
+        box-shadow: 0 0 8px rgba($gold-bright, 0.75);
+      }
+    }
+  }
+
+  .progress-bar {
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 240, 212, 0.14);
+    overflow: hidden;
+
+    span {
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, $gold, $gold-bright);
+      transition: width 200ms ease-out;
+    }
+  }
+
+  /* Night step hero with genuine Token */
+  .step-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    border: 1px solid rgba($gold, 0.24);
+    background: linear-gradient(135deg, rgba($gold, 0.09), rgba(0, 0, 0, 0.34));
+  }
+
+  .role-medallion {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 56px;
+    border-radius: 50%;
+    padding: 2px;
+    pointer-events: none;
+    border: 2px solid rgba($gold, 0.55);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+
+    &.townsfolk {
+      border-color: rgba($townsfolk, 0.85);
+      box-shadow: 0 0 14px rgba($townsfolk, 0.45);
+    }
+    &.outsider {
+      border-color: rgba($outsider, 0.85);
+      box-shadow: 0 0 14px rgba($outsider, 0.4);
+    }
+    &.minion {
+      border-color: rgba($minion, 0.85);
+      box-shadow: 0 0 14px rgba($minion, 0.45);
+    }
+    &.demon {
+      border-color: rgba($demon, 0.9);
+      box-shadow: 0 0 14px rgba($demon, 0.52);
+    }
+
+    ::v-deep .token {
+      width: 100%;
+      height: 100%;
+      cursor: default;
+      .ability {
+        display: none;
+      }
+      .name {
+        font-size: 20px;
+      }
+    }
+  }
+
+  .system-sigil {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 110%;
+    color: $gold-bright;
+    background: radial-gradient(
+      circle at 35% 30%,
+      rgba($gold, 0.26),
+      rgba(12, 8, 12, 0.92)
+    );
+  }
+
+  .step-identity {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .step-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .team-pill {
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 56%;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border: 1px solid rgba($gold, 0.4);
+    background: rgba(0, 0, 0, 0.45);
+    color: $gold-bright;
+
+    &.townsfolk {
+      color: #8cb5ff;
+      border-color: rgba($townsfolk, 0.65);
+      background: rgba($townsfolk, 0.18);
+    }
+    &.outsider {
+      color: $outsider;
+      border-color: rgba($outsider, 0.6);
+      background: rgba($outsider, 0.16);
+    }
+    &.minion {
+      color: #ffad73;
+      border-color: rgba($minion, 0.65);
+      background: rgba($minion, 0.18);
+    }
+    &.demon {
+      color: #ff8a8a;
+      border-color: rgba($demon, 0.7);
+      background: rgba($demon, 0.2);
+    }
+  }
+
+  .actor-pill {
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 58%;
+    color: $gold-bright;
+    background: rgba($gold, 0.15);
+    border: 1px solid rgba($gold, 0.34);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .role-title {
+    margin: 0;
+    text-align: left;
+    font-family: PiratesBay, "Papyrus", serif;
+    font-size: 105%;
+    line-height: 1.2;
+    color: #fff8e8;
+  }
+
+  /* Parchment instruction block */
+  .parchment-guide {
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba($gold, 0.24);
+    background: linear-gradient(
+      180deg,
+      rgba(243, 224, 184, 0.08),
+      rgba(243, 224, 184, 0.03)
+    );
+
+    .guide-label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 56%;
+      letter-spacing: 0.08em;
+      color: $gold;
+    }
+
+    p {
+      margin: 0;
+      font-size: 72%;
+      line-height: 1.55;
+      color: #f6ecd7;
+    }
+  }
+
+  /* Information verdict */
+  .info-verdict {
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba($gold-bright, 0.48);
+    background: rgba($gold, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    .verdict-label {
+      font-size: 58%;
+      color: $gold;
+      white-space: nowrap;
+    }
+
+    strong {
+      font-size: 74%;
+      color: #fff5d6;
+      text-align: right;
+    }
+  }
+
+  /* Alerts */
+  .ledger-alert {
+    padding: 8px 10px;
+    border-radius: 10px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 68%;
+    line-height: 1.45;
+
+    svg {
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+
+    strong {
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    &.warning {
+      border: 1px solid rgba(#f0b95c, 0.52);
+      background: rgba(#804c04, 0.28);
+      color: #ffe0a3;
+    }
+
+    &.danger {
+      border: 1px solid rgba(#ff6e6e, 0.55);
+      background: rgba(#7a0c0c, 0.34);
+      color: #ffc5c5;
+    }
+  }
+
+  /* Interactive & requirement cards */
+  .ledger-card {
+    padding: 10px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba($gold, 0.3);
+    background: rgba(0, 0, 0, 0.32);
+
+    &.requirement {
+      border-color: rgba(#f0b95c, 0.5);
+      background: rgba(#6e4206, 0.22);
+
+      &.complete {
+        border-color: rgba(#6ee7b7, 0.45);
+        background: rgba(#0c5439, 0.22);
+
+        .card-title {
+          color: #8df0c4;
+        }
+      }
+    }
+
+    &.selection-card {
+      border-color: rgba(#6ee7b7, 0.4);
+      background: rgba(#0c4734, 0.22);
+    }
+  }
+
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 72%;
+    color: $gold-bright;
+  }
+
+  .card-desc {
+    margin: 6px 0 8px;
+    font-size: 68%;
+    line-height: 1.45;
+    color: $parchment-muted;
+
+    &.warning {
+      color: #ffd48a;
+    }
+  }
+
+  .target-tracker {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tracker-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 66%;
+  }
+
+  .tracker-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #93f0c8;
+    font-weight: 600;
+  }
+
+  .tracker-count {
+    padding: 1px 7px;
+    border-radius: 99px;
+    font-size: 90%;
+    color: $parchment-muted;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+
+    &.ready {
+      color: #93f0c8;
+      border-color: rgba(#6ee7b7, 0.55);
+      background: rgba(#106144, 0.42);
+    }
+  }
+
+  .target-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .target-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 99px;
+    font-size: 68%;
+    font-weight: 600;
+    color: #d7ffec;
+    border: 1px solid rgba(#6ee7b7, 0.55);
+    background: rgba(#0f6246, 0.45);
+  }
+
+  .tracker-empty {
+    margin: 0;
+    font-size: 64%;
+    color: rgba(239, 228, 204, 0.65);
+  }
+
+  .character-picker-row {
+    margin-top: 8px;
+  }
+
+  /* Night complete */
+  .night-complete {
+    text-align: center;
+    padding: 8px 4px;
+
+    .complete-crest {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 8px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: $gold-bright;
+      border: 1px solid rgba($gold, 0.55);
+      background: radial-gradient(
+        circle at 35% 30%,
+        rgba($gold, 0.3),
+        rgba(0, 0, 0, 0.72)
+      );
+    }
+
+    h2 {
+      font-size: 98%;
+      color: #fff6e0;
+      margin-bottom: 5px;
+    }
+
+    p {
+      margin: 0;
+      font-size: 68%;
+      color: $parchment-muted;
+    }
+  }
+
+  /* Day phase */
+  .nomination-banner {
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba($gold, 0.34);
+    background: rgba(0, 0, 0, 0.42);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 72%;
+
+    .nom-actor {
+      color: #8cb5ff;
+      font-weight: 700;
+    }
+    .nom-verb {
+      font-size: 86%;
+      color: $parchment-muted;
+    }
+    .nom-target {
+      color: #ff8a8a;
+      font-weight: 700;
+    }
+  }
+
+  .note-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    label {
+      font-size: 60%;
+      letter-spacing: 0.06em;
+      color: $gold;
+    }
+  }
+
+  .note-row {
+    display: flex;
+    gap: 6px;
+  }
+
   input,
   select {
     width: 100%;
-    min-height: 38px;
-    padding: 6px 9px;
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: 8px;
-    background: #101722;
+    min-height: 36px;
+    padding: 6px 10px;
+    color: $parchment-ink;
+    font-size: 70%;
+    border: 1px solid rgba($gold, 0.3);
+    border-radius: 9px;
+    background: rgba(8, 6, 9, 0.86);
+
     &::placeholder {
-      color: rgba(255, 255, 255, 0.5);
+      color: rgba(239, 228, 204, 0.42);
     }
+
     &:focus {
-      outline: 2px solid #79a5ff;
-      outline-offset: 1px;
+      outline: none;
+      border-color: $gold-bright;
+      box-shadow: 0 0 0 2px rgba($gold, 0.22);
     }
   }
-  .nomination {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    margin: 8px 0;
-    color: #ddd;
+
+  .recent-log {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba($gold, 0.18);
+    background: rgba(0, 0, 0, 0.28);
+
+    .log-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 58%;
+      color: $gold;
+      margin-bottom: 5px;
+
+      small {
+        color: $parchment-muted;
+      }
+    }
+
+    ul {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    li {
+      font-size: 64%;
+      line-height: 1.4;
+      color: $parchment-muted;
+      padding-left: 8px;
+      border-left: 2px solid rgba($gold, 0.38);
+    }
   }
-  .nomination strong:first-child {
-    color: #79a5ff;
-  }
-  .nomination strong:last-child {
-    color: #ff7777;
-  }
+
   .finish-form {
-    display: grid;
-    grid-template-columns: 130px 1fr auto;
-    gap: 8px;
-    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 8px;
+    border-top: 1px solid rgba($gold, 0.2);
+  }
+
+  /* Ended phase */
+  .winner-crest {
+    text-align: center;
+    padding: 12px 10px;
+    border-radius: 11px;
+    border: 1px solid rgba($gold, 0.35);
+
+    svg {
+      font-size: 135%;
+      margin-bottom: 6px;
+    }
+
+    h2 {
+      font-size: 110%;
+      margin-bottom: 6px;
+    }
+
+    p {
+      margin: 0;
+      font-size: 72%;
+      color: $parchment-muted;
+    }
+
+    &.good {
+      border-color: rgba($townsfolk, 0.65);
+      background: radial-gradient(
+        circle at 50% 0%,
+        rgba($townsfolk, 0.28),
+        rgba(0, 0, 0, 0.35)
+      );
+      svg,
+      h2 {
+        color: #9ec0ff;
+      }
+    }
+
+    &.evil {
+      border-color: rgba($demon, 0.7);
+      background: radial-gradient(
+        circle at 50% 0%,
+        rgba($demon, 0.28),
+        rgba(0, 0, 0, 0.35)
+      );
+      svg,
+      h2 {
+        color: #ff9494;
+      }
+    }
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 820px) {
   .storyteller-assistant {
-    top: 50%;
-    bottom: auto;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: calc(100vw - 96px);
-    overflow: visible;
-    font-size: 0.9em;
+    &.layout-dock,
+    &.layout-center {
+      top: auto;
+      right: auto;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(400px, calc(100vw - 24px));
+      max-height: 58dvh;
+    }
+
     &.collapsed {
-      width: min(280px, calc(100vw - 96px));
-    }
-    .assistant-body {
-      padding: 10px 12px 12px;
-    }
-    .progress {
-      margin: -10px -12px 8px;
-    }
-    .finish-form {
-      grid-template-columns: 1fr;
+      left: auto;
+      right: 12px;
+      bottom: 28px;
+      transform: none;
+      width: auto;
     }
   }
 }
 
 @media (max-height: 620px) {
   .storyteller-assistant {
-    font-size: 0.78em;
+    max-height: calc(100dvh - 76px);
 
     header {
-      min-height: 38px;
+      padding: 7px 10px;
     }
     .assistant-body {
-      padding: 7px 10px 8px;
+      padding: 9px 11px 10px;
+      gap: 7px;
     }
-    p,
-    label {
-      margin-top: 3px;
-      margin-bottom: 5px;
+    .role-medallion {
+      width: 46px;
+      height: 46px;
+      flex-basis: 46px;
     }
-    button,
-    input,
-    select {
-      min-height: 30px;
-    }
-    .progress {
-      margin: -7px -10px 6px;
-    }
-    .setup-requirement,
-    .action-selection {
-      margin: 5px 0;
-      padding: 6px 8px;
+    .btn {
+      min-height: 32px;
+      padding: 4px 9px;
     }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .storyteller-assistant,
   .storyteller-assistant * {
     transition: none !important;
   }

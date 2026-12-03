@@ -333,10 +333,12 @@ export default {
     addPlayer() {
       if (this.session.isSpectator) return;
       if (this.players.length >= 20) return;
-      const name = prompt("请输入玩家名字");
-      if (name) {
-        this.$store.commit("players/add", name);
+      const usedNames = new Set(this.players.map((player) => player.name));
+      let seatNumber = 1;
+      while (usedNames.has(`${seatNumber}号`)) {
+        seatNumber += 1;
       }
+      this.$store.commit("players/add", `${seatNumber}号`);
     },
     randomizeSeatings() {
       if (this.session.isSpectator) return;
@@ -466,6 +468,10 @@ export default {
 
   &.open {
     transform: rotate(0deg);
+  }
+
+  &:not(.open) ul {
+    pointer-events: none;
   }
 
   > svg {
