@@ -1,0 +1,300 @@
+import rolesJSON from "@/roles.json";
+import snvZhCN from "@/locales/snv.zh-CN";
+
+export const TEAM_ORDER = [
+  "townsfolk",
+  "outsider",
+  "minion",
+  "demon",
+  "traveler",
+];
+
+export const TEAM_LABELS = {
+  townsfolk: "镇民",
+  outsider: "外来者",
+  minion: "爪牙",
+  demon: "恶魔",
+  traveler: "旅行者",
+  fabled: "传奇",
+};
+
+export const UI_GROUP_LABELS = {
+  setup: "顶栏与准备阶段",
+  night: "夜间指引与状态告警",
+  day: "白天与终局提示",
+};
+
+export const DEFAULT_SYSTEM_STEPS = [
+  {
+    id: "minion-info",
+    order: 5,
+    team: "minion",
+    phaseLabel: "首夜（7人及以上）",
+    defaultRoleName: "爪牙信息",
+    defaultReminder: "唤醒所有爪牙，展示“他是恶魔”信息标记并指向恶魔。",
+    description:
+      "7人及以上对局的首夜固定系统步骤，用于让爪牙互相确认并得知恶魔座位。",
+  },
+  {
+    id: "demon-info",
+    order: 8,
+    team: "demon",
+    phaseLabel: "首夜（7人及以上）",
+    defaultRoleName: "恶魔信息与伪装",
+    defaultReminder:
+      "唤醒恶魔，展示“他们是你的爪牙”信息标记并指向所有爪牙；展示“这些角色不在场”信息标记和三个不在场的善良角色。",
+    description:
+      "7人及以上对局的首夜固定系统步骤，用于告知恶魔爪牙座位及三个不在场的善良伪装角色。",
+  },
+];
+
+export const DEFAULT_SYSTEM_STEP_MAP = Object.freeze(
+  DEFAULT_SYSTEM_STEPS.reduce((acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  }, {}),
+);
+
+export const DEFAULT_UI_ITEMS = [
+  {
+    key: "brandTitle",
+    group: "setup",
+    label: "手札主标题",
+    description: "显示在说书助手展开状态顶部左上角的品牌小标题。",
+    defaultText: "说书人手札",
+  },
+  {
+    key: "brandCollapsedHint",
+    group: "setup",
+    label: "收起角标提示",
+    description: "说书助手收起为右下角胶囊角标时显示的提示文字。",
+    defaultText: "点击展开手札",
+  },
+  {
+    key: "unsupportedEditionTitle",
+    group: "setup",
+    label: "未接入剧本标题",
+    description: "当魔典当前剧本不是《梦殒春宵》时显示的告警标题。",
+    defaultText: "当前剧本尚未接入助手",
+  },
+  {
+    key: "unsupportedEditionDesc",
+    group: "setup",
+    label: "未接入剧本说明",
+    description: "提示说书人先切换剧本再配置角色的说明文案。",
+    defaultText: "首版说书助手仅支持《梦殒春宵》，请先切换剧本再配置角色。",
+  },
+  {
+    key: "setupNote",
+    group: "setup",
+    label: "准备阶段操作指引",
+    description: "开局准备卡片中引导分配座位、角色与恶魔伪装的说明。",
+    defaultText:
+      "点击魔典座位可随时改名或分配角色，同时请在左下角确认三个恶魔伪装。",
+  },
+  {
+    key: "setupMinPlayersHint",
+    group: "setup",
+    label: "人数不足提示",
+    description: "座位少于 5 名玩家时，在“开始首夜”按钮上方显示的提示。",
+    defaultText: "至少需要 5 名玩家才能开始首夜。",
+  },
+  {
+    key: "setupUnassignedHint",
+    group: "setup",
+    label: "未分配角色提示",
+    description: "仍有座位未分配角色时显示的阻止开局提示。",
+    defaultText: "还有座位未分配角色，请在魔典中点击圆牌分配。",
+  },
+  {
+    key: "setupEvilTwinHint",
+    group: "setup",
+    label: "未指定对立双子提示",
+    description: "在场存在镜像双子但尚未指定善良对立双子时显示的开局提示。",
+    defaultText: "请先为镜像双子指定对立双子。",
+  },
+  {
+    key: "evilTwinCardDesc",
+    group: "setup",
+    label: "镜像双子配置引导",
+    description: "镜像双子前置配置卡片中未选择对立双子时的说明文案。",
+    defaultText: "开局前需在魔典中为镜像双子指定一名善良对立双子。",
+  },
+  {
+    key: "evilTwinNoCandidates",
+    group: "setup",
+    label: "镜像双子无可选目标",
+    description: "当前魔典中没有可选善良玩家时的警告提示。",
+    defaultText: "当前没有可选的善良玩家，请先检查角色分配。",
+  },
+  {
+    key: "evilTwinSelectingPrompt",
+    group: "night",
+    label: "点选对立双子提示",
+    description: "夜间或中途进入镜像双子目标选择状态时卡片中的引导文案。",
+    defaultText: "请直接点击魔典中任意一名善良玩家。",
+  },
+  {
+    key: "guideLabel",
+    group: "night",
+    label: "唤醒指引标签",
+    description: "夜间羊皮纸指引卡片左上角的标题标签。",
+    defaultText: "唤醒指引",
+  },
+  {
+    key: "verdictLabel",
+    group: "night",
+    label: "判定参考标签",
+    description: "卖花女孩、城镇公告员等自动判定结果条的标签名称。",
+    defaultText: "判定参考",
+  },
+  {
+    key: "vortoxAlert",
+    group: "night",
+    label: "涡流错误信息告警",
+    description: "涡流在场且当前步骤为镇民获取信息时显示的红色告警条。",
+    defaultText: "涡流生效：本次镇民信息必须错误。",
+  },
+  {
+    key: "drunkPoisonAlert",
+    group: "night",
+    label: "醉酒/中毒状态告警",
+    description: "当前唤醒角色处于醉酒或中毒状态时显示的琥珀色提醒条。",
+    defaultText: "当前醉酒或中毒：信息可真可假。",
+  },
+  {
+    key: "inactiveAbilityAlert",
+    group: "night",
+    label: "能力未生效提醒",
+    description: "角色能力不生效但仍需走完唤醒流程时显示的提醒文案。",
+    defaultText: "当前能力不生效，但仍需正常唤醒和操作。",
+  },
+  {
+    key: "arbitraryDeathsTitle",
+    group: "night",
+    label: "生死无常夜标题",
+    description: "麻脸巫婆创造新恶魔触发“由说书人决定死亡”时的告警标题。",
+    defaultText: "生死无常夜",
+  },
+  {
+    key: "arbitraryDeathsPrefix",
+    group: "night",
+    label: "生死无常夜说明前缀",
+    description: "生死无常夜告警正文的固定前缀，后接具体死亡建议。",
+    defaultText: "所有死亡由说书人决定。",
+  },
+  {
+    key: "philosopherPrompt",
+    group: "night",
+    label: "哲学家技能确认标题",
+    description: "唤醒哲学家时询问是否发动能力的交互卡片标题。",
+    defaultText: "是否发动哲学家技能？",
+  },
+  {
+    key: "oncePerGamePrompt",
+    group: "night",
+    label: "一次性技能确认标题",
+    description: "女裁缝、聚骨者等限一次角色唤醒时的确认标题。",
+    defaultText: "是否发动一次性技能？",
+  },
+  {
+    key: "selectTargetEmptyHint",
+    group: "night",
+    label: "未选目标引导提示",
+    description: "夜间需要点击圆桌玩家但尚未选择目标时的引导文字。",
+    defaultText: "请直接点击圆桌中可高亮选择的玩家圆牌",
+  },
+  {
+    key: "nightCompleteTitle",
+    group: "night",
+    label: "夜晚完成标题",
+    description: "所有夜间步骤处理完成后显示的标题。",
+    defaultText: "本夜流程已完成",
+  },
+  {
+    key: "nightCompleteDesc",
+    group: "night",
+    label: "夜晚完成说明",
+    description: "夜晚结束前提醒说书人复核死亡与状态标记的文案。",
+    defaultText: "确认魔典中的死亡与状态标记无误后，唤醒所有玩家迎接黎明。",
+  },
+  {
+    key: "dayDefaultNote",
+    group: "day",
+    label: "白天默认操作指引",
+    description: "白天阶段且无胜负预警时显示的操作说明。",
+    defaultText: "在魔典圆桌上直接操作死亡、提名与处决，所有状态均可随时修正。",
+  },
+  {
+    key: "dayNotePlaceholder",
+    group: "day",
+    label: "白天手记输入框占位符",
+    description: "白天手记输入框为空时的提示占位文案。",
+    defaultText: "记录私聊、疯狂判定或处决备注…",
+  },
+  {
+    key: "potentialEndDemonDeadTwin",
+    group: "day",
+    label: "胜负预警（恶魔死亡+镜像双子）",
+    description: "恶魔死亡但镜像双子仍在场时显示的白天预警文案。",
+    defaultText: "恶魔已死亡，但镜像双子可能影响胜负，请由说书人确认。",
+  },
+  {
+    key: "potentialEndDemonDead",
+    group: "day",
+    label: "胜负预警（恶魔死亡）",
+    description: "恶魔死亡且可能满足善良阵营胜利条件时显示的预警文案。",
+    defaultText: "恶魔已死亡，可能满足善良阵营胜利条件，请确认特殊能力。",
+  },
+  {
+    key: "potentialEndTwoAlive",
+    group: "day",
+    label: "胜负预警（仅剩两人存活）",
+    description: "场上仅剩两名非旅行者存活时显示的邪恶胜负预警文案。",
+    defaultText: "仅剩两名玩家存活，可能满足邪恶阵营胜利条件，请确认特殊能力。",
+  },
+];
+
+export const DEFAULT_UI_ITEM_MAP = Object.freeze(
+  DEFAULT_UI_ITEMS.reduce((acc, item) => {
+    acc[item.key] = item;
+    return acc;
+  }, {}),
+);
+
+export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
+  .filter(
+    (role) => role.edition === "snv" && (role.firstNight || role.otherNight),
+  )
+  .map((role) => {
+    const localized = snvZhCN[role.id] || {};
+    return {
+      id: role.id,
+      name: localized.name || role.name,
+      nameEnglish: role.name,
+      team: role.team,
+      ability: localized.ability || role.ability || "",
+      firstNight: Number(role.firstNight) || 0,
+      otherNight: Number(role.otherNight) || 0,
+      hasFirstNight: Boolean(role.firstNight),
+      hasOtherNight: Boolean(role.otherNight),
+      defaultFirstNightReminder:
+        localized.firstNightReminder || role.firstNightReminder || "",
+      defaultOtherNightReminder:
+        localized.otherNightReminder || role.otherNightReminder || "",
+    };
+  })
+  .sort((a, b) => {
+    const teamDiff = TEAM_ORDER.indexOf(a.team) - TEAM_ORDER.indexOf(b.team);
+    if (teamDiff !== 0) return teamDiff;
+    const orderA = a.firstNight || a.otherNight || 999;
+    const orderB = b.firstNight || b.otherNight || 999;
+    return orderA - orderB;
+  });
+
+export const DEFAULT_ROLE_COPY_MAP = Object.freeze(
+  DEFAULT_ROLE_COPY_ITEMS.reduce((acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  }, {}),
+);

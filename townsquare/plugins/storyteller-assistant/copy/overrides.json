@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-06T16:10:55.391Z",
+  "roles": {
+    "oracle": {
+      "otherNightReminder": "展示数字"
+    }
+  },
+  "system": {
+    "demon-info": {
+      "reminder": "唤醒恶魔，指向所有爪牙；\n展示“恶魔的伪装”"
+    },
+    "minion-info": {
+      "reminder": "唤醒所有爪牙，指向恶魔。"
+    }
+  },
+  "ui": {}
+}

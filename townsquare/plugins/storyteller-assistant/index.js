@@ -4,10 +4,22 @@ import persistence from "./store/persistence";
 import runtime from "./store/runtime";
 import { getPlayerSourceRoleId } from "./engine/grimoire";
 import { reminderHasEffect } from "./engine/rules";
+import { triggerBluffsFullscreen } from "./cue/storage";
 import "./styles/player-highlights.scss";
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
+
+const openCopyAdmin = (query = "") => {
+  if (typeof window === "undefined") return;
+  const target = window.open(
+    `./assistant-copy.html${query}`,
+    "storyteller-copy-admin",
+  );
+  if (target && typeof target.focus === "function") {
+    target.focus();
+  }
+};
 
 export default {
   id: "storyteller-assistant",
@@ -36,6 +48,26 @@ export default {
         if (store.state.storyteller?.enabled) {
           store.commit("toggleGrimoire", false);
         }
+      },
+    },
+    {
+      id: "copy-admin",
+      tab: "grimoire",
+      label: "说书文案配置",
+      visible: (store) => !store.state.session.isSpectator,
+      icon: () => ["fas", "clipboard"],
+      action: () => {
+        openCopyAdmin();
+      },
+    },
+    {
+      id: "cue-admin",
+      tab: "grimoire",
+      label: "夜间亮牌配置",
+      visible: (store) => !store.state.session.isSpectator,
+      icon: () => ["fas", "address-card"],
+      action: () => {
+        openCopyAdmin("?tab=cue");
       },
     },
   ],
@@ -67,6 +99,10 @@ export default {
       if (!enabled || !canSelect || !canSelect(index)) return false;
       store.dispatch("storyteller/selectPlayer", index);
       return true;
+    },
+
+    onShowBluffsFullscreen({ bluffs }) {
+      return triggerBluffsFullscreen({ bluffs });
     },
 
     onPlayerPropertyUpdated({ store, player, playerIndex, property, value }) {

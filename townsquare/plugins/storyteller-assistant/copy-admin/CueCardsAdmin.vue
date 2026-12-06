@@ -1,0 +1,1941 @@
+<template>
+  <div class="cue-admin-parchment">
+    <!-- Top Status Banner -->
+    <div class="parchment-header">
+      <div class="parchment-title">
+        <h2>血染钟楼 · 夜间亮牌卡片配置</h2>
+        <p>
+          支持为不同角色/夜晚步骤绑定专属亮牌文案；修改自动同步至魔典，点击“保存到项目文件”可随
+          Git 同步至平板与其他设备。
+        </p>
+      </div>
+      <div class="parchment-header-actions">
+        <span
+          class="sync-badge"
+          :class="{ dirty: fileSyncAvailable && hasUnsavedProjectChanges }"
+          :title="projectSaveTooltip"
+        >
+          {{
+            fileSyncAvailable
+              ? hasUnsavedProjectChanges
+                ? "有未写入项目文件的修改"
+                : "已同步至 cue/cards.json"
+              : "已保存至浏览器本地存储"
+          }}
+        </span>
+        <button
+          v-if="fileSyncAvailable"
+          type="button"
+          class="p-btn"
+          :class="{ highlight: hasUnsavedProjectChanges }"
+          :disabled="isSavingToProject || !hasUnsavedProjectChanges"
+          @click="saveToProjectFile"
+        >
+          {{
+            isSavingToProject
+              ? "保存中…"
+              : hasUnsavedProjectChanges
+              ? "💾 保存到项目文件"
+              : "✓ 已同步项目文件"
+          }}
+        </button>
+        <button
+          type="button"
+          class="p-btn secondary"
+          @click="confirmResetDefaults"
+          title="恢复默认内置卡片（保留自定义卡）"
+        >
+          ↺ 恢复默认
+        </button>
+      </div>
+    </div>
+
+    <div class="parchment-main">
+      <!-- Left Panel -->
+      <div class="left-panel">
+        <!-- Custom Card Section -->
+        <div class="custom-card-section">
+          <div class="custom-card-top">
+            <h3>自定义卡片</h3>
+            <div class="custom-card-buttons">
+              <button
+                type="button"
+                @click="openExportModal"
+                title="导出卡片 JSON"
+              >
+                📥 导出
+              </button>
+              <button
+                type="button"
+                @click="triggerImport"
+                title="导入卡片 JSON（兼容老版工具）"
+              >
+                📤 导入
+              </button>
+              <input
+                ref="importFile"
+                type="file"
+                accept=".json"
+                class="hidden-file"
+                @change="handleFileImport"
+              />
+            </div>
+          </div>
+
+          <div class="custom-card-input">
+            <input
+              ref="newCardInput"
+              :value="newCardContent"
+              type="text"
+              placeholder="输入新卡片内容，回车快速添加（留空点添加可新建完整卡片）…"
+              @input="newCardContent = $event.target.value"
+              @keydown.enter="handleQuickAddEnter"
+            />
+            <button type="button" @click="addCustomCard">添加</button>
+          </div>
+
+          <div class="role-filter-row">
+            <label for="cue-role-filter">按绑定角色筛选：</label>
+            <select id="cue-role-filter" v-model="roleFilter">
+              <option value="all">全部卡片（{{ cards.length }}）</option>
+              <option value="global">仅全局通用卡</option>
+              <optgroup
+                v-for="group in bindableRoleGroups"
+                :key="group.label"
+                :label="group.label"
+              >
+                <option
+                  v-for="role in group.items"
+                  :key="role.id"
+                  :value="role.id"
+                >
+                  {{ role.name }}
+                </option>
+              </optgroup>
+            </select>
+          </div>
+        </div>
+
+        <!-- Card Selector -->
+        <div class="card-selector">
+          <div class="selector-head">
+            <h3>卡片列表（{{ filteredCards.length }}）</h3>
+            <small>点选预览 · 点 ✎ 编辑与绑定角色</small>
+          </div>
+
+          <div v-if="!filteredCards.length" class="empty-list-tip">
+            当前筛选条件下暂无卡片，可点击上方添加或切换筛选。
+          </div>
+
+          <div v-else ref="cardList" class="card-buttons">
+            <div
+              v-for="card in filteredCards"
+              :key="card.id"
+              :data-card-id="card.id"
+              class="card-btn"
+              :class="{ active: selectedCardId === card.id }"
+              @click="selectCard(card.id)"
+            >
+              <div class="card-btn-left">
+                <strong>{{ card.icon }} {{ card.title }}</strong>
+                <div class="binding-chips">
+                  <span
+                    v-if="!card.boundRoles || !card.boundRoles.length"
+                    class="bind-chip global"
+                  >
+                    全局通用
+                  </span>
+                  <span
+                    v-for="roleId in card.boundRoles || []"
+                    :key="roleId"
+                    class="bind-chip"
+                  >
+                    {{ getRoleName(roleId) }}
+                  </span>
+                  <span v-if="card.showTokens" class="bind-chip token">
+                    含圆牌
+                  </span>
+                </div>
+                <small>{{ plainPreview(card.content) }}</small>
+              </div>
+              <div class="card-btn-actions" @click.stop>
+                <button
+                  type="button"
+                  class="card-btn-action"
+                  title="编辑与绑定角色"
+                  @click="openEditModal(card)"
+                >
+                  ✎
+                </button>
+                <button
+                  v-if="!card.isDefault"
+                  type="button"
+                  class="card-btn-action"
+                  :disabled="!canMoveUp(card.id)"
+                  title="上移"
+                  @click="moveCard(card.id, -1)"
+                >
+                  ↑
+                </button>
+                <button
+                  v-if="!card.isDefault"
+                  type="button"
+                  class="card-btn-action"
+                  :disabled="!canMoveDown(card.id)"
+                  title="下移"
+                  @click="moveCard(card.id, 1)"
+                >
+                  ↓
+                </button>
+                <button
+                  v-if="!card.isDefault"
+                  type="button"
+                  class="card-btn-action"
+                  title="删除"
+                  @click="removeCustomCard(card.id)"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel -->
+      <div class="right-panel">
+        <div class="card-display">
+          <div
+            class="card"
+            :class="{ clickable: Boolean(selectedCard) }"
+            @click="selectedCard && openEnlargeModal()"
+            title="点击全屏放大预览"
+          >
+            <template v-if="selectedCard">
+              <div class="card-title">
+                {{ selectedCard.icon }} {{ selectedCard.title }}
+              </div>
+              <div class="preview-bind-summary">
+                <span
+                  v-if="
+                    !selectedCard.boundRoles || !selectedCard.boundRoles.length
+                  "
+                  class="bind-chip global"
+                >
+                  全局通用（魔典亮牌板随时可选）
+                </span>
+                <template v-else>
+                  <span class="bind-prefix">绑定步骤/角色：</span>
+                  <span
+                    v-for="roleId in selectedCard.boundRoles"
+                    :key="roleId"
+                    class="bind-chip"
+                  >
+                    {{ getRoleName(roleId) }}
+                  </span>
+                </template>
+                <span v-if="selectedCard.showTokens" class="bind-chip token">
+                  全屏自动附带角色圆牌
+                </span>
+              </div>
+              <div
+                class="card-content"
+                :style="{ fontSize: `${selectedCard.fontSize || 48}px` }"
+              >
+                <div
+                  v-for="(line, lineIdx) in selectedParsedLines"
+                  :key="lineIdx"
+                  class="content-line"
+                >
+                  <template v-if="line.length">
+                    <span
+                      v-for="(seg, segIdx) in line"
+                      :key="segIdx"
+                      :style="seg.color ? { color: seg.color } : null"
+                      >{{ seg.text }}</span
+                    >
+                  </template>
+                  <br v-else />
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <div class="card-title">准备就绪</div>
+              <div class="card-content">选择左侧卡片查看或编辑</div>
+            </template>
+          </div>
+
+          <div class="buttons-group">
+            <button
+              type="button"
+              class="p-btn"
+              :disabled="!selectedCard"
+              @click="selectedCard && openEditModal(selectedCard)"
+            >
+              ✎ 编辑与绑定角色
+            </button>
+            <button
+              type="button"
+              class="p-btn"
+              :disabled="!selectedCard"
+              @click="openEnlargeModal"
+            >
+              🔍 放大预览
+            </button>
+            <button
+              type="button"
+              class="p-btn secondary"
+              :disabled="!selectedCard"
+              @click="selectedCardId = ''"
+            >
+              清除预览
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fullscreen Enlarge Preview Modal (classic parchment style) -->
+    <div
+      v-if="showEnlargeModal && selectedCard"
+      class="parchment-modal"
+      @click.self="showEnlargeModal = false"
+    >
+      <button
+        type="button"
+        class="modal-close"
+        @click="showEnlargeModal = false"
+      >
+        ✕
+      </button>
+      <div class="modal-card">
+        <div
+          class="modal-card-content"
+          :style="{
+            fontSize: `${Math.min((selectedCard.fontSize || 48) * 2.4, 132)}px`,
+          }"
+        >
+          <div
+            v-for="(line, lineIdx) in selectedParsedLines"
+            :key="lineIdx"
+            class="content-line"
+          >
+            <template v-if="line.length">
+              <span
+                v-for="(seg, segIdx) in line"
+                :key="segIdx"
+                :style="seg.color ? { color: seg.color } : null"
+                >{{ seg.text }}</span
+              >
+            </template>
+            <br v-else />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit & Role-Binding Modal -->
+    <div
+      v-if="editingCard"
+      class="parchment-edit-modal"
+      @click.self="closeEditModal"
+    >
+      <div class="edit-modal-content">
+        <h3>
+          {{ isCreatingCard ? "新建卡片与角色绑定" : "编辑卡片与角色绑定" }}
+        </h3>
+
+        <div class="edit-row-split">
+          <div class="edit-form-group grow">
+            <label>卡片名称</label>
+            <input
+              v-model="editForm.title"
+              type="text"
+              placeholder="输入卡片名称"
+            />
+          </div>
+          <div class="edit-form-group icon-box">
+            <label>卡片 Logo</label>
+            <input
+              v-model="editForm.icon"
+              type="text"
+              maxlength="4"
+              placeholder="😈"
+            />
+          </div>
+        </div>
+
+        <div class="edit-form-group">
+          <label>卡片内容字体大小：{{ editForm.fontSize }}px</label>
+          <input
+            v-model.number="editForm.fontSize"
+            type="range"
+            min="24"
+            max="80"
+          />
+        </div>
+
+        <div class="edit-form-group">
+          <label>卡片内容</label>
+          <div class="color-toolbar">
+            <span class="toolbar-label">颜色：</span>
+            <button
+              v-for="color in colorPalette"
+              :key="color.id"
+              type="button"
+              class="color-button"
+              :style="{ backgroundColor: color.legacyHex }"
+              :title="color.name"
+              @click="applyColor(color.id)"
+            >
+              {{ color.label }}
+            </button>
+            <button
+              type="button"
+              class="color-button remove"
+              title="移除颜色"
+              @click="applyColor('remove')"
+            >
+              ✕
+            </button>
+            <button
+              type="button"
+              class="newline-button"
+              title="在光标处添加换行"
+              @click="insertNewline"
+            >
+              ↵ 换行
+            </button>
+          </div>
+          <div class="var-toolbar">
+            <span class="toolbar-label">插入魔典变量：</span>
+            <button
+              v-for="v in dynamicVariables"
+              :key="v.token"
+              type="button"
+              class="var-chip"
+              :title="v.desc"
+              @click="insertVariable(v.token)"
+            >
+              + {{ v.label }}
+            </button>
+          </div>
+          <textarea
+            ref="editTextarea"
+            v-model="editForm.content"
+            rows="4"
+            placeholder="输入卡片内容（选中文本后点击上方颜色按钮变色）"
+          ></textarea>
+        </div>
+
+        <div class="edit-form-group">
+          <div class="binding-head-row">
+            <label>
+              绑定角色 / 夜晚步骤（已选
+              {{ editForm.boundRoles.length }} 项，不选则为全局通用卡）
+            </label>
+            <button
+              v-if="editForm.boundRoles.length"
+              type="button"
+              class="clear-bind-btn"
+              @click="editForm.boundRoles = []"
+            >
+              清空绑定
+            </button>
+          </div>
+
+          <div class="role-binding-picker">
+            <div
+              v-for="group in bindableRoleGroups"
+              :key="group.label"
+              class="role-bind-group"
+            >
+              <span class="group-name">{{ group.label }}</span>
+              <div class="group-chips">
+                <button
+                  v-for="role in group.items"
+                  :key="role.id"
+                  type="button"
+                  class="role-toggle-chip"
+                  :class="{
+                    selected: editForm.boundRoles.includes(role.id),
+                  }"
+                  @click="toggleRoleBinding(role.id)"
+                >
+                  {{ role.name }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <label class="token-checkbox-row">
+            <input v-model="editForm.showTokens" type="checkbox" />
+            <span>
+              全屏亮牌时自动附带魔典关联角色圆牌（如恶魔伪装、洗脑/变身角色等）
+            </span>
+          </label>
+        </div>
+
+        <div class="edit-modal-buttons">
+          <button type="button" class="p-btn secondary" @click="closeEditModal">
+            取消
+          </button>
+          <button
+            type="button"
+            class="p-btn"
+            :disabled="!editForm.title.trim() || !editForm.content.trim()"
+            @click="saveCardEdit"
+          >
+            {{ isCreatingCard ? "创建卡片" : "保存卡片" }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-Select Export Modal -->
+    <div
+      v-if="showExportModal"
+      class="parchment-edit-modal"
+      @click.self="showExportModal = false"
+    >
+      <div class="edit-modal-content export-box">
+        <h3>选择要导出的卡片</h3>
+        <div class="export-select-all">
+          <button type="button" class="p-btn" @click="selectAllExport(true)">
+            全选
+          </button>
+          <button
+            type="button"
+            class="p-btn secondary"
+            @click="selectAllExport(false)"
+          >
+            取消全选
+          </button>
+        </div>
+        <div class="export-card-list">
+          <label v-for="card in cards" :key="card.id" class="export-card-item">
+            <input
+              v-model="exportSelectedIds"
+              type="checkbox"
+              :value="card.id"
+            />
+            <div class="export-card-text">
+              <strong>{{ card.icon }} {{ card.title }}</strong>
+              <small>{{ plainPreview(card.content) }}</small>
+            </div>
+          </label>
+        </div>
+        <div class="edit-modal-buttons">
+          <button
+            type="button"
+            class="p-btn secondary"
+            @click="showExportModal = false"
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            class="p-btn"
+            :disabled="!exportSelectedIds.length"
+            @click="confirmExport"
+          >
+            导出选中卡片
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import rolesJSON from "@/roles.json";
+import snvZhCN from "@/locales/snv.zh-CN";
+import {
+  DEFAULT_SYSTEM_STEPS,
+  TEAM_LABELS,
+  TEAM_ORDER,
+} from "../copy/defaults";
+import {
+  CUE_CARDS_STORAGE_KEY,
+  CUE_COLOR_PALETTE,
+  CUE_DYNAMIC_VARIABLES,
+  areCueCardListsEqual,
+  buildCueExportPayload,
+  cloneDefaultCueCards,
+  fetchProjectCueStatus,
+  getCuePlainPreview,
+  getProjectCueConfig,
+  loadCueConfig,
+  mergeImportedCueCards,
+  normalizeCueCard,
+  parseCueImportPayload,
+  parseCueRichLines,
+  persistCueCardsToProject,
+  saveCueCards,
+  wrapSelectionWithColor,
+} from "../cue/storage";
+
+const buildBindableRoleGroups = () => {
+  const groups = [
+    {
+      label: "系统夜晚步骤",
+      items: DEFAULT_SYSTEM_STEPS.map((step) => ({
+        id: step.id,
+        name: step.defaultRoleName,
+      })),
+    },
+  ];
+
+  const snvRoles = rolesJSON
+    .filter((role) => role.edition === "snv")
+    .map((role) => ({
+      id: role.id,
+      name: (snvZhCN[role.id] && snvZhCN[role.id].name) || role.name,
+      team: role.team,
+    }));
+
+  TEAM_ORDER.forEach((team) => {
+    const items = snvRoles.filter((role) => role.team === team);
+    if (items.length) {
+      groups.push({
+        label: TEAM_LABELS[team] || team,
+        items,
+      });
+    }
+  });
+
+  return groups;
+};
+
+export default {
+  name: "CueCardsAdmin",
+  data() {
+    const initialConfig = loadCueConfig();
+    const projectConfig = getProjectCueConfig();
+    const groups = buildBindableRoleGroups();
+    return {
+      cards: initialConfig.cards,
+      projectCards: projectConfig.cards,
+      fileSyncAvailable: false,
+      projectFilePath: "",
+      isSavingToProject: false,
+      selectedCardId: initialConfig.cards[0]?.id || "",
+      newCardContent: "",
+      roleFilter: "all",
+      showEnlargeModal: false,
+      editingCard: null,
+      isCreatingCard: false,
+      editForm: {
+        title: "",
+        icon: "",
+        fontSize: 52,
+        content: "",
+        boundRoles: [],
+        showTokens: false,
+      },
+      showExportModal: false,
+      exportSelectedIds: [],
+      colorPalette: CUE_COLOR_PALETTE,
+      dynamicVariables: CUE_DYNAMIC_VARIABLES,
+      bindableRoleGroups: groups,
+    };
+  },
+  computed: {
+    roleNameMap() {
+      const map = {};
+      this.bindableRoleGroups.forEach((group) => {
+        group.items.forEach((item) => {
+          map[item.id] = item.name;
+        });
+      });
+      return map;
+    },
+    filteredCards() {
+      if (this.roleFilter === "all") return this.cards;
+      if (this.roleFilter === "global") {
+        return this.cards.filter(
+          (card) => !card.boundRoles || !card.boundRoles.length,
+        );
+      }
+      return this.cards.filter(
+        (card) =>
+          Array.isArray(card.boundRoles) &&
+          card.boundRoles.includes(this.roleFilter),
+      );
+    },
+    selectedCard() {
+      return this.cards.find((card) => card.id === this.selectedCardId) || null;
+    },
+    selectedParsedLines() {
+      if (!this.selectedCard) return [];
+      return parseCueRichLines(this.selectedCard.content, "parchment");
+    },
+    hasUnsavedProjectChanges() {
+      return !areCueCardListsEqual(this.cards, this.projectCards);
+    },
+    projectSaveTooltip() {
+      if (!this.fileSyncAvailable) {
+        return "当前为静态访问模式，修改保存在浏览器 localStorage，可使用导入/导出同步";
+      }
+      return this.projectFilePath
+        ? `项目配置文件：${this.projectFilePath}`
+        : "点击即可写入项目 cue/cards.json 并随 Git 同步";
+    },
+  },
+  mounted() {
+    this.detectProjectFileSync();
+    window.addEventListener("storage", this.handleStorageSync);
+    window.addEventListener("keydown", this.handleKeydown);
+  },
+  beforeDestroy() {
+    window.removeEventListener("storage", this.handleStorageSync);
+    window.removeEventListener("keydown", this.handleKeydown);
+  },
+  methods: {
+    plainPreview(content) {
+      return getCuePlainPreview(content);
+    },
+    getRoleName(roleId) {
+      return this.roleNameMap[roleId] || roleId;
+    },
+    notify(message, type = "success") {
+      this.$emit("toast", { message, type });
+    },
+    async detectProjectFileSync() {
+      const status = await fetchProjectCueStatus();
+      this.fileSyncAvailable = status.available;
+      this.projectFilePath = status.filePath || "";
+      if (status.available && status.config) {
+        this.projectCards = status.config.cards;
+      }
+    },
+    commitCards(nextCards) {
+      const saved = saveCueCards(nextCards);
+      this.cards = saved.cards;
+    },
+    handleStorageSync(event) {
+      if (event.key && event.key !== CUE_CARDS_STORAGE_KEY) return;
+      this.cards = loadCueConfig().cards;
+    },
+    handleKeydown(event) {
+      if (event.key === "Escape") {
+        if (this.showEnlargeModal) this.showEnlargeModal = false;
+        else if (this.editingCard) this.closeEditModal();
+        else if (this.showExportModal) this.showExportModal = false;
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        if (this.fileSyncAvailable) {
+          event.preventDefault();
+          if (this.hasUnsavedProjectChanges) {
+            this.saveToProjectFile();
+          } else {
+            this.notify("亮牌卡片已与项目文件同步");
+          }
+        }
+      }
+    },
+    selectCard(cardId) {
+      this.selectedCardId = cardId;
+    },
+    scrollCardIntoView(cardId) {
+      this.$nextTick(() => {
+        const list = this.$refs.cardList;
+        if (!list) return;
+        const el = list.querySelector(`[data-card-id="${cardId}"]`);
+        if (el && typeof el.scrollIntoView === "function") {
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+    },
+    handleQuickAddEnter(event) {
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      const inputEl = this.$refs.newCardInput;
+      const raw = inputEl ? inputEl.value : this.newCardContent;
+      if (!String(raw || "").trim()) return;
+      this.addCustomCard();
+    },
+    openCreateModal() {
+      const boundRoles =
+        this.roleFilter !== "all" && this.roleFilter !== "global"
+          ? [this.roleFilter]
+          : [];
+      this.isCreatingCard = true;
+      this.editingCard = { id: "" };
+      this.editForm = {
+        title: "",
+        icon: "📋",
+        fontSize: 48,
+        content: "",
+        boundRoles,
+        showTokens: false,
+      };
+    },
+    addCustomCard() {
+      const inputEl = this.$refs.newCardInput;
+      const raw = inputEl ? inputEl.value : this.newCardContent;
+      const content = String(raw || "").trim();
+      if (!content) {
+        this.openCreateModal();
+        return;
+      }
+      const boundRoles =
+        this.roleFilter !== "all" && this.roleFilter !== "global"
+          ? [this.roleFilter]
+          : [];
+      const created = normalizeCueCard({
+        id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title: content.slice(0, 12) + (content.length > 12 ? "…" : ""),
+        content,
+        icon: "📋",
+        fontSize: 48,
+        boundRoles,
+        showTokens: false,
+      });
+      this.commitCards([...this.cards, created]);
+      this.selectedCardId = created.id;
+      this.newCardContent = "";
+      if (inputEl) inputEl.value = "";
+      this.scrollCardIntoView(created.id);
+      this.notify("已添加新亮牌卡片");
+    },
+    canMoveUp(cardId) {
+      const index = this.cards.findIndex((c) => c.id === cardId);
+      return index > 0 && !this.cards[index - 1]?.isDefault;
+    },
+    canMoveDown(cardId) {
+      const index = this.cards.findIndex((c) => c.id === cardId);
+      return index >= 0 && index < this.cards.length - 1;
+    },
+    moveCard(cardId, delta) {
+      const index = this.cards.findIndex((c) => c.id === cardId);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= this.cards.length) return;
+      if (this.cards[index]?.isDefault) return;
+      if (delta < 0 && this.cards[target]?.isDefault) return;
+      const next = [...this.cards];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      this.commitCards(next);
+    },
+    removeCustomCard(cardId) {
+      const next = this.cards.filter(
+        (card) => card.id !== cardId || card.isDefault,
+      );
+      this.commitCards(next);
+      if (this.selectedCardId === cardId) {
+        this.selectedCardId = next[0]?.id || "";
+      }
+      this.notify("已删除自定义卡片");
+    },
+    confirmResetDefaults() {
+      if (
+        !window.confirm(
+          "确定恢复内置默认亮牌卡片吗？（保留你新建的自定义卡片）",
+        )
+      ) {
+        return;
+      }
+      const defaults = cloneDefaultCueCards();
+      const customOnly = this.cards.filter((card) => !card.isDefault);
+      this.commitCards([...defaults, ...customOnly]);
+      this.notify("已恢复内置默认卡片");
+    },
+    openEnlargeModal() {
+      if (!this.selectedCard) return;
+      this.showEnlargeModal = true;
+    },
+    openEditModal(card) {
+      this.isCreatingCard = false;
+      this.editingCard = card;
+      this.editForm = {
+        title: card.title || "",
+        icon: card.icon || "📋",
+        fontSize: Number(card.fontSize) || 48,
+        content: card.content || "",
+        boundRoles: [...(card.boundRoles || [])],
+        showTokens: Boolean(card.showTokens),
+      };
+    },
+    closeEditModal() {
+      this.editingCard = null;
+      this.isCreatingCard = false;
+    },
+    toggleRoleBinding(roleId) {
+      const idx = this.editForm.boundRoles.indexOf(roleId);
+      if (idx >= 0) {
+        this.editForm.boundRoles.splice(idx, 1);
+      } else {
+        this.editForm.boundRoles.push(roleId);
+      }
+    },
+    applyColor(colorId) {
+      const textarea = this.$refs.editTextarea;
+      if (!textarea) return;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      if (start === end) {
+        this.notify("请先选中要改变颜色的文本", "warning");
+        return;
+      }
+      const selected = this.editForm.content.slice(start, end);
+      const replaced = wrapSelectionWithColor(selected, colorId);
+      this.editForm.content =
+        this.editForm.content.slice(0, start) +
+        replaced +
+        this.editForm.content.slice(end);
+      this.$nextTick(() => {
+        textarea.focus();
+        textarea.setSelectionRange(start, start + replaced.length);
+      });
+    },
+    insertNewline() {
+      this.insertAtCursor("\n");
+    },
+    insertVariable(token) {
+      this.insertAtCursor(token);
+    },
+    insertAtCursor(snippet) {
+      const textarea = this.$refs.editTextarea;
+      if (!textarea) {
+        this.editForm.content += snippet;
+        return;
+      }
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      this.editForm.content =
+        this.editForm.content.slice(0, start) +
+        snippet +
+        this.editForm.content.slice(end);
+      this.$nextTick(() => {
+        textarea.focus();
+        const pos = start + snippet.length;
+        textarea.setSelectionRange(pos, pos);
+      });
+    },
+    saveCardEdit() {
+      if (!this.editingCard) return;
+      const title = this.editForm.title.trim();
+      const content = this.editForm.content.trim();
+      if (!title || !content) return;
+
+      if (this.isCreatingCard) {
+        const created = normalizeCueCard({
+          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          icon: this.editForm.icon.trim().slice(0, 4) || "📋",
+          fontSize: Number(this.editForm.fontSize) || 48,
+          content,
+          boundRoles: [...this.editForm.boundRoles],
+          showTokens: Boolean(this.editForm.showTokens),
+        });
+        this.commitCards([...this.cards, created]);
+        this.selectedCardId = created.id;
+        this.closeEditModal();
+        this.scrollCardIntoView(created.id);
+        this.notify("已添加新亮牌卡片");
+        return;
+      }
+
+      const next = this.cards.map((card) =>
+        card.id === this.editingCard.id
+          ? {
+              ...card,
+              title,
+              icon: this.editForm.icon.trim().slice(0, 4) || "📋",
+              fontSize: Number(this.editForm.fontSize) || 48,
+              content,
+              boundRoles: [...this.editForm.boundRoles],
+              showTokens: Boolean(this.editForm.showTokens),
+            }
+          : card,
+      );
+      this.commitCards(next);
+      this.selectedCardId = this.editingCard.id;
+      this.closeEditModal();
+      this.notify("卡片与角色绑定已保存");
+    },
+    async saveToProjectFile() {
+      if (!this.fileSyncAvailable || this.isSavingToProject) return;
+      this.isSavingToProject = true;
+      try {
+        const result = await persistCueCardsToProject(this.cards);
+        const saved = saveCueCards(result.config.cards, {
+          updatedAt: result.config.updatedAt,
+        });
+        this.cards = saved.cards;
+        this.projectCards = result.config.cards;
+        this.notify(`已写入项目文件 ${result.filePath || "cue/cards.json"}`);
+      } catch (err) {
+        this.notify(err.message || "保存项目文件失败", "error");
+      } finally {
+        this.isSavingToProject = false;
+      }
+    },
+    openExportModal() {
+      this.exportSelectedIds = this.cards.map((card) => card.id);
+      this.showExportModal = true;
+    },
+    selectAllExport(checked) {
+      this.exportSelectedIds = checked ? this.cards.map((card) => card.id) : [];
+    },
+    confirmExport() {
+      const selected = this.cards.filter((card) =>
+        this.exportSelectedIds.includes(card.id),
+      );
+      if (!selected.length) return;
+      const payload = buildCueExportPayload(selected);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `血染钟楼亮牌卡片_${Date.now()}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      this.showExportModal = false;
+      this.notify(`已导出 ${selected.length} 张卡片 JSON`);
+    },
+    triggerImport() {
+      if (this.$refs.importFile) this.$refs.importFile.click();
+    },
+    handleFileImport(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = parseCueImportPayload(e.target.result);
+          const merged = mergeImportedCueCards(this.cards, imported, "merge");
+          this.commitCards(merged);
+          this.notify(`已成功导入并合并 ${imported.length} 张卡片`);
+        } catch (err) {
+          this.notify(`导入失败：${err.message}`, "error");
+        }
+      };
+      reader.readAsText(file);
+    },
+  },
+};
+</script>
+
+<style scoped lang="scss">
+/* Faithfully inspired by blood_on_clocktower_night.html parchment + royal purple aesthetic */
+.cue-admin-parchment {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: linear-gradient(to right, #e8dcc8 0%, #efe6d3 50%, #e8dcc8 100%);
+  color: #6b4423;
+  font-family: "微软雅黑", "楷体", "PingFang SC", sans-serif;
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+        90deg,
+        transparent,
+        transparent 2px,
+        rgba(122, 107, 142, 0.035) 2px,
+        rgba(122, 107, 142, 0.035) 4px
+      ),
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(122, 107, 142, 0.035) 2px,
+        rgba(122, 107, 142, 0.035) 4px
+      );
+    pointer-events: none;
+  }
+}
+
+.parchment-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 3px solid #7a6b8e;
+  flex-shrink: 0;
+}
+
+.parchment-title {
+  h2 {
+    margin: 0 0 4px;
+    font-size: 24px;
+    color: #5a4a7a;
+    font-family: "楷体", "微软雅黑", serif;
+    letter-spacing: 2px;
+  }
+  p {
+    margin: 0;
+    font-size: 12px;
+    color: #8b7355;
+  }
+}
+
+.parchment-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5a4a7a;
+  background: rgba(250, 246, 240, 0.85);
+  border: 2px solid #7a6b8e;
+
+  &.dirty {
+    color: #8c4a12;
+    border-color: #d89454;
+    background: #fff5e6;
+  }
+}
+
+.p-btn {
+  padding: 8px 16px;
+  background: linear-gradient(180deg, #7a6b8e, #6a5b7e);
+  border: 2px solid #5a4a7a;
+  color: #efe6d3;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.25);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background: linear-gradient(180deg, #8a7b9e, #7a6b8e);
+    box-shadow: 0 4px 12px rgba(90, 74, 122, 0.28);
+    transform: translateY(-1px);
+  }
+
+  &.highlight {
+    background: linear-gradient(180deg, #d89454, #bc7737);
+    border-color: #8c531d;
+    color: #fffaf0;
+  }
+
+  &.secondary {
+    background: linear-gradient(135deg, #faf6f0, #f0e6d4);
+    color: #6b4423;
+    border-color: #7a6b8e;
+    text-shadow: none;
+
+    &:hover:not(:disabled) {
+      background: linear-gradient(135deg, #f3ebdf, #e9dcc6);
+      border-color: #5a4a7a;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.parchment-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 15px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.left-panel {
+  width: 39%;
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.right-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.custom-card-section,
+.card-selector {
+  padding: 12px;
+  background: linear-gradient(
+    135deg,
+    rgba(232, 220, 200, 0.92),
+    rgba(239, 230, 211, 0.94)
+  );
+  border-radius: 8px;
+  border: 3px solid #7a6b8e;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.14),
+    inset 0 0 10px rgba(122, 107, 142, 0.1);
+}
+
+.custom-card-section {
+  flex-shrink: 0;
+}
+
+.custom-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    color: #5a4a7a;
+    letter-spacing: 2px;
+    font-weight: 700;
+  }
+}
+
+.custom-card-buttons {
+  display: flex;
+  gap: 6px;
+
+  button {
+    padding: 5px 11px;
+    background: linear-gradient(180deg, #7a6b8e, #6a5b7e);
+    border: 2px solid #5a4a7a;
+    color: #efe6d3;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+
+    &:hover {
+      background: linear-gradient(180deg, #8a7b9e, #7a6b8e);
+    }
+  }
+}
+
+.hidden-file {
+  display: none;
+}
+
+.custom-card-input {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  input {
+    flex: 1;
+    padding: 9px 10px;
+    background: #faf6f0;
+    border: 2px solid #7a6b8e;
+    color: #6b4423;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+
+    &:focus {
+      outline: none;
+      border-color: #5a4a7a;
+      box-shadow: 0 0 8px rgba(90, 74, 122, 0.25);
+    }
+  }
+
+  button {
+    padding: 9px 16px;
+    background: linear-gradient(180deg, #7a6b8e, #6a5b7e);
+    border: 2px solid #5a4a7a;
+    color: #efe6d3;
+    border-radius: 6px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+  }
+}
+
+.role-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #5a4a7a;
+    white-space: nowrap;
+  }
+
+  select {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    background: #faf6f0;
+    border: 2px solid #7a6b8e;
+    border-radius: 6px;
+    color: #6b4423;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+  }
+}
+
+.card-selector {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.selector-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    color: #5a4a7a;
+    letter-spacing: 2px;
+  }
+
+  small {
+    font-size: 11px;
+    color: #8b7355;
+  }
+}
+
+.empty-list-tip {
+  padding: 20px 10px;
+  text-align: center;
+  font-size: 13px;
+  color: #8b7355;
+}
+
+.card-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.card-btn {
+  padding: 10px;
+  background: linear-gradient(135deg, #faf6f0, #f5f0e8);
+  border: 2px solid #7a6b8e;
+  color: #6b4423;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  transition:
+    transform 0.15s ease,
+    border-color 0.2s ease,
+    background 0.2s ease;
+
+  &:hover {
+    background: linear-gradient(135deg, #f2eadf, #ebe2d3);
+    border-color: #5a4a7a;
+  }
+
+  &.active {
+    background: linear-gradient(135deg, #7a6b8e, #6a5b7e);
+    border-color: #5a4a7a;
+    color: #efe6d3;
+    box-shadow: 0 0 12px rgba(90, 74, 122, 0.3);
+
+    small {
+      color: rgba(239, 230, 211, 0.84);
+    }
+
+    .bind-chip {
+      background: rgba(250, 246, 240, 0.22);
+      color: #fffaf0;
+      border-color: rgba(250, 246, 240, 0.45);
+    }
+  }
+}
+
+.card-btn-left {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+
+  small {
+    display: block;
+    font-size: 11px;
+    color: #8b7355;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.binding-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.bind-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #5a4a7a;
+  background: rgba(122, 107, 142, 0.16);
+  border: 1px solid rgba(122, 107, 142, 0.45);
+
+  &.global {
+    color: #7c6244;
+    background: rgba(139, 115, 85, 0.12);
+    border-color: rgba(139, 115, 85, 0.35);
+  }
+
+  &.token {
+    color: #2d6f49;
+    background: rgba(90, 157, 111, 0.16);
+    border-color: rgba(90, 157, 111, 0.45);
+  }
+}
+
+.card-btn-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.card-btn-action {
+  background: linear-gradient(180deg, #7a6b8e, #6a5b7e);
+  border: 1px solid #5a4a7a;
+  color: #efe6d3;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover:not(:disabled) {
+    background: linear-gradient(180deg, #8a7b9e, #7a6b8e);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+.card-display {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.card {
+  background: linear-gradient(135deg, #efe6d3 0%, #faf6f0 100%);
+  border: 4px solid #7a6b8e;
+  border-radius: 12px;
+  padding: 28px;
+  text-align: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.18),
+    inset 0 0 20px rgba(122, 107, 142, 0.1);
+  overflow-y: auto;
+
+  &.clickable {
+    cursor: pointer;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+
+    &:hover {
+      box-shadow:
+        0 16px 40px rgba(90, 74, 122, 0.25),
+        inset 0 0 20px rgba(122, 107, 142, 0.15);
+      transform: scale(1.01);
+    }
+  }
+}
+
+.card-title {
+  font-size: 16px;
+  color: #5a4a7a;
+  margin-bottom: 10px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.preview-bind-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+
+  .bind-prefix {
+    font-size: 12px;
+    color: #8b7355;
+    font-weight: 700;
+  }
+}
+
+.card-content {
+  color: #6b4423;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: break-word;
+  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.08);
+  max-width: 100%;
+
+  .content-line {
+    min-height: 0.6em;
+  }
+}
+
+.buttons-group {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* Classic Enlarge Modal */
+.parchment-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-card {
+  background: linear-gradient(135deg, #efe6d3 0%, #faf6f0 100%);
+  border: 5px solid #7a6b8e;
+  border-radius: 20px;
+  padding: clamp(28px, 6vw, 88px);
+  text-align: center;
+  width: 94%;
+  height: 92%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-y: auto;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.35);
+}
+
+.modal-card-content {
+  color: #6b4423;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: break-word;
+  text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.15);
+}
+
+.modal-close {
+  position: fixed;
+  top: 24px;
+  right: 28px;
+  z-index: 2001;
+  font-size: 40px;
+  cursor: pointer;
+  color: #efe6d3;
+  background: rgba(90, 74, 122, 0.85);
+  border: 2px solid #efe6d3;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Edit & Export Modals */
+.parchment-edit-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.edit-modal-content {
+  background: linear-gradient(135deg, #efe6d3 0%, #faf6f0 100%);
+  border: 4px solid #7a6b8e;
+  border-radius: 12px;
+  padding: 24px;
+  width: min(760px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
+
+  &.export-box {
+    width: min(600px, 100%);
+  }
+
+  h3 {
+    margin: 0 0 16px;
+    color: #5a4a7a;
+    font-size: 16px;
+    letter-spacing: 2px;
+  }
+}
+
+.edit-row-split {
+  display: flex;
+  gap: 12px;
+}
+
+.edit-form-group {
+  margin-bottom: 14px;
+
+  &.grow {
+    flex: 1 1 auto;
+  }
+
+  &.icon-box {
+    width: 110px;
+    flex-shrink: 0;
+  }
+
+  label {
+    display: block;
+    color: #5a4a7a;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  input[type="text"],
+  textarea {
+    width: 100%;
+    padding: 10px;
+    background: #faf6f0;
+    border: 2px solid #7a6b8e;
+    color: #6b4423;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    box-sizing: border-box;
+
+    &:focus {
+      outline: none;
+      border-color: #5a4a7a;
+      box-shadow: 0 0 10px rgba(90, 74, 122, 0.25);
+    }
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: #7a6b8e;
+    cursor: pointer;
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 86px;
+  }
+}
+
+.color-toolbar,
+.var-toolbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.toolbar-label {
+  font-size: 12px;
+  color: #5a4a7a;
+  font-weight: 700;
+}
+
+.color-button {
+  width: 30px;
+  height: 30px;
+  border: 2px solid #7a6b8e;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
+
+  &.remove {
+    background: #8b7355;
+  }
+}
+
+.newline-button {
+  padding: 5px 11px;
+  background: linear-gradient(180deg, #7a6b8e, #6a5b7e);
+  border: 2px solid #5a4a7a;
+  color: #efe6d3;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.var-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #7a6b8e;
+  background: #faf6f0;
+  color: #5a4a7a;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: #7a6b8e;
+    color: #faf6f0;
+  }
+}
+
+.binding-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+
+  label {
+    margin: 0;
+  }
+}
+
+.clear-bind-btn {
+  padding: 2px 9px;
+  border-radius: 5px;
+  border: 1px solid #7a6b8e;
+  background: transparent;
+  color: #6b4423;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(122, 107, 142, 0.14);
+  }
+}
+
+.role-binding-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  border: 2px solid #7a6b8e;
+  background: rgba(250, 246, 240, 0.85);
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.role-bind-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  .group-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8b7355;
+  }
+}
+
+.group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.role-toggle-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #9d8fb0;
+  background: #fffdf9;
+  color: #6b4423;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #5a4a7a;
+    background: #f0e8f5;
+  }
+
+  &.selected {
+    background: linear-gradient(180deg, #7a6b8e, #5a4a7a);
+    border-color: #5a4a7a;
+    color: #fff8eb;
+  }
+}
+
+.token-checkbox-row {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  cursor: pointer;
+  color: #6b4423 !important;
+  font-weight: 600 !important;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: #7a6b8e;
+  }
+}
+
+.export-select-all {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #7a6b8e;
+}
+
+.export-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-bottom: 16px;
+}
+
+.export-card-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: #faf6f0;
+  border: 2px solid #7a6b8e;
+  border-radius: 6px;
+  cursor: pointer;
+
+  input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #7a6b8e;
+  }
+
+  .export-card-text {
+    min-width: 0;
+    flex: 1;
+
+    strong {
+      display: block;
+      font-size: 13px;
+      color: #6b4423;
+    }
+
+    small {
+      display: block;
+      font-size: 11px;
+      color: #8b7355;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+.edit-modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+@media (max-width: 860px) {
+  .cue-admin-parchment {
+    overflow-y: auto;
+  }
+  .parchment-main {
+    flex-direction: column;
+    overflow: visible;
+  }
+  .left-panel {
+    width: 100%;
+    min-width: 0;
+    overflow: visible;
+  }
+  .card-selector {
+    max-height: 360px;
+  }
+  .right-panel {
+    min-height: 320px;
+    overflow: visible;
+  }
+}
+</style>

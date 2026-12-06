@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "updatedAt": "",
+  "cards": [
+    {
+      "id": "minions",
+      "title": "爪牙信息",
+      "content": "他们是你的爪牙",
+      "icon": "👹",
+      "fontSize": 56,
+      "boundRoles": ["demon-info"],
+      "showTokens": false,
+      "isDefault": true
+    },
+    {
+      "id": "absent",
+      "title": "不在场角色",
+      "content": "以下三名角色不在场",
+      "icon": "❌",
+      "fontSize": 52,
+      "boundRoles": ["demon-info"],
+      "showTokens": true,
+      "isDefault": true
+    },
+    {
+      "id": "demon",
+      "title": "恶魔信息",
+      "content": "他是恶魔",
+      "icon": "😈",
+      "fontSize": 56,
+      "boundRoles": ["minion-info"],
+      "showTokens": false,
+      "isDefault": true
+    },
+    {
+      "id": "mad_as",
+      "title": "洗脑提示",
+      "content": "你被洗脑为：\n<span style=\"color: #d89454\">{{targetRole}}</span>",
+      "icon": "🧠",
+      "fontSize": 48,
+      "boundRoles": ["cerenovus"],
+      "showTokens": true,
+      "isDefault": true
+    },
+    {
+      "id": "you_are",
+      "title": "你的新角色",
+      "content": "你是\n<span style=\"color: #7a6b8e\">{{targetRole}}</span>",
+      "icon": "🎭",
+      "fontSize": 54,
+      "boundRoles": ["pithag", "snakecharmer", "barber"],
+      "showTokens": true,
+      "isDefault": true
+    },
+    {
+      "id": "chosen_by",
+      "title": "能力选中",
+      "content": "该角色选中了你",
+      "icon": "👉",
+      "fontSize": 52,
+      "boundRoles": [],
+      "showTokens": false,
+      "isDefault": true
+    }
+  ]
+}

@@ -422,10 +422,10 @@ export default {
 
   .shroud {
     top: 0;
-    left: 0;
+    left: 33%;
     position: absolute;
-    width: 100%;
-    height: 45%;
+    width: 34%;
+    height: 25%;
     cursor: pointer;
     transform: rotateX(0deg);
     transform-origin: top center;
@@ -438,11 +438,11 @@ export default {
       background: url("../assets/shroud.png") center -10px no-repeat;
       background-size: auto 110%;
       position: absolute;
-      margin-left: -50%;
-      width: 100%;
-      height: 100%;
+      margin-left: -150%;
+      width: 300%;
+      height: 180%;
       left: 50%;
-      top: -30%;
+      top: -54%;
       opacity: 0;
       transform: perspective(400px) scale(1.5);
       transform-origin: top center;

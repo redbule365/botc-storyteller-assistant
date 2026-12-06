@@ -21,6 +21,23 @@ if (fs.existsSync(assistantPreviewEntry)) {
   };
 }
 
+const assistantCopyAdminEntry = path.join(
+  __dirname,
+  "plugins/storyteller-assistant/copy-admin/main.js",
+);
+if (fs.existsSync(assistantCopyAdminEntry)) {
+  pages.assistantCopy = {
+    entry: "plugins/storyteller-assistant/copy-admin/main.js",
+    template: "public/assistant-copy.html",
+    filename: "assistant-copy.html",
+  };
+}
+
+const assistantCopyMiddlewarePath = path.join(
+  __dirname,
+  "plugins/storyteller-assistant/copy-admin/devServerMiddleware.js",
+);
+
 module.exports = {
   // if the app is supposed to run on Github Pages in a subfolder, use the following config:
   // publicPath: process.env.NODE_ENV === "production" ? "/townsquare/" : "/"
@@ -28,5 +45,17 @@ module.exports = {
   pages,
   devServer: {
     host: "0.0.0.0",
+    setupMiddlewares(middlewares, devServer) {
+      if (devServer && fs.existsSync(assistantCopyMiddlewarePath)) {
+        const {
+          createCopyAdminMiddleware,
+        } = require(assistantCopyMiddlewarePath);
+        middlewares.unshift({
+          name: "storyteller-copy-admin-api",
+          middleware: createCopyAdminMiddleware(),
+        });
+      }
+      return middlewares;
+    },
   },
 };

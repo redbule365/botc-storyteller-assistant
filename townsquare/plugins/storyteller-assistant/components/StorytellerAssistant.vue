@@ -1,6 +1,9 @@
 <template>
-  <div v-if="storyteller.enabled" class="storyteller-assistant-root">
+  <div class="storyteller-assistant-root">
+    <CueDockOverlay v-if="!session.isSpectator" />
+
     <aside
+      v-if="storyteller.enabled"
       class="storyteller-assistant"
       :class="[
         `phase-${storyteller.phase}`,
@@ -18,11 +21,24 @@
             <font-awesome-icon :icon="phaseIcon" />
           </span>
           <div class="header-titles">
-            <small>{{ collapsed ? "点击展开手札" : "说书人手札" }}</small>
+            <small>{{
+              collapsed
+                ? copyText("brandCollapsedHint")
+                : copyText("brandTitle")
+            }}</small>
             <strong>{{ collapsed ? collapsedSummary : phaseTitle }}</strong>
           </div>
         </div>
         <div class="header-controls" @click.stop>
+          <button
+            v-if="!collapsed"
+            class="header-btn"
+            @click="openCopyAdmin"
+            title="打开文案配置后台"
+            aria-label="打开文案配置后台"
+          >
+            <font-awesome-icon icon="cog" />
+          </button>
           <button
             v-if="!collapsed"
             class="header-btn"
@@ -61,8 +77,8 @@
           <div v-if="edition.id !== 'snv'" class="ledger-alert warning">
             <font-awesome-icon icon="exclamation-triangle" />
             <div>
-              <strong>当前剧本尚未接入助手</strong>
-              <p>首版说书助手仅支持《梦殒春宵》，请先切换剧本再配置角色。</p>
+              <strong>{{ copyText("unsupportedEditionTitle") }}</strong>
+              <p>{{ copyText("unsupportedEditionDesc") }}</p>
             </div>
           </div>
 
@@ -87,7 +103,7 @@
               </div>
             </div>
             <p class="ledger-note">
-              点击魔典座位可随时改名或分配角色，同时请在左下角确认三个恶魔伪装。
+              {{ copyText("setupNote") }}
             </p>
           </template>
 
@@ -111,10 +127,10 @@
               </span>
             </p>
             <p v-else-if="!evilTwinCandidates.length" class="card-desc warning">
-              当前没有可选的善良玩家，请先检查角色分配。
+              {{ copyText("evilTwinNoCandidates") }}
             </p>
             <p v-else class="card-desc">
-              开局前需在魔典中为镜像双子指定一名善良对立双子。
+              {{ copyText("evilTwinCardDesc") }}
             </p>
             <button
               v-if="evilTwinCandidates.length"
@@ -200,11 +216,10 @@
           >
             <font-awesome-icon icon="skull" />
             <div>
-              <strong>生死无常夜</strong>
+              <strong>{{ copyText("arbitraryDeathsTitle") }}</strong>
               <p>
-                所有死亡由说书人决定。{{
-                  storyteller.arbitraryDeathRecommendation
-                }}
+                {{ copyText("arbitraryDeathsPrefix")
+                }}{{ storyteller.arbitraryDeathRecommendation }}
               </p>
             </div>
           </div>
@@ -217,7 +232,7 @@
               <font-awesome-icon icon="hand-point-right" />
               <strong>为镜像双子选择对立双子</strong>
             </div>
-            <p class="card-desc">请直接点击魔典中任意一名善良玩家。</p>
+            <p class="card-desc">{{ copyText("evilTwinSelectingPrompt") }}</p>
           </section>
 
           <template v-else-if="currentStep">
@@ -253,30 +268,30 @@
               class="ledger-alert danger"
             >
               <font-awesome-icon icon="exclamation-triangle" />
-              <span>涡流生效：本次镇民信息必须错误。</span>
+              <span>{{ copyText("vortoxAlert") }}</span>
             </div>
             <div
               v-else-if="currentStep.informationPolicy === 'arbitrary'"
               class="ledger-alert warning"
             >
               <font-awesome-icon icon="exclamation-triangle" />
-              <span>当前醉酒或中毒：信息可真可假。</span>
+              <span>{{ copyText("drunkPoisonAlert") }}</span>
             </div>
             <div
               v-else-if="currentStep.abilityActive === false"
               class="ledger-alert warning"
             >
               <font-awesome-icon icon="exclamation-triangle" />
-              <span>当前能力不生效，但仍需正常唤醒和操作。</span>
+              <span>{{ copyText("inactiveAbilityAlert") }}</span>
             </div>
 
             <div v-if="currentStep.informationHint" class="info-verdict">
-              <span class="verdict-label">判定参考</span>
+              <span class="verdict-label">{{ copyText("verdictLabel") }}</span>
               <strong>{{ currentStep.informationHint }}</strong>
             </div>
 
             <div v-if="currentStep.reminder" class="parchment-guide">
-              <span class="guide-label">唤醒指引</span>
+              <span class="guide-label">{{ copyText("guideLabel") }}</span>
               <p>{{ currentStep.reminder }}</p>
             </div>
 
@@ -288,7 +303,7 @@
               <template v-if="currentStep.roleId === 'philosopher'">
                 <div class="card-title">
                   <font-awesome-icon icon="theater-masks" />
-                  <strong>是否发动哲学家技能？</strong>
+                  <strong>{{ copyText("philosopherPrompt") }}</strong>
                 </div>
                 <div class="inline-actions">
                   <button class="btn secondary grow" @click="skipCurrent">
@@ -308,7 +323,7 @@
               <template v-else-if="requiresUseConfirmation">
                 <div class="card-title">
                   <font-awesome-icon icon="hand-point-right" />
-                  <strong>是否发动一次性技能？</strong>
+                  <strong>{{ copyText("oncePerGamePrompt") }}</strong>
                 </div>
                 <div class="inline-actions">
                   <button class="btn secondary grow" @click="skipCurrent">
@@ -357,7 +372,7 @@
                     </span>
                   </div>
                   <p v-else class="tracker-empty">
-                    请直接点击圆桌中可高亮选择的玩家圆牌
+                    {{ copyText("selectTargetEmptyHint") }}
                   </p>
                 </div>
 
@@ -417,8 +432,8 @@
               <span class="complete-crest">
                 <font-awesome-icon icon="sun" />
               </span>
-              <h2>本夜流程已完成</h2>
-              <p>确认魔典中的死亡与状态标记无误后，唤醒所有玩家迎接黎明。</p>
+              <h2>{{ copyText("nightCompleteTitle") }}</h2>
+              <p>{{ copyText("nightCompleteDesc") }}</p>
             </div>
             <div class="actions">
               <button
@@ -481,7 +496,7 @@
             <span>{{ potentialEnd }}</span>
           </div>
           <p v-else class="ledger-note">
-            在魔典圆桌上直接操作死亡、提名与处决，所有状态均可随时修正。
+            {{ copyText("dayDefaultNote") }}
           </p>
 
           <div v-if="session.nomination" class="nomination-banner">
@@ -501,7 +516,7 @@
                 id="storyteller-day-note"
                 v-model.trim="dayNote"
                 @keyup.enter="addDayNote"
-                placeholder="记录私聊、疯狂判定或处决备注…"
+                :placeholder="copyText('dayNotePlaceholder')"
               />
               <button
                 class="btn secondary compact"
@@ -591,7 +606,7 @@
     </aside>
 
     <CharacterChoiceModal
-      v-if="showCharacterChoice"
+      v-if="storyteller.enabled && showCharacterChoice"
       :title="characterChoiceTitle"
       :roles="availableActionCharacters"
       :selected-id="pendingCharacterId"
@@ -606,8 +621,10 @@
 import { mapGetters, mapMutations, mapState } from "vuex";
 import Token from "@/components/Token";
 import CharacterChoiceModal from "./CharacterChoiceModal";
+import CueDockOverlay from "./CueDockOverlay";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { getPlayerAlignment } from "../engine/rules";
+import { resolveUiCopy } from "../copy/storage";
 
 const LAYOUT_STORAGE_KEY = "storyteller_layout_mode";
 
@@ -638,7 +655,7 @@ const readStoredLayout = () => {
 };
 
 export default {
-  components: { CharacterChoiceModal, Token },
+  components: { CharacterChoiceModal, CueDockOverlay, Token },
   data() {
     return {
       collapsed: false,
@@ -760,10 +777,10 @@ export default {
       );
     },
     startHint() {
-      if (this.players.length < 5) return "至少需要 5 名玩家才能开始首夜。";
+      if (this.players.length < 5) return this.copyText("setupMinPlayersHint");
       if (this.assignedCount !== this.players.length)
-        return "还有座位未分配角色，请在魔典中点击圆牌分配。";
-      if (!this.isEvilTwinConfigured) return "请先为镜像双子指定对立双子。";
+        return this.copyText("setupUnassignedHint");
+      if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
       return "";
     },
     actionStep() {
@@ -817,6 +834,27 @@ export default {
   },
   methods: {
     ...mapMutations("storyteller", ["toggle"]),
+    copyText(key) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    },
+    openCopyAdmin() {
+      if (typeof window === "undefined") return;
+      let query = "";
+      if (this.isNight && this.currentStep) {
+        if (["minion-info", "demon-info"].includes(this.currentStep.roleId)) {
+          query = `?system=${encodeURIComponent(this.currentStep.roleId)}`;
+        } else if (this.currentStep.roleId) {
+          query = `?role=${encodeURIComponent(this.currentStep.roleId)}`;
+        }
+      }
+      const target = window.open(
+        `./assistant-copy.html${query}`,
+        "storyteller-copy-admin",
+      );
+      if (target && typeof target.focus === "function") {
+        target.focus();
+      }
+    },
     teamLabel(team) {
       return teamLabels[team] || "系统";
     },

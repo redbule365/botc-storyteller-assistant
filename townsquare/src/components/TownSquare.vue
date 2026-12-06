@@ -32,8 +32,28 @@
       <h3>
         <span v-if="session.isSpectator">其他角色</span>
         <span v-else>恶魔伪装</span>
-        <font-awesome-icon icon="times-circle" @click.stop="toggleBluffs" />
-        <font-awesome-icon icon="plus-circle" @click.stop="toggleBluffs" />
+        <font-awesome-icon
+          v-if="!session.isSpectator"
+          icon="expand"
+          class="bluffs-fullscreen-btn"
+          :class="{ empty: !validBluffs.length }"
+          :title="
+            validBluffs.length
+              ? '全屏展示恶魔伪装（夜间展示板）'
+              : '全屏展示恶魔伪装（尚未配置伪装角色）'
+          "
+          @click.stop="openBluffsFullscreen"
+        />
+        <font-awesome-icon
+          icon="times-circle"
+          title="收起"
+          @click.stop="toggleBluffs"
+        />
+        <font-awesome-icon
+          icon="plus-circle"
+          title="展开"
+          @click.stop="toggleBluffs"
+        />
       </h3>
       <ul>
         <li
@@ -83,6 +103,61 @@
 
     <ReminderModal :player-index="selectedPlayer"></ReminderModal>
     <RoleModal :player-index="selectedPlayer"></RoleModal>
+
+    <div
+      v-if="isBluffsFullscreen"
+      class="bluffs-fullscreen-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="恶魔伪装全屏展示板"
+      @keydown.stop
+      @keyup.stop
+    >
+      <div class="bluffs-fullscreen-hud" @click.stop>
+        <button
+          type="button"
+          class="bluffs-hud-btn"
+          :class="{ active: isBluffsFlipped }"
+          @click="isBluffsFlipped = !isBluffsFlipped"
+          title="将展示画面旋转 180°，适合平板平放桌面展示给对面玩家"
+        >
+          <font-awesome-icon icon="redo-alt" />
+          <span>{{ isBluffsFlipped ? "已翻转 180°" : "翻转 180°" }}</span>
+        </button>
+        <button
+          type="button"
+          class="bluffs-hud-btn exit"
+          @click="closeBluffsFullscreen"
+          title="关闭全屏并返回魔典 (Esc)"
+        >
+          <font-awesome-icon icon="times" />
+          <span>返回魔典</span>
+        </button>
+      </div>
+      <div
+        class="bluffs-fullscreen-stage"
+        :class="{ flipped: isBluffsFlipped }"
+      >
+        <div class="bluffs-fullscreen-frame">
+          <div class="bluffs-fullscreen-title">
+            {{ bluffsFullscreenHeading }}
+          </div>
+          <div v-if="validBluffs.length" class="bluffs-fullscreen-roles">
+            <div
+              v-for="role in validBluffs"
+              :key="role.id"
+              class="bluffs-fullscreen-role"
+            >
+              <div class="bluffs-fullscreen-token" :class="[role.team]">
+                <Token :role="role" />
+              </div>
+              <span class="bluffs-fullscreen-name">{{ role.name }}</span>
+            </div>
+          </div>
+          <p v-else class="bluffs-fullscreen-empty">尚未配置恶魔伪装</p>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -104,6 +179,15 @@ export default {
     ...mapGetters({ nightOrder: "players/nightOrder" }),
     ...mapState(["grimoire", "roles", "session"]),
     ...mapState("players", ["players", "bluffs", "fabled"]),
+    validBluffs() {
+      return (this.bluffs || []).filter((role) => role && role.id);
+    },
+    bluffsFullscreenHeading() {
+      if (!this.validBluffs.length || this.validBluffs.length === 3) {
+        return "以下三名角色不在场";
+      }
+      return "以下角色不在场";
+    },
   },
   data() {
     return {
@@ -114,11 +198,54 @@ export default {
       nominate: -1,
       isBluffsOpen: true,
       isFabledOpen: true,
+      isBluffsFullscreen: false,
+      isBluffsFlipped: false,
     };
+  },
+  beforeDestroy() {
+    this.unbindBluffsFullscreenKeys();
   },
   methods: {
     toggleBluffs() {
       this.isBluffsOpen = !this.isBluffsOpen;
+    },
+    openBluffsFullscreen() {
+      if (this.session.isSpectator) return;
+      const handled =
+        this.$plugins &&
+        this.$plugins.handleShowBluffsFullscreen(this.$store, this.bluffs);
+      if (handled) return;
+      this.isBluffsFullscreen = true;
+      window.addEventListener("keydown", this.onBluffsFullscreenKeydown, true);
+      window.addEventListener("keyup", this.onBluffsFullscreenKeyup, true);
+    },
+    closeBluffsFullscreen() {
+      this.isBluffsFullscreen = false;
+      this.unbindBluffsFullscreenKeys();
+    },
+    unbindBluffsFullscreenKeys() {
+      window.removeEventListener(
+        "keydown",
+        this.onBluffsFullscreenKeydown,
+        true,
+      );
+      window.removeEventListener("keyup", this.onBluffsFullscreenKeyup, true);
+    },
+    onBluffsFullscreenKeydown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.closeBluffsFullscreen();
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.stopImmediatePropagation();
+      }
+    },
+    onBluffsFullscreenKeyup(event) {
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.stopImmediatePropagation();
+      }
     },
     toggleFabled() {
       this.isFabledOpen = !this.isFabledOpen;
@@ -442,6 +569,29 @@ export default {
     svg {
       cursor: pointer;
       flex-grow: 0;
+      flex-shrink: 0;
+      &.bluffs-fullscreen-btn {
+        margin-left: 1vh;
+        font-size: 0.88em;
+        color: #f3dca8;
+        transition:
+          transform 150ms ease,
+          opacity 150ms ease,
+          color 150ms ease;
+        &.empty {
+          opacity: 0.55;
+        }
+        &:hover {
+          opacity: 1;
+          color: #fff8e7;
+          transform: scale(1.12);
+          filter: drop-shadow(0 0 6px rgba(243, 220, 168, 0.72));
+          path {
+            fill: currentColor;
+            stroke: none;
+          }
+        }
+      }
       &.fa-times-circle {
         margin-left: 1vh;
       }
@@ -646,5 +796,168 @@ export default {
 
 #townsquare:not(.spectator) .fabled ul li:hover .token:before {
   opacity: 1;
+}
+
+/**** Standalone Bluffs Fullscreen Fallback ****/
+.bluffs-fullscreen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  background: radial-gradient(
+    80% 70% at 50% 48%,
+    #18131d 0%,
+    #0b090f 65%,
+    #060508 100%
+  );
+  color: #fff6e5;
+  user-select: none;
+}
+
+.bluffs-fullscreen-hud {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 10px;
+  background: rgba(8, 7, 11, 0.72);
+  border-bottom: 1px solid rgba(216, 178, 110, 0.22);
+}
+
+.bluffs-hud-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(216, 178, 110, 0.32);
+  background: rgba(28, 23, 32, 0.85);
+  color: #efe4cc;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+
+  &.active {
+    border-color: #f3dca8;
+    background: rgba(216, 178, 110, 0.24);
+    color: #fff8e8;
+  }
+
+  &.exit {
+    border-color: rgba($demon, 0.68);
+    background: rgba($demon, 0.22);
+    color: #ffd5d5;
+  }
+}
+
+.bluffs-fullscreen-stage {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px clamp(20px, 5vw, 64px);
+  overflow: hidden;
+  transition: transform 280ms ease;
+
+  &.flipped {
+    transform: rotate(180deg);
+  }
+}
+
+.bluffs-fullscreen-frame {
+  width: min(1100px, 100%);
+  max-height: 100%;
+  padding: clamp(24px, 4.5vmin, 64px);
+  border-radius: 24px;
+  border: 2px solid rgba(216, 178, 110, 0.32);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 244, 218, 0.045),
+    rgba(255, 244, 218, 0.015)
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(216, 178, 110, 0.14),
+    0 24px 64px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 3.6vmin, 42px);
+  text-align: center;
+  overflow-y: auto;
+}
+
+.bluffs-fullscreen-title {
+  font-size: clamp(32px, 8vmin, 80px);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+.bluffs-fullscreen-roles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(16px, 4vw, 48px);
+  width: 100%;
+}
+
+.bluffs-fullscreen-role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.bluffs-fullscreen-token {
+  width: clamp(92px, 18vmin, 168px);
+  height: clamp(92px, 18vmin, 168px);
+  border-radius: 50%;
+  padding: 4px;
+  pointer-events: none;
+
+  &.townsfolk {
+    box-shadow: 0 0 24px rgba($townsfolk, 0.62);
+  }
+  &.outsider {
+    box-shadow: 0 0 24px rgba($outsider, 0.62);
+  }
+  &.minion {
+    box-shadow: 0 0 24px rgba($minion, 0.62);
+  }
+  &.demon {
+    box-shadow: 0 0 24px rgba($demon, 0.68);
+  }
+
+  .token {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    cursor: default;
+
+    .ability {
+      display: none;
+    }
+  }
+}
+
+.bluffs-fullscreen-name {
+  font-size: clamp(20px, 3.2vmin, 32px);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f3dca8;
+}
+
+.bluffs-fullscreen-empty {
+  margin: 0;
+  font-size: clamp(20px, 3.5vmin, 34px);
+  color: rgba(255, 246, 229, 0.72);
 }
 </style>

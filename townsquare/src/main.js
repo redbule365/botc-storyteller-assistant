@@ -23,6 +23,7 @@ const faIcons = [
   "Dragon",
   "ExchangeAlt",
   "ExclamationTriangle",
+  "Expand",
   "FileCode",
   "FileUpload",
   "Forward",

@@ -24,6 +24,13 @@ import {
 } from "../engine/rules";
 import { getNoDashiiPoisonTargets } from "../engine/roles/nodashii";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
+import {
+  loadCopyOverrides,
+  normalizeCopyOverrides,
+  resolveRoleReminder,
+  resolveSystemStepCopy,
+  resolveUiCopy,
+} from "../copy/storage";
 
 const DEMON_KILLERS = new Set(["fanggu", "vigormortis", "nodashii", "vortox"]);
 const SUSPENDED_EFFECTS_KEY = "__suspendedContinuousEffects";
@@ -153,6 +160,7 @@ const initialState = () => ({
   },
   roleChangeAnimationKeys: [],
   pendingEvilTwinConfiguration: null,
+  copyOverrides: loadCopyOverrides(),
 });
 
 const makeEvent = (type, text, details = {}) => ({
@@ -173,6 +181,7 @@ const snapshotStepState = (state) => {
         "stepTransactions",
         "isApplyingTransaction",
         "roleChangeAnimationKeys",
+        "copyOverrides",
       ].includes(key)
     )
       return;
@@ -189,29 +198,36 @@ const buildNightSteps = (state, rootState) => {
   const steps = [];
 
   if (state.phase === "firstNight" && rootState.players.players.length > 6) {
+    const minionInfoCopy = resolveSystemStepCopy(
+      state.copyOverrides,
+      "minion-info",
+    );
+    const demonInfoCopy = resolveSystemStepCopy(
+      state.copyOverrides,
+      "demon-info",
+    );
     steps.push(
       {
         id: "firstNight-minion-info",
         order: 5,
         roleId: "minion-info",
-        roleName: "爪牙信息",
+        roleName: minionInfoCopy.roleName,
         team: "minion",
         playerIndexes: rootState.players.players
           .map((player, index) => (player.role.team === "minion" ? index : -1))
           .filter((index) => index >= 0),
-        reminder: "唤醒所有爪牙，展示“他是恶魔”信息标记并指向恶魔。",
+        reminder: minionInfoCopy.reminder,
       },
       {
         id: "firstNight-demon-info",
         order: 8,
         roleId: "demon-info",
-        roleName: "恶魔信息与伪装",
+        roleName: demonInfoCopy.roleName,
         team: "demon",
         playerIndexes: rootState.players.players
           .map((player, index) => (player.role.team === "demon" ? index : -1))
           .filter((index) => index >= 0),
-        reminder:
-          "唤醒恶魔，展示“他们是你的爪牙”信息标记并指向所有爪牙；展示“这些角色不在场”信息标记和三个不在场的善良角色。",
+        reminder: demonInfoCopy.reminder,
       },
     );
   }
@@ -221,7 +237,8 @@ const buildNightSteps = (state, rootState) => {
     const sourceRoleId = getPlayerSourceRoleId(player, rootState.roles);
     const sourceRole = rootState.roles.get(sourceRoleId) || baseRole;
     const playerKey = player.storytellerId || player.id || String(index);
-    const runtime = state.roleStates[playerKey] || state.roleStates[index] || {};
+    const runtime =
+      state.roleStates[playerKey] || state.roleStates[index] || {};
     const role = resolveNightRole({
       baseRole: sourceRole,
       runtime,
@@ -273,8 +290,7 @@ const buildNightSteps = (state, rootState) => {
       role.id === "barber"
         ? rootState.players.players
             .map((candidate, candidateIndex) =>
-              candidate.role.team === "demon" &&
-              !candidate.isDead
+              candidate.role.team === "demon" && !candidate.isDead
                 ? candidateIndex
                 : -1,
             )
@@ -315,8 +331,8 @@ const buildNightSteps = (state, rootState) => {
       role.id === "flowergirl"
         ? "demonVoted"
         : role.id === "towncrier"
-          ? "minionNominated"
-          : "";
+        ? "minionNominated"
+        : "";
     const signalValue = signalKey ? Boolean(state.daySignals[signalKey]) : null;
     const informationHint = signalKey
       ? informationPolicy === "false"
@@ -324,8 +340,8 @@ const buildNightSteps = (state, rootState) => {
             signalValue ? "否" : "是"
           }`
         : informationPolicy === "arbitrary"
-          ? `事实：${signalValue ? "是" : "否"}；回答可真可假`
-          : `回答：${signalValue ? "是" : "否"}`
+        ? `事实：${signalValue ? "是" : "否"}；回答可真可假`
+        : `回答：${signalValue ? "是" : "否"}`
       : "";
     steps.push({
       id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}`,
@@ -344,7 +360,12 @@ const buildNightSteps = (state, rootState) => {
         !sourceBehavior.deathTrigger &&
         !hasRetainedAbility(player, rootState.roles),
       ability: role.ability,
-      reminder: role[reminderKey] || "",
+      reminder: resolveRoleReminder(
+        state.copyOverrides,
+        role.id,
+        state.phase,
+        role[reminderKey] || "",
+      ),
       actorIndexes,
       sourcePlayerIndex: index,
       action: effectiveBehavior.action,
@@ -489,11 +510,11 @@ const getters = {
     const hasEvilTwin = players.some((player) => player.role.id === "eviltwin");
     if (demonDead) {
       return hasEvilTwin
-        ? "恶魔已死亡，但镜像双子可能影响胜负，请由说书人确认。"
-        : "恶魔已死亡，可能满足善良阵营胜利条件，请确认特殊能力。";
+        ? resolveUiCopy(state.copyOverrides, "potentialEndDemonDeadTwin")
+        : resolveUiCopy(state.copyOverrides, "potentialEndDemonDead");
     }
     if (alive.length <= 2) {
-      return "仅剩两名玩家存活，可能满足邪恶阵营胜利条件，请确认特殊能力。";
+      return resolveUiCopy(state.copyOverrides, "potentialEndTwoAlive");
     }
     return "";
   },
@@ -503,8 +524,11 @@ const mutations = {
   restore(state, saved = {}) {
     const restored = { ...saved };
     delete restored.history;
+    delete restored.copyOverrides;
     delete state.history;
+    const copyOverrides = state.copyOverrides || loadCopyOverrides();
     Object.assign(state, initialState(), restored, {
+      copyOverrides,
       events: Array.isArray(saved.events) ? saved.events : [],
       setup: {
         ...initialState().setup,
@@ -521,6 +545,9 @@ const mutations = {
           : {},
       roleChangeAnimationKeys: [],
     });
+  },
+  setCopyOverrides(state, overrides) {
+    state.copyOverrides = normalizeCopyOverrides(overrides);
   },
   toggle(state, value) {
     state.enabled = typeof value === "boolean" ? value : !state.enabled;
@@ -572,15 +599,7 @@ const mutations = {
   },
   saveStepTransaction(
     state,
-    {
-      step,
-      before,
-      after,
-      beforeStepState,
-      afterStepState,
-      selection,
-      result,
-    },
+    { step, before, after, beforeStepState, afterStepState, selection, result },
   ) {
     state.stepTransactions = {
       ...state.stepTransactions,
@@ -655,7 +674,11 @@ const mutations = {
     const current = state.roleStates[playerKey] || {};
     state.roleStates = {
       ...state.roleStates,
-      [playerKey]: { ...current, deathHandled: true, deathHandledRoleId: roleId },
+      [playerKey]: {
+        ...current,
+        deathHandled: true,
+        deathHandledRoleId: roleId,
+      },
     };
   },
   clearDeathHandled(state, playerKey) {
@@ -733,7 +756,8 @@ const mutations = {
               roleId,
               used: true,
               usedNight: night,
-              selectedCharacterId: characterId || current.selectedCharacterId || "",
+              selectedCharacterId:
+                characterId || current.selectedCharacterId || "",
             },
     };
   },
@@ -885,7 +909,8 @@ const mutations = {
   },
   restart(state) {
     const enabled = state.enabled;
-    Object.assign(state, initialState(), { enabled });
+    const copyOverrides = state.copyOverrides || loadCopyOverrides();
+    Object.assign(state, initialState(), { enabled, copyOverrides });
   },
 };
 
@@ -968,7 +993,8 @@ const actions = {
     const playerKey =
       actor?.storytellerId || actor?.id || String(actorIndex ?? "");
     if (step.roleId === "klutz") {
-      const target = rootState.players.players[state.selection.playerIndexes[0]];
+      const target =
+        rootState.players.players[state.selection.playerIndexes[0]];
       const abilityWorks = isPlayerSoberAndHealthy(actor, rootState.roles);
       if (abilityWorks && getPlayerAlignment(target) === "evil") {
         const actorAlignment = getPlayerAlignment(actor);
@@ -1174,8 +1200,7 @@ const actions = {
       const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes[0];
       const actor = rootState.players.players[actorIndex];
       commit("markDeathHandled", {
-        playerKey:
-          actor?.storytellerId || actor?.id || String(actorIndex),
+        playerKey: actor?.storytellerId || actor?.id || String(actorIndex),
         roleId: step.sourceRoleId || step.roleId,
       });
     }
@@ -1231,13 +1256,14 @@ const actions = {
   ) {
     if (["setup", "ended"].includes(state.phase)) return;
     const players = rootState.players.players;
-    const undoSpecialWinCandidates = [
-      ...(previousSpecialWinCandidates || []),
-    ];
+    const undoSpecialWinCandidates = [...(previousSpecialWinCandidates || [])];
     if (state.pendingEvilTwinConfiguration) {
       const source =
         players[state.pendingEvilTwinConfiguration.sourcePlayerIndex];
-      if (source?.role?.id !== "eviltwin" || getEvilTwinPlayerIndex(players) >= 0) {
+      if (
+        source?.role?.id !== "eviltwin" ||
+        getEvilTwinPlayerIndex(players) >= 0
+      ) {
         commit("finishEvilTwinConfiguration");
       }
     }
@@ -1696,8 +1722,7 @@ const actions = {
     const witch = rootState.roles.get("witch");
     const cursedName = witch?.reminders?.[0];
     const isCursed = (nominator.reminders || []).some(
-      (reminder) =>
-        reminder.role === "witch" && reminder.name === cursedName,
+      (reminder) => reminder.role === "witch" && reminder.name === cursedName,
     );
     const living = rootState.players.players.filter(
       (player) => !player.isDead,

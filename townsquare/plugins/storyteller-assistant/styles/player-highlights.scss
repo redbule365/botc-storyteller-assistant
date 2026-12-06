@@ -8,39 +8,83 @@
   }
 
   .name {
-    color: #f3dca8;
-    text-shadow: 0 0 8px #000;
+    color: #ffe49c;
+    text-shadow:
+      0 0 8px #000,
+      0 0 10px rgba(255, 218, 128, 0.55);
   }
 }
 
 #app.night .player.storyteller-current:not(.storyteller-target) {
   .token {
-    outline: 3px solid rgba(243, 220, 168, 0.82);
+    outline: 2px solid rgba(255, 226, 148, 0.36);
     outline-offset: 0;
-    filter: drop-shadow(0 0 10px rgba(216, 178, 110, 0.56));
+    filter: drop-shadow(0 0 8px rgba(246, 200, 108, 0.35));
 
     &::after {
       content: "";
       position: absolute;
       inset: -3px;
-      border: 3px solid #f3dca8;
+      border: 3px solid #ffe49c;
       border-radius: 50%;
-      box-shadow: 0 0 18px 6px rgba(216, 178, 110, 0.6);
-      opacity: 0.5;
+      box-shadow:
+        0 0 18px 5px rgba(255, 212, 112, 0.78),
+        0 0 34px 10px rgba(242, 184, 78, 0.42),
+        inset 0 0 10px 1px rgba(255, 238, 184, 0.5);
+      opacity: 0.2;
       pointer-events: none;
-      will-change: opacity;
-      animation: storyteller-wake-breathe 3.2s ease-in-out infinite;
+      will-change: opacity, transform;
+      animation: storyteller-wake-breathe 2.6s cubic-bezier(0.45, 0.05, 0.55, 0.95)
+        infinite;
     }
   }
+}
+
+#app.night
+  #townsquare:not(.public)
+  .player.storyteller-current:not(.storyteller-target)::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 100%;
+  height: 0;
+  padding-top: 100%;
+  box-sizing: content-box;
+  border: 2px solid rgba(255, 224, 140, 0.72);
+  border-radius: 50%;
+  box-shadow: 0 0 22px 6px rgba(255, 204, 96, 0.45);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  will-change: opacity, transform;
+  animation: storyteller-wake-halo 2.6s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
 }
 
 @keyframes storyteller-wake-breathe {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.2;
+    transform: scale(0.985);
   }
   50% {
     opacity: 1;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes storyteller-wake-halo {
+  0% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  35% {
+    opacity: 0.78;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
   }
 }
 
@@ -49,7 +93,15 @@
     .player.storyteller-current:not(.storyteller-target)
     .token::after {
     animation: none;
-    opacity: 0.72;
+    opacity: 0.85;
+    transform: none;
+  }
+
+  #app.night
+    #townsquare:not(.public)
+    .player.storyteller-current:not(.storyteller-target)::after {
+    animation: none;
+    display: none;
   }
 }
 

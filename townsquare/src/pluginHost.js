@@ -90,6 +90,13 @@ const createPluginHost = () => {
       });
     },
 
+    handleShowBluffsFullscreen(store, bluffs) {
+      return plugins.some((plugin) => {
+        const hook = getHook(plugin, "onShowBluffsFullscreen");
+        return Boolean(hook && hook({ store, bluffs }));
+      });
+    },
+
     isGameInProgress(state) {
       return plugins.some((plugin) => {
         const hook = getHook(plugin, "isGameInProgress");

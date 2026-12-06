@@ -1,0 +1,645 @@
+import projectCueConfigJSON from "./cards.json";
+
+export const CUE_CARDS_STORAGE_KEY = "storyteller_cue_cards_v1";
+export const CUE_PREFS_STORAGE_KEY = "storyteller_cue_prefs_v1";
+export const CUE_API_ENDPOINT = "/__storyteller_copy_api/cue-cards";
+
+export const CUE_COLOR_PALETTE = [
+  {
+    id: "red",
+    label: "红",
+    name: "红色",
+    legacyHex: "#d64545",
+    darkHex: "#ff7875",
+    parchmentHex: "#c0392b",
+  },
+  {
+    id: "blue",
+    label: "蓝",
+    name: "蓝色",
+    legacyHex: "#4b7db4",
+    darkHex: "#7bb3ff",
+    parchmentHex: "#245ca8",
+  },
+  {
+    id: "purple",
+    label: "紫",
+    name: "紫色",
+    legacyHex: "#7a6b8e",
+    darkHex: "#c99cff",
+    parchmentHex: "#6f4a99",
+  },
+  {
+    id: "green",
+    label: "绿",
+    name: "绿色",
+    legacyHex: "#5a9d6f",
+    darkHex: "#72d896",
+    parchmentHex: "#2d7d46",
+  },
+  {
+    id: "orange",
+    label: "橙",
+    name: "橙色",
+    legacyHex: "#d89454",
+    darkHex: "#ffb86c",
+    parchmentHex: "#b85d19",
+  },
+  {
+    id: "gold",
+    label: "金",
+    name: "金色",
+    legacyHex: "#d8b26e",
+    darkHex: "#f3dca8",
+    parchmentHex: "#8d6218",
+  },
+];
+
+export const CUE_DYNAMIC_VARIABLES = [
+  {
+    token: "{{targetRole}}",
+    label: "选中角色名",
+    desc: "洗脑师 / 麻脸巫婆 / 哲学家等选定的角色名称",
+  },
+  {
+    token: "{{bluffs}}",
+    label: "恶魔伪装",
+    desc: "魔典左下角已配置的 3 个不在场善良角色",
+  },
+  {
+    token: "{{answer}}",
+    label: "参考答案",
+    desc: "卖花女孩 / 城镇公告员 / 钟表匠 / 神谕者 / 女裁缝的自动参考结果",
+  },
+  {
+    token: "{{demonSeats}}",
+    label: "恶魔座位",
+    desc: "当前在场恶魔的座位号与昵称",
+  },
+  {
+    token: "{{minionSeats}}",
+    label: "爪牙座位",
+    desc: "当前在场爪牙的座位号与昵称",
+  },
+  {
+    token: "{{targetPlayers}}",
+    label: "选中玩家",
+    desc: "当前夜间步骤在魔典中点选的目标玩家",
+  },
+];
+
+const COLOR_HEX_TO_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {
+  acc[item.legacyHex.toLowerCase()] = item.id;
+  acc[item.darkHex.toLowerCase()] = item.id;
+  acc[item.parchmentHex.toLowerCase()] = item.id;
+  acc[item.id] = item.id;
+  return acc;
+}, {});
+
+const COLOR_BY_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {
+  acc[item.id] = item;
+  return acc;
+}, {});
+
+export const DEFAULT_CUE_CARDS = [
+  {
+    id: "minions",
+    title: "爪牙信息",
+    content: "他们是你的爪牙",
+    icon: "👹",
+    fontSize: 56,
+    boundRoles: ["demon-info"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "absent",
+    title: "不在场角色",
+    content: "以下三名角色不在场",
+    icon: "❌",
+    fontSize: 52,
+    boundRoles: ["demon-info"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "demon",
+    title: "恶魔信息",
+    content: "他是恶魔",
+    icon: "😈",
+    fontSize: 56,
+    boundRoles: ["minion-info"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "mad_as",
+    title: "洗脑提示",
+    content: '你被洗脑为：\n<span style="color: #d89454">{{targetRole}}</span>',
+    icon: "🧠",
+    fontSize: 48,
+    boundRoles: ["cerenovus"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "you_are",
+    title: "你的新角色",
+    content: '你是\n<span style="color: #7a6b8e">{{targetRole}}</span>',
+    icon: "🎭",
+    fontSize: 54,
+    boundRoles: ["pithag", "snakecharmer", "barber"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "chosen_by",
+    title: "能力选中",
+    content: "该角色选中了你",
+    icon: "👉",
+    fontSize: 52,
+    boundRoles: [],
+    showTokens: false,
+    isDefault: true,
+  },
+];
+
+export const DEFAULT_CUE_CARD_IDS = new Set(
+  DEFAULT_CUE_CARDS.map((card) => card.id),
+);
+
+export const DEFAULT_CUE_PREFS = {
+  theme: "dark", // "dark" | "parchment"
+  flipped: false,
+};
+
+const clampFontSize = (value, fallback = 52) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(80, Math.max(24, Math.round(num)));
+};
+
+const parseTimestamp = (value) => {
+  if (typeof value !== "string" || !value) return 0;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? 0 : ms;
+};
+
+const normalizeBoundRoles = (rawRoles, fallback = []) => {
+  if (!Array.isArray(rawRoles)) return [...fallback];
+  const seen = new Set();
+  const result = [];
+  rawRoles.forEach((roleId) => {
+    if (typeof roleId !== "string") return;
+    const trimmed = roleId.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    result.push(trimmed);
+  });
+  return result;
+};
+
+export const cloneDefaultCueCards = () =>
+  DEFAULT_CUE_CARDS.map((card) => ({
+    ...card,
+    boundRoles: [...card.boundRoles],
+  }));
+
+export const normalizeCueCard = (raw = {}, fallbackId = "") => {
+  const id =
+    typeof raw.id === "string" && raw.id.trim()
+      ? raw.id.trim()
+      : fallbackId ||
+        `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const defaultCard = DEFAULT_CUE_CARDS.find((item) => item.id === id);
+  const title =
+    typeof raw.title === "string" && raw.title.trim()
+      ? raw.title.trim()
+      : defaultCard
+      ? defaultCard.title
+      : "自定义卡片";
+  const content =
+    typeof raw.content === "string"
+      ? raw.content
+      : defaultCard
+      ? defaultCard.content
+      : "";
+  const icon =
+    typeof raw.icon === "string" && raw.icon.trim()
+      ? raw.icon.trim().slice(0, 4)
+      : defaultCard
+      ? defaultCard.icon
+      : "📋";
+
+  return {
+    id,
+    title,
+    content,
+    icon,
+    fontSize: clampFontSize(
+      raw.fontSize,
+      defaultCard ? defaultCard.fontSize : 52,
+    ),
+    boundRoles: normalizeBoundRoles(
+      raw.boundRoles,
+      defaultCard ? defaultCard.boundRoles : [],
+    ),
+    showTokens:
+      typeof raw.showTokens === "boolean"
+        ? raw.showTokens
+        : Boolean(defaultCard && defaultCard.showTokens),
+    isDefault: DEFAULT_CUE_CARD_IDS.has(id),
+  };
+};
+
+export const normalizeCueCardList = (raw) => {
+  if (Array.isArray(raw)) {
+    const seen = new Set();
+    const list = [];
+    raw.forEach((item, index) => {
+      if (!item || typeof item !== "object") return;
+      const card = normalizeCueCard(item, `custom_${index}`);
+      if (seen.has(card.id)) return;
+      seen.add(card.id);
+      list.push(card);
+    });
+    return list.length ? list : cloneDefaultCueCards();
+  }
+
+  // Backward compatibility with legacy blood_on_clocktower_night.html object map
+  if (raw && typeof raw === "object") {
+    const entries = Object.keys(raw)
+      .filter((key) => raw[key] && typeof raw[key] === "object")
+      .map((key, idx) => ({
+        key,
+        order: typeof raw[key].order === "number" ? raw[key].order : 1000 + idx,
+        value: raw[key],
+      }))
+      .sort((a, b) => a.order - b.order);
+
+    if (entries.length) {
+      return entries.map(({ key, value }) => normalizeCueCard(value, key));
+    }
+  }
+
+  return cloneDefaultCueCards();
+};
+
+export const normalizeCueConfig = (raw) => {
+  if (Array.isArray(raw)) {
+    return {
+      version: 1,
+      updatedAt: "",
+      cards: normalizeCueCardList(raw),
+    };
+  }
+  if (raw && typeof raw === "object") {
+    return {
+      version: 1,
+      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : "",
+      cards: normalizeCueCardList(raw.cards || raw),
+    };
+  }
+  return {
+    version: 1,
+    updatedAt: "",
+    cards: cloneDefaultCueCards(),
+  };
+};
+
+export const getProjectCueConfig = () =>
+  normalizeCueConfig(projectCueConfigJSON);
+
+const canonicalCardsSignature = (cards) =>
+  JSON.stringify(
+    normalizeCueCardList(cards).map((card) => ({
+      id: card.id,
+      title: card.title,
+      content: card.content,
+      icon: card.icon,
+      fontSize: card.fontSize,
+      boundRoles: card.boundRoles,
+      showTokens: card.showTokens,
+    })),
+  );
+
+export const areCueCardListsEqual = (a, b) =>
+  canonicalCardsSignature(a) === canonicalCardsSignature(b);
+
+export const loadCueConfig = () => {
+  const project = getProjectCueConfig();
+  if (typeof window === "undefined" || !window.localStorage) {
+    return project;
+  }
+  try {
+    const saved = window.localStorage.getItem(CUE_CARDS_STORAGE_KEY);
+    if (!saved) return project;
+    const local = normalizeCueConfig(JSON.parse(saved));
+    if (parseTimestamp(project.updatedAt) > parseTimestamp(local.updatedAt)) {
+      return project;
+    }
+    return local;
+  } catch (e) {
+    return project;
+  }
+};
+
+export const loadCueCards = () => loadCueConfig().cards;
+
+export const saveCueCards = (cards, { updatedAt } = {}) => {
+  const config = {
+    version: 1,
+    updatedAt:
+      typeof updatedAt === "string" && updatedAt
+        ? updatedAt
+        : new Date().toISOString(),
+    cards: normalizeCueCardList(cards),
+  };
+  if (typeof window !== "undefined" && window.localStorage) {
+    try {
+      window.localStorage.setItem(
+        CUE_CARDS_STORAGE_KEY,
+        JSON.stringify(config),
+      );
+    } catch (e) {
+      // ignore storage errors
+    }
+  }
+  return config;
+};
+
+export const fetchProjectCueStatus = async () => {
+  const fallback = getProjectCueConfig();
+  if (typeof fetch !== "function") {
+    return {
+      available: false,
+      filePath: "",
+      config: fallback,
+    };
+  }
+  try {
+    const response = await fetch(CUE_API_ENDPOINT, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      return { available: false, filePath: "", config: fallback };
+    }
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      return { available: false, filePath: "", config: fallback };
+    }
+    const data = await response.json();
+    if (!data || !data.available) {
+      return { available: false, filePath: "", config: fallback };
+    }
+    return {
+      available: true,
+      filePath: data.filePath || "",
+      config: normalizeCueConfig(data.config),
+    };
+  } catch (e) {
+    return { available: false, filePath: "", config: fallback };
+  }
+};
+
+export const persistCueCardsToProject = async (cards) => {
+  const normalizedCards = normalizeCueCardList(cards);
+  const response = await fetch(CUE_API_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      config: {
+        version: 1,
+        cards: normalizedCards,
+      },
+    }),
+  });
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (e) {
+    data = null;
+  }
+  if (!response.ok || !data || !data.ok) {
+    throw new Error(
+      (data && data.error) || `写入项目亮牌配置失败（HTTP ${response.status}）`,
+    );
+  }
+  return {
+    filePath: data.filePath || "",
+    config: normalizeCueConfig(data.config),
+  };
+};
+
+export const loadCuePrefs = () => {
+  if (typeof window === "undefined") return { ...DEFAULT_CUE_PREFS };
+  try {
+    const saved = window.localStorage.getItem(CUE_PREFS_STORAGE_KEY);
+    if (!saved) return { ...DEFAULT_CUE_PREFS };
+    const parsed = JSON.parse(saved);
+    return {
+      theme: parsed?.theme === "parchment" ? "parchment" : "dark",
+      flipped: Boolean(parsed?.flipped),
+    };
+  } catch (e) {
+    return { ...DEFAULT_CUE_PREFS };
+  }
+};
+
+export const saveCuePrefs = (prefs = {}) => {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      CUE_PREFS_STORAGE_KEY,
+      JSON.stringify({
+        theme: prefs.theme === "parchment" ? "parchment" : "dark",
+        flipped: Boolean(prefs.flipped),
+      }),
+    );
+  } catch (e) {
+    // ignore storage errors
+  }
+};
+
+export const buildCueExportPayload = (cards = []) => {
+  const cardsMap = {};
+  cards.forEach((card, index) => {
+    const normalized = normalizeCueCard(card);
+    cardsMap[normalized.id] = {
+      title: normalized.title,
+      content: normalized.content,
+      icon: normalized.icon,
+      fontSize: normalized.fontSize,
+      boundRoles: normalized.boundRoles,
+      showTokens: normalized.showTokens,
+      order: index,
+      isDefault: normalized.isDefault,
+    };
+  });
+  return {
+    version: "1.0",
+    exportTime: new Date().toISOString(),
+    cards: cardsMap,
+  };
+};
+
+export const parseCueImportPayload = (rawText) => {
+  const parsed = typeof rawText === "string" ? JSON.parse(rawText) : rawText;
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("无效的 JSON 卡片文件");
+  }
+  const source = parsed.cards || parsed;
+  if (
+    !source ||
+    typeof source !== "object" ||
+    (Array.isArray(source) ? !source.length : !Object.keys(source).length)
+  ) {
+    throw new Error("未在文件中找到可导入的卡片数据");
+  }
+  return normalizeCueCardList(source);
+};
+
+export const mergeImportedCueCards = (
+  existingCards,
+  importedCards,
+  mode = "merge",
+) => {
+  if (mode === "replace") {
+    const defaults = cloneDefaultCueCards();
+    const importedMap = new Map(importedCards.map((card) => [card.id, card]));
+    const merged = defaults.map((def) => importedMap.get(def.id) || def);
+    importedCards.forEach((card) => {
+      if (!DEFAULT_CUE_CARD_IDS.has(card.id)) {
+        merged.push(card);
+      }
+    });
+    return merged;
+  }
+
+  const next = existingCards.map((card) => ({
+    ...card,
+    boundRoles: [...(card.boundRoles || [])],
+  }));
+  const indexById = new Map(next.map((card, idx) => [card.id, idx]));
+  importedCards.forEach((card) => {
+    const copy = {
+      ...card,
+      boundRoles: [...(card.boundRoles || [])],
+    };
+    if (indexById.has(card.id)) {
+      next[indexById.get(card.id)] = copy;
+    } else {
+      indexById.set(card.id, next.length);
+      next.push(copy);
+    }
+  });
+  return next;
+};
+
+/**
+ * Resolve a color token/hex from legacy <span style="color: ..."> markup
+ * to a high-contrast color suitable for the active display theme.
+ */
+export const resolveCueColorHex = (rawColor, theme = "dark") => {
+  if (!rawColor || typeof rawColor !== "string") return "";
+  const cleaned = rawColor.trim().toLowerCase();
+  const paletteId = COLOR_HEX_TO_ID[cleaned];
+  if (paletteId && COLOR_BY_ID[paletteId]) {
+    return theme === "parchment"
+      ? COLOR_BY_ID[paletteId].parchmentHex
+      : COLOR_BY_ID[paletteId].darkHex;
+  }
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(cleaned)) {
+    return cleaned;
+  }
+  return "";
+};
+
+const SPAN_COLOR_REGEX =
+  /<span\b[^>]*style=["'][^"']*color\s*:\s*([^;"']+)[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi;
+
+export const stripColorMarkup = (text = "") =>
+  String(text)
+    .replace(/<span\b[^>]*>/gi, "")
+    .replace(/<\/span>/gi, "");
+
+export const wrapSelectionWithColor = (text = "", colorId = "") => {
+  const cleaned = stripColorMarkup(text);
+  if (colorId === "remove" || !COLOR_BY_ID[colorId]) {
+    return cleaned;
+  }
+  return `<span style="color: ${COLOR_BY_ID[colorId].legacyHex}">${cleaned}</span>`;
+};
+
+/**
+ * Safely parse card content into structured lines/segments so Vue can render
+ * rich colored text without v-html injection risk.
+ */
+export const parseCueRichLines = (content = "", theme = "dark") => {
+  const normalized = String(content || "").replace(/\r\n/g, "\n");
+  const segments = [];
+  let lastIndex = 0;
+  SPAN_COLOR_REGEX.lastIndex = 0;
+  let match;
+
+  while ((match = SPAN_COLOR_REGEX.exec(normalized)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({
+        text: normalized.slice(lastIndex, match.index),
+        color: "",
+      });
+    }
+    segments.push({
+      text: stripColorMarkup(match[2]),
+      color: resolveCueColorHex(match[1], theme),
+    });
+    lastIndex = SPAN_COLOR_REGEX.lastIndex;
+  }
+
+  if (lastIndex < normalized.length) {
+    segments.push({
+      text: normalized.slice(lastIndex),
+      color: "",
+    });
+  }
+
+  const lines = [[]];
+  segments.forEach((seg) => {
+    const parts = seg.text.split("\n");
+    parts.forEach((part, idx) => {
+      if (idx > 0) {
+        lines.push([]);
+      }
+      if (part) {
+        lines[lines.length - 1].push({
+          text: part,
+          color: seg.color,
+        });
+      }
+    });
+  });
+
+  return lines;
+};
+
+export const getCuePlainPreview = (content = "") =>
+  stripColorMarkup(String(content || ""))
+    .replace(/\s*\n\s*/g, " · ")
+    .trim();
+
+let bluffsFullscreenHandler = null;
+
+export const registerBluffsFullscreenHandler = (handler) => {
+  bluffsFullscreenHandler = typeof handler === "function" ? handler : null;
+};
+
+export const triggerBluffsFullscreen = (payload = {}) => {
+  if (typeof bluffsFullscreenHandler !== "function") return false;
+  bluffsFullscreenHandler(payload);
+  return true;
+};
