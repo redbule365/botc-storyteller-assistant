@@ -1,5 +1,18 @@
 <template>
-  <ul class="info">
+  <div class="town-info-root">
+    <div
+      v-if="edition && (edition.id || edition.logo)"
+      class="edition-center"
+      :class="['edition-' + edition.id]"
+      :style="{
+        backgroundImage: `url(${
+          edition.logo && grimoire.isImageOptIn
+            ? edition.logo
+            : require('../assets/editions/' + (edition.id || 'custom') + '.png')
+        })`,
+      }"
+    ></div>
+    <ul class="info">
     <li
       class="edition"
       :class="['edition-' + edition.id]"
@@ -67,6 +80,7 @@
       </span>
     </li>
   </ul>
+  </div>
 </template>
 
 <script>
@@ -180,7 +194,27 @@ export default {
   }
 }
 
+.edition-center {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(36vh, 34vw);
+  height: min(24vh, 22vw);
+  background-position: center center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.92;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+}
+
 @media (max-width: 700px) {
+  .edition-center {
+    width: min(26vh, 42vw);
+    height: min(18vh, 28vw);
+  }
   .info {
     top: 6px;
     left: 6px;

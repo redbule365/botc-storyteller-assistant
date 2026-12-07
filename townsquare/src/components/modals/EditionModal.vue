@@ -1,32 +1,71 @@
 <template>
-  <Modal class="editions" v-if="modals.edition" @close="toggleModal('edition')">
-    <div v-if="!isCustom">
+  <Modal class="editions" v-if="modals.edition" @close="closeModal">
+    <div v-if="introEdition" class="edition-intro">
+      <div
+        class="intro-cover"
+        :style="{
+          backgroundImage: `url(${require(
+            '../../assets/editions/' + introEdition.id + '.png',
+          )})`,
+        }"
+      ></div>
+      <h3>{{ introEdition.name }}</h3>
+      <div class="intro-meta">
+        <span>{{ introEdition.playerRange }}</span>
+        <span>难度：{{ introEdition.level }}</span>
+      </div>
+      <p class="intro-desc">{{ introEdition.description }}</p>
+      <div class="button-group">
+        <div class="button townsfolk" @click="selectEdition(introEdition)">
+          选择此剧本
+        </div>
+        <div class="button" @click="introEdition = null">
+          <font-awesome-icon icon="undo" /> 返回
+        </div>
+      </div>
+    </div>
+    <div v-else-if="!isCustom" class="edition-picker">
       <h3>选择剧本：</h3>
       <ul class="editions">
         <li
           v-for="edition in editions"
           class="edition"
-          :class="['edition-' + edition.id]"
-          :style="{
-            backgroundImage: `url(${require(
-              '../../assets/editions/' + edition.id + '.png',
-            )})`,
-          }"
+          :class="[
+            'edition-' + edition.id,
+            { active: currentEdition && currentEdition.id === edition.id },
+          ]"
           :key="edition.id"
-          @click="setEdition(edition)"
+          @click="selectEdition(edition)"
         >
-          {{ edition.name }}
+          <div
+            class="edition-cover"
+            :style="{
+              backgroundImage: `url(${require(
+                '../../assets/editions/' + edition.id + '.png',
+              )})`,
+            }"
+          ></div>
+          <div class="edition-name">{{ edition.name }}</div>
+          <div class="edition-meta">{{ edition.playerRange }}</div>
+          <div class="edition-meta">难度：{{ edition.level }}</div>
+          <button
+            type="button"
+            class="edition-intro-btn"
+            @click.stop="introEdition = edition"
+          >
+            剧本简介&gt;&gt;
+          </button>
         </li>
-        <li
-          class="edition edition-custom"
-          @click="isCustom = true"
+      </ul>
+      <div class="custom-entry" @click="isCustom = true">
+        <span
+          class="custom-icon"
           :style="{
             backgroundImage: `url(${require('../../assets/editions/custom.png')})`,
           }"
-        >
-          自定义剧本 / 角色
-        </li>
-      </ul>
+        ></span>
+        <span>自定义剧本 / 角色</span>
+      </div>
     </div>
     <div class="custom" v-else>
       <h3>加载自定义剧本或角色</h3>
@@ -90,6 +129,7 @@ export default {
     return {
       editions: editionJSON,
       isCustom: false,
+      introEdition: null,
       scripts: [
         [
           "Deadly Penance Day",
@@ -118,8 +158,20 @@ export default {
       ],
     };
   },
-  computed: mapState(["modals"]),
+  computed: {
+    ...mapState(["modals"]),
+    ...mapState({ currentEdition: "edition" }),
+  },
   methods: {
+    closeModal() {
+      this.introEdition = null;
+      this.isCustom = false;
+      this.toggleModal("edition");
+    },
+    selectEdition(edition) {
+      this.introEdition = null;
+      this.setEdition(edition);
+    },
     openUpload() {
       this.$refs.upload.click();
     },
@@ -198,26 +250,184 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.edition-picker,
+.edition-intro {
+  font-family:
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    "Noto Sans SC",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+
+.edition-picker {
+  width: min(880px, 84vw);
+  padding: 14px 16px 8px;
+  h3 {
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: #dcdcdc;
+    margin: 0 0 22px;
+    text-align: center;
+    letter-spacing: 1px;
+  }
+}
+
+ul.editions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px 36px;
+  list-style: none;
+  margin: 0 auto;
+  padding: 0 4px;
+  align-items: start;
+}
+
 ul.editions .edition {
-  font-family: PiratesBay, sans-serif;
-  letter-spacing: 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  padding-top: 15%;
+  padding: 4px 4px 8px;
+  cursor: pointer;
+  transition: transform 160ms ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    .edition-name {
+      color: #ff1e1e;
+    }
+  }
+
+  &.active .edition-name {
+    color: #ff1e1e;
+  }
+}
+
+.edition-cover {
+  width: 100%;
+  height: 118px;
   background-position: center center;
-  background-size: 100% auto;
+  background-size: contain;
   background-repeat: no-repeat;
-  width: 30%;
-  margin: 5px;
-  font-size: 120%;
-  text-shadow:
-    -1px -1px 0 #000,
-    1px -1px 0 #000,
-    -1px 1px 0 #000,
-    1px 1px 0 #000,
-    0 0 5px rgba(0, 0, 0, 0.75);
+  margin-bottom: 8px;
+}
+
+.edition-name {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+  color: #ececec;
+  margin-bottom: 10px;
+  transition: color 150ms ease;
+}
+
+.edition-meta {
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0.3px;
+  color: #9c9c9c;
+}
+
+.edition-intro-btn {
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.3px;
   cursor: pointer;
   &:hover {
-    color: red;
+    color: #ff1e1e;
+  }
+}
+
+.custom-entry {
+  margin: 22px auto 2px;
+  padding: 6px 14px;
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #cfcfcf;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+
+  &:hover {
+    color: #ff1e1e;
+    border-color: rgba(255, 30, 30, 0.5);
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.custom-icon {
+  width: 22px;
+  height: 22px;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+.edition-intro {
+  max-width: 560px;
+  margin: 6px auto;
+  padding: 8px 12px;
+  text-align: center;
+
+  .intro-cover {
+    width: 240px;
+    height: 120px;
+    margin: 0 auto 10px;
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+
+  h3 {
+    margin: 0 0 6px;
+  }
+
+  .intro-meta {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    color: #aaa;
+    font-size: 92%;
+    margin-bottom: 14px;
+  }
+
+  .intro-desc {
+    text-align: left;
+    line-height: 1.7;
+    color: #e4e4e4;
+    white-space: pre-line;
+    margin: 0 0 18px;
+  }
+}
+
+@media (max-width: 780px) {
+  ul.editions {
+    grid-template-columns: repeat(2, minmax(130px, 1fr));
+    gap: 12px;
+  }
+  .edition-cover {
+    height: 88px;
   }
 }
 
