@@ -98,8 +98,11 @@ export default {
   transition: border-color 250ms;
 
   &:hover .name .label {
-    stroke: black;
     fill: white;
+    stroke: rgba(0, 0, 0, 0.85);
+    stroke-width: 1.5px;
+    paint-order: stroke fill;
+    stroke-linejoin: round;
     @-moz-document url-prefix() {
       &.mozilla {
         stroke: none;

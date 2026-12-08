@@ -333,12 +333,7 @@ export default {
     addPlayer() {
       if (this.session.isSpectator) return;
       if (this.players.length >= 20) return;
-      const usedNames = new Set(this.players.map((player) => player.name));
-      let seatNumber = 1;
-      while (usedNames.has(`${seatNumber}号`)) {
-        seatNumber += 1;
-      }
-      this.$store.commit("players/add", `${seatNumber}号`);
+      this.$store.commit("players/add", "空座位");
     },
     randomizeSeatings() {
       if (this.session.isSpectator) return;

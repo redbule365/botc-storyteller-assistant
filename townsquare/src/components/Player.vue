@@ -113,10 +113,12 @@
       </div>
       <div
         class="name"
+        :style="nameBarStyle"
         @click="isMenuOpen = !isMenuOpen"
         :class="{ active: isMenuOpen }"
       >
-        <span>{{ player.name }}</span>
+        <span class="seat-number">{{ index + 1 }}.</span>
+        <span class="player-name">{{ player.name || "空座位" }}</span>
         <font-awesome-icon icon="venus-mars" v-if="player.pronouns" />
         <div class="pronouns" v-if="player.pronouns">
           <span>{{ player.pronouns }}</span>
@@ -184,7 +186,7 @@
       <div
         class="reminder"
         :key="reminder.role + ' ' + reminder.name"
-        v-for="reminder in player.reminders"
+        v-for="(reminder, rIndex) in player.reminders"
         :class="[reminder.role]"
         @click="removeReminder(reminder)"
       >
@@ -202,7 +204,29 @@
             })`,
           }"
         ></span>
-        <span class="text">{{ reminder.name }}</span>
+        <span v-if="reminder.role === 'custom'" class="text">{{
+          reminder.name
+        }}</span>
+        <svg v-else viewBox="0 0 150 150" class="reminder-text">
+          <path
+            d="M 18 78 A 57 57 0 0 0 132 78"
+            :id="`reminder-curve-${index}-${rIndex}`"
+            fill="transparent"
+          />
+          <text
+            width="150"
+            text-anchor="middle"
+            class="reminder-label"
+            :font-size="reminderFontSize(reminder.name)"
+          >
+            <textPath
+              :xlink:href="`#reminder-curve-${index}-${rIndex}`"
+              startOffset="50%"
+            >
+              {{ reminder.name }}
+            </textPath>
+          </text>
+        </svg>
       </div>
     </template>
     <div class="reminder add" @click="$emit('trigger', ['openReminderModal'])">
@@ -269,6 +293,15 @@ export default {
         return { width: 12 + this.grimoire.zoom + unit };
       }
     },
+    nameBarStyle: function () {
+      const count = Math.max(5, Math.min(20, this.players.length || 5));
+      const ratio = (count - 5) / 15;
+      return {
+        minWidth: `${Math.round(120 - ratio * 24)}%`,
+        maxWidth: `${Math.round(150 - ratio * 44)}%`,
+        fontSize: `${Math.round(95 - ratio * 17)}%`,
+      };
+    },
   },
   data() {
     return {
@@ -332,6 +365,14 @@ export default {
       const reminders = [...this.player.reminders];
       reminders.splice(this.player.reminders.indexOf(reminder), 1);
       this.updatePlayer("reminders", reminders, true);
+    },
+    reminderFontSize(name) {
+      const len = (name || "").length;
+      if (len <= 2) return 24;
+      if (len <= 4) return 22;
+      if (len <= 5) return 20;
+      if (len <= 7) return 18;
+      return 15;
     },
     updatePlayer(property, value, closeMenu = false) {
       if (
@@ -765,32 +806,46 @@ li.move:not(.from) .player .overlay svg.move {
 
 /***** Player name *****/
 .player > .name {
-  right: 10%;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
+  align-items: center;
   justify-content: center;
-  font-size: 120%;
-  line-height: 120%;
+  gap: 0.3em;
+  font-size: 90%;
+  line-height: 1.05;
   cursor: pointer;
   white-space: nowrap;
-  width: 120%;
-  background: rgba(0, 0, 0, 0.5);
-  border: 3px solid black;
-  border-radius: 10px;
-  top: 5px;
-  box-shadow: 0 0 5px black;
-  padding: 0 4px;
+  width: fit-content;
+  background: rgba(26, 16, 11, 0.94);
+  border: 1.5px solid #8c785b;
+  border-radius: 999px;
+  top: 4px;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(0, 0, 0, 0.6);
+  padding: 0.02em 0.55em 0.02em 0.45em;
 
   svg {
-    top: 3px;
-    margin-right: 2px;
+    flex-shrink: 0;
+    margin-left: 2px;
   }
 
-  span {
+  .seat-number {
+    flex: 0 0 auto;
+    color: #e2c488;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .player-name,
+  .pronouns span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: center;
-    flex-grow: 1;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   #townsquare:not(.spectator) &:hover,
@@ -889,6 +944,13 @@ li.move:not(.from) .player .overlay svg.move {
 .circle .player .token:hover .ability {
   opacity: 1;
 }
+.circle .player .shroud:hover ~ .token ::v-deep .name .label {
+  fill: white;
+  stroke: rgba(0, 0, 0, 0.85);
+  stroke-width: 1.5px;
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+}
 
 /**** Night reminders ****/
 .player .night-order {
@@ -902,7 +964,7 @@ li.move:not(.from) .player .overlay svg.move {
 
 /***** Reminder token *****/
 .circle .reminder {
-  background: url("../assets/reminder.png") center center;
+  background: url("../assets/reminder-purple.png") center center;
   background-size: 100%;
   width: 50%;
   height: 0;
@@ -913,14 +975,33 @@ li.move:not(.from) .player .overlay svg.move {
   justify-content: center;
   margin: 5px 0 0 -25%;
   border-radius: 50%;
-  border: 3px solid black;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  border: 1.5px solid rgba(18, 8, 24, 0.9);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
   transition: all 200ms;
   cursor: pointer;
 
+  .reminder-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+    .reminder-label {
+      fill: #f0d8a0;
+      font-weight: 600;
+      letter-spacing: 1px;
+      stroke: rgba(18, 8, 22, 0.85);
+      stroke-width: 2.6px;
+      paint-order: stroke fill;
+      stroke-linejoin: round;
+    }
+  }
+
   .text {
     line-height: 90%;
-    color: black;
+    color: #f0d8a0;
     font-size: 50%;
     font-weight: bold;
     text-align: center;
@@ -930,19 +1011,19 @@ li.move:not(.from) .player .overlay svg.move {
     position: absolute;
     top: 15%;
     text-shadow:
-      0 1px 1px #f6dfbd,
-      0 -1px 1px #f6dfbd,
-      1px 0 1px #f6dfbd,
-      -1px 0 1px #f6dfbd;
+      0 1px 2px rgba(18, 8, 22, 0.95),
+      0 -1px 2px rgba(18, 8, 22, 0.95),
+      1px 0 2px rgba(18, 8, 22, 0.95),
+      -1px 0 2px rgba(18, 8, 22, 0.95);
   }
 
   .icon,
   &:after {
     content: " ";
     position: absolute;
-    top: 0;
-    width: 90%;
-    height: 90%;
+    top: 2%;
+    width: 82%;
+    height: 82%;
     background-size: 100%;
     background-position: center 0;
     background-repeat: no-repeat;
@@ -963,7 +1044,10 @@ li.move:not(.from) .player .overlay svg.move {
       display: none;
     }
     .icon {
-      top: 5%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-position: center center;
     }
   }
 
@@ -971,7 +1055,25 @@ li.move:not(.from) .player .overlay svg.move {
     .icon {
       display: none;
     }
-    .text {
+    .reminder-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+    .reminder-label {
+      fill: black;
+      font-weight: bold;
+      stroke: #f6dfbd;
+      stroke-width: 3px;
+      paint-order: stroke fill;
+      stroke-linejoin: round;
+    }
+  }
+
+  .text {
       font-size: 70%;
       word-break: break-word;
       margin-top: 0;

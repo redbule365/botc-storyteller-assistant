@@ -6,7 +6,7 @@
     <h3>选择提醒标记：</h3>
     <ul class="reminders">
       <li
-        v-for="reminder in availableReminders"
+        v-for="(reminder, rIndex) in availableReminders"
         class="reminder"
         :class="[reminder.role]"
         :key="reminder.role + ' ' + reminder.name"
@@ -26,7 +26,26 @@
             })`,
           }"
         ></span>
-        <span class="text">{{ reminder.name }}</span>
+        <svg viewBox="0 0 150 150" class="reminder-text">
+          <path
+            d="M 18 78 A 57 57 0 0 0 132 78"
+            :id="`modal-reminder-curve-${rIndex}`"
+            fill="transparent"
+          />
+          <text
+            width="150"
+            text-anchor="middle"
+            class="reminder-label"
+            :font-size="reminderFontSize(reminder.name)"
+          >
+            <textPath
+              :xlink:href="`#modal-reminder-curve-${rIndex}`"
+              startOffset="50%"
+            >
+              {{ reminder.name }}
+            </textPath>
+          </text>
+        </svg>
       </li>
     </ul>
   </Modal>
@@ -95,6 +114,14 @@ export default {
     ...mapState("players", ["players"]),
   },
   methods: {
+    reminderFontSize(name) {
+      const len = (name || "").length;
+      if (len <= 2) return 24;
+      if (len <= 4) return 22;
+      if (len <= 5) return 20;
+      if (len <= 7) return 18;
+      return 15;
+    },
     addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
       let value;
@@ -119,7 +146,7 @@ export default {
 
 <style scoped lang="scss">
 ul.reminders .reminder {
-  background: url("../../assets/reminder.png") center center;
+  background: url("../../assets/reminder-purple.png") center center;
   background-size: 100%;
   width: 14vh;
   height: 14vh;
@@ -131,30 +158,39 @@ ul.reminders .reminder {
   margin: 1%;
 
   border-radius: 50%;
-  border: 3px solid black;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  border: 1.5px solid rgba(18, 8, 24, 0.9);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
   cursor: pointer;
   line-height: 100%;
   transition: transform 500ms ease;
 
   .icon {
     position: absolute;
-    top: 0;
-    width: 90%;
-    height: 90%;
+    top: 2%;
+    width: 82%;
+    height: 82%;
     background-size: 100%;
-    background-position: center center;
+    background-position: center 20%;
     background-repeat: no-repeat;
   }
 
-  .text {
-    color: black;
-    font-size: 65%;
-    font-weight: bold;
-    text-align: center;
-    top: 28%;
-    width: 80%;
-    line-height: 1;
+  .reminder-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+    .reminder-label {
+      fill: #f0d8a0;
+      font-weight: 600;
+      letter-spacing: 1px;
+      stroke: rgba(18, 8, 22, 0.85);
+      stroke-width: 2.6px;
+      paint-order: stroke fill;
+      stroke-linejoin: round;
+    }
   }
 
   &:hover {
