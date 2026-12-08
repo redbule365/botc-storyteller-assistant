@@ -681,18 +681,6 @@
                   </div>
 
                   <div
-                    v-else-if="selectedItem.raw.key === 'dayNotePlaceholder'"
-                    class="mock-note-input"
-                  >
-                    <label>白天手记</label>
-                    <input
-                      type="text"
-                      readonly
-                      :placeholder="previewCopy('dayNotePlaceholder')"
-                    />
-                  </div>
-
-                  <div
                     v-else-if="selectedItem.raw.key === 'brandCollapsedHint'"
                     class="mock-collapsed-pill"
                   >
@@ -2583,26 +2571,6 @@ body {
   color: $gold-bright;
   background: rgba($gold, 0.16);
   border: 1px solid rgba($gold, 0.36);
-}
-
-.mock-note-input {
-  label {
-    display: block;
-    margin-bottom: 6px;
-    font-size: 12px;
-    color: $gold;
-  }
-
-  input {
-    width: 100%;
-    height: 36px;
-    padding: 0 10px;
-    border-radius: 8px;
-    border: 1px solid rgba($gold, 0.28);
-    background: rgba(0, 0, 0, 0.38);
-    color: $ink;
-    font-size: 13px;
-  }
 }
 
 .mock-collapsed-pill {

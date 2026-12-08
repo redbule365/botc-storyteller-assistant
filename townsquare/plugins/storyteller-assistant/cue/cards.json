@@ -1,34 +1,40 @@
 {
   "version": 1,
-  "updatedAt": "",
+  "updatedAt": "2026-12-08T16:19:58.143Z",
   "cards": [
     {
       "id": "minions",
-      "title": "爪牙信息",
-      "content": "他们是你的爪牙",
+      "title": "恶魔信息",
+      "content": "他们是你的<span style=\"color: #d64545\">爪牙</span>",
       "icon": "👹",
-      "fontSize": 56,
-      "boundRoles": ["demon-info"],
+      "fontSize": 48,
+      "boundRoles": [
+        "demon-info"
+      ],
       "showTokens": false,
       "isDefault": true
     },
     {
       "id": "absent",
       "title": "不在场角色",
-      "content": "以下三名角色不在场",
+      "content": "以下<span style=\"color: #4b7db4\">三名角色</span>不在场",
       "icon": "❌",
-      "fontSize": 52,
-      "boundRoles": ["demon-info"],
+      "fontSize": 48,
+      "boundRoles": [
+        "demon-info"
+      ],
       "showTokens": true,
       "isDefault": true
     },
     {
       "id": "demon",
-      "title": "恶魔信息",
-      "content": "他是恶魔",
+      "title": "爪牙信息",
+      "content": "他是<span style=\"color: #d64545\">恶魔</span>",
       "icon": "😈",
-      "fontSize": 56,
-      "boundRoles": ["minion-info"],
+      "fontSize": 48,
+      "boundRoles": [
+        "minion-info"
+      ],
       "showTokens": false,
       "isDefault": true
     },
@@ -38,7 +44,9 @@
       "content": "你被洗脑为：\n<span style=\"color: #d89454\">{{targetRole}}</span>",
       "icon": "🧠",
       "fontSize": 48,
-      "boundRoles": ["cerenovus"],
+      "boundRoles": [
+        "cerenovus"
+      ],
       "showTokens": true,
       "isDefault": true
     },
@@ -48,7 +56,11 @@
       "content": "你是\n<span style=\"color: #7a6b8e\">{{targetRole}}</span>",
       "icon": "🎭",
       "fontSize": 54,
-      "boundRoles": ["pithag", "snakecharmer", "barber"],
+      "boundRoles": [
+        "pithag",
+        "snakecharmer",
+        "barber"
+      ],
       "showTokens": true,
       "isDefault": true
     },
@@ -61,6 +73,80 @@
       "boundRoles": [],
       "showTokens": false,
       "isDefault": true
+    },
+    {
+      "id": "custom_1774284631071",
+      "title": "洗脑",
+      "content": "明天白天和夜晚        你被<span style=\"color: #d64545\">洗脑</span>成（<span style=\"color: #4b7db4\">呆瓜</span>）",
+      "icon": "🔮",
+      "fontSize": 44,
+      "boundRoles": [],
+      "showTokens": false,
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774284822892",
+      "title": "角色变化",
+      "content": "你现在的角色是（<span style=\"color: #4b7db4\">畸形秀演员</span>）",
+      "icon": "🔮",
+      "fontSize": 48,
+      "boundRoles": [],
+      "showTokens": false,
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774284917806",
+      "title": "卖花女孩",
+      "content": "昨天你投票了吗？",
+      "icon": "🌼",
+      "fontSize": 48,
+      "boundRoles": [],
+      "showTokens": false,
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774284991987",
+      "title": "城镇公告员",
+      "content": "昨天你提名了吗？",
+      "icon": "📢",
+      "fontSize": 48,
+      "boundRoles": [],
+      "showTokens": false,
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774285079634",
+      "title": "女裁缝",
+      "content": "今夜是否使用<span style=\"color: #4b7db4\">限次技能</span>？",
+      "icon": "✂️",
+      "fontSize": 48,
+      "boundRoles": [
+        "seamstress"
+      ],
+      "showTokens": true,
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774285154668",
+      "title": "方古",
+      "content": "你现在是<span style=\"color: #d64545\">邪恶的方古</span>",
+      "icon": "👿",
+      "fontSize": 48,
+      "boundRoles": [],
+      "showTokens": false,
+      "isDefault": false
+    },
+    {
+      "id": "custom_1796741989321_99bi",
+      "title": "女巫",
+      "content": "选择一名玩家，他被<span style=\"color: #d64545\">诅咒</span>",
+      "icon": "📋",
+      "fontSize": 48,
+      "boundRoles": [
+        "witch"
+      ],
+      "showTokens": false,
+      "isDefault": false
     }
   ]
 }

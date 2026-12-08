@@ -64,33 +64,6 @@
 
         <div class="hub-tools">
           <button
-            v-if="storyteller.phase !== 'setup'"
-            type="button"
-            class="tool-icon"
-            :class="{ active: showNotesDrawer }"
-            @click="showNotesDrawer = !showNotesDrawer"
-            title="手记与事件记录"
-            aria-label="手记与事件记录"
-          >
-            <font-awesome-icon icon="clipboard" />
-            <span v-if="storyteller.events.length" class="tool-badge">
-              {{
-                storyteller.events.length > 99
-                  ? "99"
-                  : storyteller.events.length
-              }}
-            </span>
-          </button>
-          <button
-            type="button"
-            class="tool-icon"
-            @click="openCopyAdmin"
-            title="文案配置后台"
-            aria-label="文案配置后台"
-          >
-            <font-awesome-icon icon="cog" />
-          </button>
-          <button
             type="button"
             class="tool-icon"
             @click="setCollapsed(true)"
@@ -472,25 +445,6 @@
             <!-- Night Step Actions (with integrated Cue Card button) -->
             <div class="hub-actions night-bar">
               <button
-                type="button"
-                class="hub-btn secondary icon-compact"
-                title="撤销上一步"
-                aria-label="撤销上一步"
-                @click="previous"
-                :disabled="storyteller.stepIndex === 0"
-              >
-                <font-awesome-icon icon="undo" />
-              </button>
-              <button
-                type="button"
-                class="hub-btn secondary icon-compact"
-                title="跳过当前步骤"
-                aria-label="跳过当前步骤"
-                @click="skipCurrent"
-              >
-                <font-awesome-icon icon="forward" />
-              </button>
-              <button
                 v-if="stepCueSummary"
                 type="button"
                 class="hub-btn cue icon-compact"
@@ -498,19 +452,40 @@
                 aria-label="防窥全屏亮牌"
                 @click="launchStepCue"
               >
-                <font-awesome-icon icon="window-maximize" />
+                <font-awesome-icon icon="clone" />
               </button>
-              <button
-                v-if="currentStep.roleId !== 'philosopher'"
-                type="button"
-                class="hub-btn primary icon-compact"
-                title="完成当前步骤"
-                aria-label="完成当前步骤"
-                :disabled="!isActionComplete"
-                @click="completeCurrent"
-              >
-                <font-awesome-icon icon="check" />
-              </button>
+              <div class="night-bar-right">
+                <button
+                  type="button"
+                  class="hub-btn secondary icon-compact"
+                  title="撤销上一步"
+                  aria-label="撤销上一步"
+                  @click="previous"
+                  :disabled="storyteller.stepIndex === 0"
+                >
+                  <font-awesome-icon icon="undo" />
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn secondary icon-compact"
+                  title="跳过当前步骤"
+                  aria-label="跳过当前步骤"
+                  @click="skipCurrent"
+                >
+                  <font-awesome-icon icon="forward" />
+                </button>
+                <button
+                  v-if="currentStep.roleId !== 'philosopher'"
+                  type="button"
+                  class="hub-btn primary icon-compact"
+                  title="完成当前步骤"
+                  aria-label="完成当前步骤"
+                  :disabled="!isActionComplete"
+                  @click="completeCurrent"
+                >
+                  <font-awesome-icon icon="check" />
+                </button>
+              </div>
             </div>
           </template>
 
@@ -545,7 +520,7 @@
           </template>
         </div>
 
-        <!-- DAY PHASE: Dawn Announcement + Cadence + Hidden Notes Drawer -->
+        <!-- DAY PHASE: Dawn Announcement + Cadence -->
         <div v-else-if="storyteller.phase === 'day'" class="phase-content day">
           <template v-if="storyteller.manualStep">
             <div class="interactive-zone">
@@ -736,52 +711,6 @@
       <div class="hub-ornament bottom" aria-hidden="true"></div>
     </section>
 
-    <!-- Secondary Day Notes & Event Log Drawer -->
-    <div
-      v-if="showNotesDrawer && storyteller.enabled && !session.isSpectator"
-      class="notes-backdrop"
-      @click.self="showNotesDrawer = false"
-    >
-      <div class="notes-drawer" role="dialog" aria-label="说书手记与事件记录">
-        <div class="notes-header">
-          <strong>
-            <font-awesome-icon icon="clipboard" />
-            <span>说书手记</span>
-            <small>（{{ storyteller.events.length }}）</small>
-          </strong>
-          <button
-            type="button"
-            class="tool-icon close"
-            @click="showNotesDrawer = false"
-            aria-label="关闭手记"
-          >
-            <font-awesome-icon icon="times" />
-          </button>
-        </div>
-        <div class="notes-composer">
-          <input
-            v-model.trim="dayNote"
-            @keyup.enter="addDayNote"
-            :placeholder="copyText('dayNotePlaceholder')"
-          />
-          <button
-            type="button"
-            class="hub-btn secondary compact"
-            :disabled="!dayNote"
-            @click="addDayNote"
-          >
-            <span>记下</span>
-          </button>
-        </div>
-        <ul v-if="allRecentEvents.length" class="notes-list">
-          <li v-for="event in allRecentEvents" :key="event.id">
-            {{ event.text }}
-          </li>
-        </ul>
-        <p v-else class="notes-empty">暂无记录</p>
-      </div>
-    </div>
-
     <CharacterChoiceModal
       v-if="storyteller.enabled && showCharacterChoice"
       :title="characterChoiceTitle"
@@ -830,9 +759,7 @@ export default {
   components: { CharacterChoiceModal, CueDockOverlay, Token },
   data() {
     return {
-      dayNote: "",
       showFinish: false,
-      showNotesDrawer: false,
       winner: "",
       resultReason: "",
       showCharacterChoice: false,
@@ -990,9 +917,6 @@ export default {
           label: this.formatPlayerLabel(index),
         }));
     },
-    allRecentEvents() {
-      return (this.storyteller.events || []).slice(-24).reverse();
-    },
     availableActionCharacters() {
       const action = this.actionStep && this.actionStep.action;
       if (!action || !action.characters) return [];
@@ -1041,24 +965,6 @@ export default {
         );
       } else {
         this.checkedDaySteps = [...this.checkedDaySteps, id];
-      }
-    },
-    openCopyAdmin() {
-      if (typeof window === "undefined") return;
-      let query = "";
-      if (this.isNight && this.currentStep) {
-        if (["minion-info", "demon-info"].includes(this.currentStep.roleId)) {
-          query = `?system=${encodeURIComponent(this.currentStep.roleId)}`;
-        } else if (this.currentStep.roleId) {
-          query = `?role=${encodeURIComponent(this.currentStep.roleId)}`;
-        }
-      }
-      const target = window.open(
-        `./assistant-copy.html${query}`,
-        "storyteller-copy-admin",
-      );
-      if (target && typeof target.focus === "function") {
-        target.focus();
       }
     },
     teamLabel(team) {
@@ -1209,14 +1115,6 @@ export default {
         }
       });
     },
-    addDayNote() {
-      if (!this.dayNote) return;
-      this.$store.commit("storyteller/addEvent", {
-        type: "day",
-        text: this.dayNote,
-      });
-      this.dayNote = "";
-    },
     finishGame() {
       if (!this.winner || !this.resultReason) return;
       this.$store.commit("storyteller/finish", {
@@ -1238,7 +1136,6 @@ export default {
       this.$store.dispatch("setNight", { isNight: false });
       this.winner = "";
       this.resultReason = "";
-      this.showNotesDrawer = false;
     },
     undoGameEnd() {
       const stepId =
@@ -1398,7 +1295,7 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   button,
   input,
   select {
-    font: inherit;
+    font-family: inherit;
   }
 
   /* Organic soft radial halo — blends into the grimoire background without a box border */
@@ -1570,23 +1467,6 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     border-color: rgba($demon, 0.65);
     background: rgba($demon, 0.24);
   }
-
-  .tool-badge {
-    position: absolute;
-    top: -3px;
-    right: -3px;
-    min-width: 14px;
-    height: 14px;
-    padding: 0 3px;
-    border-radius: 99px;
-    background: $gold;
-    color: #161012;
-    font-size: 56%;
-    font-weight: 800;
-    line-height: 14px;
-    text-align: center;
-    text-shadow: none;
-  }
 }
 
 /* Night Progress Hairline */
@@ -1661,7 +1541,15 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 
   &.night-bar {
+    justify-content: space-between;
     gap: 8px;
+
+    .night-bar-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
     .hub-btn {
       min-height: 30px;
@@ -1681,8 +1569,8 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 }
 
 .hub-btn {
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: 32px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba($gold, 0.38);
   background: linear-gradient(
@@ -1694,13 +1582,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     inset 0 1px 0 rgba(255, 242, 216, 0.18),
     0 3px 12px rgba(0, 0, 0, 0.55);
   color: $ink;
-  font-size: 72%;
+  font-size: 64%;
   font-weight: 700;
+  line-height: 1.2;
   letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   cursor: pointer;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -1774,13 +1663,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 
   &.icon-compact {
-    min-width: 38px;
-    padding: 6px 10px;
+    min-width: 32px;
+    padding: 4px 8px;
   }
 
   &.compact {
-    min-height: 34px;
-    padding: 4px 11px;
+    min-height: 29px;
+    padding: 3px 10px;
+    font-size: 62%;
   }
 
   &.grow {
@@ -2364,87 +2254,6 @@ select {
 }
 
 /* =========================================================
-   Secondary Notes & Log Drawer (Modal Popover)
-   ========================================================= */
-.notes-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 95;
-  background: rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.notes-drawer {
-  width: min(380px, 100%);
-  max-height: min(72dvh, 460px);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 14px;
-  border: 1px solid rgba($gold, 0.36);
-  background: rgba(14, 11, 16, 0.94);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
-  color: $ink;
-
-  button,
-  input {
-    font: inherit;
-  }
-}
-
-.notes-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  strong {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 82%;
-    color: $gold-bright;
-
-    small {
-      font-weight: normal;
-      color: $ink-muted;
-    }
-  }
-}
-
-.notes-composer {
-  display: flex;
-  gap: 6px;
-}
-
-.notes-list {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-right: 2px;
-
-  li {
-    font-size: 68%;
-    line-height: 1.45;
-    color: $ink-muted;
-    padding: 3px 0 3px 9px;
-    border-left: 2px solid rgba($gold, 0.42);
-  }
-}
-
-.notes-empty {
-  margin: 12px 0;
-  text-align: center;
-  font-size: 70%;
-  color: $ink-muted;
-}
-
-/* =========================================================
    Responsive Tuning (Landscape & Portrait Tablets + Phones)
    ========================================================= */
 @media (max-width: 560px) {
@@ -2461,8 +2270,8 @@ select {
   }
 
   .hub-btn {
-    min-height: 36px;
-    padding: 5px 10px;
+    min-height: 30px;
+    padding: 4px 9px;
   }
 }
 
@@ -2479,8 +2288,8 @@ select {
   }
 
   .hub-btn {
-    min-height: 34px;
-    padding: 4px 10px;
+    min-height: 28px;
+    padding: 3px 8px;
   }
 }
 

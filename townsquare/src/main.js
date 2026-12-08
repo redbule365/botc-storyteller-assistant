@@ -15,6 +15,7 @@ const faIcons = [
   "Chair",
   "Check",
   "CheckSquare",
+  "Clone",
   "CloudMoon",
   "Cog",
   "Copy",

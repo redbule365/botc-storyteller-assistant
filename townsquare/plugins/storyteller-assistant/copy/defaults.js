@@ -225,13 +225,6 @@ export const DEFAULT_UI_ITEMS = [
     defaultText: "自由讨论与提名处决，结束后入夜。",
   },
   {
-    key: "dayNotePlaceholder",
-    group: "day",
-    label: "白天手记输入框占位符",
-    description: "白天手记输入框为空时的提示占位文案。",
-    defaultText: "记下私聊、疯狂或处决备注…",
-  },
-  {
     key: "potentialEndDemonDeadTwin",
     group: "day",
     label: "胜负预警（恶魔死亡+镜像双子）",
