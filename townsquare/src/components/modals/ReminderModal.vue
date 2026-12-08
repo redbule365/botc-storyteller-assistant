@@ -146,7 +146,7 @@ export default {
 
 <style scoped lang="scss">
 ul.reminders .reminder {
-  background: url("../../assets/reminder-purple.png") center center;
+  background: url("../../assets/reminder-purple.svg") center center;
   background-size: 100%;
   width: 14vh;
   height: 14vh;

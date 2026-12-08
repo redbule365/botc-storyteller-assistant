@@ -964,7 +964,7 @@ li.move:not(.from) .player .overlay svg.move {
 
 /***** Reminder token *****/
 .circle .reminder {
-  background: url("../assets/reminder-purple.png") center center;
+  background: url("../assets/reminder-purple.svg") center center;
   background-size: 100%;
   width: 50%;
   height: 0;
@@ -1044,10 +1044,7 @@ li.move:not(.from) .player .overlay svg.move {
       display: none;
     }
     .icon {
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      background-position: center center;
+      top: 5%;
     }
   }
 
@@ -1055,25 +1052,7 @@ li.move:not(.from) .player .overlay svg.move {
     .icon {
       display: none;
     }
-    .reminder-text {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-
-    .reminder-label {
-      fill: black;
-      font-weight: bold;
-      stroke: #f6dfbd;
-      stroke-width: 3px;
-      paint-order: stroke fill;
-      stroke-linejoin: round;
-    }
-  }
-
-  .text {
+    .text {
       font-size: 70%;
       word-break: break-word;
       margin-top: 0;

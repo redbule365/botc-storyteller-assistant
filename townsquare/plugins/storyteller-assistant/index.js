@@ -204,6 +204,14 @@ export default {
       return Boolean(state.storyteller && state.storyteller.phase !== "setup");
     },
 
+    isCenterOccupied({ store }) {
+      const st = store.state.storyteller;
+      if (!st || !st.enabled || st.collapsed) return false;
+      if (store.state.session?.isSpectator) return false;
+      if (store.state.session?.nomination) return false;
+      return true;
+    },
+
     resolvePlayerSourceRoleId({ player, roles }) {
       return getPlayerSourceRoleId(player, roles);
     },

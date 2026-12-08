@@ -126,6 +126,7 @@ const emptySelection = () => ({
 
 const initialState = () => ({
   enabled: false,
+  collapsed: false,
   phase: "setup",
   day: 0,
   night: 0,
@@ -144,6 +145,7 @@ const initialState = () => ({
   selection: emptySelection(),
   manualStep: null,
   nightDeadPlayerIndexes: [],
+  lastNightDeathIndexes: [],
   roleStates: {},
   specialWinCandidates: [],
   stepTransactions: {},
@@ -178,6 +180,7 @@ const snapshotStepState = (state) => {
   Object.keys(initialState()).forEach((key) => {
     if (
       [
+        "collapsed",
         "stepTransactions",
         "isApplyingTransaction",
         "roleChangeAnimationKeys",
@@ -551,6 +554,12 @@ const mutations = {
   },
   toggle(state, value) {
     state.enabled = typeof value === "boolean" ? value : !state.enabled;
+    if (state.enabled) {
+      state.collapsed = false;
+    }
+  },
+  setCollapsed(state, value) {
+    state.collapsed = typeof value === "boolean" ? value : !state.collapsed;
   },
   setEvilTwinPlayer(state, playerIndex) {
     state.setup.evilTwinPlayerIndex = Number.isInteger(playerIndex)
@@ -788,6 +797,7 @@ const mutations = {
       ? []
       : initialSetup.alignments || [];
     state.enabled = true;
+    state.collapsed = false;
     state.phase = "firstNight";
     state.day = 0;
     state.night = 1;
@@ -797,6 +807,7 @@ const mutations = {
     state.selection = emptySelection();
     state.manualStep = null;
     state.nightDeadPlayerIndexes = [];
+    state.lastNightDeathIndexes = [];
     state.roleStates = {};
     state.daySignals = { demonVoted: false, minionNominated: false };
     state.stepTransactions = {};
@@ -825,7 +836,7 @@ const mutations = {
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
   },
-  beginDay(state) {
+  beginDay(state, newDeathIndexes = []) {
     state.phase = "day";
     state.day += 1;
     state.stepIndex = 0;
@@ -834,6 +845,9 @@ const mutations = {
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
+    state.lastNightDeathIndexes = Array.isArray(newDeathIndexes)
+      ? [...newDeathIndexes]
+      : [];
     state.arbitraryDeathsTonight = false;
     state.arbitraryDeathRecommendation = "";
     state.daySignals = { demonVoted: false, minionNominated: false };
@@ -848,6 +862,7 @@ const mutations = {
     state.selection = emptySelection();
     state.manualStep = null;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;
+    state.lastNightDeathIndexes = [];
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -1015,7 +1030,13 @@ const actions = {
     });
   },
   beginDay({ state, rootState, commit, dispatch }) {
-    commit("beginDay");
+    const previouslyDead = new Set(state.nightDeadPlayerIndexes || []);
+    const newDeathIndexes = rootState.players.players
+      .map((player, index) =>
+        player.isDead && !previouslyDead.has(index) ? index : -1,
+      )
+      .filter((index) => index >= 0);
+    commit("beginDay", newDeathIndexes);
     commit("expireSuspendedContinuousEffects", {
       timing: "dawn",
       night: state.night,

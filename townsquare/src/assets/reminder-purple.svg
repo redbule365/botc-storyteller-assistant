@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <clipPath id="disc">
+      <circle cx="100" cy="100" r="100" />
+    </clipPath>
+    <radialGradient id="outerPlum" cx="50%" cy="46%" r="54%">
+      <stop offset="0%" stop-color="#3c2046" />
+      <stop offset="68%" stop-color="#2c1535" />
+      <stop offset="100%" stop-color="#1b0c22" />
+    </radialGradient>
+    <radialGradient id="innerMedallion" cx="48%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#624270" />
+      <stop offset="72%" stop-color="#51345e" />
+      <stop offset="100%" stop-color="#40264c" />
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="52%">
+      <stop offset="70%" stop-color="#000000" stop-opacity="0" />
+      <stop offset="100%" stop-color="#0c0412" stop-opacity="0.55" />
+    </radialGradient>
+    <filter id="softEdge" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="2.2" />
+    </filter>
+    <filter id="parchmentNoise" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.055"
+        numOctaves="4"
+        seed="11"
+        result="noise"
+      />
+      <feColorMatrix
+        type="matrix"
+        values="
+          0.38 0 0 0 0.14
+          0 0.20 0 0 0.08
+          0 0 0.44 0 0.18
+          0 0 0 0.52 0"
+        in="noise"
+        result="tintedNoise"
+      />
+      <feBlend mode="screen" in="SourceGraphic" in2="tintedNoise" />
+    </filter>
+  </defs>
+  <g clip-path="url(#disc)">
+    <g filter="url(#parchmentNoise)">
+      <circle cx="100" cy="100" r="100" fill="url(#outerPlum)" />
+      <circle
+        cx="100"
+        cy="98"
+        r="64"
+        fill="url(#innerMedallion)"
+        filter="url(#softEdge)"
+      />
+      <circle
+        cx="100"
+        cy="98"
+        r="64"
+        fill="none"
+        stroke="#c9a8d8"
+        stroke-opacity="0.14"
+        stroke-width="1.5"
+      />
+    </g>
+    <circle cx="100" cy="100" r="100" fill="url(#vignette)" />
+  </g>
+</svg>

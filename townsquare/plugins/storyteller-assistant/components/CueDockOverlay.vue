@@ -1,27 +1,23 @@
 <template>
   <div class="cue-dock-root">
-    <!-- Independent Top-Left Floating Entry (completely outside StorytellerAssistant window) -->
-    <div class="cue-floating-bar" :class="{ 'is-night': isNightMode }">
+    <!-- Compact Top-Right Floating Entry (beside Menu cog, never overlaps TownInfo) -->
+    <div
+      class="cue-floating-bar"
+      :class="{
+        'is-night': isNightMode,
+        'has-session': Boolean(session.sessionId),
+      }"
+    >
       <button
         type="button"
         class="cue-dock-btn main"
         :class="{ active: showCueBoard }"
         @click="openCueBoard"
-        title="打开夜间亮牌板（平板翻转防窥展示给玩家）"
+        title="打开夜间亮牌板（卡库 / 手写牌 / 防窥全屏）"
+        aria-label="打开夜间亮牌板"
       >
         <font-awesome-icon icon="address-card" />
-        <span>夜间亮牌</span>
-      </button>
-
-      <button
-        v-if="isNightStepReady && currentStepCuePresets.length"
-        type="button"
-        class="cue-dock-btn quick"
-        @click="launchStepPresetFullscreen"
-        :title="`一键防窥全屏展示：${quickLaunchTooltip}`"
-      >
-        <font-awesome-icon icon="window-maximize" />
-        <span>{{ quickLaunchLabel }}</span>
+        <span class="cue-label">亮牌</span>
       </button>
     </div>
 
@@ -81,7 +77,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(["grimoire", "roles"]),
+    ...mapState(["grimoire", "roles", "session"]),
     ...mapState("players", ["players", "bluffs"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
     ...mapGetters("storyteller", ["currentStep", "currentSelection"]),
@@ -114,16 +110,23 @@ export default {
       if (!this.isNightStepReady) return "";
       return this.currentStep.roleName || "";
     },
-    quickLaunchLabel() {
+    quickLaunchSummary() {
       const presets = this.currentStepCuePresets;
-      if (!presets.length) return "";
-      if (presets.length > 1) {
-        return `${this.cueStepLabel}（${presets.length}张连播）`;
-      }
-      return `${presets[0].title}`;
+      if (!presets.length) return null;
+      return {
+        count: presets.length,
+        label:
+          presets.length > 1 ? `亮牌 (${presets.length})` : presets[0].title,
+        tooltip: presets.map((c) => c.title).join(" → "),
+      };
     },
-    quickLaunchTooltip() {
-      return this.currentStepCuePresets.map((c) => c.title).join(" → ");
+  },
+  watch: {
+    quickLaunchSummary: {
+      immediate: true,
+      handler(summary) {
+        this.$emit("step-cue-change", summary);
+      },
     },
   },
   mounted() {
@@ -219,34 +222,37 @@ $gold-bright: #f3dca8;
 
 .cue-floating-bar {
   position: fixed;
-  top: 14px;
-  left: 14px;
-  z-index: 75;
+  top: 10px;
+  right: 58px;
+  z-index: 74;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: calc(100vw - 88px);
-  flex-wrap: wrap;
+  gap: 6px;
+
+  &.has-session {
+    top: 56px;
+    right: 10px;
+  }
 }
 
 .cue-dock-btn {
-  min-height: 40px;
-  padding: 7px 14px;
+  min-height: 36px;
+  padding: 5px 12px;
   border-radius: 999px;
-  border: 1.5px solid rgba($gold, 0.42);
-  background: rgba(14, 11, 16, 0.86);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba($gold, 0.36);
+  background: rgba(12, 10, 15, 0.76);
+  backdrop-filter: blur(8px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 244, 218, 0.16),
-    0 6px 20px rgba(0, 0, 0, 0.58);
+    inset 0 1px 0 rgba(255, 244, 218, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.5);
   color: #efe4cc;
   font: inherit;
-  font-size: 74%;
+  font-size: 70%;
   font-weight: 700;
   letter-spacing: 0.03em;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -258,7 +264,7 @@ $gold-bright: #f3dca8;
   &:hover {
     border-color: $gold-bright;
     color: #fff;
-    background: rgba(28, 22, 34, 0.94);
+    background: rgba(24, 19, 30, 0.9);
   }
 
   &:active {
@@ -267,48 +273,28 @@ $gold-bright: #f3dca8;
 
   &.active {
     border-color: $gold-bright;
-    background: rgba($gold, 0.24);
+    background: rgba($gold, 0.22);
     color: #fff8e7;
-  }
-
-  &.quick {
-    border-color: rgba($gold-bright, 0.72);
-    background: linear-gradient(
-      180deg,
-      rgba($gold, 0.34),
-      rgba(48, 33, 18, 0.92)
-    );
-    color: #fff8e7;
-
-    &:hover {
-      border-color: #fff2cc;
-      background: linear-gradient(
-        180deg,
-        rgba($gold, 0.46),
-        rgba(60, 42, 22, 0.96)
-      );
-    }
   }
 }
 
 .cue-floating-bar.is-night .cue-dock-btn.main {
-  border-color: rgba(#92b4ff, 0.58);
+  border-color: rgba(#92b4ff, 0.52);
   box-shadow:
-    inset 0 1px 0 rgba(190, 215, 255, 0.2),
-    0 6px 22px rgba(0, 0, 0, 0.68);
+    inset 0 1px 0 rgba(190, 215, 255, 0.18),
+    0 4px 16px rgba(0, 0, 0, 0.62);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   .cue-floating-bar {
-    top: 10px;
-    left: 10px;
-    gap: 6px;
+    top: 8px;
+    right: 52px;
   }
 
   .cue-dock-btn {
-    min-height: 36px;
-    padding: 5px 11px;
-    font-size: 68%;
+    min-height: 34px;
+    padding: 5px 9px;
+    font-size: 66%;
   }
 }
 </style>

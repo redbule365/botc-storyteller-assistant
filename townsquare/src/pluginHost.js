@@ -104,6 +104,13 @@ const createPluginHost = () => {
       });
     },
 
+    isCenterOccupied(store) {
+      return plugins.some((plugin) => {
+        const hook = getHook(plugin, "isCenterOccupied");
+        return Boolean(hook && hook({ store }));
+      });
+    },
+
     resolvePlayerSourceRoleId(player, roles) {
       for (const plugin of plugins) {
         const hook = getHook(plugin, "resolvePlayerSourceRoleId");

@@ -22,7 +22,7 @@
     ></video>
     <div class="backdrop"></div>
     <transition name="blur">
-      <Intro v-if="!players.length"></Intro>
+      <Intro v-if="!players.length && !isPluginCenterOccupied"></Intro>
       <TownInfo v-if="players.length && !session.nomination"></TownInfo>
       <Vote v-if="session.nomination"></Vote>
     </transition>
@@ -87,6 +87,11 @@ export default {
     ...mapState("players", ["players"]),
     pluginOverlays() {
       return this.$plugins ? this.$plugins.getOverlayComponents() : [];
+    },
+    isPluginCenterOccupied() {
+      return this.$plugins
+        ? this.$plugins.isCenterOccupied(this.$store)
+        : false;
     },
   },
   data() {

@@ -3,7 +3,7 @@
     <div
       v-if="edition && (edition.id || edition.logo)"
       class="edition-center"
-      :class="['edition-' + edition.id]"
+      :class="['edition-' + edition.id, { watermark: isCenterOccupied }]"
       :style="{
         backgroundImage: `url(${
           edition.logo && grimoire.isImageOptIn
@@ -13,73 +13,74 @@
       }"
     ></div>
     <ul class="info">
-    <li
-      class="edition"
-      :class="['edition-' + edition.id]"
-      :style="{
-        backgroundImage: `url(${
-          edition.logo && grimoire.isImageOptIn
-            ? edition.logo
-            : require('../assets/editions/' + edition.id + '.png')
-        })`,
-      }"
-    ></li>
-    <li v-if="players.length - teams.traveler < 5">请添加更多玩家！</li>
-    <li v-if="players.length - teams.traveler >= 5">
-      <span>
-        {{ teams.townsfolk }}
-        <font-awesome-icon class="townsfolk" icon="user-friends" />
-      </span>
-      <span>
-        {{ teams.outsider }}
-        <font-awesome-icon
-          class="outsider"
-          :icon="teams.outsider > 1 ? 'user-friends' : 'user'"
-        />
-      </span>
-      <span>
-        {{ teams.minion }}
-        <font-awesome-icon
-          class="minion"
-          :icon="teams.minion > 1 ? 'user-friends' : 'user'"
-        />
-      </span>
-      <span>
-        {{ teams.demon }}
-        <font-awesome-icon
-          class="demon"
-          :icon="teams.demon > 1 ? 'user-friends' : 'user'"
-        />
-      </span>
-      <span v-if="teams.traveler">
-        {{ teams.traveler }}
-        <font-awesome-icon
-          class="traveler"
-          :icon="teams.traveler > 1 ? 'user-friends' : 'user'"
-        />
-      </span>
-      <span v-if="grimoire.isNight">
-        夜晚阶段
-        <font-awesome-icon :icon="['fas', 'cloud-moon']" />
-      </span>
-    </li>
-    <li>
-      <span class="meta" v-if="!edition.isOfficial">
-        {{ edition.name }}
-        {{ edition.author ? "作者：" + edition.author : "" }}
-      </span>
-      <span>
-        {{ players.length }} <font-awesome-icon class="players" icon="users" />
-      </span>
-      <span>
-        {{ teams.alive }}
-        <font-awesome-icon class="alive" icon="heartbeat" />
-      </span>
-      <span>
-        {{ teams.votes }} <font-awesome-icon class="votes" icon="vote-yea" />
-      </span>
-    </li>
-  </ul>
+      <li
+        class="edition"
+        :class="['edition-' + edition.id]"
+        :style="{
+          backgroundImage: `url(${
+            edition.logo && grimoire.isImageOptIn
+              ? edition.logo
+              : require('../assets/editions/' + edition.id + '.png')
+          })`,
+        }"
+      ></li>
+      <li v-if="players.length - teams.traveler < 5">请添加更多玩家！</li>
+      <li v-if="players.length - teams.traveler >= 5">
+        <span>
+          {{ teams.townsfolk }}
+          <font-awesome-icon class="townsfolk" icon="user-friends" />
+        </span>
+        <span>
+          {{ teams.outsider }}
+          <font-awesome-icon
+            class="outsider"
+            :icon="teams.outsider > 1 ? 'user-friends' : 'user'"
+          />
+        </span>
+        <span>
+          {{ teams.minion }}
+          <font-awesome-icon
+            class="minion"
+            :icon="teams.minion > 1 ? 'user-friends' : 'user'"
+          />
+        </span>
+        <span>
+          {{ teams.demon }}
+          <font-awesome-icon
+            class="demon"
+            :icon="teams.demon > 1 ? 'user-friends' : 'user'"
+          />
+        </span>
+        <span v-if="teams.traveler">
+          {{ teams.traveler }}
+          <font-awesome-icon
+            class="traveler"
+            :icon="teams.traveler > 1 ? 'user-friends' : 'user'"
+          />
+        </span>
+        <span v-if="grimoire.isNight">
+          夜晚阶段
+          <font-awesome-icon :icon="['fas', 'cloud-moon']" />
+        </span>
+      </li>
+      <li>
+        <span class="meta" v-if="!edition.isOfficial">
+          {{ edition.name }}
+          {{ edition.author ? "作者：" + edition.author : "" }}
+        </span>
+        <span>
+          {{ players.length }}
+          <font-awesome-icon class="players" icon="users" />
+        </span>
+        <span>
+          {{ teams.alive }}
+          <font-awesome-icon class="alive" icon="heartbeat" />
+        </span>
+        <span>
+          {{ teams.votes }} <font-awesome-icon class="votes" icon="vote-yea" />
+        </span>
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -106,6 +107,11 @@ export default {
     },
     ...mapState(["edition", "grimoire"]),
     ...mapState("players", ["players"]),
+    isCenterOccupied() {
+      return this.$plugins
+        ? this.$plugins.isCenterOccupied(this.$store)
+        : false;
+    },
   },
 };
 </script>
@@ -208,6 +214,16 @@ export default {
   z-index: 1;
   opacity: 0.92;
   filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+  transition:
+    opacity 320ms ease,
+    filter 320ms ease,
+    transform 320ms ease;
+
+  &.watermark {
+    opacity: 0.16;
+    filter: blur(1.5px) saturate(0.8) drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5));
+    transform: translate(-50%, -50%) scale(0.96);
+  }
 }
 
 @media (max-width: 700px) {
