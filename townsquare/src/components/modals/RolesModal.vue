@@ -1,7 +1,7 @@
 <template>
   <Modal
-    class="roles-new"
-    v-if="modals.rolesNew && players.length"
+    class="roles"
+    v-if="modals.roles && players.length"
     @close="close"
   >
     <div class="role-config-content">
@@ -545,7 +545,7 @@ export default {
         roleId: this.draftRoleIds[playerIndex],
       }));
       await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
-      this.toggleModal("rolesNew");
+      this.toggleModal("roles");
     },
     async assignRandomRoles() {
       if (
@@ -571,11 +571,11 @@ export default {
           roleId: shuffledRoleIds[index],
         }));
       await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
-      this.toggleModal("rolesNew");
+      this.toggleModal("roles");
     },
     close() {
       this.resetEntryDraft();
-      this.toggleModal("rolesNew");
+      this.toggleModal("roles");
     },
     ...mapMutations(["toggleModal"]),
   },
@@ -584,7 +584,7 @@ export default {
     this.resetRandomDraft();
   },
   watch: {
-    "modals.rolesNew"(isOpen) {
+    "modals.roles"(isOpen) {
       if (!isOpen) return;
       if (!this.canUseRandom && this.activeMode === "random") {
         this.activeMode = "entry";
@@ -593,7 +593,7 @@ export default {
       this.resetRandomDraft();
     },
     roles() {
-      if (!this.modals.rolesNew) return;
+      if (!this.modals.roles) return;
       this.resetEntryDraft();
       this.resetRandomDraft();
     },
@@ -604,12 +604,11 @@ export default {
 <style lang="scss">
 @import "../../vars.scss";
 
-.roles-new {
+.roles {
   .modal {
-    width: min(1180px, 96vw);
-    max-width: 96vw;
-    max-height: 96vh;
-    padding: clamp(10px, 1.5vh, 18px) clamp(12px, 1.8vw, 24px);
+    max-width: 72%;
+    max-height: 100%;
+    padding: 10px 20px;
   }
 
   .modal > .slot {
@@ -818,19 +817,17 @@ export default {
 .role-wall {
   display: flex;
   flex-direction: column;
-  gap: clamp(3px, 0.8vh, 8px);
-  align-self: center;
-  width: min(840px, 100%);
+  gap: 2px;
+  width: 100%;
 }
 
-.roles-new ul.tokens {
+.roles ul.tokens {
   position: relative;
-  min-height: clamp(48px, 7vw, 78px);
-  padding-left: 54px;
+  padding-left: 5%;
 
   > li:not(.count) {
-    width: clamp(44px, min(5.2vw, 8.5vh), 72px);
-    margin: clamp(2px, 0.45vw, 6px);
+    width: 5vw;
+    margin: 5px;
     border-radius: 50%;
     opacity: 0.5;
     transition: all 250ms;
@@ -900,10 +897,10 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 50px;
+    width: 5%;
     height: 100%;
     font-weight: bold;
-    font-size: 74%;
+    font-size: 75%;
 
     &.townsfolk {
       color: $townsfolk;
@@ -917,23 +914,6 @@ export default {
     &.demon {
       color: $demon;
     }
-  }
-}
-
-.roles-new ul.tokens.townsfolk {
-  &::before {
-    content: "";
-    order: 2;
-    flex: 0 0 100%;
-    height: 0;
-  }
-
-  > li:not(.count):nth-child(-n + 10) {
-    order: 1;
-  }
-
-  > li:not(.count):nth-child(n + 11) {
-    order: 3;
   }
 }
 
@@ -982,7 +962,7 @@ export default {
   }
 }
 
-.roles-new ul.tokens > li.selected .role-count-buttons {
+.roles ul.tokens > li.selected .role-count-buttons {
   display: flex;
 }
 
@@ -1044,6 +1024,10 @@ export default {
 }
 
 @media (max-width: 760px) {
+  .roles .modal {
+    max-width: 96vw;
+  }
+
   .role-config-header,
   .role-config-actions {
     align-items: stretch;
@@ -1065,8 +1049,12 @@ export default {
     flex: 1;
   }
 
-  .roles-new ul.tokens {
+  .roles ul.tokens {
     padding-left: 40px;
+
+    > li:not(.count) {
+      width: clamp(44px, 11vw, 64px);
+    }
 
     .count {
       width: 38px;
@@ -1089,7 +1077,7 @@ export default {
     }
   }
 
-  .roles-new ul.tokens {
+  .roles ul.tokens {
     min-height: 42px;
 
     > li:not(.count) {
@@ -1098,13 +1086,12 @@ export default {
       margin-bottom: 1px;
     }
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mode-switch button,
   .seat-ribbon button,
-  .roles-new ul.tokens > li:not(.count) {
+  .roles ul.tokens > li:not(.count) {
     transition: none;
   }
 }

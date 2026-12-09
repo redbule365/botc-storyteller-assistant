@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-09T12:54:45.661Z",
+  "updatedAt": "2026-12-09T17:59:54.476Z",
   "cards": [
     {
       "id": "minions",
-      "title": "恶魔信息",
-      "content": "他们是你的<span style=\"color: #d64545\">爪牙</span>",
-      "icon": "👹",
+      "title": "哲学家",
+      "content": "是否使用限次技能？",
+      "icon": "📋",
       "fontSize": 48,
       "boundRoles": [
-        "demon-info"
+        "philosopher"
       ],
       "showTokens": false,
       "tokenRoles": [],

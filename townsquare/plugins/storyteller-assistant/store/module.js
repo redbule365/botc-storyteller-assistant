@@ -890,6 +890,7 @@ const mutations = {
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
+    state.stepTransactions = {};
   },
   beginDay(state, newDeathIndexes = []) {
     state.phase = "day";
@@ -900,6 +901,7 @@ const mutations = {
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
+    state.stepTransactions = {};
     state.lastNightDeathIndexes = Array.isArray(newDeathIndexes)
       ? [...newDeathIndexes]
       : [];
@@ -921,6 +923,7 @@ const mutations = {
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
+    state.stepTransactions = {};
     state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
   },
   completeStep(state, step) {

@@ -866,13 +866,18 @@ export default {
         (player) => player.role.id === "eviltwin",
       );
       if (!evilTwin) return [];
+      const evilTwinAlignment = getPlayerAlignment(evilTwin);
       return this.players
         .map((player, index) => ({ player, index }))
-        .filter(
-          ({ player }) =>
+        .filter(({ player }) => {
+          const alignment = getPlayerAlignment(player);
+          return (
             player !== evilTwin &&
-            getPlayerAlignment(player) !== getPlayerAlignment(evilTwin),
-        );
+            alignment &&
+            evilTwinAlignment &&
+            alignment !== evilTwinAlignment
+          );
+        });
     },
     effectiveEvilTwinPlayerIndex() {
       return getEvilTwinPlayerIndex(this.players);
@@ -1534,7 +1539,7 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   display: flex;
   align-items: center;
   gap: 7px;
-  padding-top: 2px;
+  padding: 2px 0;
 
   &.compact {
     gap: 6px;
@@ -1552,17 +1557,17 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     }
 
     .hub-btn {
-      min-height: 30px;
-      height: 30px;
-      min-width: 30px;
-      width: 30px;
+      min-height: 34px;
+      height: 34px;
+      min-width: 34px;
+      width: 34px;
       padding: 0;
-      font-size: 62%;
+      font-size: 64%;
     }
 
     .hub-btn.primary {
       width: auto;
-      min-width: 48px;
+      min-width: 52px;
       padding: 0 14px;
     }
   }
@@ -1592,12 +1597,19 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   gap: 5px;
   cursor: pointer;
   white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   transition:
     border-color 150ms ease,
     background 150ms ease,
-    transform 110ms ease,
+    filter 110ms ease,
     box-shadow 150ms ease;
+
+  > svg {
+    pointer-events: none;
+    transition: transform 110ms ease;
+  }
 
   &:hover:not(:disabled) {
     border-color: rgba($gold-bright, 0.85);
@@ -1605,7 +1617,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 
   &:active:not(:disabled) {
-    transform: translateY(1px);
+    filter: brightness(0.92);
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.45),
+      0 1px 6px rgba(0, 0, 0, 0.45);
+
+    > svg {
+      transform: translateY(1px);
+    }
   }
 
   &:disabled {

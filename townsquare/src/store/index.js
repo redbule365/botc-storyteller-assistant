@@ -131,7 +131,6 @@ const store = new Vuex.Store({
       reminder: false,
       role: false,
       roles: false,
-      rolesNew: false,
       voteHistory: false,
     },
     edition: editionJSONbyId.get("tb"),

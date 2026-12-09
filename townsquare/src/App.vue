@@ -36,7 +36,6 @@
     <Menu ref="menu"></Menu>
     <EditionModal />
     <FabledModal />
-    <LegacyRolesModal />
     <RolesModal />
     <ReferenceModal />
     <NightOrderModal />
@@ -54,7 +53,6 @@ import TownSquare from "./components/TownSquare";
 import TownInfo from "./components/TownInfo";
 import Menu from "./components/Menu";
 import RolesModal from "./components/modals/RolesModal";
-import LegacyRolesModal from "./components/modals/LegacyRolesModal";
 import EditionModal from "./components/modals/EditionModal";
 import Intro from "./components/Intro";
 import ReferenceModal from "./components/modals/ReferenceModal";
@@ -78,7 +76,6 @@ export default {
     TownSquare,
     Menu,
     EditionModal,
-    LegacyRolesModal,
     RolesModal,
     Gradients,
   },

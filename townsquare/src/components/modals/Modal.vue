@@ -76,10 +76,14 @@ export default {
     overflow-y: auto;
   }
 
-  .roles &,
   .characters & {
     max-height: 100%;
     max-width: 60%;
+  }
+
+  .roles & {
+    max-height: 100%;
+    max-width: 72%;
   }
 
   ul {

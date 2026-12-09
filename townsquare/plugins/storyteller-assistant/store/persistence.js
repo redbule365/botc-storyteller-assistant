@@ -53,7 +53,11 @@ export default (store) => {
       delete persisted.copyOverrides;
       delete persisted.statusChangeAnimations;
       delete persisted.roleChangeAnimationKeys;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      } catch (e) {
+        // Ignore storage quota / privacy-mode errors so mutations never abort
+      }
     }
   });
 };

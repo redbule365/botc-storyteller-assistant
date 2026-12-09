@@ -185,17 +185,10 @@
           </li>
           <li
             @click="toggleModal('roles')"
-            v-if="!session.isSpectator && players.length > 4"
+            v-if="!session.isSpectator && players.length"
           >
             配置角色
             <em>[C]</em>
-          </li>
-          <li
-            @click="toggleModal('rolesNew')"
-            v-if="!session.isSpectator && players.length"
-          >
-            配置角色·新
-            <em><font-awesome-icon icon="list-ol" /></em>
           </li>
           <li v-if="!session.isSpectator" @click="toggleModal('fabled')">
             添加传奇角色

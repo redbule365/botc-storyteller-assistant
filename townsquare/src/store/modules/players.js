@@ -126,6 +126,7 @@ const mutations = {
       player.reminders = [];
       player.isDead = false;
       player.isVoteless = false;
+      player.alignment = defaultAlignmentForRole(player.role || {});
     });
   },
   set(state, players = []) {
@@ -155,9 +156,7 @@ const mutations = {
   },
   initializeAlignments(state) {
     state.players.forEach((player) => {
-      if (!player.alignment || player.alignment === "traveler") {
-        player.alignment = defaultAlignmentForRole(player.role || {});
-      }
+      player.alignment = defaultAlignmentForRole(player.role || {});
     });
     state.players.splice(0, 0);
   },
