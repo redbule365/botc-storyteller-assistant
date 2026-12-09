@@ -116,6 +116,15 @@ const sanitizeCueConfigPayload = (raw) => {
           ),
         ]
       : [];
+    const tokenRoles = Array.isArray(item.tokenRoles)
+      ? [
+          ...new Set(
+            item.tokenRoles
+              .filter((roleId) => typeof roleId === "string" && roleId.trim())
+              .map((roleId) => roleId.trim()),
+          ),
+        ]
+      : [];
 
     cards.push({
       id,
@@ -125,6 +134,7 @@ const sanitizeCueConfigPayload = (raw) => {
       fontSize,
       boundRoles,
       showTokens: Boolean(item.showTokens),
+      tokenRoles,
       isDefault: Boolean(item.isDefault),
     });
   });

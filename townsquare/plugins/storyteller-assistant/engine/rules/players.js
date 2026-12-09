@@ -54,6 +54,7 @@ export const snapshotPlayers = (players = []) =>
     id: player.id,
     storytellerId: player.storytellerId,
     roleId: player.role?.id || "",
+    gainedRoleId: player.gainedRole?.id || "",
     alignment: getPlayerAlignment(player),
     isDead: Boolean(player.isDead),
     isVoteless: Boolean(player.isVoteless),
@@ -68,4 +69,5 @@ export const hydratePlayerSnapshot = (snapshot = [], roles) =>
   snapshot.map((player) => ({
     ...player,
     role: roles.get(player.roleId) || {},
+    gainedRole: player.gainedRoleId ? roles.get(player.gainedRoleId) || {} : {},
   }));

@@ -24,8 +24,8 @@
         v-if="nightOrder.get(player).first && grimoire.isNightOrder"
       >
         <em>{{ nightOrder.get(player).first }}</em>
-        <span v-if="player.role.firstNightReminder">{{
-          player.role.firstNightReminder
+        <span v-if="effectiveNightRole.firstNightReminder">{{
+          effectiveNightRole.firstNightReminder
         }}</span>
       </div>
       <div
@@ -33,8 +33,8 @@
         v-if="nightOrder.get(player).other && grimoire.isNightOrder"
       >
         <em>{{ nightOrder.get(player).other }}</em>
-        <span v-if="player.role.otherNightReminder">{{
-          player.role.otherNightReminder
+        <span v-if="effectiveNightRole.otherNightReminder">{{
+          effectiveNightRole.otherNightReminder
         }}</span>
       </div>
 
@@ -49,6 +49,34 @@
           @set-role="handleTokenClick"
         />
       </transition>
+
+      <div
+        v-if="player.gainedRole && player.gainedRole.id"
+        class="gained-ability"
+        :class="[player.gainedRole.team]"
+        @click.stop="openGainedRoleModal"
+      >
+        <span
+          class="gained-icon"
+          :style="{
+            backgroundImage: `url(${
+              player.gainedRole.image && grimoire.isImageOptIn
+                ? player.gainedRole.image
+                : require(
+                    '../assets/icons/' +
+                      (player.gainedRole.imageAlt || player.gainedRole.id) +
+                      '.png',
+                  )
+            })`,
+          }"
+        ></span>
+        <div class="gained-tooltip" v-if="player.gainedRole.name">
+          <strong>获得能力：{{ player.gainedRole.name }}</strong>
+          <span v-if="player.gainedRole.ability">{{
+            player.gainedRole.ability
+          }}</span>
+        </div>
+      </div>
 
       <!-- Overlay icons -->
       <div class="overlay">
@@ -137,6 +165,14 @@
             <font-awesome-icon icon="venus-mars" />修改称谓
           </li>
           <template v-if="!session.isSpectator">
+            <li @click="openGainedRoleModal">
+              <font-awesome-icon icon="theater-masks" />
+              {{
+                player.gainedRole && player.gainedRole.id
+                  ? "更换/清除获得能力"
+                  : "设置获得的能力"
+              }}
+            </li>
             <li @click="changeName">
               <font-awesome-icon icon="user-edit" />修改名字
             </li>
@@ -258,6 +294,11 @@ export default {
     }),
     index: function () {
       return this.players.indexOf(this.player);
+    },
+    effectiveNightRole() {
+      return this.player.gainedRole && this.player.gainedRole.id
+        ? this.player.gainedRole
+        : this.player.role;
     },
     pluginPlayerClasses() {
       return this.$plugins
@@ -417,6 +458,11 @@ export default {
     },
     cancel() {
       this.$emit("trigger", ["cancel"]);
+    },
+    openGainedRoleModal() {
+      if (this.session.isSpectator) return;
+      this.isMenuOpen = false;
+      this.$emit("trigger", ["openGainedRoleModal"]);
     },
     claimSeat() {
       this.isMenuOpen = false;
@@ -599,6 +645,121 @@ export default {
 
 #townsquare.public .circle .token {
   transform: perspective(400px) rotateY(-180deg);
+}
+
+/***** Gained ability badge ******/
+.player .gained-ability {
+  position: absolute;
+  top: -6%;
+  right: -6%;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  background: url("../assets/token.png") center center;
+  background-size: 100%;
+  border: 2px solid #e2c488;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.72),
+    0 0 0 1.5px rgba(26, 16, 11, 0.9);
+  cursor: pointer;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 180ms ease,
+    opacity 200ms ease,
+    filter 200ms ease;
+
+  &.townsfolk {
+    border-color: $townsfolk;
+  }
+  &.outsider {
+    border-color: $outsider;
+  }
+  &.minion {
+    border-color: $minion;
+  }
+  &.demon {
+    border-color: $demon;
+  }
+  &.traveler {
+    border-color: $traveler;
+  }
+
+  .gained-icon {
+    position: absolute;
+    inset: 6%;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    pointer-events: none;
+  }
+
+  .gained-tooltip {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: absolute;
+    left: 120%;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 240px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 3px solid black;
+    background: rgba(18, 12, 9, 0.94);
+    color: #fff;
+    font-size: 72%;
+    line-height: 1.35;
+    text-align: left;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease-in-out;
+    z-index: 30;
+
+    strong {
+      color: #f3dca8;
+      font-size: 105%;
+    }
+
+    &:before {
+      content: " ";
+      border: 8px solid transparent;
+      border-right-color: black;
+      width: 0;
+      height: 0;
+      position: absolute;
+      right: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+  }
+
+  &:hover {
+    transform: scale(1.12);
+    z-index: 26;
+
+    .gained-tooltip {
+      opacity: 1;
+    }
+  }
+
+  #townsquare.public &,
+  #townsquare.spectator & {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.player.dead .gained-ability {
+  filter: grayscale(85%);
+  opacity: 0.55;
+
+  &:hover {
+    opacity: 0.92;
+  }
 }
 
 #townsquare .player .token.role-change-leave-active,

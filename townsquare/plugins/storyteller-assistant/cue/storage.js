@@ -86,6 +86,16 @@ export const CUE_DYNAMIC_VARIABLES = [
     label: "选中玩家",
     desc: "当前夜间步骤在魔典中点选的目标玩家",
   },
+  {
+    token: "{{goodTwinSeat}}",
+    label: "善良双子座位",
+    desc: "镜像双子对立的善良玩家座位号与昵称",
+  },
+  {
+    token: "{{evilTwinSeat}}",
+    label: "镜像双子座位",
+    desc: "镜像双子本人的座位号与昵称",
+  },
 ];
 
 const COLOR_HEX_TO_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {
@@ -162,6 +172,140 @@ export const DEFAULT_CUE_CARDS = [
     showTokens: false,
     isDefault: true,
   },
+  {
+    id: "eviltwin_to_evil",
+    title: "告知镜像双子",
+    content:
+      '你的对立双子是\n<span style="color: #4b7db4">{{goodTwinSeat}}</span>',
+    icon: "👯",
+    fontSize: 48,
+    boundRoles: ["eviltwin"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "eviltwin_to_good",
+    title: "告知善良双子",
+    content:
+      '你的对立双子是\n<span style="color: #d64545">{{evilTwinSeat}}</span>',
+    icon: "👯",
+    fontSize: 48,
+    boundRoles: ["eviltwin"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "fanggu_jump",
+    title: "方古跳转通知",
+    content: '你是\n<span style="color: #d64545">方古</span>\n你是邪恶的',
+    icon: "😈",
+    fontSize: 52,
+    boundRoles: ["fanggu"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "answer_yes",
+    title: "回答：是",
+    content: '<span style="color: #5a9d6f">是</span>',
+    icon: "✅",
+    fontSize: 80,
+    boundRoles: ["flowergirl", "towncrier"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "answer_no",
+    title: "回答：否",
+    content: '<span style="color: #d64545">否</span>',
+    icon: "❌",
+    fontSize: 80,
+    boundRoles: ["flowergirl", "towncrier"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "seamstress_same",
+    title: "同阵营（是）",
+    content: '<span style="color: #5a9d6f">是</span>\n他们属于同一阵营',
+    icon: "🧵",
+    fontSize: 54,
+    boundRoles: ["seamstress"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "seamstress_diff",
+    title: "不同阵营（否）",
+    content: '<span style="color: #d64545">否</span>\n他们属于不同阵营',
+    icon: "🧵",
+    fontSize: 54,
+    boundRoles: ["seamstress"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "clockmaker_num",
+    title: "钟表匠数字",
+    content: '数字是\n<span style="color: #d8b26e">{{answer}}</span>',
+    icon: "⏱️",
+    fontSize: 64,
+    boundRoles: ["clockmaker"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "oracle_num",
+    title: "神谕者数字",
+    content:
+      '死亡玩家中的邪恶数量\n<span style="color: #d8b26e">{{answer}}</span>',
+    icon: "🔮",
+    fontSize: 54,
+    boundRoles: ["oracle"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "mathematician_num",
+    title: "数学家数字",
+    content: '能力异常人数\n<span style="color: #d8b26e">0</span>',
+    icon: "🔢",
+    fontSize: 60,
+    boundRoles: ["mathematician"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "juggler_num",
+    title: "杂耍艺人数字",
+    content: '猜中数量\n<span style="color: #d8b26e">0</span>',
+    icon: "🔢",
+    fontSize: 60,
+    boundRoles: ["juggler"],
+    showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "dreamer_pair",
+    title: "筑梦师信息",
+    content:
+      '该玩家可能是：\n<span style="color: #4b7db4">{{targetRole}}</span> / <span style="color: #d64545">（点击编辑填假角色）</span>',
+    icon: "🌙",
+    fontSize: 44,
+    boundRoles: ["dreamer"],
+    showTokens: true,
+    isDefault: true,
+  },
+  {
+    id: "sage_info",
+    title: "贤者信息",
+    content: "其中一名是杀死你的恶魔",
+    icon: "🦉",
+    fontSize: 52,
+    boundRoles: ["sage"],
+    showTokens: false,
+    isDefault: true,
+  },
 ];
 
 export const DEFAULT_CUE_CARD_IDS = new Set(
@@ -203,6 +347,7 @@ export const cloneDefaultCueCards = () =>
   DEFAULT_CUE_CARDS.map((card) => ({
     ...card,
     boundRoles: [...card.boundRoles],
+    tokenRoles: [...(card.tokenRoles || [])],
   }));
 
 export const normalizeCueCard = (raw = {}, fallbackId = "") => {
@@ -248,6 +393,10 @@ export const normalizeCueCard = (raw = {}, fallbackId = "") => {
       typeof raw.showTokens === "boolean"
         ? raw.showTokens
         : Boolean(defaultCard && defaultCard.showTokens),
+    tokenRoles: normalizeBoundRoles(
+      raw.tokenRoles,
+      defaultCard && defaultCard.tokenRoles ? defaultCard.tokenRoles : [],
+    ),
     isDefault: DEFAULT_CUE_CARD_IDS.has(id),
   };
 };
@@ -263,7 +412,7 @@ export const normalizeCueCardList = (raw) => {
       seen.add(card.id);
       list.push(card);
     });
-    return list.length ? list : cloneDefaultCueCards();
+    return list;
   }
 
   // Backward compatibility with legacy blood_on_clocktower_night.html object map
@@ -320,6 +469,7 @@ const canonicalCardsSignature = (cards) =>
       fontSize: card.fontSize,
       boundRoles: card.boundRoles,
       showTokens: card.showTokens,
+      tokenRoles: card.tokenRoles,
     })),
   );
 
@@ -477,6 +627,7 @@ export const buildCueExportPayload = (cards = []) => {
       fontSize: normalized.fontSize,
       boundRoles: normalized.boundRoles,
       showTokens: normalized.showTokens,
+      tokenRoles: normalized.tokenRoles,
       order: index,
       isDefault: normalized.isDefault,
     };
@@ -524,12 +675,14 @@ export const mergeImportedCueCards = (
   const next = existingCards.map((card) => ({
     ...card,
     boundRoles: [...(card.boundRoles || [])],
+    tokenRoles: [...(card.tokenRoles || [])],
   }));
   const indexById = new Map(next.map((card, idx) => [card.id, idx]));
   importedCards.forEach((card) => {
     const copy = {
       ...card,
       boundRoles: [...(card.boundRoles || [])],
+      tokenRoles: [...(card.tokenRoles || [])],
     };
     if (indexById.has(card.id)) {
       next[indexById.get(card.id)] = copy;

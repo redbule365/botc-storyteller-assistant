@@ -7,7 +7,7 @@
           ? players[playerIndex].name
           : "恶魔伪装"
       }}
-      选择新角色
+      {{ mode === "gainedRole" ? "选择获得的能力" : "选择新角色" }}
     </h3>
     <ul class="tokens" v-if="tab === 'editionRoles' || !otherTravelers.size">
       <li
@@ -31,7 +31,24 @@
     </ul>
     <div
       class="button-group"
-      v-if="playerIndex >= 0 && otherTravelers.size && !session.isSpectator"
+      v-if="
+        mode === 'gainedRole' &&
+        playerIndex >= 0 &&
+        players[playerIndex] &&
+        players[playerIndex].gainedRole &&
+        players[playerIndex].gainedRole.id
+      "
+    >
+      <span class="button demon" @click="setRole({})">清除获得的能力</span>
+    </div>
+    <div
+      class="button-group"
+      v-if="
+        mode !== 'gainedRole' &&
+        playerIndex >= 0 &&
+        otherTravelers.size &&
+        !session.isSpectator
+      "
     >
       <span
         class="button"
@@ -56,7 +73,16 @@ import Token from "../Token";
 
 export default {
   components: { Token, Modal },
-  props: ["playerIndex"],
+  props: {
+    playerIndex: {
+      type: Number,
+      default: 0,
+    },
+    mode: {
+      type: String,
+      default: "role",
+    },
+  },
   computed: {
     availableRoles() {
       const availableRoles = [];
@@ -89,6 +115,12 @@ export default {
         // assign to bluff slot (index < 0)
         this.$store.commit("players/setBluff", {
           index: this.playerIndex * -1 - 1,
+          role,
+        });
+      } else if (this.mode === "gainedRole") {
+        if (this.session.isSpectator) return;
+        this.$store.commit("players/setGainedRole", {
+          playerIndex: this.playerIndex,
           role,
         });
       } else {

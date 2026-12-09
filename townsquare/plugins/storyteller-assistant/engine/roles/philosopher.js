@@ -23,24 +23,11 @@ export default {
       (player) => player.role.id === characterId,
     );
     const drunkReminder = philosopher && philosopher.role.reminders[0];
-    const identityReminder = philosopher && philosopher.role.reminders[1];
     const selectedRole = roles.get(characterId);
-    if (!philosopher || !selectedRole || !identityReminder) return {};
+    if (!philosopher || !selectedRole) return {};
     const philosopherKey =
       philosopher.storytellerId || philosopher.id || step.actorIndexes[0];
-    const reminders = [
-      {
-        playerIndex: step.actorIndexes[0],
-        reminder: {
-          role: "philosopher",
-          imageAlt: "philosopher",
-          name: identityReminder,
-          lifecycle: "identity",
-          effect: "isPhilosopher",
-          storytellerKey: `philosopher-identity-${philosopherKey}`,
-        },
-      },
-    ];
+    const reminders = [];
     if (targetPlayerIndex >= 0 && drunkReminder) {
       reminders.push({
         playerIndex: targetPlayerIndex,
@@ -60,14 +47,16 @@ export default {
         {
           playerIndex: step.actorIndexes[0],
           role: selectedRole,
-          preserveAlignment: true,
           sourceRoleId: "philosopher",
         },
       ],
       reminders,
     };
   },
-  resolveNightRole({ baseRole, runtime, roles, players }) {
+  resolveNightRole({ baseRole, player, runtime, roles, players }) {
+    if (player?.gainedRole?.id) {
+      return roles.get(player.gainedRole.id) || player.gainedRole;
+    }
     if (!runtime.used || !runtime.selectedCharacterId) {
       return baseRole;
     }

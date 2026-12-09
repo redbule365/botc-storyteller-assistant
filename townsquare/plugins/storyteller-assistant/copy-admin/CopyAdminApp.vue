@@ -103,7 +103,13 @@
       </div>
     </header>
 
-    <CueCardsAdmin v-if="activeWorkspace === 'cue'" @toast="onCueToast" />
+    <CueCardsAdmin
+      v-if="activeWorkspace === 'cue'"
+      :target-role-request="cueTargetRequest"
+      @toast="onCueToast"
+      @cards-change="onCueCardsChange"
+      @open-copy="openCopyForRole"
+    />
 
     <div v-else class="workbench">
       <!-- LEFT CATALOG SIDEBAR -->
@@ -265,14 +271,39 @@
                 </p>
               </div>
 
-              <button
-                class="btn secondary compact"
-                :disabled="!isItemModified(selectedItem)"
-                @click="resetSelectedItem"
-              >
-                <font-awesome-icon icon="undo" />
-                <span>恢复本条默认</span>
-              </button>
+              <div class="editor-head-actions">
+                <button
+                  v-if="
+                    selectedItem.kind === 'role' ||
+                    selectedItem.kind === 'system'
+                  "
+                  type="button"
+                  class="btn cue-link compact"
+                  :title="
+                    selectedItemCueCount > 0
+                      ? `查看或编辑「${selectedItem.title}」的 ${selectedItemCueCount} 张夜间亮牌卡片`
+                      : `为「${selectedItem.title}」配置夜间亮牌卡片`
+                  "
+                  @click="openCueCardsForSelected"
+                >
+                  <font-awesome-icon icon="address-card" />
+                  <span>
+                    {{
+                      selectedItemCueCount > 0
+                        ? `夜间亮牌卡片 (${selectedItemCueCount})`
+                        : "配置亮牌卡片"
+                    }}
+                  </span>
+                </button>
+                <button
+                  class="btn secondary compact"
+                  :disabled="!isItemModified(selectedItem)"
+                  @click="resetSelectedItem"
+                >
+                  <font-awesome-icon icon="undo" />
+                  <span>恢复本条默认</span>
+                </button>
+              </div>
             </div>
 
             <div class="context-card">
@@ -835,6 +866,7 @@ import {
   saveCopyOverrides,
   serializeCopyExport,
 } from "../copy/storage";
+import { CUE_CARDS_STORAGE_KEY, loadCueConfig } from "../cue/storage";
 
 import CueCardsAdmin from "./CueCardsAdmin";
 
@@ -863,6 +895,8 @@ export default {
       toastTimer: null,
       teamLabels: TEAM_LABELS,
       teamList: TEAM_ORDER,
+      cueCards: loadCueConfig().cards,
+      cueTargetRequest: null,
     };
   },
   computed: {
@@ -1121,6 +1155,20 @@ export default {
       }
       return this.uiDraft || this.selectedItem.raw.defaultText;
     },
+    selectedItemCueCount() {
+      if (
+        !this.selectedItem ||
+        (this.selectedItem.kind !== "role" &&
+          this.selectedItem.kind !== "system")
+      ) {
+        return 0;
+      }
+      const targetId = this.selectedItem.codeId;
+      return this.cueCards.filter(
+        (card) =>
+          Array.isArray(card.boundRoles) && card.boundRoles.includes(targetId),
+      ).length;
+    },
   },
   watch: {
     selectedItem: {
@@ -1375,6 +1423,9 @@ export default {
       if (!event.key || event.key === COPY_STORAGE_KEY) {
         this.overrides = loadCopyOverrides();
       }
+      if (!event.key || event.key === CUE_CARDS_STORAGE_KEY) {
+        this.cueCards = loadCueConfig().cards;
+      }
     },
     async detectProjectFileSync() {
       const status = await fetchProjectCopyStatus();
@@ -1420,7 +1471,56 @@ export default {
       }
     },
     switchWorkspace(mode) {
-      this.activeWorkspace = mode === "cue" ? "cue" : "copy";
+      if (mode === "cue") {
+        this.cueTargetRequest = null;
+        this.activeWorkspace = "cue";
+      } else {
+        this.cueCards = loadCueConfig().cards;
+        this.activeWorkspace = "copy";
+      }
+    },
+    onCueCardsChange(cards) {
+      this.cueCards = Array.isArray(cards) ? cards : loadCueConfig().cards;
+    },
+    openCueCardsForSelected() {
+      if (
+        !this.selectedItem ||
+        (this.selectedItem.kind !== "role" &&
+          this.selectedItem.kind !== "system")
+      ) {
+        return;
+      }
+      this.cueTargetRequest = {
+        roleId: this.selectedItem.codeId,
+        nonce: Date.now(),
+      };
+      this.activeWorkspace = "cue";
+    },
+    openCopyForRole(roleId) {
+      if (!roleId) return;
+      let targetUid = "";
+      if (DEFAULT_ROLE_COPY_MAP[roleId]) {
+        this.activeCategory = "roles";
+        this.activeTeam = "all";
+        targetUid = `role:${roleId}`;
+      } else if (DEFAULT_SYSTEM_STEP_MAP[roleId]) {
+        this.activeCategory = "system";
+        this.activeTeam = "all";
+        targetUid = `system:${roleId}`;
+      }
+      if (!targetUid) return;
+      this.searchQuery = "";
+      this.onlyModified = false;
+      this.cueCards = loadCueConfig().cards;
+      this.selectedUid = targetUid;
+      this.activeWorkspace = "copy";
+      this.$nextTick(() => {
+        const list = this.$refs.catalogList;
+        const el = list && list.querySelector(`[data-uid="${targetUid}"]`);
+        if (el && typeof el.scrollIntoView === "function") {
+          el.scrollIntoView({ block: "center" });
+        }
+      });
     },
     onCueToast({ message, type = "success" }) {
       this.showToast(message, type);
@@ -2060,6 +2160,26 @@ body {
     font-size: 24px;
     line-height: 1.2;
     color: $gold-bright;
+  }
+}
+
+.editor-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn.cue-link {
+  background: rgba(122, 107, 142, 0.24);
+  border-color: rgba(190, 168, 224, 0.45);
+  color: #efe2ff;
+
+  &:hover:not(:disabled) {
+    background: rgba(122, 107, 142, 0.38);
+    border-color: rgba(215, 195, 245, 0.72);
   }
 }
 

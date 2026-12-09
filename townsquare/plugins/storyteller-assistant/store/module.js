@@ -244,6 +244,7 @@ const buildNightSteps = (state, rootState) => {
       state.roleStates[playerKey] || state.roleStates[index] || {};
     const role = resolveNightRole({
       baseRole: sourceRole,
+      player,
       runtime,
       roles: rootState.roles,
       night: state.night,
@@ -321,8 +322,7 @@ const buildNightSteps = (state, rootState) => {
       })
     )
       return;
-    const isGainedAbility =
-      sourceRoleId === "philosopher" && role.id !== sourceRoleId;
+    const isGainedAbility = Boolean(role.id && role.id !== sourceRoleId);
     const informationPolicy = effectiveBehavior.information
       ? getInformationPolicy({
           actor: player,
@@ -1634,12 +1634,10 @@ const actions = {
     (effects.abilityProjections || []).forEach((payload) => {
       if (!step.abilityActive) return;
       commit(
-        "players/changeRole",
+        "players/setGainedRole",
         {
-          ...payload,
-          abilityProjection: true,
-          roles: rootState.roles,
-          shouldKeepReminder: keepDemonKillReminder,
+          playerIndex: payload.playerIndex,
+          role: payload.role,
         },
         { root: true },
       );

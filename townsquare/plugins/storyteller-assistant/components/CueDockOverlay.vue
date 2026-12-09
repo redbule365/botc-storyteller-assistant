@@ -25,6 +25,7 @@
       v-if="showCueBoard"
       :library-cards="cueCards"
       :preset-cards="currentStepCuePresets"
+      :roles="roles"
       :step-label="cueStepLabel"
       :theme="cuePrefs.theme"
       :flipped="cuePrefs.flipped"
@@ -186,6 +187,7 @@ export default {
       const card = buildBluffsCueCard({
         bluffs: bluffs || this.bluffs,
         libraryCards: this.cueCards,
+        roles: this.roles,
       });
       this.launchCueFullscreen({
         cards: [card],

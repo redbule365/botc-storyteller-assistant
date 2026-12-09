@@ -231,6 +231,12 @@
                   <div class="card-item-title">
                     <span class="card-icon">{{ card.icon }}</span>
                     <strong>{{ card.title }}</strong>
+                    <span
+                      v-if="card.tokenRoles && card.tokenRoles.length"
+                      class="token-pill"
+                    >
+                      含圆牌
+                    </span>
                   </div>
                   <small class="card-item-preview">
                     {{ plainPreview(card.content) }}
@@ -246,7 +252,6 @@
                     ✎
                   </button>
                   <button
-                    v-if="!card.isDefault"
                     class="icon-action"
                     type="button"
                     :disabled="!canMoveUp(index)"
@@ -256,7 +261,6 @@
                     ↑
                   </button>
                   <button
-                    v-if="!card.isDefault"
                     class="icon-action"
                     type="button"
                     :disabled="index >= libraryCards.length - 1"
@@ -266,10 +270,9 @@
                     ↓
                   </button>
                   <button
-                    v-if="!card.isDefault"
                     class="icon-action danger"
                     type="button"
-                    title="删除自定义卡"
+                    title="删除卡片"
                     @click="deleteLibraryCard(card.id)"
                   >
                     ✕
@@ -591,6 +594,7 @@
 
 <script>
 import Token from "@/components/Token";
+import { resolveCueTokenRoles } from "../cue/stepPresets";
 import {
   CUE_COLOR_PALETTE,
   buildCueExportPayload,
@@ -614,6 +618,10 @@ export default {
     presetCards: {
       type: Array,
       default: () => [],
+    },
+    roles: {
+      type: [Object, Map],
+      default: null,
     },
     stepLabel: {
       type: String,
@@ -657,8 +665,14 @@ export default {
         return override ? { ...card, ...override } : card;
       });
     },
+    effectiveLibraryCards() {
+      return this.libraryCards.map((card) => ({
+        ...card,
+        roles: resolveCueTokenRoles(card.tokenRoles, this.roles),
+      }));
+    },
     allSelectableCards() {
-      return [...this.effectivePresets, ...this.libraryCards];
+      return [...this.effectivePresets, ...this.effectiveLibraryCards];
     },
     activeCard() {
       if (!this.allSelectableCards.length) return null;
@@ -786,11 +800,11 @@ export default {
         this.launchPresetSequence(this.activePresetIndex);
         return;
       }
-      const idx = this.libraryCards.findIndex(
+      const idx = this.effectiveLibraryCards.findIndex(
         (card) => card.id === this.activeCard.id,
       );
       this.$emit("launch-fullscreen", {
-        cards: this.libraryCards,
+        cards: this.effectiveLibraryCards,
         index: idx >= 0 ? idx : 0,
       });
     },
@@ -811,22 +825,18 @@ export default {
       });
     },
     canMoveUp(index) {
-      return index > 0 && !this.libraryCards[index - 1]?.isDefault;
+      return index > 0;
     },
     moveCard(index, delta) {
       const target = index + delta;
       if (target < 0 || target >= this.libraryCards.length) return;
-      if (this.libraryCards[index]?.isDefault) return;
-      if (delta < 0 && this.libraryCards[target]?.isDefault) return;
       const next = [...this.libraryCards];
       const [moved] = next.splice(index, 1);
       next.splice(target, 0, moved);
       this.$emit("update-cards", next);
     },
     deleteLibraryCard(cardId) {
-      const next = this.libraryCards.filter(
-        (card) => card.id !== cardId || card.isDefault,
-      );
+      const next = this.libraryCards.filter((card) => card.id !== cardId);
       this.$emit("update-cards", next);
       if (this.selectedKey === cardId) {
         this.selectedKey = this.effectivePresets[0]?.id || next[0]?.id || "";
@@ -839,6 +849,9 @@ export default {
         content: card.content,
         icon: card.icon || "📋",
         fontSize: card.fontSize || 52,
+        tokenRoles: (card.roles || [])
+          .map((role) => role && role.id)
+          .filter(Boolean),
       });
       const next = [...this.libraryCards, created];
       this.$emit("update-cards", next);

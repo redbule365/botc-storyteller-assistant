@@ -46,6 +46,7 @@ export default {
         players: this.players.players.map((player) => ({
           ...player,
           role: player.role.id || {},
+          gainedRole: (player.gainedRole && player.gainedRole.id) || "",
         })),
       });
     },
@@ -97,6 +98,13 @@ export default {
               role:
                 this.$store.state.roles.get(player.role) ||
                 this.$store.getters.rolesJSONbyId.get(player.role) ||
+                {},
+              gainedRole:
+                (player.gainedRole &&
+                  (this.$store.state.roles.get(player.gainedRole) ||
+                    this.$store.getters.rolesJSONbyId.get(
+                      player.gainedRole,
+                    ))) ||
                 {},
             })),
           );

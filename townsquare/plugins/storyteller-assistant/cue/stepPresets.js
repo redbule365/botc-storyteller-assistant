@@ -16,6 +16,32 @@ const getRoleFromMap = (roles, roleId) => {
   return roles[roleId] || null;
 };
 
+export const resolveCueTokenRoles = (tokenRoleIds = [], roles = null) => {
+  if (!Array.isArray(tokenRoleIds) || !tokenRoleIds.length || !roles) return [];
+  const seen = new Set();
+  const resolved = [];
+  tokenRoleIds.forEach((roleId) => {
+    const role = getRoleFromMap(roles, roleId);
+    if (!role || !role.id || seen.has(role.id)) return;
+    seen.add(role.id);
+    resolved.push(role);
+  });
+  return resolved;
+};
+
+const mergeUniqueRoles = (...roleLists) => {
+  const seen = new Set();
+  const merged = [];
+  roleLists.forEach((list) => {
+    (list || []).forEach((role) => {
+      if (!role || !role.id || seen.has(role.id)) return;
+      seen.add(role.id);
+      merged.push(role);
+    });
+  });
+  return merged;
+};
+
 const computeClockmakerDistance = (players) => {
   const count = players.length;
   if (!count) return null;
@@ -129,13 +155,20 @@ const buildStepRuntimeContext = ({
     }
   }
 
+  const twinIdx = getEvilTwinPlayerIndex(players);
+  const goodTwinSeat =
+    twinIdx >= 0 ? formatSeat(players, twinIdx) : "（未标记善良双子）";
+  const evilTwinSeat =
+    step?.roleId === "eviltwin" && step.sourcePlayerIndex >= 0
+      ? formatSeat(players, step.sourcePlayerIndex)
+      : "（未找到镜像双子）";
+
   let contextRoles = [];
   if (step?.roleId === "demon-info") {
     contextRoles = validBluffs;
   } else if (selectedRole) {
     contextRoles = [selectedRole];
   } else if (step?.roleId === "eviltwin") {
-    const twinIdx = getEvilTwinPlayerIndex(players);
     const twinRole = twinIdx >= 0 ? players[twinIdx]?.role : null;
     if (twinRole && twinRole.id) contextRoles = [twinRole];
   } else if (step?.roleId === "dreamer" && selectedPlayers.length) {
@@ -144,10 +177,9 @@ const buildStepRuntimeContext = ({
   } else if (step?.roleId === "snakecharmer" && selectedPlayers.length) {
     const targetRole = players[selectedPlayers[0]]?.role;
     if (targetRole && targetRole.team === "demon") contextRoles = [targetRole];
-  } else if (step?.roleId === "fanggu" && selectedPlayers.length) {
-    const targetPlayer = players[selectedPlayers[0]];
+  } else if (step?.roleId === "fanggu") {
     const fangguRole = getRoleFromMap(roles, "fanggu");
-    if (targetPlayer?.role?.team === "outsider" && fangguRole) {
+    if (fangguRole) {
       contextRoles = [fangguRole];
     }
   } else if (step?.roleId === "barber" && selectedPlayers.length === 2) {
@@ -172,6 +204,8 @@ const buildStepRuntimeContext = ({
     targetPlayers: selectedPlayers.length
       ? selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
       : "（未点选目标）",
+    goodTwinSeat,
+    evilTwinSeat,
   };
 
   const noteParts = [];
@@ -210,7 +244,11 @@ export const interpolateCueContent = (content = "", variables = {}) =>
       : full,
   );
 
-export const buildBluffsCueCard = ({ bluffs = [], libraryCards = [] } = {}) => {
+export const buildBluffsCueCard = ({
+  bluffs = [],
+  libraryCards = [],
+  roles = null,
+} = {}) => {
   const validBluffs = (bluffs || []).filter((role) => role && role.id);
   const bluffsText = validBluffs.length
     ? validBluffs.map((role) => role.name).join(" / ")
@@ -238,13 +276,19 @@ export const buildBluffsCueCard = ({ bluffs = [], libraryCards = [] } = {}) => {
     content = "以下三名角色不在场\n（尚未配置恶魔伪装）";
   }
 
+  const fixedTokenRoles = resolveCueTokenRoles(
+    configuredCard?.tokenRoles,
+    roles,
+  );
+  const mergedRoles = mergeUniqueRoles(validBluffs, fixedTokenRoles);
+
   return makePresetCard({
     id: "demon_bluffs_fullscreen",
     title: configuredCard?.title || "不在场角色",
     content,
     icon: configuredCard?.icon || "❌",
     fontSize: configuredCard?.fontSize || 52,
-    roles: validBluffs,
+    roles: mergedRoles,
     storytellerNote: validBluffs.length
       ? `已带出魔典恶魔伪装：${bluffsText}`
       : "尚未配置恶魔伪装角色",
@@ -287,19 +331,70 @@ export const buildStepPresetCards = ({
   );
 
   if (boundCards.length) {
-    return boundCards.map((card) =>
-      makePresetCard({
+    const orderedCards = [...boundCards];
+    if (step.roleId === "flowergirl" || step.roleId === "towncrier") {
+      const recommended = parseYesNoFromHint(step);
+      if (recommended === "no") {
+        const yesIdx = orderedCards.findIndex((c) => c.id === "answer_yes");
+        const noIdx = orderedCards.findIndex((c) => c.id === "answer_no");
+        if (yesIdx >= 0 && noIdx > yesIdx) {
+          [orderedCards[yesIdx], orderedCards[noIdx]] = [
+            orderedCards[noIdx],
+            orderedCards[yesIdx],
+          ];
+        }
+      }
+    } else if (
+      step.roleId === "seamstress" &&
+      ctx.selectedPlayers.length === 2
+    ) {
+      const a1 = getPlayerAlignment(players[ctx.selectedPlayers[0]]);
+      const a2 = getPlayerAlignment(players[ctx.selectedPlayers[1]]);
+      if (a1 && a2) {
+        const same = step.informationPolicy === "false" ? a1 !== a2 : a1 === a2;
+        if (!same) {
+          const sameIdx = orderedCards.findIndex(
+            (c) => c.id === "seamstress_same",
+          );
+          const diffIdx = orderedCards.findIndex(
+            (c) => c.id === "seamstress_diff",
+          );
+          if (sameIdx >= 0 && diffIdx > sameIdx) {
+            [orderedCards[sameIdx], orderedCards[diffIdx]] = [
+              orderedCards[diffIdx],
+              orderedCards[sameIdx],
+            ];
+          }
+        }
+      }
+    }
+
+    const evilTwinRole =
+      step.roleId === "eviltwin" ? getRoleFromMap(roles, "eviltwin") : null;
+
+    return orderedCards.map((card) => {
+      let dynamicRoles = card.showTokens ? ctx.contextRoles : [];
+      if (
+        card.showTokens &&
+        step.roleId === "eviltwin" &&
+        card.id === "eviltwin_to_good"
+      ) {
+        dynamicRoles = evilTwinRole ? [evilTwinRole] : [];
+      }
+      const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
+      const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
+      return makePresetCard({
         id: card.id,
         sourceCardId: card.id,
         title: card.title,
         content: interpolateCueContent(card.content, ctx.variables),
         icon: card.icon || "🃏",
         fontSize: card.fontSize || 52,
-        roles: card.showTokens ? ctx.contextRoles : [],
+        roles: cardRoles,
         storytellerNote: ctx.storytellerNote,
         badge: "角色绑定",
-      }),
-    );
+      });
+    });
   }
 
   // 2) Fallback built-in smart presets when no custom card is bound

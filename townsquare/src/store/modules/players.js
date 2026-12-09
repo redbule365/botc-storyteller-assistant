@@ -14,6 +14,7 @@ const NEWPLAYER = {
   name: "",
   id: "",
   role: {},
+  gainedRole: {},
   reminders: [],
   isVoteless: false,
   isDead: false,
@@ -21,6 +22,9 @@ const NEWPLAYER = {
   alignment: "",
   storytellerId: "",
 };
+
+const getEffectiveNightRole = (player = {}) =>
+  player.gainedRole && player.gainedRole.id ? player.gainedRole : player.role || {};
 
 const state = () => ({
   players: [],
@@ -42,7 +46,8 @@ const getters = {
   nightOrder({ players, fabled }) {
     const firstNight = [0];
     const otherNight = [0];
-    players.forEach(({ role }) => {
+    players.forEach((player) => {
+      const role = getEffectiveNightRole(player);
       if (role.firstNight && !firstNight.includes(role.firstNight)) {
         firstNight.push(role.firstNight);
       }
@@ -62,8 +67,9 @@ const getters = {
     otherNight.sort((a, b) => a - b);
     const nightOrder = new Map();
     players.forEach(player => {
-      const first = Math.max(firstNight.indexOf(player.role.firstNight), 0);
-      const other = Math.max(otherNight.indexOf(player.role.otherNight), 0);
+      const role = getEffectiveNightRole(player);
+      const first = Math.max(firstNight.indexOf(role.firstNight), 0);
+      const other = Math.max(otherNight.indexOf(role.otherNight), 0);
       nightOrder.set(player, { first, other });
     });
     fabled.forEach(role => {
@@ -89,6 +95,7 @@ const actions = {
       players = state.players.map(player => {
         if (player.role.team !== "traveler") {
           player.role = {};
+          player.gainedRole = {};
         }
         player.reminders = [];
         return player;
@@ -115,6 +122,7 @@ const mutations = {
   },
   resetGameState(state) {
     state.players.forEach(player => {
+      player.gainedRole = {};
       player.reminders = [];
       player.isDead = false;
       player.isVoteless = false;
@@ -124,6 +132,7 @@ const mutations = {
     state.players = players.map((player) => ({
       ...NEWPLAYER,
       ...player,
+      gainedRole: player.gainedRole || {},
       alignment:
         player.alignment || defaultAlignmentForRole(player.role || {}),
       storytellerId:
@@ -181,9 +190,18 @@ const mutations = {
       });
     }
     player.role = role;
+    if (!abilityProjection) {
+      player.gainedRole = {};
+    }
     if (!preserveAlignment) {
       player.alignment = defaultAlignmentForRole(role);
     }
+    state.players.splice(0, 0);
+  },
+  setGainedRole(state, { playerIndex, role }) {
+    const player = state.players[playerIndex];
+    if (!player) return;
+    player.gainedRole = role && role.id ? role : {};
     state.players.splice(0, 0);
   },
   bulkChangeRoles(
@@ -218,6 +236,7 @@ const mutations = {
     changedAssignments.forEach(({ playerIndex, role }) => {
       const player = state.players[playerIndex];
       player.role = role;
+      player.gainedRole = {};
       if (!preserveAlignment) {
         player.alignment = defaultAlignmentForRole(role);
       }
@@ -258,6 +277,8 @@ const mutations = {
     }
     firstPlayer.role = secondPlayer.role;
     secondPlayer.role = firstRole;
+    firstPlayer.gainedRole = {};
+    secondPlayer.gainedRole = {};
     if (swapAlignments) {
       const firstAlignment = firstPlayer.alignment;
       firstPlayer.alignment = secondPlayer.alignment;
@@ -272,6 +293,7 @@ const mutations = {
       const role = roles.get(roleIds[index]);
       if (role) {
         player.role = role;
+        player.gainedRole = {};
         player.alignment =
           alignments[index] || defaultAlignmentForRole(role);
       }
@@ -285,6 +307,9 @@ const mutations = {
       const saved = snapshot[index];
       const role = roles.get(saved.roleId);
       if (role) player.role = role;
+      player.gainedRole = saved.gainedRoleId
+        ? roles.get(saved.gainedRoleId) || {}
+        : {};
       player.alignment = saved.alignment;
       player.isDead = saved.isDead;
       player.isVoteless = saved.isVoteless;

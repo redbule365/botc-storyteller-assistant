@@ -77,8 +77,14 @@ export default {
       let reminders = [];
       const { players, bluffs } = this.$store.state.players;
       this.$store.state.roles.forEach((role) => {
-        // add reminders from player roles
-        if (players.some((p) => p.role.id === role.id)) {
+        // add reminders from player roles and gained abilities
+        if (
+          players.some(
+            (p) =>
+              p.role.id === role.id ||
+              (p.gainedRole && p.gainedRole.id === role.id),
+          )
+        ) {
           reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
         }
         // add reminders from bluff/other roles
@@ -100,7 +106,13 @@ export default {
 
       // add out of script traveler reminders
       this.$store.state.otherTravelers.forEach((role) => {
-        if (players.some((p) => p.role.id === role.id)) {
+        if (
+          players.some(
+            (p) =>
+              p.role.id === role.id ||
+              (p.gainedRole && p.gainedRole.id === role.id),
+          )
+        ) {
           reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
         }
       });

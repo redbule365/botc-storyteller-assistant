@@ -113,6 +113,15 @@
                 </option>
               </optgroup>
             </select>
+            <button
+              v-if="roleFilter !== 'all' && roleFilter !== 'global'"
+              type="button"
+              class="jump-copy-btn"
+              :title="`跳转到「${getRoleName(roleFilter)}」说书指引文案`"
+              @click="jumpToCopy(roleFilter)"
+            >
+              📖 指引文案 ↗
+            </button>
           </div>
         </div>
 
@@ -129,73 +138,116 @@
 
           <div v-else ref="cardList" class="card-buttons">
             <div
-              v-for="card in filteredCards"
-              :key="card.id"
-              :data-card-id="card.id"
-              class="card-btn"
-              :class="{ active: selectedCardId === card.id }"
-              @click="selectCard(card.id)"
+              v-for="group in displayGroups"
+              :key="group.key"
+              class="card-group"
             >
-              <div class="card-btn-left">
-                <strong>{{ card.icon }} {{ card.title }}</strong>
-                <div class="binding-chips">
-                  <span
-                    v-if="!card.boundRoles || !card.boundRoles.length"
-                    class="bind-chip global"
-                  >
-                    全局通用
+              <div v-if="group.showHeader" class="card-group-header">
+                <button
+                  type="button"
+                  class="card-group-toggle"
+                  @click="toggleGroupCollapse(group.key)"
+                >
+                  <span class="group-caret">{{
+                    collapsedGroups[group.key] ? "▸" : "▾"
+                  }}</span>
+                  <strong>{{ group.label }}</strong>
+                  <span v-if="group.groupLabel" class="group-team-tag">
+                    {{ group.groupLabel }}
                   </span>
-                  <span
-                    v-for="roleId in card.boundRoles || []"
-                    :key="roleId"
-                    class="bind-chip"
-                  >
-                    {{ getRoleName(roleId) }}
-                  </span>
-                  <span v-if="card.showTokens" class="bind-chip token">
-                    含圆牌
-                  </span>
-                </div>
-                <small>{{ plainPreview(card.content) }}</small>
+                  <span class="group-count">{{ group.cards.length }}</span>
+                </button>
+                <button
+                  v-if="group.roleId"
+                  type="button"
+                  class="group-copy-link"
+                  :title="`跳转到「${group.label}」说书指引文案`"
+                  @click.stop="jumpToCopy(group.roleId)"
+                >
+                  📖 指引文案 ↗
+                </button>
               </div>
-              <div class="card-btn-actions" @click.stop>
-                <button
-                  type="button"
-                  class="card-btn-action"
-                  title="编辑与绑定角色"
-                  @click="openEditModal(card)"
+
+              <div
+                v-show="!group.showHeader || !collapsedGroups[group.key]"
+                class="card-group-items"
+              >
+                <div
+                  v-for="card in group.cards"
+                  :key="`${group.key}:${card.id}`"
+                  :data-card-id="card.id"
+                  class="card-btn"
+                  :class="{ active: selectedCardId === card.id }"
+                  @click="selectCard(card.id)"
                 >
-                  ✎
-                </button>
-                <button
-                  v-if="!card.isDefault"
-                  type="button"
-                  class="card-btn-action"
-                  :disabled="!canMoveUp(card.id)"
-                  title="上移"
-                  @click="moveCard(card.id, -1)"
-                >
-                  ↑
-                </button>
-                <button
-                  v-if="!card.isDefault"
-                  type="button"
-                  class="card-btn-action"
-                  :disabled="!canMoveDown(card.id)"
-                  title="下移"
-                  @click="moveCard(card.id, 1)"
-                >
-                  ↓
-                </button>
-                <button
-                  v-if="!card.isDefault"
-                  type="button"
-                  class="card-btn-action"
-                  title="删除"
-                  @click="removeCustomCard(card.id)"
-                >
-                  ✕
-                </button>
+                  <div class="card-btn-left">
+                    <strong>{{ card.icon }} {{ card.title }}</strong>
+                    <div class="binding-chips">
+                      <span
+                        v-if="!card.boundRoles || !card.boundRoles.length"
+                        class="bind-chip global"
+                      >
+                        全局通用
+                      </span>
+                      <button
+                        v-for="roleId in card.boundRoles || []"
+                        :key="roleId"
+                        type="button"
+                        class="bind-chip bind-chip-link"
+                        :title="`跳转到「${getRoleName(roleId)}」说书指引文案`"
+                        @click.stop="jumpToCopy(roleId)"
+                      >
+                        {{ getRoleName(roleId) }} ↗
+                      </button>
+                      <span
+                        v-if="
+                          card.showTokens ||
+                          (card.tokenRoles && card.tokenRoles.length)
+                        "
+                        class="bind-chip token"
+                      >
+                        含圆牌
+                      </span>
+                    </div>
+                    <small>{{ plainPreview(card.content) }}</small>
+                  </div>
+                  <div class="card-btn-actions" @click.stop>
+                    <button
+                      type="button"
+                      class="card-btn-action"
+                      title="编辑与绑定角色"
+                      @click="openEditModal(card)"
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      class="card-btn-action"
+                      :disabled="!canMoveUp(group.cards, card.id)"
+                      title="上移"
+                      @click="moveCard(group.cards, card.id, -1)"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      class="card-btn-action"
+                      :disabled="!canMoveDown(group.cards, card.id)"
+                      title="下移"
+                      @click="moveCard(group.cards, card.id, 1)"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      class="card-btn-action"
+                      title="删除"
+                      @click="removeCard(card.id)"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -226,16 +278,24 @@
                 </span>
                 <template v-else>
                   <span class="bind-prefix">绑定步骤/角色：</span>
-                  <span
+                  <button
                     v-for="roleId in selectedCard.boundRoles"
                     :key="roleId"
-                    class="bind-chip"
+                    type="button"
+                    class="bind-chip bind-chip-link"
+                    :title="`跳转到「${getRoleName(roleId)}」说书指引文案`"
+                    @click.stop="jumpToCopy(roleId)"
                   >
-                    {{ getRoleName(roleId) }}
-                  </span>
+                    {{ getRoleName(roleId) }} ↗
+                  </button>
                 </template>
                 <span v-if="selectedCard.showTokens" class="bind-chip token">
                   全屏自动附带角色圆牌
+                </span>
+                <span v-if="selectedTokenRoles.length" class="bind-chip token">
+                  固定圆牌：{{
+                    selectedTokenRoles.map((role) => role.name).join("、")
+                  }}
                 </span>
               </div>
               <div
@@ -256,6 +316,41 @@
                     >
                   </template>
                   <br v-else />
+                </div>
+              </div>
+              <div v-if="selectedTokenRoles.length" class="preview-tokens-row">
+                <div
+                  v-for="role in selectedTokenRoles"
+                  :key="role.id"
+                  class="preview-token-item"
+                >
+                  <div class="preview-token-circle" :class="[role.team]">
+                    <span
+                      v-if="getRoleIconUrl(role)"
+                      class="preview-token-icon"
+                      :style="{
+                        backgroundImage: `url(${getRoleIconUrl(role)})`,
+                      }"
+                    ></span>
+                    <svg viewBox="0 0 150 150" class="preview-token-svg">
+                      <path
+                        d="M 13 75 C 13 160, 138 160, 138 75"
+                        :id="`cue-preview-curve-${role.id}`"
+                        fill="transparent"
+                      />
+                      <text
+                        width="150"
+                        x="66.6%"
+                        text-anchor="middle"
+                        class="preview-token-label"
+                      >
+                        <textPath :href="`#cue-preview-curve-${role.id}`">
+                          {{ role.name }}
+                        </textPath>
+                      </text>
+                    </svg>
+                  </div>
+                  <span class="preview-token-name">{{ role.name }}</span>
                 </div>
               </div>
             </template>
@@ -329,6 +424,42 @@
               >
             </template>
             <br v-else />
+          </div>
+        </div>
+        <div
+          v-if="selectedTokenRoles.length"
+          class="preview-tokens-row modal-tokens-row"
+        >
+          <div
+            v-for="role in selectedTokenRoles"
+            :key="role.id"
+            class="preview-token-item"
+          >
+            <div class="preview-token-circle large" :class="[role.team]">
+              <span
+                v-if="getRoleIconUrl(role)"
+                class="preview-token-icon"
+                :style="{ backgroundImage: `url(${getRoleIconUrl(role)})` }"
+              ></span>
+              <svg viewBox="0 0 150 150" class="preview-token-svg">
+                <path
+                  d="M 13 75 C 13 160, 138 160, 138 75"
+                  :id="`cue-modal-curve-${role.id}`"
+                  fill="transparent"
+                />
+                <text
+                  width="150"
+                  x="66.6%"
+                  text-anchor="middle"
+                  class="preview-token-label"
+                >
+                  <textPath :href="`#cue-modal-curve-${role.id}`">
+                    {{ role.name }}
+                  </textPath>
+                </text>
+              </svg>
+            </div>
+            <span class="preview-token-name large">{{ role.name }}</span>
           </div>
         </div>
       </div>
@@ -476,6 +607,47 @@
           </label>
         </div>
 
+        <div class="edit-form-group">
+          <div class="binding-head-row">
+            <label>
+              自定义附带角色圆牌（已选
+              {{ editForm.tokenRoles.length }} 项，可与上方自动圆牌叠加）
+            </label>
+            <button
+              v-if="editForm.tokenRoles.length"
+              type="button"
+              class="clear-bind-btn"
+              @click="editForm.tokenRoles = []"
+            >
+              清空圆牌
+            </button>
+          </div>
+
+          <div class="role-binding-picker token-role-picker">
+            <div
+              v-for="group in tokenRoleGroups"
+              :key="group.label"
+              class="role-bind-group"
+            >
+              <span class="group-name">{{ group.label }}</span>
+              <div class="group-chips">
+                <button
+                  v-for="role in group.items"
+                  :key="role.id"
+                  type="button"
+                  class="role-toggle-chip"
+                  :class="{
+                    selected: editForm.tokenRoles.includes(role.id),
+                  }"
+                  @click="toggleTokenRole(role.id)"
+                >
+                  {{ role.name }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="edit-modal-buttons">
           <button type="button" class="p-btn secondary" @click="closeEditModal">
             取消
@@ -592,6 +764,7 @@ const buildBindableRoleGroups = () => {
       id: role.id,
       name: (snvZhCN[role.id] && snvZhCN[role.id].name) || role.name,
       team: role.team,
+      imageAlt: role.imageAlt || "",
     }));
 
   TEAM_ORDER.forEach((team) => {
@@ -607,8 +780,20 @@ const buildBindableRoleGroups = () => {
   return groups;
 };
 
+const buildTokenRoleGroups = (bindableGroups) =>
+  bindableGroups.slice(1).map((group) => ({
+    label: group.label,
+    items: group.items,
+  }));
+
 export default {
   name: "CueCardsAdmin",
+  props: {
+    targetRoleRequest: {
+      type: Object,
+      default: null,
+    },
+  },
   data() {
     const initialConfig = loadCueConfig();
     const projectConfig = getProjectCueConfig();
@@ -632,12 +817,15 @@ export default {
         content: "",
         boundRoles: [],
         showTokens: false,
+        tokenRoles: [],
       },
       showExportModal: false,
       exportSelectedIds: [],
       colorPalette: CUE_COLOR_PALETTE,
       dynamicVariables: CUE_DYNAMIC_VARIABLES,
       bindableRoleGroups: groups,
+      tokenRoleGroups: buildTokenRoleGroups(groups),
+      collapsedGroups: {},
     };
   },
   computed: {
@@ -649,6 +837,23 @@ export default {
         });
       });
       return map;
+    },
+    tokenRoleMap() {
+      const map = {};
+      this.tokenRoleGroups.forEach((group) => {
+        group.items.forEach((item) => {
+          map[item.id] = item;
+        });
+      });
+      return map;
+    },
+    selectedTokenRoles() {
+      if (!this.selectedCard || !Array.isArray(this.selectedCard.tokenRoles)) {
+        return [];
+      }
+      return this.selectedCard.tokenRoles
+        .map((roleId) => this.tokenRoleMap[roleId])
+        .filter(Boolean);
     },
     filteredCards() {
       if (this.roleFilter === "all") return this.cards;
@@ -662,6 +867,59 @@ export default {
           Array.isArray(card.boundRoles) &&
           card.boundRoles.includes(this.roleFilter),
       );
+    },
+    displayGroups() {
+      if (this.roleFilter !== "all") {
+        return this.filteredCards.length
+          ? [
+              {
+                key: "filtered",
+                roleId: "",
+                label: "",
+                groupLabel: "",
+                cards: this.filteredCards,
+                showHeader: false,
+              },
+            ]
+          : [];
+      }
+
+      const groups = [];
+      const globalCards = this.cards.filter(
+        (card) => !card.boundRoles || !card.boundRoles.length,
+      );
+      if (globalCards.length) {
+        groups.push({
+          key: "global",
+          roleId: "",
+          label: "全局通用卡",
+          groupLabel: "",
+          cards: globalCards,
+          showHeader: true,
+        });
+      }
+
+      this.bindableRoleGroups.forEach((group) => {
+        group.items.forEach((item) => {
+          const matched = this.cards.filter(
+            (card) =>
+              Array.isArray(card.boundRoles) &&
+              card.boundRoles.includes(item.id),
+          );
+          if (matched.length) {
+            groups.push({
+              key: `role:${item.id}`,
+              roleId: item.id,
+              label: item.name,
+              groupLabel: group.label,
+              cards: matched,
+              showHeader: true,
+            });
+          }
+        });
+      });
+
+      return groups;
     },
     selectedCard() {
       return this.cards.find((card) => card.id === this.selectedCardId) || null;
@@ -682,6 +940,16 @@ export default {
         : "点击即可写入项目 cue/cards.json 并随 Git 同步";
     },
   },
+  watch: {
+    targetRoleRequest: {
+      immediate: true,
+      handler(req) {
+        if (req && req.roleId) {
+          this.applyRoleFilter(req.roleId);
+        }
+      },
+    },
+  },
   mounted() {
     this.detectProjectFileSync();
     window.addEventListener("storage", this.handleStorageSync);
@@ -698,6 +966,14 @@ export default {
     getRoleName(roleId) {
       return this.roleNameMap[roleId] || roleId;
     },
+    getRoleIconUrl(role) {
+      if (!role || !role.id) return "";
+      try {
+        return require(`@/assets/icons/${role.imageAlt || role.id}.png`);
+      } catch (e) {
+        return "";
+      }
+    },
     notify(message, type = "success") {
       this.$emit("toast", { message, type });
     },
@@ -712,6 +988,25 @@ export default {
     commitCards(nextCards) {
       const saved = saveCueCards(nextCards);
       this.cards = saved.cards;
+      this.$emit("cards-change", saved.cards);
+    },
+    applyRoleFilter(roleId) {
+      this.roleFilter = roleId;
+      const matches = this.cards.filter(
+        (card) =>
+          Array.isArray(card.boundRoles) && card.boundRoles.includes(roleId),
+      );
+      this.selectedCardId = matches[0]?.id || "";
+      if (this.selectedCardId) {
+        this.scrollCardIntoView(this.selectedCardId);
+      }
+    },
+    toggleGroupCollapse(groupKey) {
+      this.$set(this.collapsedGroups, groupKey, !this.collapsedGroups[groupKey]);
+    },
+    jumpToCopy(roleId) {
+      if (!roleId) return;
+      this.$emit("open-copy", roleId);
     },
     handleStorageSync(event) {
       if (event.key && event.key !== CUE_CARDS_STORAGE_KEY) return;
@@ -770,6 +1065,7 @@ export default {
         content: "",
         boundRoles,
         showTokens: false,
+        tokenRoles: [],
       };
     },
     addCustomCard() {
@@ -792,6 +1088,7 @@ export default {
         fontSize: 48,
         boundRoles,
         showTokens: false,
+        tokenRoles: [],
       });
       this.commitCards([...this.cards, created]);
       this.selectedCardId = created.id;
@@ -800,34 +1097,47 @@ export default {
       this.scrollCardIntoView(created.id);
       this.notify("已添加新亮牌卡片");
     },
-    canMoveUp(cardId) {
-      const index = this.cards.findIndex((c) => c.id === cardId);
-      return index > 0 && !this.cards[index - 1]?.isDefault;
+    canMoveUp(groupCards, cardId) {
+      if (!Array.isArray(groupCards)) return false;
+      const groupIndex = groupCards.findIndex((c) => c.id === cardId);
+      return groupIndex > 0;
     },
-    canMoveDown(cardId) {
-      const index = this.cards.findIndex((c) => c.id === cardId);
-      return index >= 0 && index < this.cards.length - 1;
+    canMoveDown(groupCards, cardId) {
+      if (!Array.isArray(groupCards)) return false;
+      const groupIndex = groupCards.findIndex((c) => c.id === cardId);
+      return groupIndex >= 0 && groupIndex < groupCards.length - 1;
     },
-    moveCard(cardId, delta) {
-      const index = this.cards.findIndex((c) => c.id === cardId);
-      const target = index + delta;
-      if (index < 0 || target < 0 || target >= this.cards.length) return;
-      if (this.cards[index]?.isDefault) return;
-      if (delta < 0 && this.cards[target]?.isDefault) return;
+    moveCard(groupCards, cardId, delta) {
+      if (!Array.isArray(groupCards)) return;
+      const groupIndex = groupCards.findIndex((c) => c.id === cardId);
+      const targetGroupIndex = groupIndex + delta;
+      if (
+        groupIndex < 0 ||
+        targetGroupIndex < 0 ||
+        targetGroupIndex >= groupCards.length
+      ) {
+        return;
+      }
+      const targetCardId = groupCards[targetGroupIndex].id;
+      const sourceIndex = this.cards.findIndex((c) => c.id === cardId);
+      const targetIndex = this.cards.findIndex((c) => c.id === targetCardId);
+      if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) {
+        return;
+      }
       const next = [...this.cards];
-      const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved);
+      [next[sourceIndex], next[targetIndex]] = [
+        next[targetIndex],
+        next[sourceIndex],
+      ];
       this.commitCards(next);
     },
-    removeCustomCard(cardId) {
-      const next = this.cards.filter(
-        (card) => card.id !== cardId || card.isDefault,
-      );
+    removeCard(cardId) {
+      const next = this.cards.filter((card) => card.id !== cardId);
       this.commitCards(next);
       if (this.selectedCardId === cardId) {
         this.selectedCardId = next[0]?.id || "";
       }
-      this.notify("已删除自定义卡片");
+      this.notify("已删除卡片");
     },
     confirmResetDefaults() {
       if (
@@ -856,6 +1166,7 @@ export default {
         content: card.content || "",
         boundRoles: [...(card.boundRoles || [])],
         showTokens: Boolean(card.showTokens),
+        tokenRoles: [...(card.tokenRoles || [])],
       };
     },
     closeEditModal() {
@@ -868,6 +1179,14 @@ export default {
         this.editForm.boundRoles.splice(idx, 1);
       } else {
         this.editForm.boundRoles.push(roleId);
+      }
+    },
+    toggleTokenRole(roleId) {
+      const idx = this.editForm.tokenRoles.indexOf(roleId);
+      if (idx >= 0) {
+        this.editForm.tokenRoles.splice(idx, 1);
+      } else {
+        this.editForm.tokenRoles.push(roleId);
       }
     },
     applyColor(colorId) {
@@ -929,6 +1248,7 @@ export default {
           content,
           boundRoles: [...this.editForm.boundRoles],
           showTokens: Boolean(this.editForm.showTokens),
+          tokenRoles: [...this.editForm.tokenRoles],
         });
         this.commitCards([...this.cards, created]);
         this.selectedCardId = created.id;
@@ -948,6 +1268,7 @@ export default {
               content,
               boundRoles: [...this.editForm.boundRoles],
               showTokens: Boolean(this.editForm.showTokens),
+              tokenRoles: [...this.editForm.tokenRoles],
             }
           : card,
       );
@@ -1308,6 +1629,111 @@ export default {
   }
 }
 
+.jump-copy-btn {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 2px solid #7a6b8e;
+  background: linear-gradient(180deg, #efe6f7, #dfd0ee);
+  color: #4f3a6b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: linear-gradient(180deg, #e5d6f2, #d4c0e8);
+  }
+}
+
+.card-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(122, 107, 142, 0.14);
+  border: 1px solid rgba(122, 107, 142, 0.35);
+}
+
+.card-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #4f3a6b;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.group-caret {
+  width: 12px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.group-team-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #6b4423;
+  background: rgba(139, 115, 85, 0.14);
+  flex-shrink: 0;
+}
+
+.group-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a6b8e;
+  flex-shrink: 0;
+}
+
+.group-copy-link {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(90, 74, 122, 0.45);
+  background: #faf6f0;
+  color: #5a4a7a;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: #efe6f7;
+    border-color: #5a4a7a;
+  }
+}
+
+.card-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .card-selector {
   flex: 1 1 auto;
   min-height: 0;
@@ -1442,6 +1868,22 @@ export default {
   }
 }
 
+button.bind-chip-link {
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    background: rgba(122, 107, 142, 0.3);
+    border-color: #5a4a7a;
+    color: #3d2a5c;
+  }
+}
+
 .card-btn-actions {
   display: flex;
   gap: 4px;
@@ -1548,6 +1990,93 @@ export default {
   }
 }
 
+.preview-tokens-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 18px;
+  margin-top: 22px;
+  width: 100%;
+
+  &.modal-tokens-row {
+    gap: 32px;
+    margin-top: 32px;
+  }
+}
+
+.preview-token-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-token-circle {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: url("~@/assets/token.png") center center / 100% no-repeat;
+  border: 2px solid rgba(77, 52, 27, 0.65);
+  box-shadow: 0 4px 14px rgba(56, 38, 18, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+
+  &.large {
+    width: clamp(112px, 18vmin, 168px);
+    height: clamp(112px, 18vmin, 168px);
+  }
+
+  &.townsfolk {
+    box-shadow: 0 0 18px rgba(31, 101, 255, 0.45);
+  }
+  &.outsider {
+    box-shadow: 0 0 18px rgba(70, 213, 255, 0.45);
+  }
+  &.minion {
+    box-shadow: 0 0 18px rgba(255, 105, 0, 0.48);
+  }
+  &.demon {
+    box-shadow: 0 0 18px rgba(206, 1, 0, 0.52);
+  }
+}
+
+.preview-token-icon {
+  position: absolute;
+  inset: 0;
+  background-size: 86%;
+  background-repeat: no-repeat;
+  background-position: center 28%;
+}
+
+.preview-token-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.preview-token-label {
+  fill: #2a1c10;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.preview-token-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5a4a7a;
+
+  &.large {
+    font-size: clamp(18px, 2.8vmin, 28px);
+  }
+}
+
 .buttons-group {
   display: flex;
   gap: 10px;
@@ -1576,6 +2105,7 @@ export default {
   width: 94%;
   height: 92%;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   overflow-y: auto;
@@ -1796,6 +2326,10 @@ export default {
   background: rgba(250, 246, 240, 0.85);
   max-height: 210px;
   overflow-y: auto;
+
+  &.token-role-picker {
+    max-height: 185px;
+  }
 }
 
 .role-bind-group {

@@ -102,7 +102,10 @@
     </div>
 
     <ReminderModal :player-index="selectedPlayer"></ReminderModal>
-    <RoleModal :player-index="selectedPlayer"></RoleModal>
+    <RoleModal
+      :player-index="selectedPlayer"
+      :mode="roleModalMode"
+    ></RoleModal>
 
     <div
       v-if="isBluffsFullscreen"
@@ -192,6 +195,7 @@ export default {
   data() {
     return {
       selectedPlayer: 0,
+      roleModalMode: "role",
       bluffSize: 3,
       swap: -1,
       move: -1,
@@ -275,6 +279,13 @@ export default {
       const player = this.players[playerIndex];
       if (this.session.isSpectator && player && player.role.team === "traveler")
         return;
+      this.roleModalMode = "role";
+      this.selectedPlayer = playerIndex;
+      this.$store.commit("toggleModal", "role");
+    },
+    openGainedRoleModal(playerIndex) {
+      if (this.session.isSpectator) return;
+      this.roleModalMode = "gainedRole";
       this.selectedPlayer = playerIndex;
       this.$store.commit("toggleModal", "role");
     },
@@ -462,7 +473,8 @@ export default {
           transform: perspective(200px) rotateY(-90deg);
         }
         // show ability tooltip on the left
-        .ability {
+        .ability,
+        .gained-ability .gained-tooltip {
           right: 120%;
           left: auto;
           &:before {

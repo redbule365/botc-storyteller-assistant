@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-08T16:22:52.315Z",
+  "updatedAt": "2026-12-09T06:52:20.870Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "展示数字"
@@ -16,6 +16,10 @@
     "cerenovus": {
       "firstNightReminder": "洗脑师选择一名玩家和一个善良角色，随后唤醒该玩家",
       "otherNightReminder": "洗脑师选择一名玩家和一个善良角色，随后唤醒该玩家"
+    },
+    "philosopher": {
+      "firstNightReminder": "限一次，获得一个善良角色的能力。",
+      "otherNightReminder": "限一次，获得一个善良角色的能力。"
     }
   },
   "system": {

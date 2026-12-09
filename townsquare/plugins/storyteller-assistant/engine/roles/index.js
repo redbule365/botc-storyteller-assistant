@@ -58,11 +58,29 @@ export const getRoleBehavior = (roleId) => {
   };
 };
 
-export const resolveNightRole = ({ baseRole, runtime, roles, night, players }) => {
+export const resolveNightRole = ({
+  baseRole,
+  player,
+  runtime,
+  roles,
+  night,
+  players,
+}) => {
   const behavior = getRoleBehavior(baseRole.id);
-  return behavior.resolveNightRole
-    ? behavior.resolveNightRole({ baseRole, runtime, roles, night, players })
-    : baseRole;
+  if (behavior.resolveNightRole) {
+    return behavior.resolveNightRole({
+      baseRole,
+      player,
+      runtime,
+      roles,
+      night,
+      players,
+    });
+  }
+  if (player?.gainedRole?.id) {
+    return roles.get(player.gainedRole.id) || player.gainedRole;
+  }
+  return baseRole;
 };
 
 export const isRoleAbilitySpent = ({

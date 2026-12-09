@@ -54,6 +54,11 @@ module.exports = (store) => {
           store.state.roles.get(player.role) ||
           store.getters.rolesJSONbyId.get(player.role) ||
           {},
+        gainedRole:
+          (player.gainedRole &&
+            (store.state.roles.get(player.gainedRole) ||
+              store.getters.rolesJSONbyId.get(player.gainedRole))) ||
+          {},
       })),
     );
   }
@@ -82,6 +87,7 @@ module.exports = (store) => {
               ...player,
               // simplify the stored data
               role: player.role.id || {},
+              gainedRole: (player.gainedRole && player.gainedRole.id) || "",
             })),
           ),
         );
