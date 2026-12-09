@@ -130,44 +130,34 @@
   }
 }
 
-/***** Health status persistent mini badge (Poisoned / Drunk) *****/
+/***** Health status persistent in-token glyph (Poisoned / Drunk) *****/
 .player .status-corner-badge {
   position: absolute;
-  top: -4%;
-  left: -4%;
-  width: 28%;
-  height: 28%;
-  min-width: 20px;
-  min-height: 20px;
-  max-width: 28px;
-  max-height: 28px;
-  border-radius: 50%;
-  display: flex;
+  top: 12%;
+  left: 13%;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
   z-index: 5;
-  box-shadow:
-    0 2px 5px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(15, 8, 12, 0.88);
   user-select: none;
 
   .status-badge-glyph {
-    font-size: 12px;
+    font-size: clamp(13px, 1.55vw, 18px);
     line-height: 1;
-    transform: translateY(-0.5px);
   }
 
   &.is-poisoned {
-    background: linear-gradient(160deg, #8b0c0c 0%, #560708 100%);
-    border: 1.5px solid #ce0100;
-    color: #ffe4e4;
+    color: #a8090c;
+    text-shadow:
+      0 0 2px rgba(255, 245, 228, 0.92),
+      0 1px 2px rgba(0, 0, 0, 0.45);
   }
 
   &.is-drunk {
-    background: linear-gradient(160deg, #8a440d 0%, #5c2806 100%);
-    border: 1.5px solid #f59e0b;
-    color: #fef3c7;
+    color: #b45309;
+    filter: drop-shadow(0 0 1.5px rgba(255, 245, 228, 0.88))
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
   }
 }
 
