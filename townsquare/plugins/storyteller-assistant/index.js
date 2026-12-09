@@ -3,9 +3,27 @@ import storeModule from "./store/module";
 import persistence from "./store/persistence";
 import runtime from "./store/runtime";
 import { getPlayerSourceRoleId } from "./engine/grimoire";
-import { reminderHasEffect } from "./engine/rules";
+import { getPlayerHealthStatus, reminderHasEffect } from "./engine/rules";
 import { triggerBluffsFullscreen } from "./cue/storage";
 import "./styles/player-highlights.scss";
+
+const STATUS_EFFECT_META = {
+  poisoned: {
+    label: "☠ 中毒",
+    badgeTitle: "中毒",
+    glyph: "☠",
+  },
+  drunk: {
+    label: "🍺 醉酒",
+    badgeTitle: "醉酒",
+    glyph: "🍺",
+  },
+  healthy: {
+    label: "✨ 清醒健康",
+    badgeTitle: "清醒健康",
+    glyph: "",
+  },
+};
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
@@ -73,7 +91,7 @@ export default {
   ],
 
   hooks: {
-    getPlayerClasses({ store, index }) {
+    getPlayerClasses({ store, player, index }) {
       const enabled = Boolean(store.state.storyteller?.enabled);
       if (!enabled) return {};
       const highlighted =
@@ -81,10 +99,56 @@ export default {
       const selectedTargets =
         store.getters["storyteller/selectedTargetPlayerIndexes"] || [];
       const canSelect = store.getters["storyteller/canSelectPlayer"];
+      const transient =
+        !store.state.session?.isSpectator && !store.state.grimoire?.isPublic
+          ? store.state.storyteller?.statusChangeAnimations?.[
+              getPlayerKey(player, index)
+            ]
+          : null;
       return {
         "storyteller-current": highlighted.includes(index),
         "storyteller-selectable": Boolean(canSelect && canSelect(index)),
         "storyteller-target": selectedTargets.includes(index),
+        "storyteller-status-fx-poisoned": transient?.status === "poisoned",
+        "storyteller-status-fx-drunk": transient?.status === "drunk",
+        "storyteller-status-fx-healthy": transient?.status === "healthy",
+      };
+    },
+
+    getPlayerStatusEffect({ store, player, index }) {
+      if (
+        !store.state.storyteller?.enabled ||
+        store.state.session?.isSpectator ||
+        store.state.grimoire?.isPublic
+      ) {
+        return null;
+      }
+      const healthStatus = getPlayerHealthStatus(player, store.state.roles);
+      const persistent =
+        healthStatus === "poisoned" || healthStatus === "drunk"
+          ? healthStatus
+          : "";
+      const persistentMeta = persistent ? STATUS_EFFECT_META[persistent] : null;
+      const transientRaw =
+        store.state.storyteller?.statusChangeAnimations?.[
+          getPlayerKey(player, index)
+        ] || null;
+      const transientMeta = transientRaw
+        ? STATUS_EFFECT_META[transientRaw.status]
+        : null;
+      if (!persistent && !transientRaw) return null;
+      return {
+        persistent,
+        persistentLabel: persistentMeta?.badgeTitle || "",
+        persistentGlyph: persistentMeta?.glyph || "",
+        transient:
+          transientRaw && transientMeta
+            ? {
+                status: transientRaw.status,
+                seq: transientRaw.seq,
+                label: transientMeta.label,
+              }
+            : null,
       };
     },
 
@@ -94,9 +158,17 @@ export default {
     },
 
     onPlayerTokenClick({ store, index }) {
-      const enabled = Boolean(store.state.storyteller?.enabled);
+      const storyteller = store.state.storyteller;
+      const enabled = Boolean(storyteller?.enabled);
+      if (!enabled) return false;
       const canSelect = store.getters["storyteller/canSelectPlayer"];
-      if (!enabled || !canSelect || !canSelect(index)) return false;
+      if (storyteller?.pendingEvilTwinConfiguration) {
+        if (canSelect && canSelect(index)) {
+          store.dispatch("storyteller/selectPlayer", index);
+        }
+        return true;
+      }
+      if (!canSelect || !canSelect(index)) return false;
       store.dispatch("storyteller/selectPlayer", index);
       return true;
     },

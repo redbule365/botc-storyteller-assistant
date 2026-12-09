@@ -7,6 +7,9 @@ export default (store) => {
   if (saved) {
     try {
       store.commit("storyteller/restore", JSON.parse(saved));
+      if (store.state.storyteller?.phase === "setup") {
+        store.commit("players/initializeAlignments");
+      }
       if (
         store.state.storyteller?.enabled &&
         ["firstNight", "otherNight"].includes(store.state.storyteller.phase)
@@ -32,14 +35,24 @@ export default (store) => {
     window.addEventListener("focus", syncCopyFromStorage);
   }
 
+  const TRANSIENT_MUTATIONS = new Set([
+    "storyteller/setCopyOverrides",
+    "storyteller/setStatusChangeAnimations",
+    "storyteller/clearStatusChangeAnimations",
+    "storyteller/startRoleChangeAnimation",
+    "storyteller/finishRoleChangeAnimation",
+  ]);
+
   store.subscribe(({ type }, state) => {
     if (
       type.startsWith("storyteller/") &&
-      type !== "storyteller/setCopyOverrides" &&
+      !TRANSIENT_MUTATIONS.has(type) &&
       state.storyteller
     ) {
       const persisted = { ...state.storyteller };
       delete persisted.copyOverrides;
+      delete persisted.statusChangeAnimations;
+      delete persisted.roleChangeAnimationKeys;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
     }
   });

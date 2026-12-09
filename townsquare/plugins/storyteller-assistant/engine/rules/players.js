@@ -29,6 +29,12 @@ export const isPlayerPoisoned = (player, roles) =>
 export const isPlayerSoberAndHealthy = (player, roles) =>
   !isPlayerDrunk(player, roles) && !isPlayerPoisoned(player, roles);
 
+export const getPlayerHealthStatus = (player, roles) => {
+  if (isPlayerPoisoned(player, roles)) return "poisoned";
+  if (isPlayerDrunk(player, roles)) return "drunk";
+  return "healthy";
+};
+
 export const hasRetainedAbility = (player, roles) =>
   playerHasEffect(player, "retainedAbility", roles);
 

@@ -9,6 +9,7 @@ import {
   hasRoleReminder,
 } from "../engine/grimoire";
 import {
+  defaultAlignmentForRole,
   evaluateVictory,
   getInformationPolicy,
   getPlayerAlignment,
@@ -117,6 +118,19 @@ const expireRoleReminders = (commit, { timing, night, roles }) => {
   );
 };
 
+const resolveEvilTwinSourceIndex = (players = [], sourceIndex = -1) =>
+  players[sourceIndex]?.role?.id === "eviltwin"
+    ? sourceIndex
+    : players.findIndex((player) => player.role?.id === "eviltwin");
+
+const getAlignmentForEvilTwin = (player = {}, phase = "setup") => {
+  if (phase !== "setup") return getPlayerAlignment(player);
+  const manualAlignment = [...(player.reminders || [])]
+    .reverse()
+    .find((reminder) => ["good", "evil"].includes(reminder.role));
+  return manualAlignment?.role || defaultAlignmentForRole(player.role || {});
+};
+
 const emptySelection = () => ({
   stepId: "",
   playerIndexes: [],
@@ -161,6 +175,7 @@ const initialState = () => ({
     minionNominated: false,
   },
   roleChangeAnimationKeys: [],
+  statusChangeAnimations: {},
   pendingEvilTwinConfiguration: null,
   copyOverrides: loadCopyOverrides(),
 });
@@ -184,6 +199,7 @@ const snapshotStepState = (state) => {
         "stepTransactions",
         "isApplyingTransaction",
         "roleChangeAnimationKeys",
+        "statusChangeAnimations",
         "copyOverrides",
       ].includes(key)
     )
@@ -431,14 +447,25 @@ const getters = {
     getters.currentSelection.playerIndexes,
   canSelectPlayer: (state, getters, rootState) => (playerIndex) => {
     if (state.pendingEvilTwinConfiguration) {
-      const sourceIndex = state.pendingEvilTwinConfiguration.sourcePlayerIndex;
-      const source = rootState.players.players[sourceIndex];
-      const candidate = rootState.players.players[playerIndex];
+      const players = rootState.players.players;
+      const sourceIndex = resolveEvilTwinSourceIndex(
+        players,
+        state.pendingEvilTwinConfiguration.sourcePlayerIndex,
+      );
+      const source = players[sourceIndex];
+      const candidate = players[playerIndex];
+      const sourceAlignment = getAlignmentForEvilTwin(source, state.phase);
+      const candidateAlignment = getAlignmentForEvilTwin(
+        candidate,
+        state.phase,
+      );
       return Boolean(
         source &&
           candidate &&
           playerIndex !== sourceIndex &&
-          getPlayerAlignment(candidate) !== getPlayerAlignment(source),
+          sourceAlignment &&
+          candidateAlignment &&
+          candidateAlignment !== sourceAlignment,
       );
     }
     const step = getters.activeActionStep;
@@ -547,6 +574,7 @@ const mutations = {
           ? saved.roleStates
           : {},
       roleChangeAnimationKeys: [],
+      statusChangeAnimations: {},
     });
   },
   setCopyOverrides(state, overrides) {
@@ -601,6 +629,32 @@ const mutations = {
       (playerKey) => !finished.has(playerKey),
     );
   },
+  setStatusChangeAnimations(state, entries = {}) {
+    state.statusChangeAnimations = {
+      ...state.statusChangeAnimations,
+      ...entries,
+    };
+  },
+  clearStatusChangeAnimations(state, entries) {
+    if (!entries) {
+      state.statusChangeAnimations = {};
+      return;
+    }
+    const next = { ...state.statusChangeAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.statusChangeAnimations = next;
+    }
+  },
   recordDaySignal(state, signal) {
     if (Object.prototype.hasOwnProperty.call(state.daySignals, signal)) {
       state.daySignals = { ...state.daySignals, [signal]: true };
@@ -631,6 +685,7 @@ const mutations = {
       reviewStep: step,
       isApplyingTransaction: false,
       roleChangeAnimationKeys: [],
+      statusChangeAnimations: {},
     });
   },
   restoreRoleStates(state, roleStates) {
@@ -942,21 +997,24 @@ const actions = {
     setTimeout(() => commit("finishRoleChangeAnimation", playerKeys), 450);
   },
   beginEvilTwinConfiguration(
-    { rootState, commit },
+    { state, rootState, commit },
     { sourcePlayerIndex = -1, reason = "setup" } = {},
   ) {
-    const resolvedSourceIndex =
-      sourcePlayerIndex >= 0
-        ? sourcePlayerIndex
-        : rootState.players.players.findIndex(
-            (player) => player.role?.id === "eviltwin",
-          );
+    if (reason === "setup" || state.phase === "setup") {
+      commit("players/initializeAlignments", null, { root: true });
+    }
+    const resolvedSourceIndex = resolveEvilTwinSourceIndex(
+      rootState.players.players,
+      sourcePlayerIndex,
+    );
     if (resolvedSourceIndex < 0) return;
     commit("beginEvilTwinConfiguration", {
       sourcePlayerIndex: resolvedSourceIndex,
       reason,
     });
-    const role = rootState.roles.get("eviltwin");
+    const role =
+      rootState.roles.get("eviltwin") ||
+      rootState.players.players[resolvedSourceIndex]?.role;
     if (role?.reminders?.[0]) {
       clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
     }
@@ -965,15 +1023,25 @@ const actions = {
   configureEvilTwinPlayer({ state, rootState, commit }, playerIndex) {
     const pending = state.pendingEvilTwinConfiguration;
     if (!pending) return;
-    const source = rootState.players.players[pending.sourcePlayerIndex];
-    const target = rootState.players.players[playerIndex];
-    const role = rootState.roles.get("eviltwin");
+    const players = rootState.players.players;
+    const sourceIndex = resolveEvilTwinSourceIndex(
+      players,
+      pending.sourcePlayerIndex,
+    );
+    const source = players[sourceIndex];
+    const target = players[playerIndex];
+    const role = rootState.roles.get("eviltwin") || source?.role;
+    const sourceAlignment = getAlignmentForEvilTwin(source, state.phase);
+    const targetAlignment = getAlignmentForEvilTwin(target, state.phase);
     if (
       !source ||
       !target ||
       !role ||
-      playerIndex === pending.sourcePlayerIndex ||
-      getPlayerAlignment(source) === getPlayerAlignment(target)
+      !role.reminders?.[0] ||
+      playerIndex === sourceIndex ||
+      !sourceAlignment ||
+      !targetAlignment ||
+      sourceAlignment === targetAlignment
     )
       return;
     clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
@@ -985,9 +1053,7 @@ const actions = {
           role: "eviltwin",
           imageAlt: "eviltwin",
           name: role.reminders[0],
-          storytellerKey: `evil-twin-${
-            source.storytellerId || pending.sourcePlayerIndex
-          }`,
+          storytellerKey: `evil-twin-${source.storytellerId || sourceIndex}`,
         },
       },
       { root: true },
@@ -996,7 +1062,9 @@ const actions = {
     commit("finishEvilTwinConfiguration");
     commit("addEvent", {
       type: pending.reason === "setup" ? "setup" : "night",
-      text: `镜像双子的对立双子：${target.name}（${target.role.name}）`,
+      text: `镜像双子的对立双子：${target.name}（${
+        target.role?.name || "未分配角色"
+      }）`,
     });
   },
   completeManualRole({ state, rootState, commit, dispatch }) {

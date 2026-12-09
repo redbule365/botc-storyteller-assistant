@@ -1,4 +1,4 @@
-import { snapshotPlayers } from "../engine/rules";
+import { getPlayerHealthStatus, snapshotPlayers } from "../engine/rules";
 
 const RELEVANT_MUTATIONS = [
   "players/update",
@@ -13,14 +13,114 @@ const RELEVANT_MUTATIONS = [
   "players/mapAllReminders",
 ];
 
+const SILENT_STATUS_MUTATIONS = new Set([
+  "players/restoreSnapshot",
+  "players/restoreRoles",
+  "players/resetGameState",
+  "players/clear",
+  "players/set",
+  "storyteller/restore",
+  "storyteller/restart",
+  "storyteller/restoreStepTransaction",
+  "storyteller/toggle",
+]);
+
+const STATUS_WATCH_MUTATIONS = new Set([
+  ...RELEVANT_MUTATIONS,
+  ...SILENT_STATUS_MUTATIONS,
+]);
+
+const STATUS_ANIMATION_DURATION_MS = 1480;
+
+const getPlayerKey = (player, index) =>
+  player?.storytellerId || player?.id || String(index);
+
+const captureHealthMap = (players = [], roles) => {
+  const map = new Map();
+  players.forEach((player, index) => {
+    map.set(getPlayerKey(player, index), getPlayerHealthStatus(player, roles));
+  });
+  return map;
+};
+
 export default (store) => {
   let previousPlayers = snapshotPlayers(store.state.players.players);
+  let previousHealthMap = captureHealthMap(
+    store.state.players.players,
+    store.state.roles,
+  );
   let reconciling = false;
+  let statusCheckScheduled = false;
+  let silentStatusBatch = false;
+  let animationSeq = 0;
+
+  const scheduleHealthStatusCheck = (isSilent) => {
+    if (isSilent) {
+      silentStatusBatch = true;
+    }
+    if (statusCheckScheduled) return;
+    statusCheckScheduled = true;
+
+    Promise.resolve().then(() => {
+      statusCheckScheduled = false;
+      const shouldBeSilent = silentStatusBatch;
+      silentStatusBatch = false;
+
+      const state = store.state;
+      const nextHealthMap = captureHealthMap(
+        state.players.players,
+        state.roles,
+      );
+      const baseline = previousHealthMap;
+      previousHealthMap = nextHealthMap;
+
+      if (shouldBeSilent) {
+        if (
+          state.storyteller &&
+          Object.keys(state.storyteller.statusChangeAnimations || {}).length
+        ) {
+          store.commit("storyteller/clearStatusChangeAnimations");
+        }
+        return;
+      }
+
+      if (!state.storyteller?.enabled) return;
+
+      const changedEntries = {};
+      const cleanupEntries = {};
+      let hasChanges = false;
+
+      nextHealthMap.forEach((nextStatus, playerKey) => {
+        if (!baseline.has(playerKey)) return;
+        const prevStatus = baseline.get(playerKey);
+        if (prevStatus !== nextStatus) {
+          animationSeq += 1;
+          changedEntries[playerKey] = {
+            status: nextStatus,
+            seq: animationSeq,
+          };
+          cleanupEntries[playerKey] = animationSeq;
+          hasChanges = true;
+        }
+      });
+
+      if (!hasChanges) return;
+
+      store.commit("storyteller/setStatusChangeAnimations", changedEntries);
+      setTimeout(() => {
+        store.commit("storyteller/clearStatusChangeAnimations", cleanupEntries);
+      }, STATUS_ANIMATION_DURATION_MS);
+    });
+  };
 
   store.subscribe(({ type, payload }, state) => {
     const currentPlayers = snapshotPlayers(state.players.players);
     const beforeMutation = previousPlayers;
     previousPlayers = currentPlayers;
+
+    if (STATUS_WATCH_MUTATIONS.has(type)) {
+      scheduleHealthStatusCheck(SILENT_STATUS_MUTATIONS.has(type));
+    }
 
     if (
       ["session/vote", "session/voteSync"].includes(type) &&

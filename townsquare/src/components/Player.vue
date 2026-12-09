@@ -50,6 +50,33 @@
         />
       </transition>
 
+      <transition name="status-badge">
+        <div
+          v-if="pluginStatusEffect && pluginStatusEffect.persistent"
+          :key="pluginStatusEffect.persistent"
+          class="status-corner-badge"
+          :class="[`is-${pluginStatusEffect.persistent}`]"
+          :title="pluginStatusEffect.persistentLabel"
+        >
+          <span class="status-badge-glyph">{{
+            pluginStatusEffect.persistentGlyph
+          }}</span>
+        </div>
+      </transition>
+
+      <div
+        v-if="pluginStatusEffect && pluginStatusEffect.transient"
+        :key="`status-fx-${pluginStatusEffect.transient.seq}`"
+        class="status-change-fx"
+        :class="[`fx-${pluginStatusEffect.transient.status}`]"
+        aria-hidden="true"
+      >
+        <span class="status-fx-ring"></span>
+        <span class="status-fx-pill">{{
+          pluginStatusEffect.transient.label
+        }}</span>
+      </div>
+
       <div
         v-if="player.gainedRole && player.gainedRole.id"
         class="gained-ability"
@@ -304,6 +331,15 @@ export default {
       return this.$plugins
         ? this.$plugins.getPlayerClasses(this.$store, this.player, this.index)
         : {};
+    },
+    pluginStatusEffect() {
+      return this.$plugins
+        ? this.$plugins.getPlayerStatusEffect(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : null;
     },
     isPluginRoleChanging() {
       return this.$plugins
