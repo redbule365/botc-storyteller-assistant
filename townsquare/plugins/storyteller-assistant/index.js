@@ -123,16 +123,19 @@ export default {
       ) {
         return null;
       }
+      const playerKey = getPlayerKey(player, index);
+      const isRoleFlipping = (
+        store.state.storyteller?.roleChangeAnimationKeys || []
+      ).includes(playerKey);
       const healthStatus = getPlayerHealthStatus(player, store.state.roles);
       const persistent =
-        healthStatus === "poisoned" || healthStatus === "drunk"
+        !isRoleFlipping &&
+        (healthStatus === "poisoned" || healthStatus === "drunk")
           ? healthStatus
           : "";
       const persistentMeta = persistent ? STATUS_EFFECT_META[persistent] : null;
       const transientRaw =
-        store.state.storyteller?.statusChangeAnimations?.[
-          getPlayerKey(player, index)
-        ] || null;
+        store.state.storyteller?.statusChangeAnimations?.[playerKey] || null;
       const transientMeta = transientRaw
         ? STATUS_EFFECT_META[transientRaw.status]
         : null;

@@ -31,6 +31,7 @@ const STATUS_WATCH_MUTATIONS = new Set([
 ]);
 
 const STATUS_ANIMATION_DURATION_MS = 1480;
+const ROLE_CHANGE_FOLLOWUP_DELAY_MS = 420;
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
@@ -53,6 +54,22 @@ export default (store) => {
   let statusCheckScheduled = false;
   let silentStatusBatch = false;
   let animationSeq = 0;
+  const pendingStatusTimers = new Set();
+
+  const clearPendingStatusTimers = () => {
+    pendingStatusTimers.forEach((timerId) => clearTimeout(timerId));
+    pendingStatusTimers.clear();
+  };
+
+  const commitStatusAnimations = (changedEntries, cleanupEntries) => {
+    if (!store.state.storyteller?.enabled) return;
+    store.commit("storyteller/setStatusChangeAnimations", changedEntries);
+    const cleanupTimer = setTimeout(() => {
+      pendingStatusTimers.delete(cleanupTimer);
+      store.commit("storyteller/clearStatusChangeAnimations", cleanupEntries);
+    }, STATUS_ANIMATION_DURATION_MS);
+    pendingStatusTimers.add(cleanupTimer);
+  };
 
   const scheduleHealthStatusCheck = (isSilent) => {
     if (isSilent) {
@@ -75,6 +92,7 @@ export default (store) => {
       previousHealthMap = nextHealthMap;
 
       if (shouldBeSilent) {
+        clearPendingStatusTimers();
         if (
           state.storyteller &&
           Object.keys(state.storyteller.statusChangeAnimations || {}).length
@@ -106,10 +124,17 @@ export default (store) => {
 
       if (!hasChanges) return;
 
-      store.commit("storyteller/setStatusChangeAnimations", changedEntries);
-      setTimeout(() => {
-        store.commit("storyteller/clearStatusChangeAnimations", cleanupEntries);
-      }, STATUS_ANIMATION_DURATION_MS);
+      const hasActiveRoleChange =
+        (state.storyteller.roleChangeAnimationKeys || []).length > 0;
+      if (hasActiveRoleChange) {
+        const delayTimer = setTimeout(() => {
+          pendingStatusTimers.delete(delayTimer);
+          commitStatusAnimations(changedEntries, cleanupEntries);
+        }, ROLE_CHANGE_FOLLOWUP_DELAY_MS);
+        pendingStatusTimers.add(delayTimer);
+      } else {
+        commitStatusAnimations(changedEntries, cleanupEntries);
+      }
     });
   };
 
