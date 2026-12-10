@@ -10,7 +10,10 @@
       <b>[J]</b> 可以加入联机房间。<br />
       <div class="footer">
         本项目免费开源，源代码位于
-        <a href="https://github.com/bra1n/townsquare" target="_blank">GitHub</a
+        <a
+          href="https://github.com/redbule365/botc-storyteller-assistant"
+          target="_blank"
+          >GitHub</a
         >。本项目与 The Pandemonium Institute 无隶属关系。“Blood on the
         Clocktower”是 Steven Medway 与 The Pandemonium Institute 的商标。
       </div>

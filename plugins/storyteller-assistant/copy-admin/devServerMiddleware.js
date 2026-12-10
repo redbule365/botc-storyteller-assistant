@@ -2,13 +2,11 @@ const fs = require("fs");
 const path = require("path");
 
 const OVERRIDES_FILE = path.resolve(__dirname, "../copy/overrides.json");
-const DISPLAY_PATH =
-  "townsquare/plugins/storyteller-assistant/copy/overrides.json";
+const DISPLAY_PATH = "plugins/storyteller-assistant/copy/overrides.json";
 const API_PATH = "/__storyteller_copy_api/overrides";
 
 const CUE_CARDS_FILE = path.resolve(__dirname, "../cue/cards.json");
-const CUE_DISPLAY_PATH =
-  "townsquare/plugins/storyteller-assistant/cue/cards.json";
+const CUE_DISPLAY_PATH = "plugins/storyteller-assistant/cue/cards.json";
 const CUE_API_PATH = "/__storyteller_copy_api/cue-cards";
 
 const MAX_BODY_BYTES = 1024 * 1024;

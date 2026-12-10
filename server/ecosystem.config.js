@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: "townsquare",
+      name: "botc-storyteller-assistant",
       script: "index.js",
       instances: 1,
       autorestart: true,

@@ -1,7 +1,7 @@
 {
-  "name": "townsquare",
+  "name": "botc-storyteller-assistant",
   "version": "2.16.2",
-  "description": "Blood on the Clocktower Town Square",
+  "description": "Blood on the Clocktower Storyteller Assistant (血染钟楼说书人助手)",
   "author": "Steffen Baumgart",
   "scripts": {
     "serve": "vue-cli-service serve",
@@ -34,6 +34,8 @@
   },
   "keywords": [
     "botc",
+    "blood-on-the-clocktower",
+    "storyteller-assistant",
     "townsquare",
     "vue",
     "scss"
@@ -41,6 +43,6 @@
   "license": "GPL-3.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com//bra1n/townsquare.git"
+    "url": "https://github.com/redbule365/botc-storyteller-assistant.git"
   }
 }

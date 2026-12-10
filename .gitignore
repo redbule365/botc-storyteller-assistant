@@ -4,7 +4,6 @@ bloodontower/
 # Dependencies & build outputs
 node_modules/
 dist/
-townsquare/dist/
 
 # Local AI tools & IDE configs
 .claude/
@@ -16,7 +15,6 @@ townsquare/dist/
 *.log
 .DS_Store
 Thumbs.db
-/package-lock.json
 
 # Secrets & certificates
 *.pem

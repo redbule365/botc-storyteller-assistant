@@ -43,7 +43,7 @@ plugins/storyteller-assistant/
 
 ## 启用 / 停用插件
 
-插件在 `townsquare/plugins/index.js` 中统一注册：
+插件在 `plugins/index.js` 中统一注册：
 
 ```js
 import storytellerAssistantPlugin from "./storyteller-assistant";
@@ -51,4 +51,4 @@ import storytellerAssistantPlugin from "./storyteller-assistant";
 export default [storytellerAssistantPlugin];
 ```
 
-若需停用或移除该插件，只需将其从 `townsquare/plugins/index.js` 的导出数组中移除（或删除整个 `plugins/storyteller-assistant/` 目录），宿主 Townsquare 应用无需修改任何代码即可正常构建与运行。
+若需停用或移除该插件，只需将其从 `plugins/index.js` 的导出数组中移除（或删除整个 `plugins/storyteller-assistant/` 目录），宿主应用无需修改任何代码即可正常构建与运行。

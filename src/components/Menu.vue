@@ -216,21 +216,17 @@
             <em><font-awesome-icon icon="file-code" /></em>
           </li>
           <li>
-            <a href="https://discord.gg/Gd7ybwWbFk" target="_blank">
-              加入 Discord
-            </a>
-            <em>
-              <a href="https://discord.gg/Gd7ybwWbFk" target="_blank">
-                <font-awesome-icon :icon="['fab', 'discord']" />
-              </a>
-            </em>
-          </li>
-          <li>
-            <a href="https://github.com/bra1n/townsquare" target="_blank">
+            <a
+              href="https://github.com/redbule365/botc-storyteller-assistant"
+              target="_blank"
+            >
               源代码
             </a>
             <em>
-              <a href="https://github.com/bra1n/townsquare" target="_blank">
+              <a
+                href="https://github.com/redbule365/botc-storyteller-assistant"
+                target="_blank"
+              >
                 <font-awesome-icon :icon="['fab', 'github']" />
               </a>
             </em>
