@@ -58,7 +58,21 @@
           :class="[`is-${pluginStatusEffect.persistent}`]"
           :title="pluginStatusEffect.persistentLabel"
         >
-          <span class="status-badge-glyph">{{
+          <template v-if="pluginStatusEffect.persistentIcon === 'both'">
+            <span class="status-split-half is-tl">
+              <font-awesome-icon icon="flask" class="status-badge-icon" />
+            </span>
+            <span class="status-split-half is-br">
+              <font-awesome-icon icon="beer" class="status-badge-icon" />
+            </span>
+            <span class="status-split-seam" aria-hidden="true"></span>
+          </template>
+          <font-awesome-icon
+            v-else-if="pluginStatusEffect.persistentIcon"
+            :icon="pluginStatusEffect.persistentIcon"
+            class="status-badge-icon"
+          />
+          <span v-else class="status-badge-glyph">{{
             pluginStatusEffect.persistentGlyph
           }}</span>
         </div>
@@ -72,9 +86,18 @@
         aria-hidden="true"
       >
         <span class="status-fx-ring"></span>
-        <span class="status-fx-pill">{{
-          pluginStatusEffect.transient.label
-        }}</span>
+        <span class="status-fx-pill">
+          <template v-if="pluginStatusEffect.transient.icon === 'both'">
+            <font-awesome-icon icon="flask" class="status-fx-icon is-poison" />
+            <font-awesome-icon icon="beer" class="status-fx-icon is-drunk" />
+          </template>
+          <font-awesome-icon
+            v-else-if="pluginStatusEffect.transient.icon"
+            :icon="pluginStatusEffect.transient.icon"
+            class="status-fx-icon"
+          />
+          <span>{{ pluginStatusEffect.transient.label }}</span>
+        </span>
       </div>
 
       <div
@@ -98,10 +121,30 @@
           }"
         ></span>
         <div class="gained-tooltip" v-if="player.gainedRole.name">
-          <strong>获得能力：{{ player.gainedRole.name }}</strong>
-          <span v-if="player.gainedRole.ability">{{
-            player.gainedRole.ability
-          }}</span>
+          <div class="gained-tooltip-header">
+            <span
+              class="gained-tooltip-icon"
+              :style="{
+                backgroundImage: `url(${
+                  player.gainedRole.image && grimoire.isImageOptIn
+                    ? player.gainedRole.image
+                    : require(
+                        '../assets/icons/' +
+                          (player.gainedRole.imageAlt || player.gainedRole.id) +
+                          '.png',
+                      )
+                })`,
+              }"
+            ></span>
+            <div class="gained-tooltip-title">
+              <span class="gained-tooltip-tag">获得能力</span>
+              <strong>{{ player.gainedRole.name }}</strong>
+            </div>
+          </div>
+          <p class="gained-tooltip-body" v-if="player.gainedRole.ability">
+            {{ player.gainedRole.ability }}
+          </p>
+          <span class="gained-tooltip-hint">点击更换或清除</span>
         </div>
       </div>
 
@@ -685,18 +728,29 @@ export default {
 
 /***** Gained ability badge ******/
 .player .gained-ability {
+  --gained-glow: rgba(228, 193, 122, 0.48);
+  --gained-ring: rgba(228, 193, 122, 0.65);
+
   position: absolute;
-  top: -6%;
-  right: -6%;
-  width: 42%;
-  height: 42%;
+  top: -4%;
+  right: -4%;
+  width: 40%;
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
-  background: url("../assets/token.png") center center;
-  background-size: 100%;
-  border: 2px solid #e2c488;
+  box-sizing: border-box;
+  background: radial-gradient(
+    circle at 35% 28%,
+    #3c2e28 0%,
+    #1d1514 68%,
+    #0e0a0a 100%
+  );
+  border: 2px solid #e4c17a;
   box-shadow:
-    0 2px 8px rgba(0, 0, 0, 0.72),
-    0 0 0 1.5px rgba(26, 16, 11, 0.9);
+    0 3px 10px rgba(0, 0, 0, 0.8),
+    0 0 0 2px rgba(20, 13, 10, 0.92),
+    0 0 12px var(--gained-glow),
+    inset 0 1px 2px rgba(255, 238, 196, 0.55),
+    inset 0 0 8px rgba(0, 0, 0, 0.75);
   cursor: pointer;
   z-index: 4;
   display: flex;
@@ -705,65 +759,140 @@ export default {
   transition:
     transform 180ms ease,
     opacity 200ms ease,
-    filter 200ms ease;
+    filter 200ms ease,
+    box-shadow 200ms ease;
+
+  &:before {
+    content: "";
+    display: block;
+    padding-top: 100%;
+  }
+
+  &:after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    border: 1px solid var(--gained-ring);
+    pointer-events: none;
+  }
 
   &.townsfolk {
-    border-color: $townsfolk;
+    --gained-glow: rgba(31, 101, 255, 0.55);
+    --gained-ring: rgba(90, 162, 255, 0.75);
   }
   &.outsider {
-    border-color: $outsider;
+    --gained-glow: rgba(70, 213, 255, 0.52);
+    --gained-ring: rgba(70, 213, 255, 0.78);
   }
   &.minion {
-    border-color: $minion;
+    --gained-glow: rgba(255, 105, 0, 0.55);
+    --gained-ring: rgba(255, 138, 61, 0.78);
   }
   &.demon {
-    border-color: $demon;
+    --gained-glow: rgba(206, 1, 0, 0.6);
+    --gained-ring: rgba(255, 84, 84, 0.8);
   }
   &.traveler {
-    border-color: $traveler;
+    --gained-glow: rgba(204, 4, 255, 0.52);
+    --gained-ring: rgba(217, 94, 255, 0.78);
   }
 
   .gained-icon {
     position: absolute;
-    inset: 6%;
+    inset: 9%;
     background-position: center center;
     background-repeat: no-repeat;
     background-size: contain;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
     pointer-events: none;
   }
 
   .gained-tooltip {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     position: absolute;
-    left: 120%;
+    left: 122%;
     top: 50%;
     transform: translateY(-50%);
-    width: 240px;
-    padding: 8px 10px;
+    width: 248px;
+    padding: 9px 11px;
     border-radius: 10px;
-    border: 3px solid black;
-    background: rgba(18, 12, 9, 0.94);
-    color: #fff;
+    border: 1.5px solid #c9a667;
+    background: linear-gradient(
+      180deg,
+      rgba(34, 23, 20, 0.97) 0%,
+      rgba(16, 11, 10, 0.97) 100%
+    );
+    color: #f4ece0;
     font-size: 72%;
-    line-height: 1.35;
+    line-height: 1.4;
     text-align: left;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.78),
+      0 0 0 1px rgba(0, 0, 0, 0.75),
+      inset 0 1px 0 rgba(255, 236, 194, 0.2);
     opacity: 0;
     pointer-events: none;
     transition: opacity 180ms ease-in-out;
     z-index: 30;
 
-    strong {
-      color: #f3dca8;
-      font-size: 105%;
+    .gained-tooltip-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(228, 193, 122, 0.24);
+    }
+
+    .gained-tooltip-icon {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: rgba(255, 245, 224, 0.08);
+      background-position: center center;
+      background-repeat: no-repeat;
+      background-size: 86%;
+      border: 1px solid var(--gained-ring);
+    }
+
+    .gained-tooltip-title {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+
+      .gained-tooltip-tag {
+        font-size: 82%;
+        color: rgba(243, 220, 168, 0.76);
+        letter-spacing: 0.04em;
+      }
+
+      strong {
+        color: #f8e5b8;
+        font-size: 108%;
+        line-height: 1.2;
+      }
+    }
+
+    .gained-tooltip-body {
+      margin: 0;
+      color: rgba(246, 239, 229, 0.92);
+    }
+
+    .gained-tooltip-hint {
+      font-size: 82%;
+      color: rgba(226, 196, 136, 0.68);
+      border-top: 1px dashed rgba(228, 193, 122, 0.18);
+      padding-top: 5px;
     }
 
     &:before {
       content: " ";
       border: 8px solid transparent;
-      border-right-color: black;
+      border-right-color: #c9a667;
       width: 0;
       height: 0;
       position: absolute;
@@ -776,6 +905,12 @@ export default {
   &:hover {
     transform: scale(1.12);
     z-index: 26;
+    box-shadow:
+      0 5px 15px rgba(0, 0, 0, 0.88),
+      0 0 0 2px rgba(20, 13, 10, 0.95),
+      0 0 18px var(--gained-glow),
+      0 0 10px rgba(243, 214, 150, 0.45),
+      inset 0 1px 3px rgba(255, 240, 200, 0.78);
 
     .gained-tooltip {
       opacity: 1;

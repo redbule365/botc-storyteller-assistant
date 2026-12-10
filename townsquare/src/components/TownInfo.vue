@@ -25,59 +25,41 @@
         }"
       ></li>
       <li v-if="players.length - teams.traveler < 5">请添加更多玩家！</li>
-      <li v-if="players.length - teams.traveler >= 5">
-        <span>
-          {{ teams.townsfolk }}
-          <font-awesome-icon class="townsfolk" icon="user-friends" />
+      <li v-if="players.length - teams.traveler >= 5" class="stats-row">
+        <span class="stat-item">
+          {{ teams.townsfolk }}<span class="role-label townsfolk">民</span>
         </span>
-        <span>
-          {{ teams.outsider }}
-          <font-awesome-icon
-            class="outsider"
-            :icon="teams.outsider > 1 ? 'user-friends' : 'user'"
-          />
+        <span class="stat-item">
+          {{ teams.outsider }}<span class="role-label outsider">外</span>
         </span>
-        <span>
-          {{ teams.minion }}
-          <font-awesome-icon
-            class="minion"
-            :icon="teams.minion > 1 ? 'user-friends' : 'user'"
-          />
+        <span class="stat-item">
+          {{ teams.minion }}<span class="role-label minion">爪</span>
         </span>
-        <span>
-          {{ teams.demon }}
-          <font-awesome-icon
-            class="demon"
-            :icon="teams.demon > 1 ? 'user-friends' : 'user'"
-          />
+        <span class="stat-item">
+          {{ teams.demon }}<span class="role-label demon">恶</span>
         </span>
-        <span v-if="teams.traveler">
-          {{ teams.traveler }}
-          <font-awesome-icon
-            class="traveler"
-            :icon="teams.traveler > 1 ? 'user-friends' : 'user'"
-          />
-        </span>
-        <span v-if="grimoire.isNight">
-          夜晚阶段
-          <font-awesome-icon :icon="['fas', 'cloud-moon']" />
+        <span v-if="teams.traveler" class="stat-item">
+          {{ teams.traveler }}<span class="role-label traveler">旅</span>
         </span>
       </li>
-      <li>
-        <span class="meta" v-if="!edition.isOfficial">
+      <li v-if="!edition.isOfficial" class="meta-row">
+        <span class="meta">
           {{ edition.name }}
           {{ edition.author ? "作者：" + edition.author : "" }}
         </span>
-        <span>
+      </li>
+      <li class="stats-row">
+        <span class="stat-item">
           {{ players.length }}
-          <font-awesome-icon class="players" icon="users" />
+          <font-awesome-icon class="players" icon="user" />
         </span>
-        <span>
+        <span class="stat-item">
           {{ teams.alive }}
           <font-awesome-icon class="alive" icon="heartbeat" />
         </span>
-        <span>
-          {{ teams.votes }} <font-awesome-icon class="votes" icon="vote-yea" />
+        <span class="stat-item">
+          {{ teams.votes }}
+          <font-awesome-icon class="votes" icon="vote-yea" />
         </span>
       </li>
     </ul>
@@ -127,53 +109,66 @@ export default {
   display: flex;
   width: auto;
   max-width: calc(100vw - 100px);
-  min-height: 58px;
-  padding: 7px 10px;
+  min-height: 48px;
+  padding: 6px 10px;
   align-items: flex-start;
   align-content: flex-start;
   justify-content: flex-start;
   flex-direction: column;
-  gap: 1px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  gap: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 8px;
-  background: rgba(3, 7, 12, 0.86);
-  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(7px);
+  background: rgba(3, 7, 12, 0.26);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 
   li {
     font-weight: bold;
     width: auto;
-    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.75));
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
-    line-height: 1.35;
+    line-height: 1.3;
     text-shadow:
       0 2px 1px black,
-      0 -2px 1px black,
-      2px 0 1px black,
-      -2px 0 1px black;
+      0 -1px 1px black,
+      1px 0 1px black,
+      -1px 0 1px black;
+
+    &.stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(34px, auto));
+      grid-auto-flow: column;
+      grid-auto-columns: max-content;
+      column-gap: 6px;
+      align-items: center;
+    }
 
     span {
       white-space: nowrap;
     }
 
+    .stat-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
     .meta {
-      text-align: center;
+      text-align: left;
       flex-basis: 100%;
       font-family: PiratesBay, sans-serif;
       font-weight: normal;
     }
 
-    svg {
-      margin-right: 7px;
-    }
-
     .players {
-      color: #00f700;
+      color: #c4cad4;
     }
     .alive {
-      color: #ff4a50;
+      color: #34d399;
     }
     .votes {
       color: #fff;
@@ -234,10 +229,15 @@ export default {
   .info {
     top: 6px;
     left: 6px;
-    min-height: 50px;
+    min-height: 44px;
     max-width: calc(100vw - 72px);
-    padding: 5px 7px;
+    padding: 4px 7px;
     font-size: 88%;
+
+    li.stats-row {
+      grid-template-columns: repeat(4, minmax(30px, auto));
+      column-gap: 5px;
+    }
   }
 }
 </style>

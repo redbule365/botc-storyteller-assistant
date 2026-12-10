@@ -15,7 +15,10 @@
         storyteller.collapsed
       "
       class="assistant-capsule"
-      :class="`phase-${storyteller.phase}`"
+      :class="[
+        `phase-${storyteller.phase}`,
+        currentStep && currentStep.team ? `team-${currentStep.team}` : '',
+      ]"
       @click="setCollapsed(false)"
       role="button"
       tabindex="0"
@@ -304,6 +307,34 @@
                   <span :class="['team-pill', currentStep.team]">
                     {{ teamLabel(currentStep.team) }}
                   </span>
+                  <span
+                    v-if="
+                      currentStep.healthStatus &&
+                      currentStep.healthStatus !== 'healthy'
+                    "
+                    class="step-health-badge"
+                    :class="[`is-${currentStep.healthStatus}`]"
+                    :title="healthStatusLabel(currentStep.healthStatus)"
+                    :aria-label="healthStatusLabel(currentStep.healthStatus)"
+                  >
+                    <template v-if="currentStep.healthStatus === 'both'">
+                      <span class="step-health-half is-tl">
+                        <font-awesome-icon icon="flask" />
+                      </span>
+                      <span class="step-health-half is-br">
+                        <font-awesome-icon icon="beer" />
+                      </span>
+                      <span class="step-health-seam" aria-hidden="true"></span>
+                    </template>
+                    <font-awesome-icon
+                      v-else
+                      :icon="
+                        currentStep.healthStatus === 'poisoned'
+                          ? 'flask'
+                          : 'beer'
+                      "
+                    />
+                  </span>
                 </div>
                 <div v-if="actorSeatSummary" class="actor-seat">
                   {{ actorSeatSummary }}
@@ -314,21 +345,21 @@
             <!-- Concise Status Badges -->
             <div
               v-if="currentStep.informationPolicy === 'false'"
-              class="alert-pill danger"
+              class="alert-pill danger compact"
             >
               <font-awesome-icon icon="exclamation-triangle" />
               <span>{{ copyText("vortoxAlert") }}</span>
             </div>
             <div
               v-else-if="currentStep.informationPolicy === 'arbitrary'"
-              class="alert-pill warning"
+              class="alert-pill warning compact"
             >
               <font-awesome-icon icon="exclamation-triangle" />
               <span>{{ copyText("drunkPoisonAlert") }}</span>
             </div>
             <div
               v-else-if="currentStep.abilityActive === false"
-              class="alert-pill warning"
+              class="alert-pill warning compact"
             >
               <font-awesome-icon icon="exclamation-triangle" />
               <span>{{ copyText("inactiveAbilityAlert") }}</span>
@@ -354,18 +385,32 @@
                 <div class="hub-actions compact">
                   <button
                     type="button"
-                    class="hub-btn secondary grow"
-                    @click="skipCurrent"
+                    class="hub-btn grow"
+                    :class="isPhilosopherSkipSelected ? 'primary' : 'secondary'"
+                    :aria-pressed="isPhilosopherSkipSelected"
+                    @click="selectPhilosopherSkip"
                   >
+                    <font-awesome-icon
+                      v-if="isPhilosopherSkipSelected"
+                      icon="check"
+                    />
                     <span>本夜不用</span>
                   </button>
                   <button
                     type="button"
-                    class="hub-btn primary grow"
+                    class="hub-btn grow"
+                    :class="selectedActionCharacterName ? 'primary' : 'secondary'"
+                    :aria-pressed="Boolean(selectedActionCharacterName)"
                     @click="openPhilosopherChoice"
                   >
                     <font-awesome-icon icon="theater-masks" />
-                    <span>选择善良角色</span>
+                    <span>
+                      {{
+                        selectedActionCharacterName
+                          ? `角色：${selectedActionCharacterName}（更换）`
+                          : "选择善良角色"
+                      }}
+                    </span>
                   </button>
                 </div>
               </template>
@@ -475,12 +520,11 @@
                   <font-awesome-icon icon="forward" />
                 </button>
                 <button
-                  v-if="currentStep.roleId !== 'philosopher'"
                   type="button"
                   class="hub-btn primary icon-compact"
                   title="完成当前步骤"
                   aria-label="完成当前步骤"
-                  :disabled="!isActionComplete"
+                  :disabled="!canCompleteCurrent"
                   @click="completeCurrent"
                 >
                   <font-awesome-icon icon="check" />
@@ -749,6 +793,12 @@ const teamLabels = {
   fabled: "传奇",
 };
 
+const healthStatusLabels = {
+  poisoned: "中毒",
+  drunk: "醉酒",
+  both: "中毒 + 醉酒",
+};
+
 const dayCadenceSteps = [
   { id: "announce", label: "播报死讯", icon: "sun" },
   { id: "discuss", label: "讨论私聊", icon: "user-friends" },
@@ -765,6 +815,7 @@ export default {
       showCharacterChoice: false,
       characterChoiceMode: "action",
       pendingCharacterId: "",
+      philosopherSkipStepId: "",
       stepCueSummary: null,
       checkedDaySteps: [],
       dayCadenceSteps,
@@ -833,6 +884,18 @@ export default {
         this.currentStep?.action?.confirmBeforeUse &&
           !this.currentSelection.abilityConfirmed,
       );
+    },
+    isPhilosopherStep() {
+      return this.currentStep?.roleId === "philosopher";
+    },
+    isPhilosopherSkipSelected() {
+      return Boolean(
+        this.isPhilosopherStep &&
+          this.philosopherSkipStepId === this.currentStepId,
+      );
+    },
+    canCompleteCurrent() {
+      return this.isPhilosopherSkipSelected || this.isActionComplete;
     },
     showInteractiveCard() {
       if (!this.currentStep) return false;
@@ -975,6 +1038,9 @@ export default {
     teamLabel(team) {
       return teamLabels[team] || "系统";
     },
+    healthStatusLabel(status) {
+      return healthStatusLabels[status] || "";
+    },
     formatPlayerLabel(index) {
       const player = this.players[index];
       if (!player) return `${index + 1}号`;
@@ -1014,15 +1080,23 @@ export default {
       this.$store.commit("toggleGrimoire", false);
     },
     completeCurrent() {
-      if (!this.currentStep || !this.isActionComplete) return;
+      if (!this.currentStep) return;
+      if (this.isPhilosopherSkipSelected) {
+        this.skipCurrent();
+        return;
+      }
+      if (!this.isActionComplete) return;
+      this.philosopherSkipStepId = "";
       this.$store.dispatch("storyteller/completeNightStep", this.currentStep);
     },
     skipCurrent() {
       if (!this.currentStep) return;
+      this.philosopherSkipStepId = "";
       this.$store.dispatch("storyteller/skipNightStep", this.currentStep);
       this.closeCharacterChoice();
     },
     previous() {
+      this.philosopherSkipStepId = "";
       this.$store.dispatch("storyteller/undoPreviousNightStep");
       this.closeCharacterChoice();
     },
@@ -1033,9 +1107,14 @@ export default {
         characterId,
       });
     },
+    selectPhilosopherSkip() {
+      if (!this.isPhilosopherStep) return;
+      this.selectActionCharacter("");
+      this.philosopherSkipStepId = this.currentStepId;
+    },
     openPhilosopherChoice() {
       this.characterChoiceMode = "philosopher";
-      this.pendingCharacterId = "";
+      this.pendingCharacterId = this.currentSelection.characterId || "";
       this.showCharacterChoice = true;
     },
     confirmCurrentAbilityUse() {
@@ -1070,9 +1149,9 @@ export default {
         !characterId
       )
         return;
+      this.philosopherSkipStepId = "";
       this.selectActionCharacter(characterId);
       this.closeCharacterChoice();
-      this.completeCurrent();
     },
     triggerKlutz() {
       if (!this.deadKlutz) return;
@@ -1236,12 +1315,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     flex-shrink: 0;
   }
 
-  &.phase-firstNight .capsule-emblem {
+  &.team-townsfolk .capsule-emblem,
+  &.team-outsider .capsule-emblem {
     color: #9ec0ff;
     background: rgba($townsfolk, 0.34);
   }
 
-  &.phase-otherNight .capsule-emblem {
+  &.team-minion .capsule-emblem,
+  &.team-demon .capsule-emblem {
     color: #ff9c9c;
     background: rgba($demon, 0.34);
   }
@@ -1319,7 +1400,8 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     );
   }
 
-  &.phase-firstNight .hub-scrim {
+  &.team-townsfolk .hub-scrim,
+  &.team-outsider .hub-scrim {
     background: radial-gradient(
       ellipse at center,
       rgba(7, 13, 28, 0.8) 0%,
@@ -1329,7 +1411,8 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     );
   }
 
-  &.phase-otherNight .hub-scrim {
+  &.team-minion .hub-scrim,
+  &.team-demon .hub-scrim {
     background: radial-gradient(
       ellipse at center,
       rgba(22, 7, 11, 0.8) 0%,
@@ -1363,7 +1446,8 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     }
   }
 
-  &.phase-firstNight .hub-ornament {
+  &.team-townsfolk .hub-ornament,
+  &.team-outsider .hub-ornament {
     background: linear-gradient(
       90deg,
       transparent 0%,
@@ -1374,7 +1458,8 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     );
   }
 
-  &.phase-otherNight .hub-ornament {
+  &.team-minion .hub-ornament,
+  &.team-demon .hub-ornament {
     background: linear-gradient(
       90deg,
       transparent 0%,
@@ -1426,12 +1511,16 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 }
 
-.grimoire-hub.phase-firstNight .hub-phase .phase-dot {
+.grimoire-hub.team-townsfolk .hub-phase .phase-dot,
+.grimoire-hub.team-outsider .hub-phase .phase-dot {
   color: #9ec0ff;
+  filter: drop-shadow(0 0 6px rgba($townsfolk, 0.55));
 }
 
-.grimoire-hub.phase-otherNight .hub-phase .phase-dot {
+.grimoire-hub.team-minion .hub-phase .phase-dot,
+.grimoire-hub.team-demon .hub-phase .phase-dot {
   color: #ff9c9c;
+  filter: drop-shadow(0 0 6px rgba($demon, 0.55));
 }
 
 .hub-tools {
@@ -1701,12 +1790,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 }
 
-.grimoire-hub.phase-otherNight .hub-btn.primary {
+.grimoire-hub.team-minion .hub-btn.primary,
+.grimoire-hub.team-demon .hub-btn.primary {
   border-color: rgba(#ff8a8a, 0.78);
   background: linear-gradient(180deg, rgba($demon, 0.92), rgba(#760707, 0.96));
 
   &:hover:not(:disabled) {
     border-color: #ffc0c0;
+    background: linear-gradient(180deg, rgba(#e01f1f, 0.96), rgba(#8f0c0c, 0.98));
   }
 }
 
@@ -1918,6 +2009,75 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 }
 
+.step-health-badge {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1;
+
+  &.is-poisoned {
+    color: #ff9c9c;
+    border: 1px solid rgba(206, 1, 0, 0.8);
+    background: rgba(140, 12, 16, 0.44);
+    box-shadow: 0 0 8px rgba(206, 1, 0, 0.28);
+  }
+
+  &.is-drunk {
+    color: #fde68a;
+    border: 1px solid rgba(245, 158, 11, 0.78);
+    background: rgba(146, 64, 14, 0.42);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.24);
+  }
+
+  &.is-both {
+    border: 1px solid rgba(235, 140, 80, 0.82);
+    background: rgba(110, 32, 14, 0.55);
+    box-shadow: 0 0 8px rgba(220, 80, 30, 0.3);
+
+    .step-health-half {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &.is-tl {
+        clip-path: polygon(0 0, 100% 0, 0 100%);
+        background: rgba(150, 14, 18, 0.82);
+        color: #ff9c9c;
+      }
+
+      &.is-br {
+        clip-path: polygon(100% 0, 100% 100%, 0 100%);
+        background: rgba(162, 74, 10, 0.84);
+        color: #fde68a;
+      }
+    }
+
+    .step-health-seam {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        135deg,
+        transparent 0%,
+        transparent 48.2%,
+        rgba(255, 244, 214, 0.34) 48.2%,
+        rgba(255, 244, 214, 0.34) 51.8%,
+        transparent 51.8%,
+        transparent 100%
+      );
+    }
+  }
+}
+
 .actor-seat {
   font-size: 70%;
   font-weight: 700;
@@ -1937,6 +2097,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   font-size: 68%;
   font-weight: 700;
   line-height: 1.35;
+
+  &.compact {
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 60%;
+    line-height: 1.25;
+  }
 
   svg {
     flex-shrink: 0;

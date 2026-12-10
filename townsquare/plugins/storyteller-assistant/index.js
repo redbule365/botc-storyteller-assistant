@@ -9,18 +9,27 @@ import "./styles/player-highlights.scss";
 
 const STATUS_EFFECT_META = {
   poisoned: {
-    label: "☠ 中毒",
+    label: "中毒",
     badgeTitle: "中毒",
-    glyph: "☠",
+    icon: "flask",
+    glyph: "",
   },
   drunk: {
-    label: "🍺 醉酒",
+    label: "醉酒",
     badgeTitle: "醉酒",
-    glyph: "🍺",
+    icon: "beer",
+    glyph: "",
+  },
+  both: {
+    label: "中毒 + 醉酒",
+    badgeTitle: "中毒 + 醉酒",
+    icon: "both",
+    glyph: "",
   },
   healthy: {
     label: "✨ 清醒健康",
     badgeTitle: "清醒健康",
+    icon: "",
     glyph: "",
   },
 };
@@ -111,6 +120,7 @@ export default {
         "storyteller-target": selectedTargets.includes(index),
         "storyteller-status-fx-poisoned": transient?.status === "poisoned",
         "storyteller-status-fx-drunk": transient?.status === "drunk",
+        "storyteller-status-fx-both": transient?.status === "both",
         "storyteller-status-fx-healthy": transient?.status === "healthy",
       };
     },
@@ -130,7 +140,9 @@ export default {
       const healthStatus = getPlayerHealthStatus(player, store.state.roles);
       const persistent =
         !isRoleFlipping &&
-        (healthStatus === "poisoned" || healthStatus === "drunk")
+        (healthStatus === "poisoned" ||
+          healthStatus === "drunk" ||
+          healthStatus === "both")
           ? healthStatus
           : "";
       const persistentMeta = persistent ? STATUS_EFFECT_META[persistent] : null;
@@ -143,12 +155,14 @@ export default {
       return {
         persistent,
         persistentLabel: persistentMeta?.badgeTitle || "",
+        persistentIcon: persistentMeta?.icon || "",
         persistentGlyph: persistentMeta?.glyph || "",
         transient:
           transientRaw && transientMeta
             ? {
                 status: transientRaw.status,
                 seq: transientRaw.seq,
+                icon: transientMeta.icon || "",
                 label: transientMeta.label,
               }
             : null,

@@ -44,6 +44,11 @@ export const playerHasEffect = (player, effect, roles) =>
     reminderHasEffect(reminder, effect, roles),
   );
 
+export const countPlayerEffect = (player, effect, roles) =>
+  (player?.reminders || []).filter((reminder) =>
+    reminderHasEffect(reminder, effect, roles),
+  ).length;
+
 export const isContinuousReminder = (reminder, roles) => {
   const definition = getReminderDefinition(reminder, roles);
   return (

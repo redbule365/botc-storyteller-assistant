@@ -9,6 +9,7 @@ import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 
 const faIcons = [
   "AddressCard",
+  "Beer",
   "BookOpen",
   "BookDead",
   "BroadcastTower",
@@ -27,6 +28,7 @@ const faIcons = [
   "Expand",
   "FileCode",
   "FileUpload",
+  "Flask",
   "Forward",
   "HandPaper",
   "HandPointRight",

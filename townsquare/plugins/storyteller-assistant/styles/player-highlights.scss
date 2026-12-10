@@ -130,11 +130,13 @@
   }
 }
 
-/***** Health status persistent in-token glyph (Poisoned / Drunk) *****/
+/***** Health status persistent in-token icon (Poisoned / Drunk / Both) *****/
 .player .status-corner-badge {
   position: absolute;
-  top: 12%;
-  left: 13%;
+  top: 11%;
+  left: 12%;
+  width: clamp(15px, 1.65vw, 20px);
+  height: clamp(15px, 1.65vw, 20px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -142,22 +144,53 @@
   z-index: 5;
   user-select: none;
 
+  .status-badge-icon {
+    font-size: clamp(13px, 1.45vw, 18px);
+    line-height: 1;
+  }
+
   .status-badge-glyph {
     font-size: clamp(13px, 1.55vw, 18px);
     line-height: 1;
   }
 
   &.is-poisoned {
-    color: #a8090c;
-    text-shadow:
-      0 0 2px rgba(255, 245, 228, 0.92),
-      0 1px 2px rgba(0, 0, 0, 0.45);
+    color: #b40d12;
+    filter: drop-shadow(0 0 1.5px rgba(255, 245, 228, 0.95))
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
   }
 
   &.is-drunk {
-    color: #b45309;
-    filter: drop-shadow(0 0 1.5px rgba(255, 245, 228, 0.88))
+    color: #b85d08;
+    filter: drop-shadow(0 0 1.5px rgba(255, 245, 228, 0.95))
       drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  }
+
+  &.is-both {
+    filter: drop-shadow(0 0 1.5px rgba(255, 245, 228, 0.95))
+      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+
+    .status-split-half {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &.is-tl {
+        clip-path: polygon(0 0, 100% 0, 0 100%);
+        color: #b40d12;
+      }
+
+      &.is-br {
+        clip-path: polygon(100% 0, 100% 100%, 0 100%);
+        color: #b85d08;
+      }
+    }
+
+    .status-split-seam {
+      display: none;
+    }
   }
 }
 
@@ -198,6 +231,9 @@
     top: -14px;
     left: 50%;
     transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     padding: 2px 10px;
     border-radius: 999px;
     font-size: 12px;
@@ -209,6 +245,10 @@
     will-change: opacity, transform;
     animation: storyteller-status-pill-float 1.42s
       cubic-bezier(0.16, 1, 0.3, 1) forwards;
+
+    .status-fx-icon {
+      font-size: 11px;
+    }
   }
 
   &.fx-poisoned {
@@ -247,6 +287,36 @@
     }
   }
 
+  &.fx-both {
+    .status-fx-ring {
+      border: 3px solid #f59e0b;
+      box-shadow:
+        0 0 18px 4px rgba(206, 62, 16, 0.82),
+        inset 0 0 14px rgba(180, 62, 12, 0.52);
+      animation: storyteller-status-ring-burst 1.2s
+        cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .status-fx-pill {
+      background: linear-gradient(
+        135deg,
+        rgba(68, 10, 14, 0.96) 0%,
+        rgba(62, 32, 8, 0.96) 100%
+      );
+      border: 1px solid rgba(235, 140, 80, 0.9);
+      color: #fff3db;
+      box-shadow: 0 2px 10px rgba(206, 62, 16, 0.55);
+
+      .status-fx-icon.is-poison {
+        color: #ff9c9c;
+      }
+
+      .status-fx-icon.is-drunk {
+        color: #fde68a;
+      }
+    }
+  }
+
   &.fx-healthy {
     .status-fx-ring {
       border: 3px solid #4ade80;
@@ -273,6 +343,10 @@
 
   .player.storyteller-status-fx-drunk .token {
     animation: storyteller-status-drunk-sway 0.92s ease-in-out;
+  }
+
+  .player.storyteller-status-fx-both .token {
+    animation: storyteller-status-poison-shake 0.72s ease-out;
   }
 
   .player.storyteller-status-fx-healthy .token {

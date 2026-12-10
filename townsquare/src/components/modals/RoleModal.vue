@@ -1,22 +1,37 @@
 <template>
   <Modal v-if="modals.role && availableRoles.length" @close="close">
-    <h3>
-      为
-      {{
-        playerIndex >= 0 && players.length
-          ? players[playerIndex].name
-          : "恶魔伪装"
+    <h3 v-if="isBluffMode">
+      为{{ session.isSpectator ? "其他角色" : "恶魔伪装" }}选择角色（{{
+        selectedBluffIds.length
       }}
+      / {{ bluffSize }}）
+    </h3>
+    <h3 v-else>
+      为
+      {{ players.length ? players[playerIndex].name : "" }}
       {{ mode === "gainedRole" ? "选择获得的能力" : "选择新角色" }}
     </h3>
-    <ul class="tokens" v-if="tab === 'editionRoles' || !otherTravelers.size">
+    <ul
+      class="tokens"
+      :class="{ 'bluff-multi': isBluffMode }"
+      v-if="tab === 'editionRoles' || !otherTravelers.size"
+    >
       <li
         v-for="role in availableRoles"
-        :class="[role.team]"
-        :key="role.id"
-        @click="setRole(role)"
+        :class="[
+          role.team,
+          {
+            selected: isBluffMode && isBluffSelected(role),
+            disabled: isBluffMode && isBluffDisabled(role),
+          },
+        ]"
+        :key="role.id || 'empty'"
+        @click="handleRoleClick(role)"
       >
         <Token :role="role" />
+        <span v-if="isBluffMode && bluffOrder(role)" class="bluff-order">
+          {{ bluffOrder(role) }}
+        </span>
       </li>
     </ul>
     <ul class="tokens" v-if="tab === 'otherTravelers' && otherTravelers.size">
@@ -29,6 +44,18 @@
         <Token :role="role" />
       </li>
     </ul>
+    <div class="button-group" v-if="isBluffMode">
+      <span class="button townsfolk" @click="confirmBluffs">
+        确定（{{ selectedBluffIds.length }}/{{ bluffSize }}）
+      </span>
+      <span
+        class="button demon"
+        :class="{ disabled: !selectedBluffIds.length }"
+        @click="clearBluffs"
+      >
+        清空
+      </span>
+    </div>
     <div
       class="button-group"
       v-if="
@@ -82,42 +109,128 @@ export default {
       type: String,
       default: "role",
     },
+    bluffSize: {
+      type: Number,
+      default: 3,
+    },
   },
   computed: {
+    isBluffMode() {
+      return this.playerIndex < 0;
+    },
     availableRoles() {
       const availableRoles = [];
       const players = this.$store.state.players.players;
       this.$store.state.roles.forEach((role) => {
-        // don't show bluff roles that are already assigned to players
-        if (
-          this.playerIndex >= 0 ||
-          (this.playerIndex < 0 &&
-            !players.some((player) => player.role.id === role.id))
-        ) {
+        if (this.isBluffMode) {
+          const isGoodTeam =
+            role.team === "townsfolk" || role.team === "outsider";
+          const isAssigned = players.some(
+            (player) => player.role.id === role.id,
+          );
+          if (
+            isGoodTeam &&
+            (!isAssigned || this.selectedBluffIds.includes(role.id))
+          ) {
+            availableRoles.push(role);
+          }
+        } else {
           availableRoles.push(role);
         }
       });
-      availableRoles.push({});
+      if (!this.isBluffMode) {
+        availableRoles.push({});
+      }
       return availableRoles;
     },
     ...mapState(["modals", "roles", "session"]),
-    ...mapState("players", ["players"]),
+    ...mapState("players", ["players", "bluffs"]),
     ...mapState(["otherTravelers"]),
   },
   data() {
     return {
       tab: "editionRoles",
+      selectedBluffIds: [],
     };
   },
+  watch: {
+    "modals.role"(isOpen) {
+      if (isOpen && this.isBluffMode) {
+        this.syncBluffSelection();
+      }
+    },
+    playerIndex() {
+      if (this.modals.role && this.isBluffMode) {
+        this.syncBluffSelection();
+      }
+    },
+  },
   methods: {
+    syncBluffSelection() {
+      const seen = new Set();
+      this.selectedBluffIds = (this.bluffs || [])
+        .filter(
+          (role) =>
+            role &&
+            role.id &&
+            (role.team === "townsfolk" || role.team === "outsider") &&
+            this.$store.state.roles.has(role.id),
+        )
+        .map((role) => role.id)
+        .filter((id) => {
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        })
+        .slice(0, this.bluffSize);
+    },
+    bluffOrder(role) {
+      if (!role || !role.id) return 0;
+      return this.selectedBluffIds.indexOf(role.id) + 1;
+    },
+    isBluffSelected(role) {
+      return this.bluffOrder(role) > 0;
+    },
+    isBluffDisabled(role) {
+      return (
+        !this.isBluffSelected(role) &&
+        this.selectedBluffIds.length >= this.bluffSize
+      );
+    },
+    handleRoleClick(role) {
+      if (this.isBluffMode) {
+        this.toggleBluffRole(role);
+      } else {
+        this.setRole(role);
+      }
+    },
+    toggleBluffRole(role) {
+      if (!role || !role.id) return;
+      const existingIndex = this.selectedBluffIds.indexOf(role.id);
+      if (existingIndex >= 0) {
+        this.selectedBluffIds.splice(existingIndex, 1);
+        return;
+      }
+      if (this.selectedBluffIds.length >= this.bluffSize) return;
+      this.selectedBluffIds.push(role.id);
+    },
+    clearBluffs() {
+      if (!this.selectedBluffIds.length) return;
+      this.selectedBluffIds = [];
+    },
+    confirmBluffs() {
+      this.$store.commit("players/setBluff");
+      this.selectedBluffIds.forEach((roleId, index) => {
+        const role = this.$store.state.roles.get(roleId);
+        if (role) {
+          this.$store.commit("players/setBluff", { index, role });
+        }
+      });
+      this.tab = "editionRoles";
+      this.$store.commit("toggleModal", "role");
+    },
     setRole(role) {
-      if (this.playerIndex < 0) {
-        // assign to bluff slot (index < 0)
-        this.$store.commit("players/setBluff", {
-          index: this.playerIndex * -1 - 1,
-          role,
-        });
-      } else if (this.mode === "gainedRole") {
+      if (this.mode === "gainedRole") {
         if (this.session.isSpectator) return;
         this.$store.commit("players/setGainedRole", {
           playerIndex: this.playerIndex,
@@ -180,6 +293,53 @@ ul.tokens li {
   &:hover {
     transform: scale(1.2);
     z-index: 10;
+  }
+}
+
+ul.tokens.bluff-multi li {
+  position: relative;
+  transition:
+    transform 250ms ease,
+    box-shadow 250ms ease,
+    opacity 250ms ease;
+
+  &.selected {
+    box-shadow:
+      0 0 0 3px #a31621,
+      0 0 16px rgba(139, 0, 0, 0.95),
+      0 0 26px rgba(90, 0, 0, 0.7);
+    z-index: 2;
+  }
+
+  &.disabled {
+    opacity: 0.72;
+    cursor: not-allowed;
+
+    &:hover {
+      transform: none;
+      z-index: auto;
+    }
+  }
+
+  .bluff-order {
+    position: absolute;
+    top: -4%;
+    right: -4%;
+    width: 1.5em;
+    height: 1.5em;
+    line-height: 1.5em;
+    border-radius: 50%;
+    background: #7a0a12;
+    border: 2px solid #d47a7a;
+    color: #f5e6e6;
+    font-size: 0.85em;
+    font-weight: bold;
+    text-align: center;
+    pointer-events: none;
+    box-shadow:
+      0 0 6px rgba(0, 0, 0, 0.9),
+      0 0 8px rgba(122, 10, 18, 0.85);
+    z-index: 5;
   }
 }
 

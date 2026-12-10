@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-09T17:59:54.476Z",
+  "updatedAt": "2026-12-10T07:21:32.531Z",
   "cards": [
     {
       "id": "minions",
@@ -42,22 +42,22 @@
       "isDefault": true
     },
     {
-      "id": "mad_as",
-      "title": "洗脑提示",
-      "content": "你被洗脑为：\n<span style=\"color: #d89454\">{{targetRole}}</span>",
+      "id": "custom_1796885407826_3r5y",
+      "title": "洗脑",
+      "content": "选择一名玩家\n并洗脑成某<span style=\"color: #4b7db4\">善良角色</span>",
       "icon": "🧠",
       "fontSize": 48,
       "boundRoles": [
         "cerenovus"
       ],
-      "showTokens": true,
+      "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "you_are",
       "title": "你的新角色",
-      "content": "你是\n<span style=\"color: #7a6b8e\">{{targetRole}}</span>",
+      "content": "你现在是<span style=\"color: #d64545\">邪恶</span>的\n<span style=\"color: #d64545\">{{targetRole}}</span>",
       "icon": "🎭",
       "fontSize": 54,
       "boundRoles": [
@@ -110,12 +110,11 @@
     },
     {
       "id": "answer_yes",
-      "title": "回答：是",
-      "content": "<span style=\"color: #5a9d6f\">是</span>",
+      "title": "提问",
+      "content": "这个白天你<span style=\"color: #d89454\">发起提名</span>了吗",
       "icon": "✅",
       "fontSize": 80,
       "boundRoles": [
-        "flowergirl",
         "towncrier"
       ],
       "showTokens": false,
@@ -316,6 +315,50 @@
       "fontSize": 48,
       "boundRoles": [
         "witch"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "custom_1796883999433_8jbl",
+      "title": "中毒的舞蛇人",
+      "content": "你现在是<span style=\"color: #4b7db4\">善良</span>的<span style=\"color: #4b7db4\">舞蛇人</span>",
+      "icon": "🐍",
+      "fontSize": 48,
+      "boundRoles": [
+        "snakecharmer"
+      ],
+      "showTokens": false,
+      "tokenRoles": [
+        "snakecharmer"
+      ],
+      "isDefault": false
+    },
+    {
+      "id": "mad_as",
+      "title": "洗脑提示",
+      "content": "你被洗脑为\n<span style=\"color: #d89454\">{{targetRole}}</span>",
+      "icon": "🧠",
+      "fontSize": 48,
+      "boundRoles": [
+        "cerenovus"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "custom_1796887162388_suh7",
+      "title": "恶魔出刀",
+      "content": "选择一名玩家，<span style=\"color: #d89454\">他死亡</span>",
+      "icon": "📋",
+      "fontSize": 48,
+      "boundRoles": [
+        "fanggu",
+        "vigormortis",
+        "nodashii",
+        "vortox"
       ],
       "showTokens": false,
       "tokenRoles": [],

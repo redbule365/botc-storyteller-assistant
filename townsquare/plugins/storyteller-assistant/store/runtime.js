@@ -1,4 +1,4 @@
-import { getPlayerHealthStatus, snapshotPlayers } from "../engine/rules";
+import { getPlayerHealthSnapshot, snapshotPlayers } from "../engine/rules";
 
 const RELEVANT_MUTATIONS = [
   "players/update",
@@ -39,9 +39,23 @@ const getPlayerKey = (player, index) =>
 const captureHealthMap = (players = [], roles) => {
   const map = new Map();
   players.forEach((player, index) => {
-    map.set(getPlayerKey(player, index), getPlayerHealthStatus(player, roles));
+    map.set(
+      getPlayerKey(player, index),
+      getPlayerHealthSnapshot(player, roles),
+    );
   });
   return map;
+};
+
+const resolveStatusChangeAnimation = (prev, next) => {
+  if (!prev || !next) return "";
+  if (prev.status !== next.status) return next.status;
+  const drunkAdded = next.drunkCount > prev.drunkCount;
+  const poisonedAdded = next.poisonedCount > prev.poisonedCount;
+  if (drunkAdded && poisonedAdded) return "both";
+  if (drunkAdded) return "drunk";
+  if (poisonedAdded) return "poisoned";
+  return "";
 };
 
 export default (store) => {
@@ -108,13 +122,17 @@ export default (store) => {
       const cleanupEntries = {};
       let hasChanges = false;
 
-      nextHealthMap.forEach((nextStatus, playerKey) => {
+      nextHealthMap.forEach((nextSnapshot, playerKey) => {
         if (!baseline.has(playerKey)) return;
-        const prevStatus = baseline.get(playerKey);
-        if (prevStatus !== nextStatus) {
+        const prevSnapshot = baseline.get(playerKey);
+        const animStatus = resolveStatusChangeAnimation(
+          prevSnapshot,
+          nextSnapshot,
+        );
+        if (animStatus) {
           animationSeq += 1;
           changedEntries[playerKey] = {
-            status: nextStatus,
+            status: animStatus,
             seq: animationSeq,
           };
           cleanupEntries[playerKey] = animationSeq;

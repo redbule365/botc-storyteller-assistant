@@ -1,4 +1,4 @@
-import { playerHasEffect } from "./reminders";
+import { countPlayerEffect, playerHasEffect } from "./reminders";
 
 const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
 const EVIL_TEAMS = new Set(["minion", "demon"]);
@@ -30,9 +30,22 @@ export const isPlayerSoberAndHealthy = (player, roles) =>
   !isPlayerDrunk(player, roles) && !isPlayerPoisoned(player, roles);
 
 export const getPlayerHealthStatus = (player, roles) => {
-  if (isPlayerPoisoned(player, roles)) return "poisoned";
-  if (isPlayerDrunk(player, roles)) return "drunk";
+  const poisoned = isPlayerPoisoned(player, roles);
+  const drunk = isPlayerDrunk(player, roles);
+  if (poisoned && drunk) return "both";
+  if (poisoned) return "poisoned";
+  if (drunk) return "drunk";
   return "healthy";
+};
+
+export const getPlayerHealthSnapshot = (player, roles) => {
+  const poisonedCount = countPlayerEffect(player, "poisoned", roles);
+  const drunkCount = countPlayerEffect(player, "drunk", roles);
+  let status = "healthy";
+  if (poisonedCount > 0 && drunkCount > 0) status = "both";
+  else if (poisonedCount > 0) status = "poisoned";
+  else if (drunkCount > 0) status = "drunk";
+  return { status, poisonedCount, drunkCount };
 };
 
 export const hasRetainedAbility = (player, roles) =>

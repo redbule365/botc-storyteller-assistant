@@ -13,6 +13,7 @@ import {
   evaluateVictory,
   getInformationPolicy,
   getPlayerAlignment,
+  getPlayerHealthStatus,
   getReminderDefinition,
   hydratePlayerSnapshot,
   hasRetainedAbility,
@@ -398,6 +399,7 @@ const buildNightSteps = (state, rootState) => {
           : "",
       informationPolicy,
       informationHint,
+      healthStatus: getPlayerHealthStatus(player, rootState.roles),
       abilityActive:
         sourceBehavior.worksWhenDead && player.isDead
           ? isPlayerSoberAndHealthy(player, rootState.roles)
@@ -1395,17 +1397,40 @@ const actions = {
     };
     Object.keys(suspended).forEach((roleId) => sourceRoleIds.add(roleId));
 
-    const sourcePlayersFor = (roleId) =>
+    const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
+    const getPlayerKey = (player, index) =>
+      player?.storytellerId || player?.id || String(index);
+    const sourcePlayersFor = (roleId, list = players) =>
       roleId === "philosopher"
-        ? players.filter(
+        ? list.filter(
             (player) =>
               getPlayerSourceRoleId(player, rootState.roles) === "philosopher",
           )
-        : players.filter((player) => player.role?.id === roleId);
+        : list.filter((player) => player.role?.id === roleId);
+    const sourcePlayerKeysFor = (roleId, list = players) =>
+      list
+        .map((player, index) => ({ player, key: getPlayerKey(player, index) }))
+        .filter(({ player }) =>
+          roleId === "philosopher"
+            ? getPlayerSourceRoleId(player, rootState.roles) === "philosopher"
+            : player.role?.id === roleId,
+        )
+        .map(({ key }) => key);
     const sourceIsActive = (roleId) =>
       sourcePlayersFor(roleId).some((source) =>
         isPlayerAbilityActive(source, rootState.roles),
       );
+
+    if (previous.length) {
+      Object.keys(suspended).forEach((roleId) => {
+        const previousKeys = sourcePlayerKeysFor(roleId, previous);
+        if (!previousKeys.length) return;
+        const currentKeySet = new Set(sourcePlayerKeysFor(roleId, players));
+        if (!previousKeys.some((key) => currentKeySet.has(key))) {
+          delete suspended[roleId];
+        }
+      });
+    }
 
     const inactiveRoleIds = [...sourceRoleIds].filter((roleId) => {
       return !sourceIsActive(roleId);
@@ -1423,8 +1448,7 @@ const actions = {
             isSourceBoundReminder(reminder, rootState.roles)
           ) {
             currentEntries.push({
-              playerKey:
-                player.storytellerId || player.id || String(playerIndex),
+              playerKey: getPlayerKey(player, playerIndex),
               reminder: { ...reminder },
             });
           }
@@ -1443,8 +1467,7 @@ const actions = {
       if (!sourceIsActive(roleId)) return;
       entries.forEach(({ playerKey, reminder }) => {
         const playerIndex = players.findIndex(
-          (player, index) =>
-            (player.storytellerId || player.id || String(index)) === playerKey,
+          (player, index) => getPlayerKey(player, index) === playerKey,
         );
         if (playerIndex >= 0) {
           commit(
@@ -1458,15 +1481,29 @@ const actions = {
     });
     commit("setSuspendedContinuousEffects", suspended);
 
-    const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
     const noDashiiBecameActive =
       !isRoleAbilityActive(previous, "nodashii", rootState.roles) &&
       isRoleAbilityActive(players, "nodashii", rootState.roles);
-    const seatingOrRolesChanged = [
-      "players/changeRole",
-      "players/swapRoles",
-      "players/move",
-    ].includes(mutationType);
+    const rolesOrSeatingDiffers =
+      previous.length > 0 &&
+      (previous.length !== players.length ||
+        players.some((player, index) => {
+          const prev = previous[index];
+          if (!prev) return true;
+          return (
+            getPlayerKey(prev, index) !== getPlayerKey(player, index) ||
+            prev.role?.id !== player.role?.id
+          );
+        }));
+    const seatingOrRolesChanged =
+      rolesOrSeatingDiffers ||
+      [
+        "players/changeRole",
+        "players/bulkChangeRoles",
+        "players/swapRoles",
+        "players/move",
+        "players/swap",
+      ].includes(mutationType);
     if (noDashiiBecameActive || seatingOrRolesChanged) {
       dispatch("syncNoDashiiPoison");
     }

@@ -105,6 +105,7 @@
     <RoleModal
       :player-index="selectedPlayer"
       :mode="roleModalMode"
+      :bluff-size="bluffSize"
     ></RoleModal>
 
     <div
@@ -473,13 +474,22 @@ export default {
           transform: perspective(200px) rotateY(-90deg);
         }
         // show ability tooltip on the left
-        .ability,
-        .gained-ability .gained-tooltip {
+        .ability {
           right: 120%;
           left: auto;
           &:before {
             border-right-color: transparent;
             border-left-color: black;
+            right: auto;
+            left: 100%;
+          }
+        }
+        .gained-ability .gained-tooltip {
+          right: 122%;
+          left: auto;
+          &:before {
+            border-right-color: transparent;
+            border-left-color: #c9a667;
             right: auto;
             left: 100%;
           }
@@ -539,16 +549,18 @@ export default {
 /***** Demon bluffs / Fabled *******/
 #townsquare > .bluffs,
 #townsquare > .fabled {
+  --corner-token-size: clamp(56px, min(13vh, 8.5vw), 140px);
   position: absolute;
   &.bluffs {
-    bottom: 10px;
+    bottom: clamp(6px, 1vh, 12px);
   }
   &.fabled {
     top: 86px;
   }
-  left: 10px;
+  left: clamp(6px, 1vw, 12px);
+  padding: clamp(2px, 0.45vmin, 6px);
   background: rgba(0, 0, 0, 0.5);
-  border-radius: 10px;
+  border-radius: clamp(6px, 1vmin, 10px);
   border: 3px solid black;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
   transform-origin: bottom left;
@@ -567,7 +579,9 @@ export default {
     }
   }
   h3 {
-    margin: 5px 1vh 0;
+    margin: clamp(2px, 0.45vh, 5px) clamp(4px, 0.8vmin, 10px)
+      clamp(2px, 0.3vh, 4px);
+    font-size: clamp(0.78rem, min(1.85vh, 1.35vw), 1.15rem);
     display: flex;
     align-items: center;
     align-content: center;
@@ -583,7 +597,7 @@ export default {
       flex-grow: 0;
       flex-shrink: 0;
       &.bluffs-fullscreen-btn {
-        margin-left: 1vh;
+        margin-left: clamp(4px, 0.7vmin, 10px);
         font-size: 0.88em;
         color: #f3dca8;
         transition:
@@ -605,10 +619,10 @@ export default {
         }
       }
       &.fa-times-circle {
-        margin-left: 1vh;
+        margin-left: clamp(4px, 0.7vmin, 10px);
       }
       &.fa-plus-circle {
-        margin-left: 1vh;
+        margin-left: clamp(4px, 0.7vmin, 10px);
         display: none;
       }
       &:hover path {
@@ -622,10 +636,10 @@ export default {
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: clamp(2px, 0.35vmin, 6px);
     li {
-      width: 14vh;
-      height: 14vh;
-      margin: 0 0.5%;
+      width: var(--corner-token-size);
+      height: var(--corner-token-size);
       display: inline-block;
       transition: all 250ms;
     }
