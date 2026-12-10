@@ -29,8 +29,6 @@ export default {
       ],
       arbitraryDeathsTonight: demonCreated,
       arbitraryDeathRecommendation,
-      configureEvilTwinPlayerIndex:
-        role.id === "eviltwin" ? playerIndex : -1,
       eventText: `${player.name}变成了${role.name}`,
     };
   },

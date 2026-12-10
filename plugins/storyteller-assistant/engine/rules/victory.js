@@ -22,7 +22,16 @@ const activeGoodWinBlocker = (players, roles) => {
   );
   if (evilTwinIndex < 0) return false;
   const goodTwinIndex = getEvilTwinPlayerIndex(players);
-  if (goodTwinIndex < 0) return false;
+  if (goodTwinIndex < 0 || goodTwinIndex === evilTwinIndex) return false;
+  const evilTwinAlignment = getPlayerAlignment(players[evilTwinIndex]);
+  const goodTwinAlignment = getPlayerAlignment(players[goodTwinIndex]);
+  if (
+    !["good", "evil"].includes(evilTwinAlignment) ||
+    !["good", "evil"].includes(goodTwinAlignment) ||
+    evilTwinAlignment === goodTwinAlignment
+  ) {
+    return false;
+  }
   return !players[evilTwinIndex].isDead && !players[goodTwinIndex].isDead;
 };
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T07:04:37.427Z",
+  "updatedAt": "2026-12-10T18:16:25.612Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "展示数字"
@@ -27,6 +27,16 @@
     },
     "clockmaker": {
       "firstNightReminder": "手势告知恶魔与爪牙之间最近的距离。"
+    },
+    "eviltwin": {
+      "firstNightReminder": "唤醒镜像双子和他的对立双子，展示他们的标记。"
+    },
+    "seamstress": {
+      "firstNightReminder": "限一次，选择两名玩家（除自己），告知两名玩家是否为同一阵营。",
+      "otherNightReminder": "限一次，选择两名玩家（除自己），告知两名玩家是否为同一阵营。"
+    },
+    "pithag": {
+      "otherNightReminder": "让麻脸巫婆选择一名玩家和一个角色。"
     }
   },
   "system": {
@@ -37,5 +47,7 @@
       "reminder": "唤醒所有爪牙，指向恶魔。"
     }
   },
-  "ui": {}
+  "ui": {
+    "oncePerGamePrompt": "发动限次能力？"
+  }
 }

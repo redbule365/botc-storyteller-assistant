@@ -110,7 +110,7 @@ export default {
   width: auto;
   max-width: calc(100vw - 100px);
   min-height: 48px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   align-items: flex-start;
   align-content: flex-start;
   justify-content: flex-start;
@@ -138,12 +138,10 @@ export default {
       -1px 0 1px black;
 
     &.stats-row {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(34px, auto));
-      grid-auto-flow: column;
-      grid-auto-columns: max-content;
-      column-gap: 6px;
+      display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
+      gap: 2px 6px;
     }
 
     span {
@@ -231,12 +229,11 @@ export default {
     left: 6px;
     min-height: 44px;
     max-width: calc(100vw - 72px);
-    padding: 4px 7px;
+    padding: 4px 6px;
     font-size: 88%;
 
     li.stats-row {
-      grid-template-columns: repeat(4, minmax(30px, auto));
-      column-gap: 5px;
+      gap: 2px 5px;
     }
   }
 }

@@ -119,17 +119,378 @@ const expireRoleReminders = (commit, { timing, night, roles }) => {
   );
 };
 
-const resolveEvilTwinSourceIndex = (players = [], sourceIndex = -1) =>
-  players[sourceIndex]?.role?.id === "eviltwin"
-    ? sourceIndex
-    : players.findIndex((player) => player.role?.id === "eviltwin");
+const getPlayerKey = (player, index) =>
+  player?.storytellerId || player?.id || String(index);
+
+const findPlayerIndexByKey = (players = [], playerKey = "") => {
+  if (!playerKey) return -1;
+  return players.findIndex(
+    (player, index) => getPlayerKey(player, index) === playerKey,
+  );
+};
+
+const isValidEvilTwinAlignment = (alignment) =>
+  alignment === "good" || alignment === "evil";
 
 const getAlignmentForEvilTwin = (player = {}, phase = "setup") => {
-  if (phase !== "setup") return getPlayerAlignment(player);
+  if (!player || player.role?.team === "traveler") return "";
+  if (phase !== "setup") {
+    const alignment = getPlayerAlignment(player);
+    return isValidEvilTwinAlignment(alignment) ? alignment : "";
+  }
   const manualAlignment = [...(player.reminders || [])]
     .reverse()
     .find((reminder) => ["good", "evil"].includes(reminder.role));
-  return manualAlignment?.role || defaultAlignmentForRole(player.role || {});
+  const alignment =
+    manualAlignment?.role || defaultAlignmentForRole(player.role || {});
+  return isValidEvilTwinAlignment(alignment) ? alignment : "";
+};
+
+const resolveEvilTwinSourceIndex = (
+  players = [],
+  sourceIndex = -1,
+  sourcePlayerKey = "",
+) => {
+  if (sourcePlayerKey) {
+    const byKey = findPlayerIndexByKey(players, sourcePlayerKey);
+    if (byKey >= 0 && players[byKey]?.role?.id === "eviltwin") return byKey;
+  }
+  if (players[sourceIndex]?.role?.id === "eviltwin") return sourceIndex;
+  return players.findIndex((player) => player.role?.id === "eviltwin");
+};
+
+const resolveEvilTwinTwinIndex = (players = [], task = null) => {
+  if (!task) return -1;
+  if (task.twinPlayerKey) {
+    const byKey = findPlayerIndexByKey(players, task.twinPlayerKey);
+    if (byKey >= 0) return byKey;
+  }
+  if (
+    Number.isInteger(task.twinPlayerIndex) &&
+    task.twinPlayerIndex >= 0 &&
+    task.twinPlayerIndex < players.length
+  ) {
+    return task.twinPlayerIndex;
+  }
+  return getEvilTwinPlayerIndex(players);
+};
+
+const getEvilTwinCandidateIndexes = (
+  players = [],
+  sourceIndex = -1,
+  phase = "setup",
+) => {
+  const source = players[sourceIndex];
+  const sourceAlignment = getAlignmentForEvilTwin(source, phase);
+  if (!source || !sourceAlignment) return [];
+  return players
+    .map((candidate, index) => ({ candidate, index }))
+    .filter(({ candidate, index }) => {
+      if (!candidate || index === sourceIndex) return false;
+      const candidateAlignment = getAlignmentForEvilTwin(candidate, phase);
+      return Boolean(
+        candidateAlignment && candidateAlignment !== sourceAlignment,
+      );
+    })
+    .map(({ index }) => index);
+};
+
+const isFirstNightEvilTwinStepPending = (state, rootState, evilTwinIndex) => {
+  if (state.phase !== "firstNight") return false;
+  const evilTwin = rootState.players.players[evilTwinIndex];
+  if (!evilTwin || evilTwin.role?.id !== "eviltwin") return false;
+  const playerKey = getPlayerKey(evilTwin, evilTwinIndex);
+  const stepId = `firstNight-${state.night}-eviltwin-eviltwin-${playerKey}`;
+  const evilTwinOrder =
+    Number(rootState.roles.get("eviltwin")?.firstNight) || 23;
+  return (
+    evilTwinOrder >= state.nightCursorOrder &&
+    !state.completedStepIds.includes(stepId) &&
+    !state.skippedStepIds.includes(stepId)
+  );
+};
+
+const normalizeEvilTwinTask = (raw = null, legacyConfig = null) => {
+  const source = raw || legacyConfig;
+  if (!source || typeof source !== "object") return null;
+  const stage = ["reconfigure", "introduce", "notifyRoleChange"].includes(
+    source.stage,
+  )
+    ? source.stage
+    : "reconfigure";
+  return {
+    stage,
+    reason: source.reason || "setup",
+    sourcePlayerIndex: Number.isInteger(source.sourcePlayerIndex)
+      ? source.sourcePlayerIndex
+      : -1,
+    sourcePlayerKey: source.sourcePlayerKey || "",
+    twinPlayerIndex: Number.isInteger(source.twinPlayerIndex)
+      ? source.twinPlayerIndex
+      : -1,
+    twinPlayerKey: source.twinPlayerKey || "",
+    previousTwinPlayerIndex: Number.isInteger(source.previousTwinPlayerIndex)
+      ? source.previousTwinPlayerIndex
+      : -1,
+    previousTwinPlayerKey: source.previousTwinPlayerKey || "",
+    previousRoleId: source.previousRoleId || "",
+    previousRoleName: source.previousRoleName || "",
+    newRoleId: source.newRoleId || "",
+    newRoleName: source.newRoleName || "",
+    triggerStepId: source.triggerStepId || "",
+  };
+};
+
+const syncEvilTwinTask = (
+  { state, rootState, commit },
+  { previous = [], triggerStepId = "" } = {},
+) => {
+  const players = rootState.players.players;
+  const roles = rootState.roles;
+  const evilTwinIndex = players.findIndex(
+    (player) => player.role?.id === "eviltwin",
+  );
+  if (evilTwinIndex < 0) {
+    if (state.pendingEvilTwinTask) commit("finishEvilTwinTask");
+    return;
+  }
+
+  const evilTwin = players[evilTwinIndex];
+  const evilTwinKey = getPlayerKey(evilTwin, evilTwinIndex);
+  const evilTwinActive = isPlayerAbilityActive(evilTwin, roles);
+  if (!evilTwinActive) {
+    if (state.pendingEvilTwinTask) commit("finishEvilTwinTask");
+    return;
+  }
+
+  const evilTwinAlignment = getAlignmentForEvilTwin(evilTwin, state.phase);
+  if (!evilTwinAlignment) {
+    if (state.pendingEvilTwinTask) commit("finishEvilTwinTask");
+    return;
+  }
+
+  const evilTwinRole = roles.get("eviltwin") || evilTwin.role;
+  const currentTwinIndex = getEvilTwinPlayerIndex(players);
+  const currentTwin = currentTwinIndex >= 0 ? players[currentTwinIndex] : null;
+  const currentTwinKey = currentTwin
+    ? getPlayerKey(currentTwin, currentTwinIndex)
+    : "";
+  const currentTwinAlignment = currentTwin
+    ? getAlignmentForEvilTwin(currentTwin, state.phase)
+    : "";
+  const hasValidTwin = Boolean(
+    currentTwin &&
+      currentTwinIndex !== evilTwinIndex &&
+      currentTwinAlignment &&
+      currentTwinAlignment !== evilTwinAlignment,
+  );
+
+  const prevEvilTwinIndex = previous.findIndex(
+    (player) => player.role?.id === "eviltwin",
+  );
+  const prevEvilTwin =
+    prevEvilTwinIndex >= 0 ? previous[prevEvilTwinIndex] : null;
+  const prevEvilTwinKey = prevEvilTwin
+    ? getPlayerKey(prevEvilTwin, prevEvilTwinIndex)
+    : "";
+  const prevEvilTwinActive = prevEvilTwin
+    ? isPlayerAbilityActive(prevEvilTwin, roles)
+    : false;
+  const prevTwinIndex = previous.length ? getEvilTwinPlayerIndex(previous) : -1;
+  const prevTwin = prevTwinIndex >= 0 ? previous[prevTwinIndex] : null;
+  const prevTwinKey = prevTwin ? getPlayerKey(prevTwin, prevTwinIndex) : "";
+  const activeTask = state.pendingEvilTwinTask;
+  const resolvedTriggerStepId =
+    triggerStepId || activeTask?.triggerStepId || "";
+
+  // Priority 1a: Current twin reminder holder now conflicts with Evil Twin's alignment
+  if (currentTwinIndex >= 0 && !hasValidTwin) {
+    if (evilTwinRole?.reminders?.[0]) {
+      clearRoleReminder(commit, {
+        role: "eviltwin",
+        name: evilTwinRole.reminders[0],
+      });
+    }
+    commit("setEvilTwinPlayer", -1);
+    const reason =
+      previous.length > 0 &&
+      prevEvilTwinKey === evilTwinKey &&
+      !prevEvilTwinActive
+        ? "recovered"
+        : "alignmentConflict";
+    const alreadySameReconfigure =
+      activeTask?.stage === "reconfigure" &&
+      activeTask.sourcePlayerKey === evilTwinKey &&
+      activeTask.reason === reason;
+    commit("setEvilTwinTask", {
+      stage: "reconfigure",
+      reason,
+      sourcePlayerIndex: evilTwinIndex,
+      sourcePlayerKey: evilTwinKey,
+      twinPlayerIndex: -1,
+      twinPlayerKey: "",
+      previousTwinPlayerIndex: currentTwinIndex,
+      previousTwinPlayerKey: currentTwinKey,
+      triggerStepId: resolvedTriggerStepId,
+    });
+    if (!alreadySameReconfigure) {
+      commit("addEvent", {
+        type: state.phase === "day" ? "day" : "night",
+        text:
+          reason === "recovered"
+            ? `镜像双子恢复清醒健康，原对立双子（${currentTwin.name}）阵营冲突，需重新配置对立双子`
+            : `镜像双子与原对立双子（${currentTwin.name}）阵营冲突，需立即重新配置对立双子`,
+      });
+    }
+    return;
+  }
+
+  // Priority 1b: No current twin reminder exists
+  if (currentTwinIndex < 0) {
+    if (activeTask?.stage === "reconfigure") {
+      commit("setEvilTwinTask", {
+        ...activeTask,
+        sourcePlayerIndex: evilTwinIndex,
+        sourcePlayerKey: evilTwinKey,
+        triggerStepId: resolvedTriggerStepId,
+      });
+      return;
+    }
+    const isNewOrMovedEvilTwin =
+      previous.length > 0 && prevEvilTwinKey !== evilTwinKey;
+    const justBecameActive =
+      previous.length > 0 &&
+      prevEvilTwinKey === evilTwinKey &&
+      !prevEvilTwinActive &&
+      evilTwinActive;
+    if (isNewOrMovedEvilTwin || justBecameActive) {
+      const reason = isNewOrMovedEvilTwin ? "created" : "recovered";
+      commit("setEvilTwinPlayer", -1);
+      commit("setEvilTwinTask", {
+        stage: "reconfigure",
+        reason,
+        sourcePlayerIndex: evilTwinIndex,
+        sourcePlayerKey: evilTwinKey,
+        twinPlayerIndex: -1,
+        twinPlayerKey: "",
+        triggerStepId: resolvedTriggerStepId,
+      });
+      return;
+    }
+    if (activeTask) commit("finishEvilTwinTask");
+    return;
+  }
+
+  // Current twin is valid (hasValidTwin === true)
+  commit("setEvilTwinPlayer", currentTwinIndex);
+
+  // If Storyteller manually added a valid twin reminder while in reconfigure stage
+  if (activeTask?.stage === "reconfigure") {
+    if (isFirstNightEvilTwinStepPending(state, rootState, evilTwinIndex)) {
+      commit("finishEvilTwinTask");
+      return;
+    }
+    commit("setEvilTwinTask", {
+      ...activeTask,
+      stage: "introduce",
+      sourcePlayerIndex: evilTwinIndex,
+      sourcePlayerKey: evilTwinKey,
+      twinPlayerIndex: currentTwinIndex,
+      twinPlayerKey: currentTwinKey,
+      newRoleId: currentTwin.role?.id || "",
+      newRoleName: currentTwin.role?.name || "",
+      triggerStepId: resolvedTriggerStepId,
+    });
+    return;
+  }
+
+  const firstNightPending = isFirstNightEvilTwinStepPending(
+    state,
+    rootState,
+    evilTwinIndex,
+  );
+
+  // If Evil Twin changed to a new player while a valid twin somehow already existed
+  if (
+    previous.length > 0 &&
+    prevEvilTwinKey !== evilTwinKey &&
+    !firstNightPending
+  ) {
+    commit("setEvilTwinTask", {
+      stage: "introduce",
+      reason: "created",
+      sourcePlayerIndex: evilTwinIndex,
+      sourcePlayerKey: evilTwinKey,
+      twinPlayerIndex: currentTwinIndex,
+      twinPlayerKey: currentTwinKey,
+      newRoleId: currentTwin.role?.id || "",
+      newRoleName: currentTwin.role?.name || "",
+      triggerStepId: resolvedTriggerStepId,
+    });
+    return;
+  }
+
+  // Priority 2: Opposing twin's character changed while remaining opposing alignment
+  if (previous.length > 0 && prevTwinKey === currentTwinKey) {
+    const prevMatchingIndex = findPlayerIndexByKey(previous, currentTwinKey);
+    const prevMatchingPlayer =
+      prevMatchingIndex >= 0 ? previous[prevMatchingIndex] : null;
+    const prevRoleId = prevMatchingPlayer?.role?.id || "";
+    const nextRoleId = currentTwin.role?.id || "";
+    if (prevRoleId && nextRoleId && prevRoleId !== nextRoleId) {
+      if (!firstNightPending) {
+        commit("setEvilTwinTask", {
+          stage: "notifyRoleChange",
+          reason: "roleChanged",
+          sourcePlayerIndex: evilTwinIndex,
+          sourcePlayerKey: evilTwinKey,
+          twinPlayerIndex: currentTwinIndex,
+          twinPlayerKey: currentTwinKey,
+          previousRoleId: prevRoleId,
+          previousRoleName: prevMatchingPlayer?.role?.name || "",
+          newRoleId: nextRoleId,
+          newRoleName: currentTwin.role?.name || "",
+          triggerStepId: resolvedTriggerStepId,
+        });
+        commit("addEvent", {
+          type: state.phase === "day" ? "day" : "night",
+          text: `对立双子（${currentTwin.name}）角色变为${currentTwin.role?.name || nextRoleId}，需立即告知镜像双子`,
+        });
+      }
+      return;
+    }
+  }
+
+  // Keep existing introduce / notifyRoleChange task synchronized with latest player indices & roles
+  if (activeTask) {
+    commit("setEvilTwinTask", {
+      ...activeTask,
+      sourcePlayerIndex: evilTwinIndex,
+      sourcePlayerKey: evilTwinKey,
+      twinPlayerIndex: currentTwinIndex,
+      twinPlayerKey: currentTwinKey,
+      newRoleId: currentTwin.role?.id || activeTask.newRoleId || "",
+      newRoleName: currentTwin.role?.name || activeTask.newRoleName || "",
+    });
+  }
+};
+
+const resolveExecutionPlayerIndex = (players = [], execution = {}) => {
+  if (!execution) return -1;
+  if (execution.playerKey) {
+    const byKey = players.findIndex(
+      (player, index) => getPlayerKey(player, index) === execution.playerKey,
+    );
+    if (byKey >= 0) return byKey;
+  }
+  if (
+    Number.isInteger(execution.playerIndex) &&
+    execution.playerIndex >= 0 &&
+    execution.playerIndex < players.length
+  ) {
+    return execution.playerIndex;
+  }
+  return -1;
 };
 
 const emptySelection = () => ({
@@ -161,6 +522,7 @@ const initialState = () => ({
   manualStep: null,
   nightDeadPlayerIndexes: [],
   lastNightDeathIndexes: [],
+  dayExecutions: [],
   roleStates: {},
   specialWinCandidates: [],
   stepTransactions: {},
@@ -177,7 +539,7 @@ const initialState = () => ({
   },
   roleChangeAnimationKeys: [],
   statusChangeAnimations: {},
-  pendingEvilTwinConfiguration: null,
+  pendingEvilTwinTask: null,
   copyOverrides: loadCopyOverrides(),
 });
 
@@ -445,30 +807,75 @@ const getters = {
       ? state.selection
       : emptySelection();
   },
-  selectedTargetPlayerIndexes: (state, getters) =>
-    getters.currentSelection.playerIndexes,
+  activeEvilTwinTask: (state, getters, rootState) => {
+    const task = state.pendingEvilTwinTask;
+    if (!task) return null;
+    const players = rootState.players.players;
+    const sourcePlayerIndex = resolveEvilTwinSourceIndex(
+      players,
+      task.sourcePlayerIndex,
+      task.sourcePlayerKey,
+    );
+    if (sourcePlayerIndex < 0) return null;
+    const sourcePlayer = players[sourcePlayerIndex];
+    const sourceAlignment = getAlignmentForEvilTwin(sourcePlayer, state.phase);
+    const targetAlignment =
+      sourceAlignment === "evil"
+        ? "good"
+        : sourceAlignment === "good"
+        ? "evil"
+        : "";
+    const twinPlayerIndex =
+      task.stage === "reconfigure"
+        ? -1
+        : resolveEvilTwinTwinIndex(players, task);
+    const twinPlayer = twinPlayerIndex >= 0 ? players[twinPlayerIndex] : null;
+    const previousTwinPlayerIndex =
+      task.previousTwinPlayerKey
+        ? findPlayerIndexByKey(players, task.previousTwinPlayerKey)
+        : Number.isInteger(task.previousTwinPlayerIndex) &&
+          task.previousTwinPlayerIndex >= 0 &&
+          task.previousTwinPlayerIndex < players.length
+        ? task.previousTwinPlayerIndex
+        : -1;
+    const candidateIndexes =
+      task.stage === "reconfigure"
+        ? getEvilTwinCandidateIndexes(players, sourcePlayerIndex, state.phase)
+        : [];
+    const lastStepId = state.stepHistoryIds[state.stepHistoryIds.length - 1];
+    const canUndoTrigger = Boolean(
+      ["firstNight", "otherNight"].includes(state.phase) &&
+        task.triggerStepId &&
+        lastStepId === task.triggerStepId &&
+        state.stepTransactions[task.triggerStepId],
+    );
+    return {
+      ...task,
+      sourcePlayerIndex,
+      sourcePlayer,
+      sourceAlignment,
+      targetAlignment,
+      twinPlayerIndex,
+      twinPlayer,
+      previousTwinPlayerIndex,
+      candidateIndexes,
+      canUndoTrigger,
+    };
+  },
+  selectedTargetPlayerIndexes: (state, getters) => {
+    const task = getters.activeEvilTwinTask;
+    if (task) {
+      return task.stage !== "reconfigure" && task.twinPlayerIndex >= 0
+        ? [task.twinPlayerIndex]
+        : [];
+    }
+    return getters.currentSelection.playerIndexes;
+  },
   canSelectPlayer: (state, getters, rootState) => (playerIndex) => {
-    if (state.pendingEvilTwinConfiguration) {
-      const players = rootState.players.players;
-      const sourceIndex = resolveEvilTwinSourceIndex(
-        players,
-        state.pendingEvilTwinConfiguration.sourcePlayerIndex,
-      );
-      const source = players[sourceIndex];
-      const candidate = players[playerIndex];
-      const sourceAlignment = getAlignmentForEvilTwin(source, state.phase);
-      const candidateAlignment = getAlignmentForEvilTwin(
-        candidate,
-        state.phase,
-      );
-      return Boolean(
-        source &&
-          candidate &&
-          playerIndex !== sourceIndex &&
-          sourceAlignment &&
-          candidateAlignment &&
-          candidateAlignment !== sourceAlignment,
-      );
+    const task = getters.activeEvilTwinTask;
+    if (task) {
+      if (task.stage !== "reconfigure") return false;
+      return task.candidateIndexes.includes(playerIndex);
     }
     const step = getters.activeActionStep;
     const action = step && step.action;
@@ -519,12 +926,41 @@ const getters = {
       (!action.characters || Boolean(selection.characterId))
     );
   },
-  highlightedPlayerIndexes: (state, getters) =>
-    state.pendingEvilTwinConfiguration
-      ? [state.pendingEvilTwinConfiguration.sourcePlayerIndex]
-      : getters.activeActionStep && !getters.activeActionStep.skipDead
+  highlightedPlayerIndexes: (state, getters) => {
+    const task = getters.activeEvilTwinTask;
+    if (task) {
+      return task.sourcePlayerIndex >= 0 ? [task.sourcePlayerIndex] : [];
+    }
+    return getters.activeActionStep && !getters.activeActionStep.skipDead
       ? getters.activeActionStep.playerIndexes
-      : [],
+      : [];
+  },
+  referenceHighlight: (state, getters, rootState) => {
+    if (state.pendingEvilTwinTask) {
+      return { team: "", playerIndexes: [] };
+    }
+    const step = getters.activeActionStep;
+    if (!step || step.skipDead) {
+      return { team: "", playerIndexes: [] };
+    }
+    if (step.roleId === "minion-info") {
+      return {
+        team: "demon",
+        playerIndexes: rootState.players.players
+          .map((player, index) => (player.role?.team === "demon" ? index : -1))
+          .filter((index) => index >= 0),
+      };
+    }
+    if (step.roleId === "demon-info") {
+      return {
+        team: "minion",
+        playerIndexes: rootState.players.players
+          .map((player, index) => (player.role?.team === "minion" ? index : -1))
+          .filter((index) => index >= 0),
+      };
+    }
+    return { team: "", playerIndexes: [] };
+  },
   progress: (state, getters) => ({
     current: getters.nightSteps.length
       ? Math.min(state.stepHistoryIds.length + 1, getters.nightSteps.length)
@@ -550,6 +986,34 @@ const getters = {
     }
     return "";
   },
+  isActiveVortox: (state, getters, rootState) =>
+    rootState.players.players.some(
+      (player) =>
+        player.role?.id === "vortox" &&
+        isPlayerAbilityActive(player, rootState.roles),
+    ),
+  dayExecutionEntries: (state, getters, rootState) => {
+    const players = rootState.players.players;
+    return (state.dayExecutions || [])
+      .map((entry) => {
+        const resolvedIndex = resolveExecutionPlayerIndex(players, entry);
+        return {
+          ...entry,
+          resolvedIndex,
+          player: resolvedIndex >= 0 ? players[resolvedIndex] : null,
+        };
+      })
+      .filter((entry) => entry.resolvedIndex >= 0 && entry.player);
+  },
+  isExecutingDay: (state) =>
+    Boolean(state.phase === "day" && state.manualStep?.kind === "execution"),
+  markedExecutionCandidate: (state, getters, rootState) => {
+    const idx = rootState.session?.markedPlayer;
+    if (!Number.isInteger(idx) || idx < 0) return null;
+    const player = rootState.players.players[idx];
+    if (!player || player.role?.team === "traveler") return null;
+    return { index: idx, player };
+  },
 };
 
 const mutations = {
@@ -557,6 +1021,7 @@ const mutations = {
     const restored = { ...saved };
     delete restored.history;
     delete restored.copyOverrides;
+    delete restored.pendingEvilTwinConfiguration;
     delete state.history;
     const copyOverrides = state.copyOverrides || loadCopyOverrides();
     Object.assign(state, initialState(), restored, {
@@ -571,10 +1036,17 @@ const mutations = {
         ...(saved.selection || {}),
       },
       manualStep: saved.manualStep || null,
+      dayExecutions: Array.isArray(saved.dayExecutions)
+        ? saved.dayExecutions
+        : [],
       roleStates:
         saved.roleStates && typeof saved.roleStates === "object"
           ? saved.roleStates
           : {},
+      pendingEvilTwinTask: normalizeEvilTwinTask(
+        saved.pendingEvilTwinTask,
+        saved.pendingEvilTwinConfiguration,
+      ),
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
     });
@@ -596,12 +1068,12 @@ const mutations = {
       ? playerIndex
       : -1;
   },
-  beginEvilTwinConfiguration(state, payload) {
-    state.pendingEvilTwinConfiguration = payload || null;
+  setEvilTwinTask(state, payload) {
+    state.pendingEvilTwinTask = normalizeEvilTwinTask(payload);
     state.selection = emptySelection();
   },
-  finishEvilTwinConfiguration(state) {
-    state.pendingEvilTwinConfiguration = null;
+  finishEvilTwinTask(state) {
+    state.pendingEvilTwinTask = null;
     state.selection = emptySelection();
   },
   addSpecialWinCandidate(state, candidate) {
@@ -792,6 +1264,9 @@ const mutations = {
     }
     state.selection.abilityConfirmed = true;
   },
+  cancelSelectionAbility(state, stepId) {
+    state.selection = { ...emptySelection(), stepId };
+  },
   clearSelection(state) {
     state.selection = emptySelection();
   },
@@ -832,6 +1307,7 @@ const mutations = {
     if (!action) return;
     state.manualStep = {
       id: `manual-${role.id}-${playerIndex}`,
+      kind: "role",
       roleId: role.id,
       roleName: role.name,
       team: role.team,
@@ -841,6 +1317,41 @@ const mutations = {
       action,
     };
     state.selection = { ...emptySelection(), stepId: state.manualStep.id };
+  },
+  beginDayExecutionStep(state, preselectedPlayerIndex = -1) {
+    const stepId = `day-execution-${state.day}-${Date.now()}`;
+    state.manualStep = {
+      id: stepId,
+      kind: "execution",
+      roleId: "execution",
+      roleName: "执行处决",
+      team: "demon",
+      playerIndexes: [],
+      actorIndexes: [],
+      reminder: "",
+      action: { players: 1, excludeTravelers: true },
+    };
+    state.selection = {
+      ...emptySelection(),
+      stepId,
+      playerIndexes:
+        Number.isInteger(preselectedPlayerIndex) && preselectedPlayerIndex >= 0
+          ? [preselectedPlayerIndex]
+          : [],
+    };
+  },
+  addDayExecution(state, entry) {
+    if (!entry) return;
+    state.dayExecutions = [...(state.dayExecutions || []), entry];
+  },
+  popDayExecution(state) {
+    if (!state.dayExecutions?.length) return;
+    state.dayExecutions = state.dayExecutions.slice(0, -1);
+  },
+  restoreDayExecutions(state, executions) {
+    state.dayExecutions = Array.isArray(executions)
+      ? cloneState(executions)
+      : [];
   },
   finishManualRole(state) {
     state.manualStep = null;
@@ -863,8 +1374,10 @@ const mutations = {
     state.skippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
+    state.pendingEvilTwinTask = null;
     state.nightDeadPlayerIndexes = [];
     state.lastNightDeathIndexes = [];
+    state.dayExecutions = [];
     state.roleStates = {};
     state.daySignals = { demonVoted: false, minionNominated: false };
     state.stepTransactions = {};
@@ -889,6 +1402,8 @@ const mutations = {
     state.skippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
+    state.pendingEvilTwinTask = null;
+    state.dayExecutions = [];
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -900,6 +1415,8 @@ const mutations = {
     state.stepIndex = 0;
     state.selection = emptySelection();
     state.manualStep = null;
+    state.pendingEvilTwinTask = null;
+    state.dayExecutions = [];
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -920,8 +1437,10 @@ const mutations = {
     state.skippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
+    state.pendingEvilTwinTask = null;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;
     state.lastNightDeathIndexes = [];
+    state.dayExecutions = [];
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -974,6 +1493,7 @@ const mutations = {
     state.phase = "ended";
     state.winner = winner;
     state.resultReason = reason;
+    state.pendingEvilTwinTask = null;
     state.events = [
       ...state.events,
       makeEvent("result", `${winner}阵营获胜：${reason}`, {
@@ -1003,52 +1523,67 @@ const actions = {
   },
   beginEvilTwinConfiguration(
     { state, rootState, commit },
-    { sourcePlayerIndex = -1, reason = "setup" } = {},
+    { sourcePlayerIndex = -1, reason = "setup", triggerStepId = "" } = {},
   ) {
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
     if (reason === "setup" || state.phase === "setup") {
       commit("players/initializeAlignments", null, { root: true });
     }
+    const players = rootState.players.players;
     const resolvedSourceIndex = resolveEvilTwinSourceIndex(
-      rootState.players.players,
+      players,
       sourcePlayerIndex,
     );
-    if (resolvedSourceIndex < 0) return;
-    commit("beginEvilTwinConfiguration", {
-      sourcePlayerIndex: resolvedSourceIndex,
-      reason,
-    });
-    const role =
-      rootState.roles.get("eviltwin") ||
-      rootState.players.players[resolvedSourceIndex]?.role;
+    if (resolvedSourceIndex < 0) {
+      commit("setApplyingTransaction", wasApplying);
+      return;
+    }
+    const source = players[resolvedSourceIndex];
+    const role = rootState.roles.get("eviltwin") || source?.role;
     if (role?.reminders?.[0]) {
       clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
     }
     commit("setEvilTwinPlayer", -1);
+    commit("setEvilTwinTask", {
+      stage: "reconfigure",
+      reason,
+      sourcePlayerIndex: resolvedSourceIndex,
+      sourcePlayerKey: getPlayerKey(source, resolvedSourceIndex),
+      twinPlayerIndex: -1,
+      twinPlayerKey: "",
+      triggerStepId,
+    });
+    commit("setApplyingTransaction", wasApplying);
   },
   configureEvilTwinPlayer({ state, rootState, commit }, playerIndex) {
-    const pending = state.pendingEvilTwinConfiguration;
-    if (!pending) return;
+    const pending = state.pendingEvilTwinTask;
+    if (!pending || pending.stage !== "reconfigure") return;
     const players = rootState.players.players;
     const sourceIndex = resolveEvilTwinSourceIndex(
       players,
       pending.sourcePlayerIndex,
+      pending.sourcePlayerKey,
     );
     const source = players[sourceIndex];
     const target = players[playerIndex];
     const role = rootState.roles.get("eviltwin") || source?.role;
-    const sourceAlignment = getAlignmentForEvilTwin(source, state.phase);
-    const targetAlignment = getAlignmentForEvilTwin(target, state.phase);
+    const candidates = getEvilTwinCandidateIndexes(
+      players,
+      sourceIndex,
+      state.phase,
+    );
     if (
       !source ||
       !target ||
       !role ||
       !role.reminders?.[0] ||
-      playerIndex === sourceIndex ||
-      !sourceAlignment ||
-      !targetAlignment ||
-      sourceAlignment === targetAlignment
-    )
+      !candidates.includes(playerIndex)
+    ) {
       return;
+    }
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
     clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
     commit(
       "players/setManagedReminder",
@@ -1064,12 +1599,193 @@ const actions = {
       { root: true },
     );
     commit("setEvilTwinPlayer", playerIndex);
-    commit("finishEvilTwinConfiguration");
     commit("addEvent", {
-      type: pending.reason === "setup" ? "setup" : "night",
+      type:
+        pending.reason === "setup" || state.phase === "setup"
+          ? "setup"
+          : state.phase === "day"
+          ? "day"
+          : "night",
       text: `镜像双子的对立双子：${target.name}（${
         target.role?.name || "未分配角色"
       }）`,
+    });
+
+    const skipIntroduction =
+      pending.reason === "setup" ||
+      state.phase === "setup" ||
+      isFirstNightEvilTwinStepPending(state, rootState, sourceIndex);
+
+    if (skipIntroduction) {
+      commit("finishEvilTwinTask");
+    } else {
+      commit("setEvilTwinTask", {
+        ...pending,
+        stage: "introduce",
+        sourcePlayerIndex: sourceIndex,
+        sourcePlayerKey: getPlayerKey(source, sourceIndex),
+        twinPlayerIndex: playerIndex,
+        twinPlayerKey: getPlayerKey(target, playerIndex),
+        newRoleId: target.role?.id || "",
+        newRoleName: target.role?.name || "",
+      });
+    }
+    commit("setApplyingTransaction", wasApplying);
+  },
+  reselectEvilTwinPlayer({ state, rootState, commit }) {
+    const pending = state.pendingEvilTwinTask;
+    if (!pending || pending.stage !== "introduce") return;
+    const players = rootState.players.players;
+    const sourceIndex = resolveEvilTwinSourceIndex(
+      players,
+      pending.sourcePlayerIndex,
+      pending.sourcePlayerKey,
+    );
+    if (sourceIndex < 0) {
+      commit("finishEvilTwinTask");
+      return;
+    }
+    const source = players[sourceIndex];
+    const role = rootState.roles.get("eviltwin") || source?.role;
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    if (role?.reminders?.[0]) {
+      clearRoleReminder(commit, { role: "eviltwin", name: role.reminders[0] });
+    }
+    commit("setEvilTwinPlayer", -1);
+    commit("setEvilTwinTask", {
+      ...pending,
+      stage: "reconfigure",
+      sourcePlayerIndex: sourceIndex,
+      sourcePlayerKey: getPlayerKey(source, sourceIndex),
+      twinPlayerIndex: -1,
+      twinPlayerKey: "",
+      newRoleId: "",
+      newRoleName: "",
+    });
+    commit("setApplyingTransaction", wasApplying);
+  },
+  completeEvilTwinTask({ getters, commit }) {
+    const task = getters.activeEvilTwinTask;
+    if (!task) return;
+    if (task.stage === "reconfigure" && task.candidateIndexes.length > 0) {
+      return;
+    }
+    commit("finishEvilTwinTask");
+  },
+  undoEvilTwinTrigger({ getters, dispatch }) {
+    if (!getters.activeEvilTwinTask?.canUndoTrigger) return;
+    dispatch("undoPreviousNightStep");
+  },
+  beginDayExecution({ state, getters, commit }) {
+    if (state.phase !== "day") return;
+    const preselected = getters.markedExecutionCandidate?.index ?? -1;
+    commit("beginDayExecutionStep", preselected);
+  },
+  cancelDayExecution({ state, commit }) {
+    if (state.manualStep?.kind !== "execution") return;
+    commit("finishManualRole");
+  },
+  confirmDayExecution({ state, rootState, getters, commit, dispatch }) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
+    const targetIndex = getters.currentSelection.playerIndexes[0];
+    const players = rootState.players.players;
+    const target = players[targetIndex];
+    if (!target || target.role?.team === "traveler") return;
+
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const wasAlreadyDead = Boolean(target.isDead);
+    const executionEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      playerIndex: targetIndex,
+      playerKey: getPlayerKey(target, targetIndex),
+      wasAlreadyDead,
+    };
+
+    commit("setApplyingTransaction", true);
+    commit("addDayExecution", executionEntry);
+    if (!wasAlreadyDead) {
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: true },
+        { root: true },
+      );
+    }
+    if (rootState.session.markedPlayer === targetIndex) {
+      commit("session/setMarkedPlayer", -1, { root: true });
+    }
+    commit("addEvent", {
+      type: "execution",
+      text: wasAlreadyDead
+        ? `${target.name} 被处决（原本已死亡）`
+        : `${target.name} 被处决`,
+      details: { playerIndex: targetIndex, wasAlreadyDead },
+    });
+
+    const evilTwin = players.find(
+      (candidate) =>
+        candidate.role?.id === "eviltwin" &&
+        isPlayerAbilityActive(candidate, rootState.roles),
+    );
+    const goodTwinIndex = getEvilTwinPlayerIndex(players);
+    if (
+      evilTwin &&
+      targetIndex === goodTwinIndex &&
+      getPlayerAlignment(target) !== getPlayerAlignment(evilTwin)
+    ) {
+      commit("addSpecialWinCandidate", {
+        roleId: "eviltwin",
+        team: getPlayerAlignment(evilTwin),
+        condition: "goodTwinExecuted",
+        reason: "镜像双子的对立阵营双子被处决",
+      });
+    }
+
+    commit("finishManualRole");
+    commit("setApplyingTransaction", false);
+
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmDayExecution",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+  },
+  undoLastDayExecution({ state, rootState, commit, dispatch }) {
+    if (state.phase !== "day" || !state.dayExecutions?.length) return;
+    const players = rootState.players.players;
+    const previousPlayers = snapshotPlayers(players);
+    const last = state.dayExecutions[state.dayExecutions.length - 1];
+    const targetIndex = resolveExecutionPlayerIndex(players, last);
+    const target = targetIndex >= 0 ? players[targetIndex] : null;
+
+    commit("popDayExecution");
+    const stillExecutedEarlier = (state.dayExecutions || []).some(
+      (entry) => resolveExecutionPlayerIndex(players, entry) === targetIndex,
+    );
+    if (!last.wasAlreadyDead && !stillExecutedEarlier && target) {
+      commit("setApplyingTransaction", true);
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: false },
+        { root: true },
+      );
+      commit("clearDeathHandled", getPlayerKey(target, targetIndex));
+      commit("setApplyingTransaction", false);
+    }
+    commit("addEvent", {
+      type: "execution",
+      text: `撤销处决：${target ? target.name : `${last.playerIndex + 1}号`}`,
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoLastDayExecution",
+      previousPlayers,
     });
   },
   completeManualRole({ state, rootState, commit, dispatch }) {
@@ -1126,22 +1842,24 @@ const actions = {
   },
   beginNight({ state, rootState, commit, dispatch }, deadPlayerIndexes = []) {
     const previousPlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
     const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
     const payload = Array.isArray(deadPlayerIndexes)
       ? { deadPlayerIndexes }
       : deadPlayerIndexes;
     const players = rootState.players.players;
-    const markedPlayerIndex = payload.executedPlayerIndex ?? -1;
-    const executedPlayerIndex =
-      players[markedPlayerIndex]?.role?.team === "traveler"
-        ? -1
-        : markedPlayerIndex;
+    const hasExecutionToday = (state.dayExecutions || []).some((entry) => {
+      const idx = resolveExecutionPlayerIndex(players, entry);
+      return idx >= 0 && players[idx]?.role?.team !== "traveler";
+    });
     const activeVortox = players.find(
       (player) =>
         player.role?.id === "vortox" &&
         isPlayerAbilityActive(player, rootState.roles),
     );
-    if (executedPlayerIndex < 0 && activeVortox) {
+    if (!hasExecutionToday && activeVortox) {
       commit("addSpecialWinCandidate", {
         roleId: "vortox",
         team: getPlayerAlignment(activeVortox),
@@ -1150,35 +1868,22 @@ const actions = {
       });
     }
 
-    if (executedPlayerIndex >= 0) {
-      const executedPlayer = players[executedPlayerIndex];
-      const evilTwin = players.find(
-        (player) =>
-          player.role?.id === "eviltwin" &&
-          isPlayerAbilityActive(player, rootState.roles),
-      );
-      const goodTwinIndex = getEvilTwinPlayerIndex(players);
-      if (
-        evilTwin &&
-        goodTwinIndex === executedPlayerIndex &&
-        getPlayerAlignment(executedPlayer) !== getPlayerAlignment(evilTwin)
-      ) {
-        commit("addSpecialWinCandidate", {
-          roleId: "eviltwin",
-          team: getPlayerAlignment(evilTwin),
-          condition: "goodTwinExecuted",
-          reason: "镜像双子的对立阵营双子被处决",
-        });
-      }
-    }
-
     dispatch("reconcileGameState", {
       mutationType: "storyteller/checkDuskVictory",
       previousPlayers,
+      previousRoleStates,
       previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
     });
     if (state.phase === "ended") return true;
 
+    if (!hasExecutionToday) {
+      commit("addEvent", {
+        type: "day",
+        text: "今日平安日，无人被处决",
+      });
+    }
     commit("beginNight", payload.deadPlayerIndexes || []);
     commit("expireSuspendedContinuousEffects", {
       timing: "night",
@@ -1269,6 +1974,7 @@ const actions = {
       mutationType: "storyteller/completeNightStep",
       previousPlayers: beforePlayers,
       previousRoleStates,
+      triggerStepId: step.id,
     });
     commit("saveStepTransaction", {
       step,
@@ -1346,21 +2052,14 @@ const actions = {
       previousPlayers = [],
       previousRoleStates = state.roleStates,
       previousSpecialWinCandidates = state.specialWinCandidates,
+      previousDayExecutions = state.dayExecutions,
+      previousMarkedPlayer = rootState.session?.markedPlayer,
+      triggerStepId = "",
     } = {},
   ) {
     if (["setup", "ended"].includes(state.phase)) return;
     const players = rootState.players.players;
     const undoSpecialWinCandidates = [...(previousSpecialWinCandidates || [])];
-    if (state.pendingEvilTwinConfiguration) {
-      const source =
-        players[state.pendingEvilTwinConfiguration.sourcePlayerIndex];
-      if (
-        source?.role?.id !== "eviltwin" ||
-        getEvilTwinPlayerIndex(players) >= 0
-      ) {
-        commit("finishEvilTwinConfiguration");
-      }
-    }
     if (
       mutationType === "players/update" &&
       mutationPayload?.property === "isDead" &&
@@ -1398,8 +2097,6 @@ const actions = {
     Object.keys(suspended).forEach((roleId) => sourceRoleIds.add(roleId));
 
     const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
-    const getPlayerKey = (player, index) =>
-      player?.storytellerId || player?.id || String(index);
     const sourcePlayersFor = (roleId, list = players) =>
       roleId === "philosopher"
         ? list.filter(
@@ -1508,6 +2205,11 @@ const actions = {
       dispatch("syncNoDashiiPoison");
     }
 
+    syncEvilTwinTask(
+      { state, rootState, commit },
+      { previous, triggerStepId },
+    );
+
     if (
       mutationType === "players/update" &&
       mutationPayload?.property === "isDead" &&
@@ -1547,6 +2249,8 @@ const actions = {
       players: previousPlayers,
       roleStates: previousRoleStates,
       specialWinCandidates: undoSpecialWinCandidates,
+      dayExecutions: cloneState(previousDayExecutions || []),
+      markedPlayer: previousMarkedPlayer,
       phase: state.phase,
       mutationType,
       mutationPayload:
@@ -1569,7 +2273,14 @@ const actions = {
   },
   undoGameEnd({ state, rootState, commit }) {
     if (state.phase !== "ended" || !state.endUndo?.players) return;
-    const { players, phase, roleStates, specialWinCandidates } = state.endUndo;
+    const {
+      players,
+      phase,
+      roleStates,
+      specialWinCandidates,
+      dayExecutions,
+      markedPlayer,
+    } = state.endUndo;
     commit(
       "players/restoreSnapshot",
       { snapshot: players, roles: rootState.roles },
@@ -1577,6 +2288,12 @@ const actions = {
     );
     commit("restoreRoleStates", roleStates || {});
     commit("restoreSpecialWinCandidates", specialWinCandidates || []);
+    if (Array.isArray(dayExecutions)) {
+      commit("restoreDayExecutions", dayExecutions);
+    }
+    if (Number.isInteger(markedPlayer)) {
+      commit("session/setMarkedPlayer", markedPlayer, { root: true });
+    }
     commit("resumeFromEnd", { phase });
   },
   completeRoleAction(
@@ -1750,12 +2467,6 @@ const actions = {
         { root: true },
       );
     });
-    if (step.abilityActive && effects.configureEvilTwinPlayerIndex >= 0) {
-      dispatch("beginEvilTwinConfiguration", {
-        sourcePlayerIndex: effects.configureEvilTwinPlayerIndex,
-        reason: "created",
-      });
-    }
     (effects.alignmentChanges || []).forEach(
       ({ playerIndex: changedPlayerIndex, alignment }) => {
         if (!step.abilityActive) return;
@@ -1879,8 +2590,11 @@ const actions = {
     }
   },
   selectPlayer({ state, getters, commit, dispatch }, playerIndex) {
-    if (state.pendingEvilTwinConfiguration) {
-      return dispatch("configureEvilTwinPlayer", playerIndex);
+    if (state.pendingEvilTwinTask) {
+      if (state.pendingEvilTwinTask.stage === "reconfigure") {
+        return dispatch("configureEvilTwinPlayer", playerIndex);
+      }
+      return;
     }
     const step = getters.activeActionStep;
     if (!step || !getters.canSelectPlayer(playerIndex)) return;

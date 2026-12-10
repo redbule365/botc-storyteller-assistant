@@ -130,6 +130,113 @@
   }
 }
 
+#townsquare:not(.public):not(.spectator) {
+  .player.storyteller-dimmed {
+    .token,
+    .name,
+    .night-order,
+    .shroud,
+    .life,
+    .gained-ability,
+    .status-corner-badge {
+      opacity: 0.42;
+      filter: saturate(0.45);
+      transition:
+        opacity 280ms ease,
+        filter 280ms ease;
+    }
+
+    & ~ .reminder:not(.add) {
+      opacity: 0.42;
+      filter: saturate(0.45);
+      transition:
+        opacity 280ms ease,
+        filter 280ms ease;
+    }
+  }
+
+  .circle li:hover,
+  .circle li:focus-within {
+    .player.storyteller-dimmed {
+      .token,
+      .name,
+      .night-order,
+      .shroud,
+      .life,
+      .gained-ability,
+      .status-corner-badge {
+        opacity: 1;
+        filter: none;
+      }
+
+      & ~ .reminder:not(.add) {
+        opacity: 1;
+        filter: none;
+      }
+    }
+  }
+
+  .player.storyteller-ref-demon:not(.storyteller-current):not(
+      .storyteller-target
+    ) {
+    z-index: 29;
+
+    .token {
+      transform: scale(1.06);
+      border-color: rgba(214, 54, 62, 0.72);
+      box-shadow:
+        0 0 0 1px rgba(214, 54, 62, 0.72),
+        0 0 16px 5px rgba(154, 14, 22, 0.78),
+        0 0 34px 12px rgba(112, 8, 16, 0.52),
+        inset 0 0 10px rgba(154, 14, 22, 0.28);
+      transition:
+        transform 280ms ease,
+        box-shadow 280ms ease,
+        border-color 280ms ease;
+    }
+
+    .name {
+      color: #e6888d;
+      text-shadow:
+        0 0 8px #000,
+        0 0 12px rgba(154, 14, 22, 0.75);
+      transition:
+        color 280ms ease,
+        text-shadow 280ms ease;
+    }
+  }
+
+  .player.storyteller-ref-minion:not(.storyteller-current):not(
+      .storyteller-target
+    ) {
+    z-index: 29;
+
+    .token {
+      transform: scale(1.06);
+      border-color: rgba(245, 146, 56, 0.72);
+      box-shadow:
+        0 0 0 1px rgba(245, 146, 56, 0.72),
+        0 0 16px 5px rgba(218, 96, 12, 0.72),
+        0 0 34px 12px rgba(176, 68, 6, 0.45),
+        inset 0 0 10px rgba(218, 96, 12, 0.24);
+      transition:
+        transform 280ms ease,
+        box-shadow 280ms ease,
+        border-color 280ms ease;
+    }
+
+    .name {
+      color: #f4b77d;
+      text-shadow:
+        0 0 8px #000,
+        0 0 12px rgba(218, 96, 12, 0.7);
+      transition:
+        color 280ms ease,
+        text-shadow 280ms ease;
+    }
+  }
+}
+
 /***** Health status persistent in-token icon (Poisoned / Drunk / Both) *****/
 .player .status-corner-badge {
   position: absolute;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T07:21:32.531Z",
+  "updatedAt": "2026-12-10T18:21:09.159Z",
   "cards": [
     {
       "id": "minions",
@@ -16,17 +16,17 @@
       "isDefault": true
     },
     {
-      "id": "absent",
-      "title": "不在场角色",
-      "content": "以下<span style=\"color: #4b7db4\">三名角色</span>不在场",
-      "icon": "❌",
+      "id": "custom_1796916176162_z10s",
+      "title": "恶魔信息",
+      "content": "他们是你的<span style=\"color: #d64545\">爪牙</span>",
+      "icon": "📋",
       "fontSize": 48,
       "boundRoles": [
         "demon-info"
       ],
-      "showTokens": true,
+      "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "demon",
@@ -61,9 +61,7 @@
       "icon": "🎭",
       "fontSize": 54,
       "boundRoles": [
-        "pithag",
-        "snakecharmer",
-        "barber"
+        "snakecharmer"
       ],
       "showTokens": true,
       "tokenRoles": [],
@@ -130,32 +128,6 @@
       "boundRoles": [
         "flowergirl",
         "towncrier"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": true
-    },
-    {
-      "id": "seamstress_same",
-      "title": "同阵营（是）",
-      "content": "<span style=\"color: #5a9d6f\">是</span>\n他们属于同一阵营",
-      "icon": "🧵",
-      "fontSize": 54,
-      "boundRoles": [
-        "seamstress"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": true
-    },
-    {
-      "id": "seamstress_diff",
-      "title": "不同阵营（否）",
-      "content": "<span style=\"color: #d64545\">否</span>\n他们属于不同阵营",
-      "icon": "🧵",
-      "fontSize": 54,
-      "boundRoles": [
-        "seamstress"
       ],
       "showTokens": false,
       "tokenRoles": [],
@@ -285,12 +257,13 @@
     },
     {
       "id": "custom_1774285079634",
-      "title": "女裁缝",
+      "title": "限次能力",
       "content": "今夜是否使用<span style=\"color: #4b7db4\">限次技能</span>？",
       "icon": "✂️",
       "fontSize": 48,
       "boundRoles": [
-        "seamstress"
+        "seamstress",
+        "philosopher"
       ],
       "showTokens": true,
       "tokenRoles": [],
@@ -363,6 +336,19 @@
       "showTokens": false,
       "tokenRoles": [],
       "isDefault": false
+    },
+    {
+      "id": "absent",
+      "title": "不在场角色",
+      "content": "以下<span style=\"color: #4b7db4\">三名角色</span>不在场",
+      "icon": "❌",
+      "fontSize": 48,
+      "boundRoles": [
+        "demon-info"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
     }
   ]
 }

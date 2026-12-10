@@ -10,6 +10,78 @@ const formatSeat = (players, index) => {
   return `${seat}（${name}）`;
 };
 
+const getAlignmentColor = (alignment) =>
+  alignment === "evil" ? "#d64545" : "#4b7db4";
+
+export const buildEvilTwinTaskPresetCards = ({
+  task = null,
+  players = [],
+  roles = null,
+} = {}) => {
+  if (!task || !["introduce", "notifyRoleChange"].includes(task.stage)) {
+    return [];
+  }
+  const sourceIdx = task.sourcePlayerIndex;
+  const twinIdx = task.twinPlayerIndex;
+  const sourcePlayer = sourceIdx >= 0 ? players[sourceIdx] : null;
+  const twinPlayer = twinIdx >= 0 ? players[twinIdx] : null;
+  if (!sourcePlayer || !twinPlayer) return [];
+
+  const evilTwinSeat = formatSeat(players, sourceIdx);
+  const twinSeat = formatSeat(players, twinIdx);
+  const sourceColor = getAlignmentColor(
+    task.sourceAlignment || getPlayerAlignment(sourcePlayer),
+  );
+  const twinColor = getAlignmentColor(
+    task.targetAlignment || getPlayerAlignment(twinPlayer),
+  );
+  const twinRole =
+    (twinPlayer.role?.id && twinPlayer.role) ||
+    getRoleFromMap(roles, task.newRoleId);
+  const evilTwinRole =
+    getRoleFromMap(roles, "eviltwin") ||
+    (sourcePlayer.role?.id === "eviltwin" ? sourcePlayer.role : null);
+
+  if (task.stage === "notifyRoleChange") {
+    const newRoleName = twinRole?.name || task.newRoleName || "新角色";
+    return [
+      makePresetCard({
+        id: "eviltwin_role_changed",
+        title: "对立双子角色变更",
+        content: `你的对立双子（<span style="color: ${twinColor}">${twinSeat}</span>）\n现在是 <span style="color: ${twinColor}">${newRoleName}</span>`,
+        icon: "👯",
+        fontSize: 46,
+        roles: twinRole ? [twinRole] : [],
+        storytellerNote: `向镜像双子（${evilTwinSeat}）展示对立双子的新角色：${newRoleName}`,
+        badge: "即时通知",
+      }),
+    ];
+  }
+
+  return [
+    makePresetCard({
+      id: "eviltwin_reconfig_to_evil",
+      title: "告知镜像双子",
+      content: `你的新对立双子是\n<span style="color: ${twinColor}">${twinSeat}</span>`,
+      icon: "👯",
+      fontSize: 48,
+      roles: twinRole ? [twinRole] : [],
+      storytellerNote: `向镜像双子（${evilTwinSeat}）展示新对立双子及其角色（左滑切到给对立双子看）`,
+      badge: "双子互认",
+    }),
+    makePresetCard({
+      id: "eviltwin_reconfig_to_twin",
+      title: "告知新对立双子",
+      content: `你的对立双子是\n<span style="color: ${sourceColor}">${evilTwinSeat}</span>`,
+      icon: "👯",
+      fontSize: 48,
+      roles: evilTwinRole ? [evilTwinRole] : [],
+      storytellerNote: `向新对立双子（${twinSeat}）展示镜像双子`,
+      badge: "双子互认",
+    }),
+  ];
+};
+
 const getRoleFromMap = (roles, roleId) => {
   if (!roleId || !roles) return null;
   if (typeof roles.get === "function") return roles.get(roleId) || null;
@@ -478,12 +550,15 @@ export const buildStepPresetCards = ({
       const twinPlayer = twinIdx >= 0 ? players[twinIdx] : null;
       const evilTwinRole = getRoleFromMap(roles, "eviltwin");
       const actorIdx = step.sourcePlayerIndex;
+      const actorPlayer = actorIdx >= 0 ? players[actorIdx] : null;
+      const twinColor = getAlignmentColor(getPlayerAlignment(twinPlayer));
+      const actorColor = getAlignmentColor(getPlayerAlignment(actorPlayer));
       if (twinPlayer && twinPlayer.role?.id) {
         cards.push(
           makePresetCard({
             id: "eviltwin_to_evil",
             title: "告知镜像双子",
-            content: `你的对立双子是\n<span style="color: #4b7db4">${formatSeat(
+            content: `你的对立双子是\n<span style="color: ${twinColor}">${formatSeat(
               players,
               twinIdx,
             )}</span>`,
@@ -493,21 +568,21 @@ export const buildStepPresetCards = ({
             storytellerNote: `给镜像双子（${formatSeat(
               players,
               actorIdx,
-            )}）展示善良双子及其角色`,
+            )}）展示对立双子及其角色`,
           }),
         );
         cards.push(
           makePresetCard({
             id: "eviltwin_to_good",
-            title: "告知善良双子",
-            content: `你的对立双子是\n<span style="color: #d64545">${formatSeat(
+            title: "告知对立双子",
+            content: `你的对立双子是\n<span style="color: ${actorColor}">${formatSeat(
               players,
               actorIdx,
             )}</span>`,
             icon: "👯",
             fontSize: 48,
             roles: evilTwinRole ? [evilTwinRole] : [],
-            storytellerNote: `给善良双子（${formatSeat(
+            storytellerNote: `给对立双子（${formatSeat(
               players,
               twinIdx,
             )}）展示镜像双子`,

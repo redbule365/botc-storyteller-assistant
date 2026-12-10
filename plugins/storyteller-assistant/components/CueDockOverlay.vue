@@ -63,7 +63,11 @@ import {
   saveCueCards,
   saveCuePrefs,
 } from "../cue/storage";
-import { buildBluffsCueCard, buildStepPresetCards } from "../cue/stepPresets";
+import {
+  buildBluffsCueCard,
+  buildEvilTwinTaskPresetCards,
+  buildStepPresetCards,
+} from "../cue/stepPresets";
 
 export default {
   name: "CueDockOverlay",
@@ -81,12 +85,26 @@ export default {
     ...mapState(["grimoire", "roles", "session"]),
     ...mapState("players", ["players", "bluffs"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
-    ...mapGetters("storyteller", ["currentStep", "currentSelection"]),
+    ...mapGetters("storyteller", [
+      "currentStep",
+      "currentSelection",
+      "activeEvilTwinTask",
+    ]),
     isNightMode() {
       return Boolean(
         this.grimoire.isNight ||
           (this.storyteller?.enabled &&
             ["firstNight", "otherNight"].includes(this.storyteller.phase)),
+      );
+    },
+    isNightEvilTwinCueReady() {
+      return Boolean(
+        this.storyteller?.enabled &&
+          ["firstNight", "otherNight"].includes(this.storyteller.phase) &&
+          this.activeEvilTwinTask &&
+          ["introduce", "notifyRoleChange"].includes(
+            this.activeEvilTwinTask.stage,
+          ),
       );
     },
     isNightStepReady() {
@@ -97,6 +115,13 @@ export default {
       );
     },
     currentStepCuePresets() {
+      if (this.isNightEvilTwinCueReady) {
+        return buildEvilTwinTaskPresetCards({
+          task: this.activeEvilTwinTask,
+          players: this.players,
+          roles: this.roles,
+        });
+      }
       if (!this.isNightStepReady) return [];
       return buildStepPresetCards({
         step: this.currentStep,
@@ -108,6 +133,11 @@ export default {
       });
     },
     cueStepLabel() {
+      if (this.isNightEvilTwinCueReady) {
+        return this.activeEvilTwinTask.stage === "notifyRoleChange"
+          ? "镜像双子 · 角色变更通知"
+          : "镜像双子 · 新双子互认";
+      }
       if (!this.isNightStepReady) return "";
       return this.currentStep.roleName || "";
     },

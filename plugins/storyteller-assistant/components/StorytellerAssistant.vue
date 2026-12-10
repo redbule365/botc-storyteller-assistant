@@ -17,7 +17,11 @@
       class="assistant-capsule"
       :class="[
         `phase-${storyteller.phase}`,
-        currentStep && currentStep.team ? `team-${currentStep.team}` : '',
+        isMidgameEvilTwinTask
+          ? 'team-minion'
+          : currentStep && currentStep.team
+          ? `team-${currentStep.team}`
+          : '',
       ]"
       @click="setCollapsed(false)"
       role="button"
@@ -46,7 +50,11 @@
       class="grimoire-hub"
       :class="[
         `phase-${storyteller.phase}`,
-        currentStep && currentStep.team ? `team-${currentStep.team}` : '',
+        isMidgameEvilTwinTask
+          ? 'team-minion'
+          : currentStep && currentStep.team
+          ? `team-${currentStep.team}`
+          : '',
         { 'character-choice-open': showCharacterChoice },
       ]"
       aria-label="线下说书助手"
@@ -62,6 +70,18 @@
           <strong class="phase-label">{{ phaseTitle }}</strong>
           <span v-if="isNight && progress.total" class="phase-count">
             {{ progress.current }}/{{ progress.total }}
+          </span>
+          <span
+            v-else-if="storyteller.phase === 'day' && isActiveVortox"
+            class="phase-vortox-tag"
+            :class="{ 'is-satisfied': dayExecutionEntries.length > 0 }"
+            :title="
+              dayExecutionEntries.length
+                ? '涡流在场：今日已满足处决条件'
+                : '涡流在场：今日若无人处决，入夜将判邪恶获胜'
+            "
+          >
+            涡流在场
           </span>
         </div>
 
@@ -211,7 +231,7 @@
                 v-if="hasEvilTwin"
                 :class="{
                   done: isEvilTwinConfigured,
-                  active: storyteller.pendingEvilTwinConfiguration,
+                  active: isSelectingEvilTwinInSetup,
                 }"
               >
                 <span class="check-icon">
@@ -228,13 +248,11 @@
                   <template v-if="isEvilTwinConfigured">
                     {{ formatPlayerLabel(effectiveEvilTwinPlayerIndex) }}
                   </template>
-                  <template
-                    v-else-if="storyteller.pendingEvilTwinConfiguration"
-                  >
-                    请点圆桌善良玩家
+                  <template v-else-if="isSelectingEvilTwinInSetup">
+                    请点圆桌{{ evilTwinSetupTargetAlignmentLabel }}玩家
                   </template>
                   <template v-else-if="!evilTwinCandidates.length">
-                    无善良玩家
+                    无{{ evilTwinSetupTargetAlignmentLabel }}玩家
                   </template>
                   <template v-else>待指定</template>
                 </span>
@@ -242,7 +260,7 @@
                   v-if="evilTwinCandidates.length"
                   type="button"
                   class="mini-action"
-                  :class="{ active: storyteller.pendingEvilTwinConfiguration }"
+                  :class="{ active: isSelectingEvilTwinInSetup }"
                   @click="beginEvilTwinConfiguration"
                 >
                   <font-awesome-icon icon="hand-point-right" />
@@ -265,6 +283,206 @@
           </template>
         </div>
 
+        <!-- EVIL TWIN IMMEDIATE INTERRUPTION FLOW (Night & Day) -->
+        <div
+          v-else-if="isMidgameEvilTwinTask"
+          class="phase-content eviltwin-interrupt"
+        >
+          <div
+            v-if="isNight && storyteller.arbitraryDeathsTonight"
+            class="alert-pill danger"
+          >
+            <font-awesome-icon icon="skull" />
+            <span>
+              {{ copyText("arbitraryDeathsTitle") }} ·
+              {{ storyteller.arbitraryDeathRecommendation }}
+            </span>
+          </div>
+
+          <div class="step-hero">
+            <div class="role-medallion minion">
+              <Token v-if="evilTwinRole" :role="evilTwinRole" />
+              <div v-else class="system-sigil">
+                <font-awesome-icon icon="user-friends" />
+              </div>
+            </div>
+            <div class="step-identity">
+              <div class="step-title-row">
+                <h2 class="role-title">{{ evilTwinTaskTitle }}</h2>
+                <span class="team-pill minion">即时处理</span>
+              </div>
+              <div class="actor-seat">
+                镜像双子：{{
+                  formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)
+                }}
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 1: Reconfigure new opposing twin -->
+          <template v-if="activeEvilTwinTask.stage === 'reconfigure'">
+            <div class="alert-pill warning compact">
+              <font-awesome-icon icon="exclamation-triangle" />
+              <span>{{ evilTwinReconfigureReasonText }}</span>
+            </div>
+
+            <div
+              v-if="activeEvilTwinTask.candidateIndexes.length"
+              class="interactive-strip"
+            >
+              <font-awesome-icon icon="hand-point-right" />
+              <span>
+                请点击圆桌中的一名{{
+                  evilTwinTaskTargetAlignmentLabel
+                }}玩家作为新对立双子（存活/死亡皆可选）
+              </span>
+            </div>
+            <div v-else class="alert-pill danger compact">
+              <font-awesome-icon icon="exclamation-triangle" />
+              <span>
+                当前场上没有可选的{{ evilTwinTaskTargetAlignmentLabel }}玩家
+              </span>
+            </div>
+
+            <div
+              v-if="
+                activeEvilTwinTask.canUndoTrigger ||
+                !activeEvilTwinTask.candidateIndexes.length
+              "
+              class="hub-actions"
+            >
+              <button
+                v-if="activeEvilTwinTask.canUndoTrigger"
+                type="button"
+                class="hub-btn secondary"
+                :class="{ grow: activeEvilTwinTask.candidateIndexes.length }"
+                @click="undoEvilTwinTrigger"
+              >
+                <font-awesome-icon icon="undo" />
+                <span>撤销上一步</span>
+              </button>
+              <button
+                v-if="!activeEvilTwinTask.candidateIndexes.length"
+                type="button"
+                class="hub-btn primary grow"
+                @click="completeEvilTwinTask"
+              >
+                <font-awesome-icon icon="check" />
+                <span>确认继续</span>
+              </button>
+            </div>
+          </template>
+
+          <!-- Stage 2: Introduce new opposing twin pair -->
+          <template v-else-if="activeEvilTwinTask.stage === 'introduce'">
+            <div class="interactive-zone eviltwin-summary">
+              <div class="eviltwin-detail-row">
+                <span class="eviltwin-detail-label">新对立双子</span>
+                <span class="target-chip">
+                  {{ formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex) }} ·
+                  {{ activeEvilTwinTask.newRoleName || "未分配角色" }}
+                </span>
+              </div>
+            </div>
+
+            <p class="step-reminder">{{ evilTwinIntroduceReminder }}</p>
+
+            <div class="hub-actions night-bar">
+              <button
+                v-if="isNight && stepCueSummary"
+                type="button"
+                class="hub-btn cue icon-compact"
+                :title="`防窥全屏亮牌：${stepCueSummary.tooltip}`"
+                aria-label="防窥全屏亮牌"
+                @click="launchStepCue"
+              >
+                <font-awesome-icon icon="clone" />
+              </button>
+              <div class="night-bar-right eviltwin-actions">
+                <button
+                  v-if="activeEvilTwinTask.canUndoTrigger"
+                  type="button"
+                  class="hub-btn secondary icon-compact"
+                  title="撤销上一步"
+                  aria-label="撤销上一步"
+                  @click="undoEvilTwinTrigger"
+                >
+                  <font-awesome-icon icon="undo" />
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn secondary"
+                  @click="reselectEvilTwinPlayer"
+                >
+                  <font-awesome-icon icon="exchange-alt" />
+                  <span>改选</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn primary grow"
+                  @click="completeEvilTwinTask"
+                >
+                  <font-awesome-icon icon="check" />
+                  <span>已告知</span>
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <!-- Stage 3: Notify Evil Twin of opposing twin's character change -->
+          <template v-else-if="activeEvilTwinTask.stage === 'notifyRoleChange'">
+            <div class="interactive-zone eviltwin-summary">
+              <div class="eviltwin-detail-row">
+                <span class="eviltwin-detail-label">对立双子</span>
+                <span class="target-chip">
+                  {{ formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex) }}
+                </span>
+              </div>
+              <div class="eviltwin-detail-row">
+                <span class="eviltwin-detail-label">角色变更</span>
+                <strong class="eviltwin-role-diff">
+                  {{ activeEvilTwinTask.previousRoleName || "原角色" }} →
+                  {{ activeEvilTwinTask.newRoleName || "新角色" }}
+                </strong>
+              </div>
+            </div>
+
+            <p class="step-reminder">{{ evilTwinRoleChangeReminder }}</p>
+
+            <div class="hub-actions night-bar">
+              <button
+                v-if="isNight && stepCueSummary"
+                type="button"
+                class="hub-btn cue icon-compact"
+                :title="`防窥全屏亮牌：${stepCueSummary.tooltip}`"
+                aria-label="防窥全屏亮牌"
+                @click="launchStepCue"
+              >
+                <font-awesome-icon icon="clone" />
+              </button>
+              <div class="night-bar-right eviltwin-actions">
+                <button
+                  v-if="activeEvilTwinTask.canUndoTrigger"
+                  type="button"
+                  class="hub-btn secondary"
+                  @click="undoEvilTwinTrigger"
+                >
+                  <font-awesome-icon icon="undo" />
+                  <span>撤销上一步</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn primary grow"
+                  @click="completeEvilTwinTask"
+                >
+                  <font-awesome-icon icon="check" />
+                  <span>已告知</span>
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+
         <!-- NIGHT PHASE -->
         <div v-else-if="isNight" class="phase-content night">
           <div
@@ -278,15 +496,7 @@
             </span>
           </div>
 
-          <div
-            v-if="storyteller.pendingEvilTwinConfiguration"
-            class="interactive-strip"
-          >
-            <font-awesome-icon icon="hand-point-right" />
-            <span>{{ copyText("evilTwinSelectingPrompt") }}</span>
-          </div>
-
-          <template v-else-if="currentStep">
+          <template v-if="currentStep">
             <div class="step-hero">
               <div
                 class="role-medallion"
@@ -439,36 +649,60 @@
               </template>
 
               <template v-else>
-                <div v-if="currentStep.action.players" class="target-row">
-                  <span
-                    class="target-counter"
-                    :class="{
-                      ready:
-                        currentSelection.playerIndexes.length ===
-                        currentStep.action.players,
-                    }"
-                  >
-                    <font-awesome-icon icon="hand-point-right" />
-                    目标 {{ currentSelection.playerIndexes.length }}/{{
-                      currentStep.action.players
-                    }}
-                  </span>
-                  <div
-                    v-if="currentSelection.playerIndexes.length"
-                    class="target-chips"
-                  >
+                <div
+                  v-if="currentStep.action.players"
+                  class="target-row"
+                  :class="{ 'has-action': canCancelAbilityConfirmation }"
+                >
+                  <div class="target-row-main">
                     <span
-                      v-for="idx in currentSelection.playerIndexes"
-                      :key="idx"
-                      class="target-chip"
+                      class="target-counter"
+                      :class="{
+                        ready:
+                          currentSelection.playerIndexes.length ===
+                          currentStep.action.players,
+                      }"
                     >
-                      {{ formatPlayerLabel(idx) }}
+                      <font-awesome-icon icon="hand-point-right" />
+                      目标 {{ currentSelection.playerIndexes.length }}/{{
+                        currentStep.action.players
+                      }}
                     </span>
+                    <div
+                      v-if="currentSelection.playerIndexes.length"
+                      class="target-chips"
+                    >
+                      <span
+                        v-for="idx in currentSelection.playerIndexes"
+                        :key="idx"
+                        class="target-chip"
+                      >
+                        {{ formatPlayerLabel(idx) }}
+                      </span>
+                    </div>
+                    <span v-else class="target-empty">点选玩家座位</span>
                   </div>
-                  <span v-else class="target-empty">点选圆桌高亮座位</span>
+                  <button
+                    v-if="canCancelAbilityConfirmation"
+                    type="button"
+                    class="hub-btn secondary target-undo-btn"
+                    title="撤回发动"
+                    aria-label="撤回发动"
+                    @click="cancelCurrentAbilityUse"
+                  >
+                    <font-awesome-icon icon="undo" />
+                  </button>
                 </div>
 
-                <div v-if="currentStep.action.characters" class="char-pick-row">
+                <div
+                  v-if="currentStep.action.characters"
+                  class="char-pick-row"
+                  :class="{
+                    'has-action':
+                      canCancelAbilityConfirmation &&
+                      !currentStep.action.players,
+                  }"
+                >
                   <button
                     type="button"
                     class="hub-btn secondary full"
@@ -482,6 +716,19 @@
                           : "选择目标角色"
                       }}
                     </span>
+                  </button>
+                  <button
+                    v-if="
+                      canCancelAbilityConfirmation &&
+                      !currentStep.action.players
+                    "
+                    type="button"
+                    class="hub-btn secondary target-undo-btn"
+                    title="撤回发动"
+                    aria-label="撤回发动"
+                    @click="cancelCurrentAbilityUse"
+                  >
+                    <font-awesome-icon icon="undo" />
                   </button>
                 </div>
               </template>
@@ -564,9 +811,61 @@
           </template>
         </div>
 
-        <!-- DAY PHASE: Dawn Announcement + Cadence -->
+        <!-- DAY PHASE: Dawn Announcement + Execution Flow -->
         <div v-else-if="storyteller.phase === 'day'" class="phase-content day">
-          <template v-if="storyteller.manualStep">
+          <template v-if="isExecutingDay">
+            <div class="interactive-zone execution-select">
+              <div class="inline-prompt execution-prompt">
+                <span class="execution-prompt-main">
+                  <font-awesome-icon icon="hand-point-right" />
+                  <span>执行处决 · 点选圆桌玩家</span>
+                </span>
+                <span class="execution-prompt-meta">非旅行者可选</span>
+              </div>
+              <div class="target-row">
+                <span
+                  class="target-empty"
+                  v-if="!currentSelection.playerIndexes.length"
+                >
+                  请点击圆桌中被处决的玩家
+                </span>
+                <div v-else class="target-chips">
+                  <span
+                    v-for="idx in currentSelection.playerIndexes"
+                    :key="idx"
+                    class="target-chip"
+                  >
+                    {{ formatPlayerLabel(idx)
+                    }}{{
+                      players[idx] && players[idx].isDead
+                        ? "（已死亡 · 补记处决）"
+                        : ""
+                    }}
+                  </span>
+                </div>
+              </div>
+              <div class="hub-actions compact">
+                <button
+                  type="button"
+                  class="hub-btn secondary grow"
+                  @click="cancelDayExecution"
+                >
+                  <span>取消</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn cue grow"
+                  :disabled="!isActionComplete"
+                  @click="confirmDayExecution"
+                >
+                  <font-awesome-icon icon="check" />
+                  <span>确认处决</span>
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="storyteller.manualStep">
             <div class="interactive-zone">
               <div class="inline-prompt">
                 <font-awesome-icon icon="hand-point-right" />
@@ -651,23 +950,91 @@
               <span>触发呆瓜公开选择</span>
             </button>
 
-            <!-- Lightweight Daytime Cadence Guide -->
-            <div class="day-cadence" role="group" aria-label="白天流程提示">
+            <!-- Today's Execution Zone -->
+            <div v-if="dayExecutionEntries.length" class="execution-card">
+              <div class="execution-card-head">
+                <span class="execution-card-title">
+                  <font-awesome-icon icon="skull" />
+                  <span>今日已处决</span>
+                </span>
+                <div class="execution-card-tools">
+                  <button
+                    type="button"
+                    class="mini-action"
+                    @click="undoLastDayExecution"
+                    title="撤销最近一次处决记录"
+                  >
+                    <font-awesome-icon icon="undo" />
+                    <span>撤销</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="mini-action"
+                    @click="beginDayExecution"
+                    title="追加记录一次处决"
+                  >
+                    <font-awesome-icon icon="plus-circle" />
+                    <span>再次处决</span>
+                  </button>
+                </div>
+              </div>
+              <div class="death-chips">
+                <span
+                  v-for="item in dayExecutionEntries"
+                  :key="item.id"
+                  class="death-chip"
+                >
+                  {{ formatPlayerLabel(item.resolvedIndex) }}
+                </span>
+              </div>
+            </div>
+
+            <div v-else class="execution-action-wrap">
+              <div v-if="markedExecutionCandidate" class="marked-exec-hint">
+                当前待处决标记：<strong>{{
+                  formatPlayerLabel(markedExecutionCandidate.index)
+                }}</strong
+                >（点击将自动预选）
+              </div>
               <button
-                v-for="step in dayCadenceSteps"
-                :key="step.id"
                 type="button"
-                class="cadence-pill"
-                :class="{ checked: checkedDaySteps.includes(step.id) }"
-                @click="toggleDayStep(step.id)"
+                class="hub-btn cue full"
+                @click="beginDayExecution"
               >
-                <font-awesome-icon
-                  :icon="
-                    checkedDaySteps.includes(step.id) ? 'check' : step.icon
-                  "
-                />
-                <span>{{ step.label }}</span>
+                <span>执行处决</span>
               </button>
+            </div>
+
+            <!-- Inline Peaceful Night Guard (Vortox / Unresolved Mark) -->
+            <div
+              v-if="confirmPeacefulNight"
+              class="peaceful-confirm"
+              role="alert"
+            >
+              <div class="peaceful-confirm-head">
+                <font-awesome-icon icon="exclamation-triangle" />
+                <span>{{ peacefulNightConfirmTitle }}</span>
+              </div>
+              <p class="peaceful-confirm-desc">
+                {{ peacefulNightConfirmDesc }}
+              </p>
+              <div class="hub-actions compact">
+                <button
+                  type="button"
+                  class="hub-btn secondary grow"
+                  @click="confirmPeacefulNight = false"
+                >
+                  <span>返回处决</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn danger grow"
+                  @click="confirmBeginNight"
+                >
+                  <font-awesome-icon icon="cloud-moon" />
+                  <span>确认入夜</span>
+                </button>
+              </div>
             </div>
 
             <!-- Inline Finish Game Form -->
@@ -696,23 +1063,23 @@
             </div>
 
             <!-- Day Actions -->
-            <div class="hub-actions">
+            <div v-if="!confirmPeacefulNight" class="hub-actions">
               <button
                 type="button"
                 class="hub-btn secondary"
                 :class="{ active: showFinish }"
-                @click="showFinish = !showFinish"
+                @click="toggleFinishForm"
               >
-                <font-awesome-icon :icon="showFinish ? 'times' : 'skull'" />
+                <font-awesome-icon :icon="showFinish ? 'times' : 'book-dead'" />
                 <span>{{ showFinish ? "取消" : "结束" }}</span>
               </button>
               <button
                 type="button"
                 class="hub-btn primary grow"
-                @click="beginNight"
+                @click="requestBeginNight"
               >
                 <font-awesome-icon icon="cloud-moon" />
-                <span>进入夜晚</span>
+                <span>入夜</span>
               </button>
             </div>
           </template>
@@ -799,17 +1166,12 @@ const healthStatusLabels = {
   both: "中毒 + 醉酒",
 };
 
-const dayCadenceSteps = [
-  { id: "announce", label: "播报死讯", icon: "sun" },
-  { id: "discuss", label: "讨论私聊", icon: "user-friends" },
-  { id: "nominate", label: "提名处决", icon: "hand-point-right" },
-];
-
 export default {
   components: { CharacterChoiceModal, CueDockOverlay, Token },
   data() {
     return {
       showFinish: false,
+      confirmPeacefulNight: false,
       winner: "",
       resultReason: "",
       showCharacterChoice: false,
@@ -817,8 +1179,6 @@ export default {
       pendingCharacterId: "",
       philosopherSkipStepId: "",
       stepCueSummary: null,
-      checkedDaySteps: [],
-      dayCadenceSteps,
     };
   },
   computed: {
@@ -828,9 +1188,14 @@ export default {
     ...mapGetters("storyteller", [
       "currentStep",
       "currentSelection",
+      "activeEvilTwinTask",
       "isActionComplete",
       "progress",
       "potentialEnd",
+      "isActiveVortox",
+      "dayExecutionEntries",
+      "isExecutingDay",
+      "markedExecutionCandidate",
     ]),
     isVoting() {
       return Boolean(this.session.nomination);
@@ -849,13 +1214,89 @@ export default {
       return "book-dead";
     },
     collapsedSummary() {
+      if (this.isMidgameEvilTwinTask) {
+        return `${this.phaseTitle} · 镜像双子：${this.evilTwinTaskTitle}`;
+      }
       if (this.isNight && this.currentStep) {
         return `${this.phaseTitle} ${this.progress.current}/${this.progress.total} · ${this.currentStep.roleName}`;
+      }
+      if (this.storyteller.phase === "day") {
+        if (this.isExecutingDay) return `${this.phaseTitle} · 执行处决中`;
+        if (this.dayExecutionEntries.length) {
+          const labels = this.dayExecutionEntries
+            .map((item) => this.formatPlayerLabel(item.resolvedIndex))
+            .join("、");
+          return `${this.phaseTitle} · 已处决 ${labels}`;
+        }
       }
       return this.phaseTitle;
     },
     isNight() {
       return ["firstNight", "otherNight"].includes(this.storyteller.phase);
+    },
+    isMidgameEvilTwinTask() {
+      return Boolean(
+        this.activeEvilTwinTask &&
+          !["setup", "ended"].includes(this.storyteller.phase),
+      );
+    },
+    isSelectingEvilTwinInSetup() {
+      return Boolean(
+        this.storyteller.phase === "setup" &&
+          this.activeEvilTwinTask?.stage === "reconfigure",
+      );
+    },
+    evilTwinRole() {
+      return this.roles.get("eviltwin") || null;
+    },
+    evilTwinTaskTitle() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      if (task.stage === "notifyRoleChange") return "告知镜像双子";
+      if (task.stage === "introduce") return "双子互认";
+      return task.reason === "created" ? "配置对立双子" : "重配对立双子";
+    },
+    evilTwinTaskTargetAlignmentLabel() {
+      return this.activeEvilTwinTask?.targetAlignment === "evil"
+        ? "邪恶"
+        : "善良";
+    },
+    evilTwinReconfigureReasonText() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      if (task.reason === "alignmentConflict") {
+        const prevLabel =
+          task.previousTwinPlayerIndex >= 0
+            ? `原对立双子（${this.formatPlayerLabel(
+                task.previousTwinPlayerIndex,
+              )}）`
+            : "原对立双子";
+        return `阵营冲突 · ${prevLabel}与镜像双子同阵营，需立即重选`;
+      }
+      if (task.reason === "recovered") {
+        return "镜像双子恢复清醒健康 · 当前无有效对立双子，需立即重选";
+      }
+      return "镜像双子新入场 · 需立即为其配置一名对立双子";
+    },
+    evilTwinIntroduceReminder() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      const twinLabel = this.formatPlayerLabel(task.twinPlayerIndex);
+      const roleName = task.newRoleName || "其当前角色";
+      if (this.isNight) {
+        return `立即唤醒镜像双子与新对立双子（${twinLabel}），让双方进行眼神接触，并分别展示对方的角色标记（${roleName} / 镜像双子）。`;
+      }
+      return `请私下告知镜像双子与新对立双子（${twinLabel}）彼此互为对立双子，并分别告知对方的角色（${roleName} / 镜像双子）。`;
+    },
+    evilTwinRoleChangeReminder() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      const twinLabel = this.formatPlayerLabel(task.twinPlayerIndex);
+      const newRole = task.newRoleName || "新角色";
+      if (this.isNight) {
+        return `立即唤醒镜像双子，告知其对立双子（${twinLabel}）的角色已变为「${newRole}」。`;
+      }
+      return `请私下告知镜像双子，其对立双子（${twinLabel}）的角色已变为「${newRole}」。`;
     },
     currentStepId() {
       return this.currentStep ? this.currentStep.id : "";
@@ -883,6 +1324,12 @@ export default {
       return Boolean(
         this.currentStep?.action?.confirmBeforeUse &&
           !this.currentSelection.abilityConfirmed,
+      );
+    },
+    canCancelAbilityConfirmation() {
+      return Boolean(
+        this.currentStep?.action?.confirmBeforeUse &&
+          this.currentSelection.abilityConfirmed,
       );
     },
     isPhilosopherStep() {
@@ -924,20 +1371,29 @@ export default {
     hasEvilTwin() {
       return this.players.some((player) => player.role.id === "eviltwin");
     },
+    evilTwinSetupTargetAlignmentLabel() {
+      const evilTwin = this.players.find(
+        (player) => player.role.id === "eviltwin",
+      );
+      if (!evilTwin) return "善良";
+      return getPlayerAlignment(evilTwin) === "good" ? "邪恶" : "善良";
+    },
     evilTwinCandidates() {
       const evilTwin = this.players.find(
         (player) => player.role.id === "eviltwin",
       );
       if (!evilTwin) return [];
       const evilTwinAlignment = getPlayerAlignment(evilTwin);
+      if (!["good", "evil"].includes(evilTwinAlignment)) return [];
       return this.players
         .map((player, index) => ({ player, index }))
         .filter(({ player }) => {
+          if (player === evilTwin || player.role?.team === "traveler") {
+            return false;
+          }
           const alignment = getPlayerAlignment(player);
           return (
-            player !== evilTwin &&
-            alignment &&
-            evilTwinAlignment &&
+            ["good", "evil"].includes(alignment) &&
             alignment !== evilTwinAlignment
           );
         });
@@ -1012,6 +1468,33 @@ export default {
       });
       return index < 0 ? null : { player: this.players[index], index };
     },
+    needsPeacefulNightConfirm() {
+      return (
+        !this.dayExecutionEntries.length &&
+        (this.isActiveVortox || Boolean(this.markedExecutionCandidate))
+      );
+    },
+    peacefulNightConfirmTitle() {
+      if (this.isActiveVortox && this.markedExecutionCandidate) {
+        return "涡流在场且存在待处决标记";
+      }
+      if (this.isActiveVortox) {
+        return "涡流在场且今日尚未处决";
+      }
+      return "存在未执行的待处决标记";
+    },
+    peacefulNightConfirmDesc() {
+      const markedLabel = this.markedExecutionCandidate
+        ? this.formatPlayerLabel(this.markedExecutionCandidate.index)
+        : "";
+      if (this.isActiveVortox && markedLabel) {
+        return `当前挂有待处决标记（${markedLabel}），按平安日直接入夜将立刻判定邪恶阵营获胜，确认继续吗？`;
+      }
+      if (this.isActiveVortox) {
+        return "按平安日直接入夜将立刻判定邪恶阵营获胜，确认继续吗？";
+      }
+      return `当前挂有待处决标记（${markedLabel}）但尚未执行处决，确认按平安日入夜吗？`;
+    },
   },
   methods: {
     ...mapMutations("storyteller", ["toggle", "setCollapsed"]),
@@ -1024,15 +1507,6 @@ export default {
     launchStepCue() {
       if (this.$refs.cueDock) {
         this.$refs.cueDock.launchStepPresetFullscreen();
-      }
-    },
-    toggleDayStep(id) {
-      if (this.checkedDaySteps.includes(id)) {
-        this.checkedDaySteps = this.checkedDaySteps.filter(
-          (item) => item !== id,
-        );
-      } else {
-        this.checkedDaySteps = [...this.checkedDaySteps, id];
       }
     },
     teamLabel(team) {
@@ -1056,6 +1530,17 @@ export default {
       this.$store.dispatch("storyteller/beginEvilTwinConfiguration", {
         reason: "setup",
       });
+    },
+    reselectEvilTwinPlayer() {
+      this.$store.dispatch("storyteller/reselectEvilTwinPlayer");
+    },
+    completeEvilTwinTask() {
+      this.$store.dispatch("storyteller/completeEvilTwinTask");
+    },
+    undoEvilTwinTrigger() {
+      this.philosopherSkipStepId = "";
+      this.closeCharacterChoice();
+      this.$store.dispatch("storyteller/undoEvilTwinTrigger");
     },
     startGame() {
       if (!this.canStart) return;
@@ -1124,6 +1609,13 @@ export default {
         this.currentStep.id,
       );
     },
+    cancelCurrentAbilityUse() {
+      if (!this.currentStep?.action?.confirmBeforeUse) return;
+      this.$store.commit(
+        "storyteller/cancelSelectionAbility",
+        this.currentStep.id,
+      );
+    },
     openCharacterChoice() {
       this.characterChoiceMode = "action";
       this.pendingCharacterId = this.currentSelection.characterId;
@@ -1155,10 +1647,32 @@ export default {
     },
     triggerKlutz() {
       if (!this.deadKlutz) return;
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
       this.$store.commit("storyteller/triggerManualRole", {
         role: this.deadKlutz.player.role,
         playerIndex: this.deadKlutz.index,
       });
+    },
+    beginDayExecution() {
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.$store.dispatch("storyteller/beginDayExecution");
+    },
+    cancelDayExecution() {
+      this.$store.dispatch("storyteller/cancelDayExecution");
+    },
+    confirmDayExecution() {
+      if (!this.isExecutingDay || !this.isActionComplete) return;
+      this.$store.dispatch("storyteller/confirmDayExecution");
+    },
+    undoLastDayExecution() {
+      this.confirmPeacefulNight = false;
+      this.$store.dispatch("storyteller/undoLastDayExecution");
+    },
+    toggleFinishForm() {
+      this.confirmPeacefulNight = false;
+      this.showFinish = !this.showFinish;
     },
     cancelManualRole() {
       this.$store.commit("storyteller/finishManualRole");
@@ -1174,7 +1688,20 @@ export default {
     beginDay() {
       this.$store.dispatch("setNight", { isNight: false });
     },
+    requestBeginNight() {
+      if (this.needsPeacefulNightConfirm) {
+        this.showFinish = false;
+        this.confirmPeacefulNight = true;
+        return;
+      }
+      this.beginNight();
+    },
+    confirmBeginNight() {
+      this.confirmPeacefulNight = false;
+      this.beginNight();
+    },
     beginNight() {
+      this.confirmPeacefulNight = false;
       this.$store.dispatch("setNight", {
         isNight: true,
         deadPlayerIndexes: this.players
@@ -1183,11 +1710,17 @@ export default {
       });
     },
     skipDeadCurrentStep() {
-      if (!this.isNight || !this.currentStep || !this.currentStep.skipDead)
+      if (
+        !this.isNight ||
+        this.isMidgameEvilTwinTask ||
+        !this.currentStep ||
+        !this.currentStep.skipDead
+      )
         return;
       const stepId = this.currentStep.id;
       this.$nextTick(() => {
         if (
+          !this.isMidgameEvilTwinTask &&
           this.currentStep &&
           this.currentStep.id === stepId &&
           this.currentStep.skipDead
@@ -1244,12 +1777,24 @@ export default {
       this.resetAssistantScroll();
       if (next !== "day") {
         this.showFinish = false;
+        this.confirmPeacefulNight = false;
       }
     },
     "storyteller.day"() {
-      this.checkedDaySteps = [];
+      this.confirmPeacefulNight = false;
+    },
+    "dayExecutionEntries.length"(count) {
+      if (count > 0) {
+        this.confirmPeacefulNight = false;
+      }
     },
     "storyteller.stepIndex": "resetAssistantScroll",
+    isMidgameEvilTwinTask(active) {
+      this.resetAssistantScroll();
+      if (!active) {
+        this.skipDeadCurrentStep();
+      }
+    },
     currentStepId: {
       handler: "skipDeadCurrentStep",
       immediate: true,
@@ -1508,6 +2053,30 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     border-radius: 99px;
     background: rgba(0, 0, 0, 0.42);
     border: 1px solid rgba($gold, 0.28);
+  }
+
+  .phase-vortox-tag {
+    font-size: 60%;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #ffe3ab;
+    padding: 2px 7px;
+    border-radius: 99px;
+    border: 1px solid rgba(#f0b95c, 0.56);
+    background: rgba(#7a4804, 0.4);
+    white-space: nowrap;
+    transition:
+      opacity 180ms ease,
+      color 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease;
+
+    &.is-satisfied {
+      color: $ink-muted;
+      border-color: rgba($gold, 0.24);
+      background: rgba(0, 0, 0, 0.3);
+      opacity: 0.72;
+    }
   }
 }
 
@@ -2182,6 +2751,36 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   color: #a9f7d4;
 }
 
+.eviltwin-summary {
+  gap: 6px;
+}
+
+.eviltwin-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eviltwin-detail-label {
+  font-size: 62%;
+  font-weight: 700;
+  color: $gold-bright;
+  white-space: nowrap;
+}
+
+.eviltwin-role-diff {
+  font-size: 72%;
+  color: #fff6df;
+  text-align: right;
+}
+
+.eviltwin-actions {
+  flex: 1;
+  justify-content: flex-end;
+}
+
 .inline-prompt {
   display: flex;
   align-items: center;
@@ -2196,6 +2795,36 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+
+  &.has-action {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+}
+
+.target-row-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.char-pick-row.has-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.target-undo-btn {
+  min-height: 26px;
+  height: 26px;
+  min-width: 26px;
+  width: 26px;
+  padding: 0;
+  flex-shrink: 0;
+  font-size: 62%;
 }
 
 .target-counter {
@@ -2271,7 +2900,7 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 }
 
 /* =========================================================
-   DAY: Dawn Banner + Cadence Pills
+   DAY: Dawn Banner + Execution Zone + Peaceful Night Guard
    ========================================================= */
 .dawn-banner {
   display: flex;
@@ -2328,44 +2957,104 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   text-shadow: none;
 }
 
-.day-cadence {
+.execution-prompt {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.execution-prompt-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.execution-prompt-meta {
+  font-size: 86%;
+  font-weight: 600;
+  color: $ink-muted;
+}
+
+.execution-action-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.marked-exec-hint {
+  font-size: 64%;
+  line-height: 1.35;
+  color: #ffe3ab;
+  padding: 0 2px;
+
+  strong {
+    color: #fff6dc;
+  }
+}
+
+.execution-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(#ff8484, 0.38);
+  background: rgba(#5a0f14, 0.32);
+}
+
+.execution-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
-.cadence-pill {
-  flex: 1 1 0;
-  min-height: 32px;
-  padding: 4px 6px;
-  border-radius: 999px;
-  border: 1px solid rgba($gold, 0.24);
-  background: rgba(0, 0, 0, 0.28);
-  color: $ink-muted;
-  font-size: 62%;
-  font-weight: 600;
+.execution-card-title {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease;
+  gap: 6px;
+  font-size: 70%;
+  font-weight: 700;
+  color: #ffd5d5;
+}
 
-  &:hover {
-    border-color: rgba($gold-bright, 0.55);
-    color: $ink;
-  }
+.execution-card-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 
-  &.checked {
-    border-color: rgba(#6ee7b7, 0.48);
-    background: rgba(#0c4734, 0.35);
-    color: #93f0c8;
+  .mini-action {
+    min-height: 24px;
+    padding: 2px 8px;
+    font-size: 58%;
   }
+}
+
+.peaceful-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(#ff6e6e, 0.58);
+  background: rgba(#7c0d0d, 0.44);
+  color: #ffd5d5;
+}
+
+.peaceful-confirm-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 70%;
+  font-weight: 700;
+  color: #ffe4e4;
+}
+
+.peaceful-confirm-desc {
+  margin: 0;
+  font-size: 64%;
+  line-height: 1.42;
+  color: rgba(255, 224, 224, 0.9);
 }
 
 /* Inline Finish Form */

@@ -108,16 +108,43 @@ export default {
       const selectedTargets =
         store.getters["storyteller/selectedTargetPlayerIndexes"] || [];
       const canSelect = store.getters["storyteller/canSelectPlayer"];
+      const isStorytellerPrivate =
+        !store.state.session?.isSpectator && !store.state.grimoire?.isPublic;
+      const referenceHighlight = isStorytellerPrivate
+        ? store.getters["storyteller/referenceHighlight"] || {
+            team: "",
+            playerIndexes: [],
+          }
+        : { team: "", playerIndexes: [] };
+      const transientRaw = isStorytellerPrivate
+        ? store.state.storyteller?.statusChangeAnimations?.[
+            getPlayerKey(player, index)
+          ]
+        : null;
       const transient =
-        !store.state.session?.isSpectator && !store.state.grimoire?.isPublic
-          ? store.state.storyteller?.statusChangeAnimations?.[
-              getPlayerKey(player, index)
-            ]
-          : null;
+        transientRaw && !transientRaw.pending ? transientRaw : null;
+      const isCurrent = highlighted.includes(index);
+      const isTarget = selectedTargets.includes(index);
+      const isRefDemon =
+        referenceHighlight.team === "demon" &&
+        referenceHighlight.playerIndexes.includes(index);
+      const isRefMinion =
+        referenceHighlight.team === "minion" &&
+        referenceHighlight.playerIndexes.includes(index);
+      const isDimmed =
+        isStorytellerPrivate &&
+        referenceHighlight.playerIndexes.length > 0 &&
+        !isCurrent &&
+        !isTarget &&
+        !isRefDemon &&
+        !isRefMinion;
       return {
-        "storyteller-current": highlighted.includes(index),
+        "storyteller-current": isCurrent,
+        "storyteller-ref-demon": isRefDemon,
+        "storyteller-ref-minion": isRefMinion,
+        "storyteller-dimmed": isDimmed,
         "storyteller-selectable": Boolean(canSelect && canSelect(index)),
-        "storyteller-target": selectedTargets.includes(index),
+        "storyteller-target": isTarget,
         "storyteller-status-fx-poisoned": transient?.status === "poisoned",
         "storyteller-status-fx-drunk": transient?.status === "drunk",
         "storyteller-status-fx-both": transient?.status === "both",
@@ -134,34 +161,38 @@ export default {
         return null;
       }
       const playerKey = getPlayerKey(player, index);
+      const transientRaw =
+        store.state.storyteller?.statusChangeAnimations?.[playerKey] || null;
+      const isStatusPending = Boolean(transientRaw?.pending);
       const isRoleFlipping = (
         store.state.storyteller?.roleChangeAnimationKeys || []
       ).includes(playerKey);
       const healthStatus = getPlayerHealthStatus(player, store.state.roles);
       const persistent =
         !isRoleFlipping &&
+        !isStatusPending &&
         (healthStatus === "poisoned" ||
           healthStatus === "drunk" ||
           healthStatus === "both")
           ? healthStatus
           : "";
       const persistentMeta = persistent ? STATUS_EFFECT_META[persistent] : null;
-      const transientRaw =
-        store.state.storyteller?.statusChangeAnimations?.[playerKey] || null;
-      const transientMeta = transientRaw
-        ? STATUS_EFFECT_META[transientRaw.status]
+      const activeTransient =
+        transientRaw && !transientRaw.pending ? transientRaw : null;
+      const transientMeta = activeTransient
+        ? STATUS_EFFECT_META[activeTransient.status]
         : null;
-      if (!persistent && !transientRaw) return null;
+      if (!persistent && !activeTransient) return null;
       return {
         persistent,
         persistentLabel: persistentMeta?.badgeTitle || "",
         persistentIcon: persistentMeta?.icon || "",
         persistentGlyph: persistentMeta?.glyph || "",
         transient:
-          transientRaw && transientMeta
+          activeTransient && transientMeta
             ? {
-                status: transientRaw.status,
-                seq: transientRaw.seq,
+                status: activeTransient.status,
+                seq: activeTransient.seq,
                 icon: transientMeta.icon || "",
                 label: transientMeta.label,
               }
@@ -179,7 +210,12 @@ export default {
       const enabled = Boolean(storyteller?.enabled);
       if (!enabled) return false;
       const canSelect = store.getters["storyteller/canSelectPlayer"];
-      if (storyteller?.pendingEvilTwinConfiguration) {
+      const activeEvilTwinTask =
+        store.getters["storyteller/activeEvilTwinTask"];
+      if (
+        activeEvilTwinTask?.stage === "reconfigure" ||
+        storyteller?.manualStep?.kind === "execution"
+      ) {
         if (canSelect && canSelect(index)) {
           store.dispatch("storyteller/selectPlayer", index);
         }
@@ -241,10 +277,12 @@ export default {
       if (isNight && state.storyteller.phase === "day") {
         const ended = await dispatch("storyteller/beginNight", {
           deadPlayerIndexes,
-          executedPlayerIndex: state.session.markedPlayer,
         });
-        commit("session/setMarkedPlayer", -1);
-        if (ended) commit("toggleNight", false);
+        if (ended) {
+          commit("toggleNight", false);
+        } else {
+          commit("session/setMarkedPlayer", -1);
+        }
       } else if (
         !isNight &&
         ["firstNight", "otherNight"].includes(state.storyteller.phase)

@@ -469,7 +469,6 @@
     <div
       v-if="editingCard"
       class="parchment-edit-modal"
-      @click.self="closeEditModal"
     >
       <div class="edit-modal-content">
         <h3>

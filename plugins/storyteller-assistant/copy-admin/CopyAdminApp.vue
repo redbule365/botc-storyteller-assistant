@@ -45,57 +45,6 @@
       </div>
 
       <div class="topbar-actions">
-        <template v-if="activeWorkspace === 'copy'">
-          <span
-            class="sync-pill"
-            :class="{ active: overrideStats.total > 0 }"
-            :title="lastSavedLabel"
-          >
-            <font-awesome-icon icon="check-circle" />
-            <span>
-              {{
-                overrideStats.total > 0
-                  ? `已自定义 ${overrideStats.total} 项`
-                  : "全部为默认文案"
-              }}
-            </span>
-          </span>
-
-          <button
-            v-if="fileSyncAvailable"
-            class="btn"
-            :class="hasUnsavedProjectChanges ? 'save-highlight' : 'secondary'"
-            :disabled="isSavingToProject || !hasUnsavedProjectChanges"
-            :title="projectSaveTooltip"
-            @click="saveToProjectFile"
-          >
-            <font-awesome-icon icon="save" />
-            <span>{{
-              isSavingToProject
-                ? "正在写入…"
-                : hasUnsavedProjectChanges
-                ? "保存到项目文件"
-                : "已同步项目文件"
-            }}</span>
-          </button>
-
-          <button class="btn secondary" @click="openImportModal">
-            <font-awesome-icon icon="upload" />
-            <span>导入 JSON</span>
-          </button>
-          <button class="btn secondary" @click="exportJson">
-            <font-awesome-icon icon="download" />
-            <span>导出 JSON</span>
-          </button>
-          <button
-            class="btn danger-ghost"
-            :disabled="overrideStats.total === 0"
-            @click="confirmResetAll"
-          >
-            <font-awesome-icon icon="redo-alt" />
-            <span>全部恢复默认</span>
-          </button>
-        </template>
         <a class="btn primary" href="./">
           <font-awesome-icon icon="arrow-left" />
           <span>返回魔典</span>
@@ -111,656 +60,726 @@
       @open-copy="openCopyForRole"
     />
 
-    <div v-else class="workbench">
-      <!-- LEFT CATALOG SIDEBAR -->
-      <aside class="catalog-rail">
-        <div class="rail-controls">
-          <label class="search-field">
-            <font-awesome-icon icon="search" />
-            <input
-              v-model.trim="searchQuery"
-              type="search"
-              placeholder="搜索角色名、英文名、Key 或文案内容…"
-            />
-            <button
-              v-if="searchQuery"
-              class="clear-search"
-              @click="searchQuery = ''"
-              aria-label="清空搜索"
-            >
-              <font-awesome-icon icon="times" />
-            </button>
-          </label>
-
-          <div class="category-tabs" role="tablist" aria-label="文案分类">
-            <button
-              v-for="cat in categories"
-              :key="cat.id"
-              role="tab"
-              :aria-selected="activeCategory === cat.id"
-              class="cat-tab"
-              :class="{ active: activeCategory === cat.id }"
-              @click="activeCategory = cat.id"
-            >
-              <span>{{ cat.label }}</span>
-              <em class="cat-count">
-                {{
-                  cat.modified > 0 ? `${cat.modified}/${cat.total}` : cat.total
-                }}
-              </em>
-            </button>
-          </div>
-
-          <div class="filter-bar">
-            <div
-              v-if="activeCategory === 'all' || activeCategory === 'roles'"
-              class="team-chips"
-            >
-              <button
-                class="chip"
-                :class="{ active: activeTeam === 'all' }"
-                @click="activeTeam = 'all'"
-              >
-                全阵营
-              </button>
-              <button
-                v-for="team in teamList"
-                :key="team"
-                class="chip"
-                :class="[`team-${team}`, { active: activeTeam === team }]"
-                @click="activeTeam = team"
-              >
-                {{ teamLabels[team] }}
-              </button>
-            </div>
-
-            <button
-              class="chip modified-toggle"
-              :class="{ active: onlyModified }"
-              @click="onlyModified = !onlyModified"
-            >
-              <font-awesome-icon icon="filter" />
-              <span>仅看已修改 ({{ overrideStats.total }})</span>
-            </button>
-          </div>
+    <div v-else class="copy-workspace">
+      <div class="copy-toolbar">
+        <div class="copy-toolbar-meta">
+          <span
+            class="sync-pill"
+            :class="{ active: overrideStats.total > 0 }"
+            :title="lastSavedLabel"
+          >
+            <font-awesome-icon icon="check-circle" />
+            <span>
+              {{
+                overrideStats.total > 0
+                  ? `已自定义 ${overrideStats.total} 项`
+                  : "全部为默认文案"
+              }}
+            </span>
+          </span>
         </div>
 
-        <div class="catalog-list" ref="catalogList">
-          <div v-if="!filteredItems.length" class="empty-catalog">
-            <p>没有匹配的文案条目</p>
-            <button class="btn secondary compact" @click="resetFilters">
-              清空筛选条件
-            </button>
-          </div>
-
+        <div class="copy-toolbar-actions">
           <button
-            v-for="item in filteredItems"
-            :key="item.uid"
-            :data-uid="item.uid"
-            class="catalog-item"
-            :class="{
-              active: selectedUid === item.uid,
-              modified: isItemModified(item),
-            }"
-            @click="selectItem(item.uid)"
+            v-if="fileSyncAvailable"
+            class="btn compact"
+            :class="hasUnsavedProjectChanges ? 'save-highlight' : 'secondary'"
+            :disabled="isSavingToProject || !hasUnsavedProjectChanges"
+            :title="projectSaveTooltip"
+            @click="saveToProjectFile"
           >
-            <span
-              class="item-dot"
-              :class="item.team ? `team-${item.team}` : 'team-ui'"
-            ></span>
-            <div class="item-meta">
-              <div class="item-title-row">
-                <strong>{{ item.title }}</strong>
-                <span v-if="isItemModified(item)" class="modified-pill">
-                  已改
-                </span>
-              </div>
-              <div class="item-sub-row">
-                <span>{{ item.subtitle }}</span>
-                <span class="item-badges">
-                  <em
-                    v-for="badge in item.badges"
-                    :key="badge"
-                    class="mini-badge"
-                  >
-                    {{ badge }}
-                  </em>
-                </span>
-              </div>
-            </div>
+            <font-awesome-icon icon="save" />
+            <span>{{
+              isSavingToProject
+                ? "正在写入…"
+                : hasUnsavedProjectChanges
+                ? "保存到项目文件"
+                : "已同步项目文件"
+            }}</span>
+          </button>
+
+          <button class="btn secondary compact" @click="openImportModal">
+            <font-awesome-icon icon="upload" />
+            <span>导入 JSON</span>
+          </button>
+          <button class="btn secondary compact" @click="exportJson">
+            <font-awesome-icon icon="download" />
+            <span>导出 JSON</span>
+          </button>
+          <button
+            class="btn danger-ghost compact"
+            :disabled="overrideStats.total === 0"
+            @click="confirmResetAll"
+          >
+            <font-awesome-icon icon="redo-alt" />
+            <span>全部恢复默认</span>
           </button>
         </div>
-      </aside>
+      </div>
 
-      <!-- MAIN EDITOR & LIVE PREVIEW -->
-      <main class="editor-stage">
-        <div v-if="!selectedItem" class="empty-stage">
-          <font-awesome-icon icon="book-open" />
-          <h2>选择左侧条目开始编辑文案</h2>
-          <p>支持编辑全部角色夜间唤醒指引、系统夜晚步骤与面板提示语。</p>
-        </div>
-
-        <div v-else class="stage-grid">
-          <!-- EDITOR COLUMN -->
-          <section class="editor-panel">
-            <div class="editor-head">
-              <div>
-                <div class="head-badges">
-                  <span
-                    class="kind-pill"
-                    :class="
-                      selectedItem.team
-                        ? `team-${selectedItem.team}`
-                        : 'team-ui'
-                    "
-                  >
-                    {{ selectedItem.categoryLabel }}
-                  </span>
-                  <span class="key-pill">{{ selectedItem.codeId }}</span>
-                  <span
-                    v-if="isItemModified(selectedItem)"
-                    class="status-pill custom"
-                  >
-                    已自定义
-                  </span>
-                  <span v-else class="status-pill default">默认文案</span>
-                </div>
-                <h2>{{ selectedItem.title }}</h2>
-                <p v-if="selectedItem.englishName" class="english-name">
-                  {{ selectedItem.englishName }}
-                </p>
-              </div>
-
-              <div class="editor-head-actions">
-                <button
-                  v-if="
-                    selectedItem.kind === 'role' ||
-                    selectedItem.kind === 'system'
-                  "
-                  type="button"
-                  class="btn cue-link compact"
-                  :title="
-                    selectedItemCueCount > 0
-                      ? `查看或编辑「${selectedItem.title}」的 ${selectedItemCueCount} 张夜间亮牌卡片`
-                      : `为「${selectedItem.title}」配置夜间亮牌卡片`
-                  "
-                  @click="openCueCardsForSelected"
-                >
-                  <font-awesome-icon icon="address-card" />
-                  <span>
-                    {{
-                      selectedItemCueCount > 0
-                        ? `夜间亮牌卡片 (${selectedItemCueCount})`
-                        : "配置亮牌卡片"
-                    }}
-                  </span>
-                </button>
-                <button
-                  class="btn secondary compact"
-                  :disabled="!isItemModified(selectedItem)"
-                  @click="resetSelectedItem"
-                >
-                  <font-awesome-icon icon="undo" />
-                  <span>恢复本条默认</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="context-card">
-              <span class="context-label">
-                {{
-                  selectedItem.kind === "role"
-                    ? "角色能力参考（只读）"
-                    : "展示场景说明"
-                }}
-              </span>
-              <p>{{ selectedItem.contextText }}</p>
-              <div v-if="selectedItem.kind === 'role'" class="order-summary">
-                <span v-if="selectedItem.raw.hasFirstNight">
-                  首夜唤醒顺位：#{{ selectedItem.raw.firstNight }}
-                </span>
-                <span v-if="selectedItem.raw.hasOtherNight">
-                  其他夜晚顺位：#{{ selectedItem.raw.otherNight }}
-                </span>
-              </div>
-            </div>
-
-            <!-- ROLE FIELDS -->
-            <template v-if="selectedItem.kind === 'role'">
-              <div
-                v-if="selectedItem.raw.hasFirstNight"
-                class="field-card"
-                :class="{
-                  modified: isRoleFieldModified(
-                    selectedItem.raw.id,
-                    'firstNightReminder',
-                  ),
-                }"
+      <div class="workbench">
+        <!-- LEFT CATALOG SIDEBAR -->
+        <aside class="catalog-rail">
+          <div class="rail-controls">
+            <label class="search-field">
+              <font-awesome-icon icon="search" />
+              <input
+                v-model.trim="searchQuery"
+                type="search"
+                placeholder="搜索角色名、英文名、Key 或文案内容…"
+              />
+              <button
+                v-if="searchQuery"
+                class="clear-search"
+                @click="searchQuery = ''"
+                aria-label="清空搜索"
               >
-                <div class="field-head">
-                  <div>
-                    <label for="editor-fn-reminder">首夜唤醒指引</label>
-                    <small>首夜轮到该角色行动时显示在手札羊皮纸区域</small>
-                  </div>
-                  <div class="field-head-actions">
-                    <span class="char-count">
-                      {{ roleDraft.firstNightReminder.length }} 字
-                    </span>
-                    <button
-                      v-if="
-                        isRoleFieldModified(
-                          selectedItem.raw.id,
-                          'firstNightReminder',
-                        )
-                      "
-                      class="link-btn"
-                      @click="
-                        resetRoleField(
-                          selectedItem.raw.id,
-                          'firstNightReminder',
-                        )
+                <font-awesome-icon icon="times" />
+              </button>
+            </label>
+
+            <div class="category-tabs" role="tablist" aria-label="文案分类">
+              <button
+                v-for="cat in categories"
+                :key="cat.id"
+                role="tab"
+                :aria-selected="activeCategory === cat.id"
+                class="cat-tab"
+                :class="{ active: activeCategory === cat.id }"
+                @click="activeCategory = cat.id"
+              >
+                <span>{{ cat.label }}</span>
+                <em class="cat-count">
+                  {{
+                    cat.modified > 0
+                      ? `${cat.modified}/${cat.total}`
+                      : cat.total
+                  }}
+                </em>
+              </button>
+            </div>
+
+            <div class="filter-bar">
+              <div
+                v-if="activeCategory === 'all' || activeCategory === 'roles'"
+                class="team-chips"
+              >
+                <button
+                  class="chip"
+                  :class="{ active: activeTeam === 'all' }"
+                  @click="activeTeam = 'all'"
+                >
+                  全阵营
+                </button>
+                <button
+                  v-for="team in teamList"
+                  :key="team"
+                  class="chip"
+                  :class="[`team-${team}`, { active: activeTeam === team }]"
+                  @click="activeTeam = team"
+                >
+                  {{ teamLabels[team] }}
+                </button>
+              </div>
+
+              <button
+                class="chip modified-toggle"
+                :class="{ active: onlyModified }"
+                @click="onlyModified = !onlyModified"
+              >
+                <font-awesome-icon icon="filter" />
+                <span>仅看已修改 ({{ overrideStats.total }})</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="catalog-list" ref="catalogList">
+            <div v-if="!filteredItems.length" class="empty-catalog">
+              <p>没有匹配的文案条目</p>
+              <button class="btn secondary compact" @click="resetFilters">
+                清空筛选条件
+              </button>
+            </div>
+
+            <button
+              v-for="item in filteredItems"
+              :key="item.uid"
+              :data-uid="item.uid"
+              class="catalog-item"
+              :class="{
+                active: selectedUid === item.uid,
+                modified: isItemModified(item),
+              }"
+              @click="selectItem(item.uid)"
+            >
+              <span
+                class="item-dot"
+                :class="item.team ? `team-${item.team}` : 'team-ui'"
+              ></span>
+              <div class="item-meta">
+                <div class="item-title-row">
+                  <strong>{{ item.title }}</strong>
+                  <span v-if="isItemModified(item)" class="modified-pill">
+                    已改
+                  </span>
+                </div>
+                <div class="item-sub-row">
+                  <span>{{ item.subtitle }}</span>
+                  <span class="item-badges">
+                    <em
+                      v-for="badge in item.badges"
+                      :key="badge"
+                      class="mini-badge"
+                    >
+                      {{ badge }}
+                    </em>
+                  </span>
+                </div>
+              </div>
+            </button>
+          </div>
+        </aside>
+
+        <!-- MAIN EDITOR & LIVE PREVIEW -->
+        <main class="editor-stage">
+          <div v-if="!selectedItem" class="empty-stage">
+            <font-awesome-icon icon="book-open" />
+            <h2>选择左侧条目开始编辑文案</h2>
+            <p>支持编辑全部角色夜间唤醒指引、系统夜晚步骤与面板提示语。</p>
+          </div>
+
+          <div v-else class="stage-grid">
+            <!-- EDITOR COLUMN -->
+            <section class="editor-panel">
+              <div class="editor-head">
+                <div>
+                  <div class="head-badges">
+                    <span
+                      class="kind-pill"
+                      :class="
+                        selectedItem.team
+                          ? `team-${selectedItem.team}`
+                          : 'team-ui'
                       "
                     >
-                      恢复默认
-                    </button>
+                      {{ selectedItem.categoryLabel }}
+                    </span>
+                    <span class="key-pill">{{ selectedItem.codeId }}</span>
+                    <span
+                      v-if="isItemModified(selectedItem)"
+                      class="status-pill custom"
+                    >
+                      已自定义
+                    </span>
+                    <span v-else class="status-pill default">默认文案</span>
                   </div>
+                  <h2>{{ selectedItem.title }}</h2>
+                  <p v-if="selectedItem.englishName" class="english-name">
+                    {{ selectedItem.englishName }}
+                  </p>
                 </div>
-                <textarea
-                  id="editor-fn-reminder"
-                  rows="4"
-                  :value="roleDraft.firstNightReminder"
-                  @input="
-                    updateRoleField(
+
+                <div class="editor-head-actions">
+                  <button
+                    v-if="
+                      selectedItem.kind === 'role' ||
+                      selectedItem.kind === 'system'
+                    "
+                    type="button"
+                    class="btn cue-link compact"
+                    :title="
+                      selectedItemCueCount > 0
+                        ? `查看或编辑「${selectedItem.title}」的 ${selectedItemCueCount} 张夜间亮牌卡片`
+                        : `为「${selectedItem.title}」配置夜间亮牌卡片`
+                    "
+                    @click="openCueCardsForSelected"
+                  >
+                    <font-awesome-icon icon="address-card" />
+                    <span>
+                      {{
+                        selectedItemCueCount > 0
+                          ? `夜间亮牌卡片 (${selectedItemCueCount})`
+                          : "配置亮牌卡片"
+                      }}
+                    </span>
+                  </button>
+                  <button
+                    class="btn secondary compact"
+                    :disabled="!isItemModified(selectedItem)"
+                    @click="resetSelectedItem"
+                  >
+                    <font-awesome-icon icon="undo" />
+                    <span>恢复本条默认</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="context-card">
+                <span class="context-label">
+                  {{
+                    selectedItem.kind === "role"
+                      ? "角色能力参考（只读）"
+                      : "展示场景说明"
+                  }}
+                </span>
+                <p>{{ selectedItem.contextText }}</p>
+                <div v-if="selectedItem.kind === 'role'" class="order-summary">
+                  <span v-if="selectedItem.raw.hasFirstNight">
+                    首夜唤醒顺位：#{{ selectedItem.raw.firstNight }}
+                  </span>
+                  <span v-if="selectedItem.raw.hasOtherNight">
+                    其他夜晚顺位：#{{ selectedItem.raw.otherNight }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- ROLE FIELDS -->
+              <template v-if="selectedItem.kind === 'role'">
+                <div
+                  v-if="selectedItem.raw.hasFirstNight"
+                  class="field-card"
+                  :class="{
+                    modified: isRoleFieldModified(
                       selectedItem.raw.id,
                       'firstNightReminder',
-                      $event.target.value,
-                    )
-                  "
-                  placeholder="输入首夜唤醒指引文案…"
-                ></textarea>
-                <div class="default-compare">
-                  <span>默认文案</span>
-                  <p>{{ selectedItem.raw.defaultFirstNightReminder }}</p>
+                    ),
+                  }"
+                >
+                  <div class="field-head">
+                    <div>
+                      <label for="editor-fn-reminder">首夜唤醒指引</label>
+                      <small>首夜轮到该角色行动时显示在手札羊皮纸区域</small>
+                    </div>
+                    <div class="field-head-actions">
+                      <span class="char-count">
+                        {{ roleDraft.firstNightReminder.length }} 字
+                      </span>
+                      <button
+                        v-if="
+                          isRoleFieldModified(
+                            selectedItem.raw.id,
+                            'firstNightReminder',
+                          )
+                        "
+                        class="link-btn"
+                        @click="
+                          resetRoleField(
+                            selectedItem.raw.id,
+                            'firstNightReminder',
+                          )
+                        "
+                      >
+                        恢复默认
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id="editor-fn-reminder"
+                    rows="4"
+                    :value="roleDraft.firstNightReminder"
+                    @input="
+                      updateRoleField(
+                        selectedItem.raw.id,
+                        'firstNightReminder',
+                        $event.target.value,
+                      )
+                    "
+                    placeholder="输入首夜唤醒指引文案…"
+                  ></textarea>
+                  <div class="default-compare">
+                    <span>默认文案</span>
+                    <p>{{ selectedItem.raw.defaultFirstNightReminder }}</p>
+                  </div>
                 </div>
-              </div>
 
-              <div
-                v-if="selectedItem.raw.hasOtherNight"
-                class="field-card"
-                :class="{
-                  modified: isRoleFieldModified(
-                    selectedItem.raw.id,
-                    'otherNightReminder',
-                  ),
-                }"
-              >
-                <div class="field-head">
-                  <div>
-                    <label for="editor-on-reminder">其他夜晚唤醒指引</label>
-                    <small>第二夜及以后轮到该角色行动时显示的提示文案</small>
-                  </div>
-                  <div class="field-head-actions">
-                    <span class="char-count">
-                      {{ roleDraft.otherNightReminder.length }} 字
-                    </span>
-                    <button
-                      v-if="
-                        isRoleFieldModified(
-                          selectedItem.raw.id,
-                          'otherNightReminder',
-                        )
-                      "
-                      class="link-btn"
-                      @click="
-                        resetRoleField(
-                          selectedItem.raw.id,
-                          'otherNightReminder',
-                        )
-                      "
-                    >
-                      恢复默认
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  id="editor-on-reminder"
-                  rows="4"
-                  :value="roleDraft.otherNightReminder"
-                  @input="
-                    updateRoleField(
+                <div
+                  v-if="selectedItem.raw.hasOtherNight"
+                  class="field-card"
+                  :class="{
+                    modified: isRoleFieldModified(
                       selectedItem.raw.id,
                       'otherNightReminder',
-                      $event.target.value,
-                    )
-                  "
-                  placeholder="输入其他夜晚唤醒指引文案…"
-                ></textarea>
-                <div class="default-compare">
-                  <span>默认文案</span>
-                  <p>{{ selectedItem.raw.defaultOtherNightReminder }}</p>
+                    ),
+                  }"
+                >
+                  <div class="field-head">
+                    <div>
+                      <label for="editor-on-reminder">其他夜晚唤醒指引</label>
+                      <small>第二夜及以后轮到该角色行动时显示的提示文案</small>
+                    </div>
+                    <div class="field-head-actions">
+                      <span class="char-count">
+                        {{ roleDraft.otherNightReminder.length }} 字
+                      </span>
+                      <button
+                        v-if="
+                          isRoleFieldModified(
+                            selectedItem.raw.id,
+                            'otherNightReminder',
+                          )
+                        "
+                        class="link-btn"
+                        @click="
+                          resetRoleField(
+                            selectedItem.raw.id,
+                            'otherNightReminder',
+                          )
+                        "
+                      >
+                        恢复默认
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id="editor-on-reminder"
+                    rows="4"
+                    :value="roleDraft.otherNightReminder"
+                    @input="
+                      updateRoleField(
+                        selectedItem.raw.id,
+                        'otherNightReminder',
+                        $event.target.value,
+                      )
+                    "
+                    placeholder="输入其他夜晚唤醒指引文案…"
+                  ></textarea>
+                  <div class="default-compare">
+                    <span>默认文案</span>
+                    <p>{{ selectedItem.raw.defaultOtherNightReminder }}</p>
+                  </div>
                 </div>
-              </div>
-            </template>
+              </template>
 
-            <!-- SYSTEM STEP FIELDS -->
-            <template v-else-if="selectedItem.kind === 'system'">
-              <div
-                class="field-card"
-                :class="{
-                  modified: isSystemFieldModified(
-                    selectedItem.raw.id,
-                    'roleName',
-                  ),
-                }"
-              >
-                <div class="field-head">
-                  <div>
-                    <label for="editor-system-name">步骤标题</label>
-                    <small>显示在手札顶部大标题位置</small>
-                  </div>
-                  <div class="field-head-actions">
-                    <button
-                      v-if="
-                        isSystemFieldModified(selectedItem.raw.id, 'roleName')
-                      "
-                      class="link-btn"
-                      @click="resetSystemField(selectedItem.raw.id, 'roleName')"
-                    >
-                      恢复默认
-                    </button>
-                  </div>
-                </div>
-                <input
-                  id="editor-system-name"
-                  type="text"
-                  :value="systemDraft.roleName"
-                  @input="
-                    updateSystemField(
+              <!-- SYSTEM STEP FIELDS -->
+              <template v-else-if="selectedItem.kind === 'system'">
+                <div
+                  class="field-card"
+                  :class="{
+                    modified: isSystemFieldModified(
                       selectedItem.raw.id,
                       'roleName',
-                      $event.target.value,
-                    )
-                  "
-                  placeholder="输入系统步骤标题…"
-                />
-                <div class="default-compare">
-                  <span>默认标题</span>
-                  <p>{{ selectedItem.raw.defaultRoleName }}</p>
+                    ),
+                  }"
+                >
+                  <div class="field-head">
+                    <div>
+                      <label for="editor-system-name">步骤标题</label>
+                      <small>显示在手札顶部大标题位置</small>
+                    </div>
+                    <div class="field-head-actions">
+                      <button
+                        v-if="
+                          isSystemFieldModified(selectedItem.raw.id, 'roleName')
+                        "
+                        class="link-btn"
+                        @click="
+                          resetSystemField(selectedItem.raw.id, 'roleName')
+                        "
+                      >
+                        恢复默认
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    id="editor-system-name"
+                    type="text"
+                    :value="systemDraft.roleName"
+                    @input="
+                      updateSystemField(
+                        selectedItem.raw.id,
+                        'roleName',
+                        $event.target.value,
+                      )
+                    "
+                    placeholder="输入系统步骤标题…"
+                  />
+                  <div class="default-compare">
+                    <span>默认标题</span>
+                    <p>{{ selectedItem.raw.defaultRoleName }}</p>
+                  </div>
                 </div>
-              </div>
 
-              <div
-                class="field-card"
-                :class="{
-                  modified: isSystemFieldModified(
-                    selectedItem.raw.id,
-                    'reminder',
-                  ),
-                }"
-              >
-                <div class="field-head">
-                  <div>
-                    <label for="editor-system-reminder">唤醒指引文案</label>
-                    <small>首夜执行该系统步骤时的说书人口播与操作提示</small>
-                  </div>
-                  <div class="field-head-actions">
-                    <span class="char-count">
-                      {{ systemDraft.reminder.length }} 字
-                    </span>
-                    <button
-                      v-if="
-                        isSystemFieldModified(selectedItem.raw.id, 'reminder')
-                      "
-                      class="link-btn"
-                      @click="resetSystemField(selectedItem.raw.id, 'reminder')"
-                    >
-                      恢复默认
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  id="editor-system-reminder"
-                  rows="5"
-                  :value="systemDraft.reminder"
-                  @input="
-                    updateSystemField(
+                <div
+                  class="field-card"
+                  :class="{
+                    modified: isSystemFieldModified(
                       selectedItem.raw.id,
                       'reminder',
-                      $event.target.value,
-                    )
-                  "
-                  placeholder="输入唤醒指引文案…"
-                ></textarea>
-                <div class="default-compare">
-                  <span>默认文案</span>
-                  <p>{{ selectedItem.raw.defaultReminder }}</p>
-                </div>
-              </div>
-            </template>
-
-            <!-- UI COPY FIELD -->
-            <template v-else>
-              <div
-                class="field-card"
-                :class="{ modified: isUiModified(selectedItem.raw.key) }"
-              >
-                <div class="field-head">
-                  <div>
-                    <label for="editor-ui-text">面板提示文案</label>
-                    <small>{{ selectedItem.raw.description }}</small>
-                  </div>
-                  <div class="field-head-actions">
-                    <span class="char-count">{{ uiDraft.length }} 字</span>
-                    <button
-                      v-if="isUiModified(selectedItem.raw.key)"
-                      class="link-btn"
-                      @click="resetUiField(selectedItem.raw.key)"
-                    >
-                      恢复默认
-                    </button>
-                  </div>
-                </div>
-                <textarea
-                  id="editor-ui-text"
-                  rows="4"
-                  :value="uiDraft"
-                  @input="
-                    updateUiField(selectedItem.raw.key, $event.target.value)
-                  "
-                  placeholder="输入提示文案…"
-                ></textarea>
-                <div class="default-compare">
-                  <span>默认文案</span>
-                  <p>{{ selectedItem.raw.defaultText }}</p>
-                </div>
-              </div>
-            </template>
-          </section>
-
-          <!-- LIVE PREVIEW COLUMN -->
-          <aside class="preview-column">
-            <div class="preview-head">
-              <div>
-                <span class="preview-eyebrow">
-                  <font-awesome-icon icon="eye" />
-                  实时手札效果预览
-                </span>
-                <small>与魔典右下角“说书人手札”样式一致</small>
-              </div>
-              <div
-                v-if="
-                  selectedItem.kind === 'role' &&
-                  selectedItem.raw.hasFirstNight &&
-                  selectedItem.raw.hasOtherNight
-                "
-                class="phase-switch"
-              >
-                <button
-                  :class="{ active: previewPhase === 'firstNight' }"
-                  @click="previewPhase = 'firstNight'"
+                    ),
+                  }"
                 >
-                  首夜
-                </button>
-                <button
-                  :class="{ active: previewPhase === 'otherNight' }"
-                  @click="previewPhase = 'otherNight'"
-                >
-                  其他夜晚
-                </button>
-              </div>
-            </div>
-
-            <div class="mock-ledger" :class="previewPhaseClass">
-              <div class="mock-header">
-                <div class="mock-brand">
-                  <span class="mock-emblem">
-                    <font-awesome-icon :icon="previewHeaderIcon" />
-                  </span>
-                  <div>
-                    <small>{{ previewCopy("brandTitle") }}</small>
-                    <strong>{{ previewHeaderTitle }}</strong>
-                  </div>
-                </div>
-                <span class="mock-badge">实时</span>
-              </div>
-
-              <div class="mock-body">
-                <!-- ROLE OR SYSTEM STEP PREVIEW -->
-                <template
-                  v-if="
-                    selectedItem.kind === 'role' ||
-                    selectedItem.kind === 'system'
-                  "
-                >
-                  <div class="mock-hero">
-                    <div
-                      class="mock-medallion"
-                      :class="`team-${selectedItem.team}`"
-                    >
-                      <font-awesome-icon
-                        :icon="
-                          selectedItem.team === 'demon'
-                            ? 'skull'
-                            : selectedItem.kind === 'system'
-                            ? 'user-friends'
-                            : 'theater-masks'
-                        "
-                      />
-                    </div>
+                  <div class="field-head">
                     <div>
-                      <span
-                        class="mock-team-pill"
+                      <label for="editor-system-reminder">唤醒指引文案</label>
+                      <small>首夜执行该系统步骤时的说书人口播与操作提示</small>
+                    </div>
+                    <div class="field-head-actions">
+                      <span class="char-count">
+                        {{ systemDraft.reminder.length }} 字
+                      </span>
+                      <button
+                        v-if="
+                          isSystemFieldModified(selectedItem.raw.id, 'reminder')
+                        "
+                        class="link-btn"
+                        @click="
+                          resetSystemField(selectedItem.raw.id, 'reminder')
+                        "
+                      >
+                        恢复默认
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id="editor-system-reminder"
+                    rows="5"
+                    :value="systemDraft.reminder"
+                    @input="
+                      updateSystemField(
+                        selectedItem.raw.id,
+                        'reminder',
+                        $event.target.value,
+                      )
+                    "
+                    placeholder="输入唤醒指引文案…"
+                  ></textarea>
+                  <div class="default-compare">
+                    <span>默认文案</span>
+                    <p>{{ selectedItem.raw.defaultReminder }}</p>
+                  </div>
+                </div>
+              </template>
+
+              <!-- UI COPY FIELD -->
+              <template v-else>
+                <div
+                  class="field-card"
+                  :class="{ modified: isUiModified(selectedItem.raw.key) }"
+                >
+                  <div class="field-head">
+                    <div>
+                      <label for="editor-ui-text">面板提示文案</label>
+                      <small>{{ selectedItem.raw.description }}</small>
+                    </div>
+                    <div class="field-head-actions">
+                      <span class="char-count">{{ uiDraft.length }} 字</span>
+                      <button
+                        v-if="isUiModified(selectedItem.raw.key)"
+                        class="link-btn"
+                        @click="resetUiField(selectedItem.raw.key)"
+                      >
+                        恢复默认
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id="editor-ui-text"
+                    rows="4"
+                    :value="uiDraft"
+                    @input="
+                      updateUiField(selectedItem.raw.key, $event.target.value)
+                    "
+                    placeholder="输入提示文案…"
+                  ></textarea>
+                  <div class="default-compare">
+                    <span>默认文案</span>
+                    <p>{{ selectedItem.raw.defaultText }}</p>
+                  </div>
+                </div>
+              </template>
+            </section>
+
+            <!-- LIVE PREVIEW COLUMN -->
+            <aside class="preview-column">
+              <div class="preview-head">
+                <div>
+                  <span class="preview-eyebrow">
+                    <font-awesome-icon icon="eye" />
+                    实时手札效果预览
+                  </span>
+                  <small>与魔典右下角“说书人手札”样式一致</small>
+                </div>
+                <div
+                  v-if="
+                    selectedItem.kind === 'role' &&
+                    selectedItem.raw.hasFirstNight &&
+                    selectedItem.raw.hasOtherNight
+                  "
+                  class="phase-switch"
+                >
+                  <button
+                    :class="{ active: previewPhase === 'firstNight' }"
+                    @click="previewPhase = 'firstNight'"
+                  >
+                    首夜
+                  </button>
+                  <button
+                    :class="{ active: previewPhase === 'otherNight' }"
+                    @click="previewPhase = 'otherNight'"
+                  >
+                    其他夜晚
+                  </button>
+                </div>
+              </div>
+
+              <div class="mock-ledger" :class="previewPhaseClass">
+                <div class="mock-header">
+                  <div class="mock-brand">
+                    <span class="mock-emblem">
+                      <font-awesome-icon :icon="previewHeaderIcon" />
+                    </span>
+                    <div>
+                      <small>{{ previewCopy("brandTitle") }}</small>
+                      <strong>{{ previewHeaderTitle }}</strong>
+                    </div>
+                  </div>
+                  <span class="mock-badge">实时</span>
+                </div>
+
+                <div class="mock-body">
+                  <!-- ROLE OR SYSTEM STEP PREVIEW -->
+                  <template
+                    v-if="
+                      selectedItem.kind === 'role' ||
+                      selectedItem.kind === 'system'
+                    "
+                  >
+                    <div class="mock-hero">
+                      <div
+                        class="mock-medallion"
                         :class="`team-${selectedItem.team}`"
                       >
-                        {{ teamLabels[selectedItem.team] || "系统" }}
+                        <font-awesome-icon
+                          :icon="
+                            selectedItem.team === 'demon'
+                              ? 'skull'
+                              : selectedItem.kind === 'system'
+                              ? 'user-friends'
+                              : 'theater-masks'
+                          "
+                        />
+                      </div>
+                      <div>
+                        <span
+                          class="mock-team-pill"
+                          :class="`team-${selectedItem.team}`"
+                        >
+                          {{ teamLabels[selectedItem.team] || "系统" }}
+                        </span>
+                        <h3>{{ previewStepTitle }}</h3>
+                      </div>
+                    </div>
+
+                    <div class="mock-parchment">
+                      <span class="mock-guide-label">
+                        {{ previewCopy("guideLabel") }}
                       </span>
-                      <h3>{{ previewStepTitle }}</h3>
+                      <p>{{ previewStepReminder }}</p>
                     </div>
-                  </div>
+                  </template>
 
-                  <div class="mock-parchment">
-                    <span class="mock-guide-label">
-                      {{ previewCopy("guideLabel") }}
-                    </span>
-                    <p>{{ previewStepReminder }}</p>
-                  </div>
-                </template>
-
-                <!-- UI PROMPT PREVIEW -->
-                <template v-else>
-                  <div
-                    v-if="isAlertUiKey(selectedItem.raw.key)"
-                    class="mock-alert"
-                    :class="
-                      isDangerUiKey(selectedItem.raw.key) ? 'danger' : 'warning'
-                    "
-                  >
-                    <font-awesome-icon icon="exclamation-triangle" />
-                    <div>
-                      <strong
-                        v-if="
-                          selectedItem.raw.key === 'unsupportedEditionTitle' ||
-                          selectedItem.raw.key === 'unsupportedEditionDesc'
-                        "
-                      >
-                        {{ previewCopy("unsupportedEditionTitle") }}
-                      </strong>
-                      <strong
-                        v-else-if="
-                          selectedItem.raw.key === 'arbitraryDeathsTitle' ||
-                          selectedItem.raw.key === 'arbitraryDeathsPrefix'
-                        "
-                      >
-                        {{ previewCopy("arbitraryDeathsTitle") }}
-                      </strong>
-                      <p>{{ previewUiBody }}</p>
+                  <!-- UI PROMPT PREVIEW -->
+                  <template v-else>
+                    <div
+                      v-if="isAlertUiKey(selectedItem.raw.key)"
+                      class="mock-alert"
+                      :class="
+                        isDangerUiKey(selectedItem.raw.key)
+                          ? 'danger'
+                          : 'warning'
+                      "
+                    >
+                      <font-awesome-icon icon="exclamation-triangle" />
+                      <div>
+                        <strong
+                          v-if="
+                            selectedItem.raw.key ===
+                              'unsupportedEditionTitle' ||
+                            selectedItem.raw.key === 'unsupportedEditionDesc'
+                          "
+                        >
+                          {{ previewCopy("unsupportedEditionTitle") }}
+                        </strong>
+                        <strong
+                          v-else-if="
+                            selectedItem.raw.key === 'arbitraryDeathsTitle' ||
+                            selectedItem.raw.key === 'arbitraryDeathsPrefix'
+                          "
+                        >
+                          {{ previewCopy("arbitraryDeathsTitle") }}
+                        </strong>
+                        <p>{{ previewUiBody }}</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div
-                    v-else-if="
-                      selectedItem.raw.key === 'nightCompleteTitle' ||
-                      selectedItem.raw.key === 'nightCompleteDesc'
-                    "
-                    class="mock-complete"
-                  >
-                    <span class="mock-sun">
-                      <font-awesome-icon icon="sun" />
-                    </span>
-                    <h3>{{ previewCopy("nightCompleteTitle") }}</h3>
-                    <p>{{ previewCopy("nightCompleteDesc") }}</p>
-                  </div>
-
-                  <div
-                    v-else-if="selectedItem.raw.key === 'brandCollapsedHint'"
-                    class="mock-collapsed-pill"
-                  >
-                    <span class="mock-emblem small">
-                      <font-awesome-icon icon="cloud-moon" />
-                    </span>
-                    <div>
-                      <small>{{ previewCopy("brandCollapsedHint") }}</small>
-                      <strong>首夜 · 3/9 筑梦师</strong>
+                    <div
+                      v-else-if="
+                        selectedItem.raw.key === 'nightCompleteTitle' ||
+                        selectedItem.raw.key === 'nightCompleteDesc'
+                      "
+                      class="mock-complete"
+                    >
+                      <span class="mock-sun">
+                        <font-awesome-icon icon="sun" />
+                      </span>
+                      <h3>{{ previewCopy("nightCompleteTitle") }}</h3>
+                      <p>{{ previewCopy("nightCompleteDesc") }}</p>
                     </div>
-                  </div>
 
-                  <div v-else class="mock-parchment">
-                    <span class="mock-guide-label">
-                      {{ selectedItem.title }}
-                    </span>
-                    <p>{{ uiDraft || selectedItem.raw.defaultText }}</p>
-                  </div>
-                </template>
+                    <div
+                      v-else-if="selectedItem.raw.key === 'brandCollapsedHint'"
+                      class="mock-collapsed-pill"
+                    >
+                      <span class="mock-emblem small">
+                        <font-awesome-icon icon="cloud-moon" />
+                      </span>
+                      <div>
+                        <small>{{ previewCopy("brandCollapsedHint") }}</small>
+                        <strong>首夜 · 3/9 筑梦师</strong>
+                      </div>
+                    </div>
+
+                    <div v-else class="mock-parchment">
+                      <span class="mock-guide-label">
+                        {{ selectedItem.title }}
+                      </span>
+                      <p>{{ uiDraft || selectedItem.raw.defaultText }}</p>
+                    </div>
+                  </template>
+                </div>
               </div>
-            </div>
 
-            <div class="sync-tip-card">
-              <div class="sync-tip-head">
-                <strong>如何跨设备 / Git 同步？</strong>
-                <span class="saved-stamp">{{ lastSavedLabel }}</span>
+              <div class="sync-tip-card">
+                <div class="sync-tip-head">
+                  <strong>如何跨设备 / Git 同步？</strong>
+                  <span class="saved-stamp">{{ lastSavedLabel }}</span>
+                </div>
+                <p v-if="fileSyncAvailable">
+                  当前运行在本地开发服务下，支持一键写入
+                  <code>{{ projectFilePath || "copy/overrides.json" }}</code
+                  >。
+                  <strong
+                    v-if="hasUnsavedProjectChanges"
+                    class="unsaved-callout"
+                  >
+                    当前有尚未写入项目文件的本地修改，点击顶部“保存到项目文件”（或按
+                    Ctrl+S）落盘后提交 Git，其他设备 pull 即可生效。
+                  </strong>
+                  <span v-else class="synced-callout">
+                    当前内容已与项目文件一致，可直接提交 Git 或继续编辑。
+                  </span>
+                </p>
+                <p v-else>
+                  当前为静态预览/生产模式，修改实时保存在当前浏览器本地。如需写入项目文件并提交
+                  Git，请使用本地
+                  <code>npm run serve</code> 打开后台，或点击顶部“导出 JSON”覆盖
+                  <code>copy/overrides.json</code>。
+                </p>
               </div>
-              <p v-if="fileSyncAvailable">
-                当前运行在本地开发服务下，支持一键写入
-                <code>{{ projectFilePath || "copy/overrides.json" }}</code
-                >。
-                <strong v-if="hasUnsavedProjectChanges" class="unsaved-callout">
-                  当前有尚未写入项目文件的本地修改，点击顶部“保存到项目文件”（或按
-                  Ctrl+S）落盘后提交 Git，其他设备 pull 即可生效。
-                </strong>
-                <span v-else class="synced-callout">
-                  当前内容已与项目文件一致，可直接提交 Git 或继续编辑。
-                </span>
-              </p>
-              <p v-else>
-                当前为静态预览/生产模式，修改实时保存在当前浏览器本地。如需写入项目文件并提交
-                Git，请使用本地
-                <code>npm run serve</code> 打开后台，或点击顶部“导出 JSON”覆盖
-                <code>copy/overrides.json</code>。
-              </p>
-            </div>
-          </aside>
-        </div>
-      </main>
+            </aside>
+          </div>
+        </main>
+      </div>
     </div>
 
     <!-- IMPORT MODAL -->
@@ -1835,11 +1854,37 @@ body {
   }
 }
 
+.copy-workspace {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.copy-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 22px;
+  background: rgba(16, 14, 21, 0.72);
+  border-bottom: 1px solid $border-subtle;
+}
+
+.copy-toolbar-meta,
+.copy-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .workbench {
   flex: 1;
   display: grid;
   grid-template-columns: 336px minmax(0, 1fr);
-  min-height: calc(100vh - 73px);
+  min-height: calc(100vh - 126px);
 }
 
 .catalog-rail {
