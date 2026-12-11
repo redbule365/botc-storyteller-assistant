@@ -95,7 +95,47 @@ const CACHE_NAME = CACHE_PREFIX + "${version}";
 const CORE_PRECACHE_URLS = ${JSON.stringify(coreUrls, null, 2)};
 const OPTIONAL_PRECACHE_URLS = ${JSON.stringify(optionalUrls, null, 2)};
 
-const cacheSingleWithRetry = async (cache, url) => {
+const isContentHashedUrl = (url) =>
+  /^\\.\\/(js|css|img|fonts|media)\\/.+\\.[0-9a-f]{8}\\.[^./]+$/i.test(url);
+
+const getOldCaches = async () => {
+  const keys = await caches.keys();
+  const oldKeys = keys.filter(
+    (key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME
+  );
+  return Promise.all(oldKeys.map((key) => caches.open(key)));
+};
+
+const findReusableResponse = async (url, oldCaches) => {
+  if (!isContentHashedUrl(url) || !oldCaches.length) return null;
+  for (let i = 0; i < oldCaches.length; i += 1) {
+    const hit = await oldCaches[i].match(url);
+    if (hit && hit.ok) {
+      return hit;
+    }
+  }
+  return null;
+};
+
+const cacheCoreUrl = async (cache, url, oldCaches) => {
+  const reused = await findReusableResponse(url, oldCaches);
+  if (reused) {
+    await cache.put(url, reused.clone());
+    return;
+  }
+  const response = await fetch(new Request(url, { cache: "reload" }));
+  if (!response || !response.ok) {
+    throw new Error("Failed to precache core asset: " + url);
+  }
+  await cache.put(url, response);
+};
+
+const cacheOptionalUrl = async (cache, url, oldCaches) => {
+  const reused = await findReusableResponse(url, oldCaches);
+  if (reused) {
+    await cache.put(url, reused.clone());
+    return;
+  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const response = await fetch(new Request(url, { cache: "reload" }));
@@ -109,21 +149,25 @@ const cacheSingleWithRetry = async (cache, url) => {
   }
 };
 
-const cacheInBatches = async (cache, urls, batchSize = 8) => {
+const cacheInBatches = async (cache, urls, oldCaches, batchSize = 8) => {
   for (let i = 0; i < urls.length; i += batchSize) {
     const batch = urls.slice(i, i + batchSize);
-    await Promise.all(batch.map((url) => cacheSingleWithRetry(cache, url)));
+    await Promise.all(
+      batch.map((url) => cacheOptionalUrl(cache, url, oldCaches))
+    );
   }
 };
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(
-        CORE_PRECACHE_URLS.map((url) => new Request(url, { cache: "reload" }))
-      );
-      await cacheInBatches(cache, OPTIONAL_PRECACHE_URLS, 8);
-    })
+    Promise.all([caches.open(CACHE_NAME), getOldCaches()]).then(
+      async ([cache, oldCaches]) => {
+        await Promise.all(
+          CORE_PRECACHE_URLS.map((url) => cacheCoreUrl(cache, url, oldCaches))
+        );
+        await cacheInBatches(cache, OPTIONAL_PRECACHE_URLS, oldCaches, 8);
+      }
+    )
   );
 });
 
