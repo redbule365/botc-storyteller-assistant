@@ -24,21 +24,23 @@ const NEWPLAYER = {
 };
 
 const getEffectiveNightRole = (player = {}) =>
-  player.gainedRole && player.gainedRole.id ? player.gainedRole : player.role || {};
+  player.gainedRole && player.gainedRole.id
+    ? player.gainedRole
+    : player.role || {};
 
 const state = () => ({
   players: [],
   fabled: [],
-  bluffs: []
+  bluffs: [],
 });
 
 const getters = {
   alive({ players }) {
-    return players.filter(player => !player.isDead).length;
+    return players.filter((player) => !player.isDead).length;
   },
   nonTravelers({ players }) {
     const nonTravelers = players.filter(
-      player => player.role.team !== "traveler"
+      (player) => player.role.team !== "traveler",
     );
     return Math.min(nonTravelers.length, 15);
   },
@@ -55,7 +57,7 @@ const getters = {
         otherNight.push(role.otherNight);
       }
     });
-    fabled.forEach(role => {
+    fabled.forEach((role) => {
       if (role.firstNight && !firstNight.includes(role.firstNight)) {
         firstNight.push(role.firstNight);
       }
@@ -66,33 +68,33 @@ const getters = {
     firstNight.sort((a, b) => a - b);
     otherNight.sort((a, b) => a - b);
     const nightOrder = new Map();
-    players.forEach(player => {
+    players.forEach((player) => {
       const role = getEffectiveNightRole(player);
       const first = Math.max(firstNight.indexOf(role.firstNight), 0);
       const other = Math.max(otherNight.indexOf(role.otherNight), 0);
       nightOrder.set(player, { first, other });
     });
-    fabled.forEach(role => {
+    fabled.forEach((role) => {
       const first = Math.max(firstNight.indexOf(role.firstNight), 0);
       const other = Math.max(otherNight.indexOf(role.otherNight), 0);
       nightOrder.set(role, { first, other });
     });
     return nightOrder;
-  }
+  },
 };
 
 const actions = {
   randomize({ state, commit }) {
     const players = state.players
-      .map(a => [Math.random(), a])
+      .map((a) => [Math.random(), a])
       .sort((a, b) => a[0] - b[0])
-      .map(a => a[1]);
+      .map((a) => a[1]);
     commit("set", players);
   },
   clearRoles({ state, commit, rootState }) {
     let players;
     if (rootState.session.isSpectator) {
-      players = state.players.map(player => {
+      players = state.players.map((player) => {
         if (player.role.team !== "traveler") {
           player.role = {};
           player.gainedRole = {};
@@ -105,13 +107,13 @@ const actions = {
         ...NEWPLAYER,
         name,
         id,
-        pronouns
+        pronouns,
       }));
       commit("setFabled", { fabled: [] });
     }
     commit("set", players);
     commit("setBluff");
-  }
+  },
 };
 
 const mutations = {
@@ -121,7 +123,7 @@ const mutations = {
     state.fabled = [];
   },
   resetGameState(state) {
-    state.players.forEach(player => {
+    state.players.forEach((player) => {
       player.gainedRole = {};
       player.reminders = [];
       player.isDead = false;
@@ -134,10 +136,8 @@ const mutations = {
       ...NEWPLAYER,
       ...player,
       gainedRole: player.gainedRole || {},
-      alignment:
-        player.alignment || defaultAlignmentForRole(player.role || {}),
-      storytellerId:
-        player.storytellerId || player.id || makeStorytellerId(),
+      alignment: player.alignment || defaultAlignmentForRole(player.role || {}),
+      storytellerId: player.storytellerId || player.id || makeStorytellerId(),
     }));
   },
   /**
@@ -175,11 +175,7 @@ const mutations = {
     const player = state.players[playerIndex];
     if (!player || !role) return;
     const previousRoleId = sourceRoleId || player.role?.id;
-    if (
-      !abilityProjection &&
-      previousRoleId &&
-      previousRoleId !== role.id
-    ) {
+    if (!abilityProjection && previousRoleId && previousRoleId !== role.id) {
       state.players.forEach((candidate) => {
         candidate.reminders = (candidate.reminders || []).filter(
           (reminder) =>
@@ -293,8 +289,7 @@ const mutations = {
       if (role) {
         player.role = role;
         player.gainedRole = {};
-        player.alignment =
-          alignments[index] || defaultAlignmentForRole(role);
+        player.alignment = alignments[index] || defaultAlignmentForRole(role);
       }
     });
     state.players.splice(0, 0);
@@ -326,8 +321,7 @@ const mutations = {
     const player = state.players[playerIndex];
     if (!player || !reminder || !reminder.name) return;
     const reminders = (player.reminders || []).filter(
-      (item) =>
-        !reminder[matchKey] || item[matchKey] !== reminder[matchKey],
+      (item) => !reminder[matchKey] || item[matchKey] !== reminder[matchKey],
     );
     player.reminders = [...reminders, reminder];
   },
@@ -374,7 +368,7 @@ const mutations = {
   swap(state, [from, to]) {
     [state.players[from], state.players[to]] = [
       state.players[to],
-      state.players[from]
+      state.players[from],
     ];
     // hack: "modify" the array so that Vue notices something changed
     state.players.splice(0, 0);
@@ -399,7 +393,7 @@ const mutations = {
         state.fabled = fabled;
       }
     }
-  }
+  },
 };
 
 export default {
@@ -407,5 +401,5 @@ export default {
   state,
   getters,
   actions,
-  mutations
+  mutations,
 };

@@ -51,7 +51,9 @@ export default {
           lifecycle: "continuous",
           effect: "retainedAbility",
           sourceBound: true,
-          storytellerKey: `vigormortis-ability-${killed.storytellerId || killedIndex}`,
+          storytellerKey: `vigormortis-ability-${
+            killed.storytellerId || killedIndex
+          }`,
         },
       },
     ];

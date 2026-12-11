@@ -211,8 +211,7 @@ export default {
         team: "fabled",
         players: [],
         iconName: "sun",
-        otherNightReminder:
-          "等待数秒。让所有玩家睁眼，并立即说出有谁死亡。",
+        otherNightReminder: "等待数秒。让所有玩家睁眼，并立即说出有谁死亡。",
       });
       rolesOtherNight.sort((a, b) => a.otherNight - b.otherNight);
       return rolesOtherNight;

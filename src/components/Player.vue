@@ -38,11 +38,7 @@
         }}</span>
       </div>
 
-      <transition
-        name="role-change"
-        mode="out-in"
-        :css="isPluginRoleChanging"
-      >
+      <transition name="role-change" mode="out-in" :css="isPluginRoleChanging">
         <Token
           :key="player.role.id"
           :role="player.role"

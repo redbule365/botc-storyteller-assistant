@@ -466,10 +466,7 @@
     </div>
 
     <!-- Edit & Role-Binding Modal -->
-    <div
-      v-if="editingCard"
-      class="parchment-edit-modal"
-    >
+    <div v-if="editingCard" class="parchment-edit-modal">
       <div class="edit-modal-content">
         <h3>
           {{ isCreatingCard ? "新建卡片与角色绑定" : "编辑卡片与角色绑定" }}
@@ -1001,7 +998,11 @@ export default {
       }
     },
     toggleGroupCollapse(groupKey) {
-      this.$set(this.collapsedGroups, groupKey, !this.collapsedGroups[groupKey]);
+      this.$set(
+        this.collapsedGroups,
+        groupKey,
+        !this.collapsedGroups[groupKey],
+      );
     },
     jumpToCopy(roleId) {
       if (!roleId) return;

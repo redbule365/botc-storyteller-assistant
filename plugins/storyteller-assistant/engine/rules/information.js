@@ -1,7 +1,4 @@
-import {
-  isPlayerSoberAndHealthy,
-  isRoleAbilityActive,
-} from "./players";
+import { isPlayerSoberAndHealthy, isRoleAbilityActive } from "./players";
 
 export const INFORMATION_POLICY = Object.freeze({
   TRUE: "true",
@@ -19,4 +16,3 @@ export const getInformationPolicy = ({ actor, players, roles }) => {
   }
   return INFORMATION_POLICY.TRUE;
 };
-

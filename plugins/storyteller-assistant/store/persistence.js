@@ -19,6 +19,12 @@ export default (store) => {
     } catch (e) {
       localStorage.removeItem(STORAGE_KEY);
     }
+  } else if (
+    store.state.storyteller?.enabled &&
+    !store.state.session?.isSpectator &&
+    store.state.grimoire?.isPublic
+  ) {
+    store.commit("toggleGrimoire", false);
   }
 
   store.commit("storyteller/setCopyOverrides", loadCopyOverrides());

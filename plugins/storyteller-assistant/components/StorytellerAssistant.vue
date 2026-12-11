@@ -609,7 +609,9 @@
                   <button
                     type="button"
                     class="hub-btn grow"
-                    :class="selectedActionCharacterName ? 'primary' : 'secondary'"
+                    :class="
+                      selectedActionCharacterName ? 'primary' : 'secondary'
+                    "
                     :aria-pressed="Boolean(selectedActionCharacterName)"
                     @click="openPhilosopherChoice"
                   >
@@ -2366,7 +2368,11 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 
   &:hover:not(:disabled) {
     border-color: #ffc0c0;
-    background: linear-gradient(180deg, rgba(#e01f1f, 0.96), rgba(#8f0c0c, 0.98));
+    background: linear-gradient(
+      180deg,
+      rgba(#e01f1f, 0.96),
+      rgba(#8f0c0c, 0.98)
+    );
   }
 }
 

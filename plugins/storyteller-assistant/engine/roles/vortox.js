@@ -6,4 +6,3 @@ export default {
     0: { lifecycle: "event", effect: "killedByDemon" },
   },
 };
-

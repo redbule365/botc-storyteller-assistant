@@ -1,9 +1,5 @@
 <template>
-  <Modal
-    class="roles"
-    v-if="modals.roles && players.length"
-    @close="close"
-  >
+  <Modal class="roles" v-if="modals.roles && players.length" @close="close">
     <div class="role-config-content">
       <header class="role-config-header">
         <div>
@@ -110,8 +106,7 @@
               {
                 selected: isRoleSelected(role.id),
                 unavailable:
-                  activeMode === 'entry' &&
-                  isEntryRoleUnavailable(role.id),
+                  activeMode === 'entry' && isEntryRoleUnavailable(role.id),
               },
             ]"
             @click="selectRole(role)"
@@ -119,10 +114,7 @@
             @keyup.space.prevent="selectRole(role)"
           >
             <Token :role="role" />
-            <font-awesome-icon
-              icon="exclamation-triangle"
-              v-if="role.setup"
-            />
+            <font-awesome-icon icon="exclamation-triangle" v-if="role.setup" />
             <span
               v-if="
                 activeMode === 'entry' && assignedSeatNumbers(role.id).length
@@ -151,9 +143,7 @@
 
       <div class="setup-warning" v-if="hasCompositionRoleSelected">
         <font-awesome-icon icon="exclamation-triangle" />
-        <span>
-          阵营数量已按所选角色调整，其他开局规则仍需由说书人处理。
-        </span>
+        <span> 阵营数量已按所选角色调整，其他开局规则仍需由说书人处理。 </span>
       </div>
 
       <footer class="role-config-actions">
@@ -312,8 +302,7 @@ export default {
     hasCompositionRoleSelected() {
       return Object.keys(this.activeRoleCounts).some(
         (roleId) =>
-          this.activeRoleCounts[roleId] > 0 &&
-          COMPOSITION_ROLE_IDS.has(roleId),
+          this.activeRoleCounts[roleId] > 0 && COMPOSITION_ROLE_IDS.has(roleId),
       );
     },
     currentAllowMultiple() {
@@ -356,7 +345,9 @@ export default {
       return this.selectedRoleCounts[roleId] || 0;
     },
     randomTeamCount(team) {
-      const group = this.roleGroups.find((candidate) => candidate.team === team);
+      const group = this.roleGroups.find(
+        (candidate) => candidate.team === team,
+      );
       return group
         ? group.roles.reduce(
             (total, role) => total + this.randomRoleCount(role.id),
@@ -413,7 +404,9 @@ export default {
       if (!this.canUseRandom) return;
       this.selectedRoleCounts = {};
       Object.entries(this.baseComposition).forEach(([team, count]) => {
-        const group = this.roleGroups.find((candidate) => candidate.team === team);
+        const group = this.roleGroups.find(
+          (candidate) => candidate.team === team,
+        );
         const available = group ? group.roles : [];
         for (let index = 0; index < count; index += 1) {
           const candidates = available.filter(
@@ -439,8 +432,9 @@ export default {
               (role) => this.randomRoleCount(role.id) > 0,
             );
             const removable =
-              selected.filter((role) => !COMPOSITION_ROLE_IDS.has(role.id))[0] ||
-              selected[0];
+              selected.filter(
+                (role) => !COMPOSITION_ROLE_IDS.has(role.id),
+              )[0] || selected[0];
             if (!removable) break;
             this.$set(this.selectedRoleCounts, removable.id, 0);
             changed = true;
@@ -712,8 +706,7 @@ export default {
   padding: 5px;
   border: 1px solid rgba(255, 225, 139, 0.28);
   border-radius: 11px;
-  background:
-    linear-gradient(
+  background: linear-gradient(
       90deg,
       rgba(82, 48, 19, 0.35),
       transparent 14% 86%,

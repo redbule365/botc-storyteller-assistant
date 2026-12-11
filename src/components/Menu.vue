@@ -108,6 +108,16 @@
                 ]"
             /></em>
           </li>
+          <li v-if="wakeLockState.supported" @click="toggleWakeLock">
+            屏幕常亮
+            <em
+              ><font-awesome-icon
+                :icon="[
+                  'fas',
+                  wakeLockState.enabled ? 'check-square' : 'square',
+                ]"
+            /></em>
+          </li>
           <li @click="toggleStatic">
             关闭动画
             <em
@@ -239,6 +249,7 @@
 
 <script>
 import { mapActions, mapMutations, mapState } from "vuex";
+import { toggleWakeLock, wakeLockState } from "../wakeLock";
 
 export default {
   computed: {
@@ -253,6 +264,7 @@ export default {
   data() {
     return {
       tab: "grimoire",
+      wakeLockState,
     };
   },
   methods: {
@@ -353,6 +365,9 @@ export default {
           .map((player, index) => (player.isDead ? index : -1))
           .filter((index) => index >= 0),
       });
+    },
+    toggleWakeLock() {
+      toggleWakeLock();
     },
     restartGame() {
       if (

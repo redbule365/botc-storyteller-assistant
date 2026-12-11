@@ -42,6 +42,7 @@
     <VoteHistoryModal />
     <GameStateModal />
     <Gradients />
+    <PwaUpdateBanner />
     <span id="version">v{{ version }}</span>
   </div>
 </template>
@@ -62,6 +63,7 @@ import NightOrderModal from "./components/modals/NightOrderModal";
 import FabledModal from "@/components/modals/FabledModal";
 import VoteHistoryModal from "@/components/modals/VoteHistoryModal";
 import GameStateModal from "@/components/modals/GameStateModal";
+import PwaUpdateBanner from "./components/PwaUpdateBanner";
 
 export default {
   components: {
@@ -78,6 +80,7 @@ export default {
     EditionModal,
     RolesModal,
     Gradients,
+    PwaUpdateBanner,
   },
   computed: {
     ...mapState(["grimoire", "session"]),
@@ -172,12 +175,24 @@ body {
   background-size: cover;
   color: white;
   height: 100%;
-  font-family: "Roboto Condensed", sans-serif;
+  height: 100dvh;
+  font-family:
+    "Roboto Condensed",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    "Noto Sans CJK SC",
+    system-ui,
+    -apple-system,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   padding: 0;
   margin: 0;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @import "media";
@@ -214,12 +229,22 @@ ul {
 
 #app {
   height: 100%;
+  height: 100dvh;
   background-position: center center;
   background-size: cover;
   display: flex;
   align-items: center;
   align-content: center;
   justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+
+  input,
+  textarea,
+  [contenteditable] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
 
   // disable all animations
   &.static *,

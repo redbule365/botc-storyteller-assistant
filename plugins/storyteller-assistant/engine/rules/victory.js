@@ -1,7 +1,4 @@
-import {
-  getPlayerAlignment,
-  isPlayerAbilityActive,
-} from "./players";
+import { getPlayerAlignment, isPlayerAbilityActive } from "./players";
 import { getEvilTwinPlayerIndex } from "../grimoire";
 
 const GOOD = "good";
@@ -81,11 +78,6 @@ export const makeRoleWinCandidate = ({
   reason,
 }) => {
   const alignment = getPlayerAlignment(player);
-  const team = loses
-    ? alignment === GOOD
-      ? EVIL
-      : GOOD
-    : alignment;
+  const team = loses ? (alignment === GOOD ? EVIL : GOOD) : alignment;
   return { roleId, condition, team, reason };
 };
-

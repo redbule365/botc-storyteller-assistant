@@ -5,4 +5,3 @@ export default {
   phase: "day",
   action: { players: 1, aliveOnly: true },
 };
-

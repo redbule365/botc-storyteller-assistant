@@ -454,7 +454,9 @@ const syncEvilTwinTask = (
         });
         commit("addEvent", {
           type: state.phase === "day" ? "day" : "night",
-          text: `对立双子（${currentTwin.name}）角色变为${currentTwin.role?.name || nextRoleId}，需立即告知镜像双子`,
+          text: `对立双子（${currentTwin.name}）角色变为${
+            currentTwin.role?.name || nextRoleId
+          }，需立即告知镜像双子`,
         });
       }
       return;
@@ -501,7 +503,7 @@ const emptySelection = () => ({
 });
 
 const initialState = () => ({
-  enabled: false,
+  enabled: true,
   collapsed: false,
   phase: "setup",
   day: 0,
@@ -830,14 +832,13 @@ const getters = {
         ? -1
         : resolveEvilTwinTwinIndex(players, task);
     const twinPlayer = twinPlayerIndex >= 0 ? players[twinPlayerIndex] : null;
-    const previousTwinPlayerIndex =
-      task.previousTwinPlayerKey
-        ? findPlayerIndexByKey(players, task.previousTwinPlayerKey)
-        : Number.isInteger(task.previousTwinPlayerIndex) &&
-          task.previousTwinPlayerIndex >= 0 &&
-          task.previousTwinPlayerIndex < players.length
-        ? task.previousTwinPlayerIndex
-        : -1;
+    const previousTwinPlayerIndex = task.previousTwinPlayerKey
+      ? findPlayerIndexByKey(players, task.previousTwinPlayerKey)
+      : Number.isInteger(task.previousTwinPlayerIndex) &&
+        task.previousTwinPlayerIndex >= 0 &&
+        task.previousTwinPlayerIndex < players.length
+      ? task.previousTwinPlayerIndex
+      : -1;
     const candidateIndexes =
       task.stage === "reconfigure"
         ? getEvilTwinCandidateIndexes(players, sourcePlayerIndex, state.phase)
@@ -2205,10 +2206,7 @@ const actions = {
       dispatch("syncNoDashiiPoison");
     }
 
-    syncEvilTwinTask(
-      { state, rootState, commit },
-      { previous, triggerStepId },
-    );
+    syncEvilTwinTask({ state, rootState, commit }, { previous, triggerStepId });
 
     if (
       mutationType === "players/update" &&

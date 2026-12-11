@@ -1,5 +1,11 @@
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+
+const isProduction = process.env.NODE_ENV === "production";
+const publicPath =
+  process.env.PUBLIC_PATH ||
+  (isProduction ? "/botc-storyteller-assistant/" : "/");
 
 const pages = {
   index: {
@@ -13,7 +19,7 @@ const assistantPreviewEntry = path.join(
   __dirname,
   "plugins/storyteller-assistant/preview/main.js",
 );
-if (fs.existsSync(assistantPreviewEntry)) {
+if (!isProduction && fs.existsSync(assistantPreviewEntry)) {
   pages.assistantPreview = {
     entry: "plugins/storyteller-assistant/preview/main.js",
     template: "public/assistant-preview.html",
@@ -38,11 +44,176 @@ const assistantCopyMiddlewarePath = path.join(
   "plugins/storyteller-assistant/copy-admin/devServerMiddleware.js",
 );
 
+class OfflineServiceWorkerPlugin {
+  apply(compiler) {
+    const { Compilation, sources } = compiler.webpack;
+    compiler.hooks.thisCompilation.tap(
+      "OfflineServiceWorkerPlugin",
+      (compilation) => {
+        compilation.hooks.processAssets.tap(
+          {
+            name: "OfflineServiceWorkerPlugin",
+            stage: Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE,
+          },
+          (assets) => {
+            const assetNames = Object.keys(assets)
+              .filter(
+                (name) =>
+                  name !== "sw.js" &&
+                  name !== ".nojekyll" &&
+                  !name.endsWith(".map") &&
+                  !name.endsWith(".DS_Store"),
+              )
+              .sort();
+
+            const hash = crypto.createHash("sha256");
+            assetNames.forEach((name) => {
+              hash.update(name);
+              hash.update(":");
+              hash.update(assets[name].buffer());
+              hash.update(";");
+            });
+            const version = hash.digest("hex").slice(0, 12);
+            const allUrls = [
+              "./",
+              ...assetNames.map((name) => encodeURI(`./${name}`)),
+            ];
+            const isCoreUrl = (url) =>
+              url === "./" ||
+              url === "./index.html" ||
+              url === "./assistant-copy.html" ||
+              url === "./static/manifest.json" ||
+              url.startsWith("./js/") ||
+              url.startsWith("./css/") ||
+              url.startsWith("./fonts/");
+            const coreUrls = allUrls.filter(isCoreUrl);
+            const optionalUrls = allUrls.filter((url) => !isCoreUrl(url));
+
+            const swSource = `/* Auto-generated Offline Service Worker */
+const CACHE_PREFIX = "botc-storyteller-";
+const CACHE_NAME = CACHE_PREFIX + "${version}";
+const CORE_PRECACHE_URLS = ${JSON.stringify(coreUrls, null, 2)};
+const OPTIONAL_PRECACHE_URLS = ${JSON.stringify(optionalUrls, null, 2)};
+
+const cacheSingleWithRetry = async (cache, url) => {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(new Request(url, { cache: "reload" }));
+      if (response && response.ok) {
+        await cache.put(url, response);
+        return;
+      }
+    } catch (e) {
+      // Retry once on transient network hiccup
+    }
+  }
+};
+
+const cacheInBatches = async (cache, urls, batchSize = 8) => {
+  for (let i = 0; i < urls.length; i += batchSize) {
+    const batch = urls.slice(i, i + batchSize);
+    await Promise.all(batch.map((url) => cacheSingleWithRetry(cache, url)));
+  }
+};
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(
+        CORE_PRECACHE_URLS.map((url) => new Request(url, { cache: "reload" }))
+      );
+      await cacheInBatches(cache, OPTIONAL_PRECACHE_URLS, 8);
+    })
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  const requestUrl = new URL(request.url);
+  if (requestUrl.origin !== self.location.origin) return;
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(request, { ignoreSearch: request.mode === "navigate" }).then((cached) => {
+        if (cached) return cached;
+
+        return fetch(request)
+          .then((response) => {
+            if (response && response.ok && response.type === "basic") {
+              cache.put(request, response.clone());
+            }
+            return response;
+          })
+          .catch(() => {
+            if (request.mode === "navigate") {
+              if (requestUrl.pathname.endsWith("assistant-copy.html")) {
+                return cache.match("./assistant-copy.html");
+              }
+              return cache.match("./index.html") || cache.match("./");
+            }
+            return new Response("", { status: 504, statusText: "Offline" });
+          });
+      })
+    )
+  );
+});
+`;
+
+            compilation.emitAsset("sw.js", new sources.RawSource(swSource));
+            compilation.emitAsset(".nojekyll", new sources.RawSource(""));
+          },
+        );
+      },
+    );
+  }
+}
+
 module.exports = {
-  // if the app is supposed to run on Github Pages in a subfolder, use the following config:
-  // publicPath: process.env.NODE_ENV === "production" ? "/botc-storyteller-assistant/" : "/"
-  publicPath: process.env.NODE_ENV === "production" ? "/" : "/",
+  publicPath,
   pages,
+  configureWebpack: (config) => {
+    if (isProduction) {
+      config.plugins.push(new OfflineServiceWorkerPlugin());
+    }
+  },
+  chainWebpack: (config) => {
+    if (isProduction && config.plugins.has("copy")) {
+      config.plugin("copy").tap((args) => {
+        if (args[0] && Array.isArray(args[0].patterns) && args[0].patterns[0]) {
+          const pattern = args[0].patterns[0];
+          pattern.globOptions = pattern.globOptions || {};
+          pattern.globOptions.ignore = [
+            ...(pattern.globOptions.ignore || []),
+            "**/assistant-preview.html",
+          ];
+        }
+        return args;
+      });
+    }
+  },
   devServer: {
     host: "0.0.0.0",
     setupMiddlewares(middlewares, devServer) {

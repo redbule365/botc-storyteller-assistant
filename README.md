@@ -36,7 +36,7 @@ npm run serve
 启动后默认监听 `0.0.0.0:8080`，包含三个入口页面：
 
 - **主应用（电子魔典 / 线下说书助手）**：`http://localhost:8080/`
-  - 首次打开时“线下说书助手”默认关闭，点击右上角齿轮菜单 → 勾选 **“线下说书助手”** 即可开启。
+  - 新设备首次打开默认进入私密魔典并启用 **“线下说书助手”**，可在右上角齿轮菜单中随时开关，并支持 **“屏幕常亮”** 防息屏开关。
 - **说书文案与亮牌配置后台**：`http://localhost:8080/assistant-copy.html`
   - 独立分栏配置后台，支持编辑全部角色夜间唤醒指引、系统夜晚步骤、面板提示语以及夜间亮牌卡片，修改实时同步到魔典，并支持本地开发一键写入 `plugins/storyteller-assistant/copy/overrides.json` 与 `plugins/storyteller-assistant/cue/cards.json`（随 Git 同步到其他设备）、JSON 导入导出与一键恢复默认；也可通过魔典齿轮菜单的 **“说书文案配置”** 或说书助手顶栏齿轮图标一键直达。
 - **视觉评审预览页**：`http://localhost:8080/assistant-preview.html`
@@ -48,9 +48,17 @@ npm run serve
 # ESLint 检查
 npm run lint-ci
 
-# 生产构建（输出到 dist/）
+# 生产构建（输出到 dist/，默认适配 GitHub Pages 子路径 /botc-storyteller-assistant/）
 npm run build
 ```
+
+> 生产构建会自动剔除开发预览页 `assistant-preview.html`，并生成包含完整静态资源预缓存清单的 `sw.js`（离线 PWA）。如需部署到站点根目录，可通过 `PUBLIC_PATH=/ npm run build` 覆盖路径。
+
+### GitHub Pages 自动部署（平板 PWA）
+
+仓库已内置 `.github/workflows/deploy.yml`：推送代码到 `main` 分支后，GitHub Actions 会自动执行 `lint-ci`、`build` 并发布到 GitHub Pages。首次启用只需在 GitHub 仓库 **Settings → Pages → Build and deployment → Source** 中选择 **GitHub Actions**。
+
+Android 平板使用 Chrome 或 Edge 打开部署后的页面并选择 **“安装应用 / 添加到主屏幕”**，即可全屏离线使用；后续推送新代码后，平板联网打开会收到底部 **“发现新版本”** 提示，点击即可一键刷新更新。
 
 ### （可选）启动多人联机 WebSocket 服务
 

@@ -4,8 +4,7 @@ export default {
   clockmaker: {
     name: "钟表匠",
     ability: "在你的首个夜晚，你会得知恶魔与最近的爪牙之间相隔几名玩家。",
-    firstNightReminder:
-      "给他展示数字手势来告诉他恶魔与爪牙之间最近的距离。",
+    firstNightReminder: "给他展示数字手势来告诉他恶魔与爪牙之间最近的距离。",
   },
   dreamer: {
     name: "筑梦师",
@@ -40,15 +39,13 @@ export default {
     name: "卖花女孩",
     reminders: ["恶魔已投票", "恶魔未投票"],
     ability: "每个夜晚*，你会得知今天是否有恶魔投过票。",
-    otherNightReminder:
-      "对她点头或摇头来示意今天白天是否有恶魔投过票。",
+    otherNightReminder: "对她点头或摇头来示意今天白天是否有恶魔投过票。",
   },
   towncrier: {
     name: "城镇公告员",
     reminders: ["爪牙未提名", "爪牙已提名"],
     ability: "每个夜晚*，你会得知今天是否有爪牙发起过提名。",
-    otherNightReminder:
-      "对他点头或摇头示意今天白天是否有爪牙发起过提名。",
+    otherNightReminder: "对他点头或摇头示意今天白天是否有爪牙发起过提名。",
   },
   oracle: {
     name: "神谕者",
@@ -91,8 +88,7 @@ export default {
     reminders: ["猜中"],
     ability:
       "在你的首个白天，公开猜测至多五名玩家的角色；当晚你会得知猜对的数量。",
-    otherNightReminder:
-      "给他展示数字手势来告诉他当天白天猜测正确的次数。",
+    otherNightReminder: "给他展示数字手势来告诉他当天白天猜测正确的次数。",
   },
   sage: {
     name: "贤者",

@@ -4,4 +4,3 @@ export default {
   deathTrigger: "demonKill",
   worksWhenDead: true,
 };
-

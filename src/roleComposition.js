@@ -36,14 +36,14 @@ export const adjustCompositionForRoles = (baseComposition, roleCounts = {}) => {
   );
   const minion = Math.max(
     0,
-    Math.min(totalPlayers - outsider, (baseComposition.minion || 0) + minionDelta),
+    Math.min(
+      totalPlayers - outsider,
+      (baseComposition.minion || 0) + minionDelta,
+    ),
   );
   const demon = Math.max(
     0,
-    Math.min(
-      totalPlayers - outsider - minion,
-      baseComposition.demon || 0,
-    ),
+    Math.min(totalPlayers - outsider - minion, baseComposition.demon || 0),
   );
 
   return {

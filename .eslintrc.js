@@ -12,5 +12,6 @@ module.exports = {
     "no-debugger": process.env.NODE_ENV === "production" ? "warn" : "off",
     "vue/multi-word-component-names": "off",
     "vue/no-reserved-component-names": "off",
+    "prettier/prettier": ["warn", { endOfLine: "auto" }]
   }
 };

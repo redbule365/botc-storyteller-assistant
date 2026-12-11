@@ -43,7 +43,9 @@ export default {
             lifecycle: "event",
             effect: "killedByDemon",
             storytellerNight: night,
-            storytellerKey: `fanggu-dead-${source.storytellerId || sourceIndex}`,
+            storytellerKey: `fanggu-dead-${
+              source.storytellerId || sourceIndex
+            }`,
           },
         },
         {
