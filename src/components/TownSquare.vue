@@ -413,8 +413,11 @@ export default {
 
 .circle {
   padding: 0;
-  width: 100%;
   height: 100%;
+  width: auto;
+  aspect-ratio: 1 / 1;
+  max-width: 100%;
+  max-height: 100%;
   list-style: none;
   margin: 0;
 
@@ -422,6 +425,8 @@ export default {
     position: absolute;
     left: 50%;
     height: 50%;
+    width: calc(var(--player-size, 16) * 1vmin);
+    width: calc(var(--player-size, 16) * 1dvmin);
     transform-origin: 0 100%;
     pointer-events: none;
 

@@ -398,16 +398,15 @@ export default {
       return indexAdjusted < session.lockedVote - 1;
     },
     zoom: function () {
-      const unit = window.innerWidth > window.innerHeight ? "vh" : "vw";
+      let base = 12;
       if (this.players.length < 7) {
-        return { width: 18 + this.grimoire.zoom + unit };
+        base = 18;
       } else if (this.players.length <= 10) {
-        return { width: 16 + this.grimoire.zoom + unit };
+        base = 16;
       } else if (this.players.length <= 15) {
-        return { width: 14 + this.grimoire.zoom + unit };
-      } else {
-        return { width: 12 + this.grimoire.zoom + unit };
+        base = 14;
       }
+      return { "--player-size": Math.max(4, base + this.grimoire.zoom) };
     },
     nameBarStyle: function () {
       const count = Math.max(5, Math.min(20, this.players.length || 5));

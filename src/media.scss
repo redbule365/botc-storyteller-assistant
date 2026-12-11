@@ -60,18 +60,56 @@
   }
 }
 
-// portrait aspect ratio (width < height)
-@media (max-aspect-ratio: 1/1) {
+// Short viewports (landscape phones / short desktop windows)
+@media screen and (max-height: 600px) {
+  html,
+  body {
+    font-size: 0.9em;
+  }
+  .night-order em {
+    width: 20px;
+    height: 20px;
+  }
+  .fabled .night-order.first span {
+    left: 20px;
+  }
+  #townsquare {
+    padding: 10px;
+  }
+  .player > .name {
+    top: 0;
+  }
+  .player > .menu {
+    bottom: 0;
+    &:before {
+      bottom: 0;
+    }
+  }
+}
+
+@media screen and (max-height: 460px) {
+  html,
+  body {
+    font-size: 0.72em;
+  }
+  #townsquare {
+    padding: 8px;
+  }
   #townsquare > .bluffs,
   #townsquare > .fabled {
-    --corner-token-size: clamp(52px, min(11vh, 18vw), 116px);
+    --corner-token-size: clamp(40px, min(12vh, 8vw), 72px);
+  }
+}
 
-    h3 {
-      max-width: max(var(--corner-token-size), 7.5em);
-    }
-    ul {
-      flex-direction: column;
-    }
+// portrait aspect ratio (width < height)
+@media (max-aspect-ratio: 1/1) {
+  #townsquare > .circle {
+    width: 100%;
+    height: auto;
+  }
+  #townsquare > .bluffs,
+  #townsquare > .fabled {
+    --corner-token-size: clamp(44px, min(9vh, 14vw), 96px);
   }
 }
 
