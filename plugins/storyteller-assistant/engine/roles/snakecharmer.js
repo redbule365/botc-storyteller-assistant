@@ -1,3 +1,5 @@
+import { formatPlayerLabel } from "../rules";
+
 export default {
   id: "snakecharmer",
   action: { players: 1, aliveOnly: true, excludeSelf: true },
@@ -26,7 +28,13 @@ export default {
           },
         },
       ],
-      eventText: `${actor.name}的舞蛇人选中了恶魔${target.name}，双方交换角色与阵营`,
+      eventText: `${formatPlayerLabel(
+        actor,
+        actorIndex,
+      )}的舞蛇人选中了恶魔${formatPlayerLabel(
+        target,
+        targetIndex,
+      )}，双方交换角色与阵营`,
     };
 
     if (step.sourceRoleId === "philosopher") {
@@ -69,7 +77,13 @@ export default {
           { playerIndex: actorIndex, alignment: targetAlignment },
           { playerIndex: targetIndex, alignment: actorAlignment },
         ],
-        eventText: `${actor.name}以哲学家获得的舞蛇人能力选中了恶魔${target.name}；前者变成恶魔，后者变成中毒的哲学家，双方交换阵营`,
+        eventText: `${formatPlayerLabel(
+          actor,
+          actorIndex,
+        )}以哲学家获得的舞蛇人能力选中了恶魔${formatPlayerLabel(
+          target,
+          targetIndex,
+        )}；前者变成恶魔，后者变成中毒的哲学家，双方交换阵营`,
       };
     }
 

@@ -702,8 +702,7 @@
                         </strong>
                         <strong
                           v-else-if="
-                            selectedItem.raw.key === 'arbitraryDeathsTitle' ||
-                            selectedItem.raw.key === 'arbitraryDeathsPrefix'
+                            isArbitraryBannerUiKey(selectedItem.raw.key)
                           "
                         >
                           {{ previewCopy("arbitraryDeathsTitle") }}
@@ -1167,10 +1166,15 @@ export default {
       ) {
         return this.previewCopy("unsupportedEditionDesc");
       }
-      if (key === "arbitraryDeathsTitle" || key === "arbitraryDeathsPrefix") {
-        return `${this.previewCopy(
-          "arbitraryDeathsPrefix",
-        )}建议本夜由说书人决定 1 名玩家死亡。`;
+      if (this.isArbitraryBannerUiKey(key)) {
+        const recKey = [
+          "arbitraryDeathsRecDemonChanged",
+          "arbitraryDeathsRecEvilDemon",
+          "arbitraryDeathsRecGoodDemon",
+        ].includes(key)
+          ? key
+          : "arbitraryDeathsRecEvilDemon";
+        return this.previewCopy(recKey);
       }
       return this.uiDraft || this.selectedItem.raw.defaultText;
     },
@@ -1220,6 +1224,14 @@ export default {
     previewCopy(key) {
       return resolveUiCopy(this.overrides, key);
     },
+    isArbitraryBannerUiKey(key) {
+      return [
+        "arbitraryDeathsTitle",
+        "arbitraryDeathsRecDemonChanged",
+        "arbitraryDeathsRecEvilDemon",
+        "arbitraryDeathsRecGoodDemon",
+      ].includes(key);
+    },
     isAlertUiKey(key) {
       return [
         "unsupportedEditionTitle",
@@ -1228,7 +1240,9 @@ export default {
         "drunkPoisonAlert",
         "inactiveAbilityAlert",
         "arbitraryDeathsTitle",
-        "arbitraryDeathsPrefix",
+        "arbitraryDeathsRecDemonChanged",
+        "arbitraryDeathsRecEvilDemon",
+        "arbitraryDeathsRecGoodDemon",
         "potentialEndDemonDeadTwin",
         "potentialEndDemonDead",
         "potentialEndTwoAlive",
@@ -1238,7 +1252,9 @@ export default {
       return [
         "vortoxAlert",
         "arbitraryDeathsTitle",
-        "arbitraryDeathsPrefix",
+        "arbitraryDeathsRecDemonChanged",
+        "arbitraryDeathsRecEvilDemon",
+        "arbitraryDeathsRecGoodDemon",
       ].includes(key);
     },
     getItemSearchText(item) {

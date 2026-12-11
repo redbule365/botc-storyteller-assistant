@@ -105,8 +105,24 @@
   }
 }
 
+.player.storyteller-token-locked:not(.storyteller-selectable) .token {
+  cursor: default;
+}
+
+.player.storyteller-dimmed-locked:not(.storyteller-selectable) {
+  cursor: not-allowed;
+
+  .token {
+    cursor: not-allowed;
+  }
+}
+
 .player.storyteller-selectable {
-  cursor: crosshair;
+  cursor: pointer;
+
+  .token {
+    cursor: pointer;
+  }
 
   .token:hover {
     outline: 3px solid #8cb5ff;
@@ -157,7 +173,7 @@
 
   .circle li:hover,
   .circle li:focus-within {
-    .player.storyteller-dimmed {
+    .player.storyteller-dimmed:not(.storyteller-dimmed-locked) {
       .token,
       .name,
       .night-order,
@@ -315,6 +331,11 @@
 }
 
 /***** Transient status-change animation (Poisoned / Drunk / Healthy) *****/
+#townsquare:not(.public):not(.spectator) .circle > li.status-fx-active,
+#townsquare:not(.public):not(.spectator) .circle > li.status-fx-active:hover {
+  z-index: 30 !important;
+}
+
 .player .status-change-fx {
   position: absolute;
   top: 0;
@@ -350,7 +371,7 @@
     white-space: nowrap;
     opacity: 0;
     will-change: opacity, transform;
-    animation: storyteller-status-pill-float 1.42s
+    animation: storyteller-status-pill-float 3s
       cubic-bezier(0.16, 1, 0.3, 1) forwards;
 
     .status-fx-icon {
@@ -488,11 +509,11 @@
     opacity: 0;
     transform: translate(-50%, 8px) scale(0.86);
   }
-  18% {
+  10% {
     opacity: 1;
     transform: translate(-50%, -4px) scale(1.04);
   }
-  74% {
+  85% {
     opacity: 1;
     transform: translate(-50%, -10px) scale(1);
   }
@@ -563,7 +584,7 @@
   }
 
   .player .status-change-fx .status-fx-pill {
-    animation-duration: 1.2s;
+    animation-duration: 3s;
   }
 
   #townsquare:not(.public):not(.spectator) {

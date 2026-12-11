@@ -47,7 +47,45 @@ export default (store) => {
     "storyteller/clearStatusChangeAnimations",
     "storyteller/startRoleChangeAnimation",
     "storyteller/finishRoleChangeAnimation",
+    "storyteller/setArbitraryDeathPanelOpen",
+    "storyteller/setArbitraryDeathSelection",
   ]);
+
+  const persistStorytellerState = (persisted) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      return;
+    } catch (e) {
+      // Fall through to progressive trimming on quota errors
+    }
+
+    const trimmed = { ...persisted, stepTransactions: {} };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      return;
+    } catch (e) {
+      // Continue trimming oldest undo entries
+    }
+
+    if (!Array.isArray(trimmed.undoStack) || !trimmed.undoStack.length) return;
+    let remaining = trimmed.undoStack;
+    while (remaining.length > 0) {
+      const nextLength =
+        remaining.length > 10
+          ? Math.floor(remaining.length / 2)
+          : remaining.length - 1;
+      remaining = nextLength > 0 ? remaining.slice(-nextLength) : [];
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ ...trimmed, undoStack: remaining }),
+        );
+        return;
+      } catch (e) {
+        // Keep trimming until it fits or undoStack is empty
+      }
+    }
+  };
 
   store.subscribe(({ type }, state) => {
     if (
@@ -59,11 +97,9 @@ export default (store) => {
       delete persisted.copyOverrides;
       delete persisted.statusChangeAnimations;
       delete persisted.roleChangeAnimationKeys;
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
-      } catch (e) {
-        // Ignore storage quota / privacy-mode errors so mutations never abort
-      }
+      delete persisted.arbitraryDeathPanelOpen;
+      delete persisted.arbitraryDeathSelection;
+      persistStorytellerState(persisted);
     }
   });
 };

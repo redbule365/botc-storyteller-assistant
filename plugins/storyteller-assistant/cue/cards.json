@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-10T18:21:09.159Z",
+  "updatedAt": "2026-12-11T19:26:51.325Z",
   "cards": [
     {
       "id": "minions",
@@ -18,7 +18,7 @@
     {
       "id": "custom_1796916176162_z10s",
       "title": "恶魔信息",
-      "content": "他们是你的<span style=\"color: #d64545\">爪牙</span>",
+      "content": "<span style=\"color: #d89454\">{{minionSeats}}</span>是你的<span style=\"color: #d64545\">爪牙</span>",
       "icon": "📋",
       "fontSize": 48,
       "boundRoles": [
@@ -31,7 +31,7 @@
     {
       "id": "demon",
       "title": "爪牙信息",
-      "content": "他是<span style=\"color: #d64545\">恶魔</span>",
+      "content": "<span style=\"color: #d89454\">{{demonSeats}}</span>是<span style=\"color: #d64545\">恶魔</span>",
       "icon": "😈",
       "fontSize": 48,
       "boundRoles": [
@@ -68,15 +68,15 @@
       "isDefault": true
     },
     {
-      "id": "chosen_by",
-      "title": "能力选中",
-      "content": "该角色选中了你",
-      "icon": "👉",
-      "fontSize": 52,
+      "id": "custom_1797010750240_o2hz",
+      "title": "选择目标",
+      "content": "选择你的目标",
+      "icon": "📋",
+      "fontSize": 48,
       "boundRoles": [],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "eviltwin_to_evil",
@@ -95,8 +95,8 @@
     },
     {
       "id": "fanggu_jump",
-      "title": "方古跳转通知",
-      "content": "你是\n<span style=\"color: #d64545\">方古</span>\n你是邪恶的",
+      "title": "外来接方古",
+      "content": "你现在是<span style=\"color: #d64545\">邪恶</span>的<span style=\"color: #d64545\">方古</span>",
       "icon": "😈",
       "fontSize": 52,
       "boundRoles": [
@@ -113,20 +113,6 @@
       "icon": "✅",
       "fontSize": 80,
       "boundRoles": [
-        "towncrier"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": true
-    },
-    {
-      "id": "answer_no",
-      "title": "回答：否",
-      "content": "<span style=\"color: #d64545\">否</span>",
-      "icon": "❌",
-      "fontSize": 80,
-      "boundRoles": [
-        "flowergirl",
         "towncrier"
       ],
       "showTokens": false,
@@ -173,22 +159,9 @@
       "isDefault": true
     },
     {
-      "id": "juggler_num",
-      "title": "杂耍艺人数字",
-      "content": "猜中数量\n<span style=\"color: #d8b26e\">0</span>",
-      "icon": "🔢",
-      "fontSize": 60,
-      "boundRoles": [
-        "juggler"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": true
-    },
-    {
       "id": "dreamer_pair",
       "title": "筑梦师信息",
-      "content": "该玩家可能是：\n<span style=\"color: #4b7db4\">{{targetRole}}</span> / <span style=\"color: #d64545\">（点击编辑填假角色）</span>",
+      "content": "该玩家可能是\n<span style=\"color: #4b7db4\">{{goodRole}}</span> / <span style=\"color: #d64545\">{{evilRole}}</span>",
       "icon": "🌙",
       "fontSize": 44,
       "boundRoles": [
@@ -212,21 +185,10 @@
       "isDefault": true
     },
     {
-      "id": "custom_1774284631071",
-      "title": "洗脑",
-      "content": "明天白天和夜晚        你被<span style=\"color: #d64545\">洗脑</span>成（<span style=\"color: #4b7db4\">呆瓜</span>）",
-      "icon": "🔮",
-      "fontSize": 44,
-      "boundRoles": [],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": false
-    },
-    {
-      "id": "custom_1774284822892",
-      "title": "角色变化",
-      "content": "你现在的角色是（<span style=\"color: #4b7db4\">畸形秀演员</span>）",
-      "icon": "🔮",
+      "id": "custom_1797011375193_7u9o",
+      "title": "白天来找说书人",
+      "content": "白天来找说书人",
+      "icon": "📋",
       "fontSize": 48,
       "boundRoles": [],
       "showTokens": false,
@@ -234,26 +196,15 @@
       "isDefault": false
     },
     {
-      "id": "custom_1774284917806",
-      "title": "卖花女孩",
-      "content": "昨天你投票了吗？",
-      "icon": "🌼",
-      "fontSize": 48,
+      "id": "chosen_by",
+      "title": "能力选中",
+      "content": "该角色选中了你",
+      "icon": "👉",
+      "fontSize": 52,
       "boundRoles": [],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
-    },
-    {
-      "id": "custom_1774284991987",
-      "title": "城镇公告员",
-      "content": "昨天你提名了吗？",
-      "icon": "📢",
-      "fontSize": 48,
-      "boundRoles": [],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "custom_1774285079634",
@@ -266,17 +217,6 @@
         "philosopher"
       ],
       "showTokens": true,
-      "tokenRoles": [],
-      "isDefault": false
-    },
-    {
-      "id": "custom_1774285154668",
-      "title": "方古",
-      "content": "你现在是<span style=\"color: #d64545\">邪恶的方古</span>",
-      "icon": "👿",
-      "fontSize": 48,
-      "boundRoles": [],
-      "showTokens": false,
       "tokenRoles": [],
       "isDefault": false
     },
@@ -349,6 +289,42 @@
       "showTokens": true,
       "tokenRoles": [],
       "isDefault": true
+    },
+    {
+      "id": "custom_1796926917313_b4nk",
+      "title": "角色变化",
+      "content": "你现在的角色是\n<span style=\"color: #d89454\">{{targetRole}}</span>",
+      "icon": "📋",
+      "fontSize": 48,
+      "boundRoles": [
+        "pithag",
+        "barber"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774284917806",
+      "title": "卖花女孩",
+      "content": "昨天你投票了吗？",
+      "icon": "🌼",
+      "fontSize": 48,
+      "boundRoles": [],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "custom_1774284991987",
+      "title": "城镇公告员",
+      "content": "昨天你提名了吗？",
+      "icon": "📢",
+      "fontSize": 48,
+      "boundRoles": [],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
     }
   ]
 }

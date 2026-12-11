@@ -295,24 +295,43 @@ const mutations = {
     state.players.splice(0, 0);
   },
   restoreSnapshot(state, { snapshot, roles }) {
-    if (!Array.isArray(snapshot) || snapshot.length !== state.players.length)
-      return;
-    state.players.forEach((player, index) => {
-      const saved = snapshot[index];
-      const role = roles.get(saved.roleId);
-      if (role) player.role = role;
-      player.gainedRole = saved.gainedRoleId
+    if (!Array.isArray(snapshot)) return;
+    state.players = snapshot.map((saved, index) => {
+      const existing =
+        (saved.storytellerId &&
+          state.players.find(
+            (player) => player.storytellerId === saved.storytellerId,
+          )) ||
+        state.players[index] ||
+        {};
+      const role = saved.roleId
+        ? roles.get(saved.roleId) || existing.role || {}
+        : {};
+      const gainedRole = saved.gainedRoleId
         ? roles.get(saved.gainedRoleId) || {}
         : {};
-      player.alignment = saved.alignment;
-      player.isDead = saved.isDead;
-      player.isVoteless = saved.isVoteless;
-      player.isMarked = saved.isMarked;
-      player.reminders = (saved.reminders || []).map((reminder) => ({
-        ...reminder,
-      }));
+      return {
+        ...NEWPLAYER,
+        ...existing,
+        id: saved.id !== undefined ? saved.id : existing.id || "",
+        storytellerId:
+          saved.storytellerId || existing.storytellerId || makeStorytellerId(),
+        name: saved.name !== undefined ? saved.name : existing.name || "",
+        pronouns:
+          saved.pronouns !== undefined
+            ? saved.pronouns
+            : existing.pronouns || "",
+        role,
+        gainedRole,
+        alignment: saved.alignment,
+        isDead: Boolean(saved.isDead),
+        isVoteless: Boolean(saved.isVoteless),
+        isMarked: Boolean(saved.isMarked),
+        reminders: (saved.reminders || []).map((reminder) => ({
+          ...reminder,
+        })),
+      };
     });
-    state.players.splice(0, 0);
   },
   setManagedReminder(
     state,

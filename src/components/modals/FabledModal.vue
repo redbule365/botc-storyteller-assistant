@@ -1,6 +1,6 @@
 <template>
   <Modal v-if="modals.fabled && fabled.length" @close="toggleModal('fabled')">
-    <h3>选择要加入本局的传奇角色</h3>
+    <h3>选择要加入本局的传奇/奇遇角色</h3>
     <ul class="tokens">
       <li v-for="role in fabled" :key="role.id" @click="setFabled(role)">
         <Token :role="role" />

@@ -141,13 +141,6 @@ export const DEFAULT_UI_ITEMS = [
     defaultText: "指引",
   },
   {
-    key: "verdictLabel",
-    group: "night",
-    label: "判定参考标签",
-    description: "卖花女孩、城镇公告员等自动判定结果条的标签名称。",
-    defaultText: "参考",
-  },
-  {
     key: "vortoxAlert",
     group: "night",
     label: "涡流错误信息告警",
@@ -172,15 +165,40 @@ export const DEFAULT_UI_ITEMS = [
     key: "arbitraryDeathsTitle",
     group: "night",
     label: "生死无常夜标题",
-    description: "麻脸巫婆创造新恶魔触发“由说书人决定死亡”时的告警标题。",
+    description: "麻脸巫婆创造新恶魔触发“由说书人决定死亡”时的告警与面板标题。",
     defaultText: "生死无常夜",
   },
   {
-    key: "arbitraryDeathsPrefix",
+    key: "arbitraryDeathsRecDemonChanged",
     group: "night",
-    label: "生死无常夜说明前缀",
-    description: "生死无常夜告警正文的固定前缀，后接具体死亡建议。",
-    defaultText: "由说书人决定死亡：",
+    label: "生死无常建议（原恶魔换型）",
+    description:
+      "麻脸巫婆将原有恶魔变为另一种恶魔时，在横幅与死亡裁定面板中显示的建议文案。",
+    defaultText: "原恶魔变换种类，建议本夜无人死亡",
+  },
+  {
+    key: "arbitraryDeathsRecEvilDemon",
+    group: "night",
+    label: "生死无常建议（新邪恶恶魔）",
+    description:
+      "麻脸巫婆将邪恶非恶魔玩家变为新恶魔时，在横幅与死亡裁定面板中显示的建议文案。",
+    defaultText: "创造了新的邪恶恶魔，建议原恶魔与另一名玩家死亡",
+  },
+  {
+    key: "arbitraryDeathsRecGoodDemon",
+    group: "night",
+    label: "生死无常建议（善良恶魔）",
+    description:
+      "麻脸巫婆将善良玩家变为恶魔时，在横幅与死亡裁定面板中显示的建议文案。",
+    defaultText: "创造了善良恶魔，建议善良恶魔死亡",
+  },
+  {
+    key: "arbitraryDeathsPanelPrompt",
+    group: "night",
+    label: "死亡裁定面板操作引导",
+    description:
+      "在生死无常死亡裁定面板中，提示说书人点击圆桌存活座位加入待判死名单的引导语。",
+    defaultText: "点选圆桌存活玩家加入待判死名单（不限人数与身份）",
   },
   {
     key: "philosopherPrompt",

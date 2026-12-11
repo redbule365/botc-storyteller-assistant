@@ -3,6 +3,57 @@ import { countPlayerEffect, playerHasEffect } from "./reminders";
 const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
 const EVIL_TEAMS = new Set(["minion", "demon"]);
 
+const CIRCLED_SEAT_NUMBERS = [
+  "❶",
+  "❷",
+  "❸",
+  "❹",
+  "❺",
+  "❻",
+  "❼",
+  "❽",
+  "❾",
+  "❿",
+  "⓫",
+  "⓬",
+  "⓭",
+  "⓮",
+  "⓯",
+  "⓰",
+  "⓱",
+  "⓲",
+  "⓳",
+  "⓴",
+];
+
+const DEFAULT_EMPTY_PLAYER_NAMES = new Set(["空座位"]);
+
+export const formatCircledSeat = (index) => {
+  const seatNumber = Number(index) + 1;
+  if (!Number.isInteger(seatNumber) || seatNumber < 1) return "";
+  return CIRCLED_SEAT_NUMBERS[seatNumber - 1] || `${seatNumber}号`;
+};
+
+export const formatPlayerLabel = (playersOrPlayer, index) => {
+  const player = Array.isArray(playersOrPlayer)
+    ? playersOrPlayer[index]
+    : playersOrPlayer;
+  const seatNumber = Number(index) + 1;
+  const fallbackSeat =
+    Number.isInteger(seatNumber) && seatNumber >= 1 ? `${seatNumber}号` : "";
+  if (!player) return fallbackSeat;
+  const trimmed = (player.name || "").trim();
+  if (
+    !trimmed ||
+    DEFAULT_EMPTY_PLAYER_NAMES.has(trimmed) ||
+    (fallbackSeat && trimmed === fallbackSeat)
+  ) {
+    return fallbackSeat || trimmed;
+  }
+  const badge = formatCircledSeat(index);
+  return badge ? `${badge}${trimmed}` : trimmed;
+};
+
 export const defaultAlignmentForRole = (role = {}) => {
   if (GOOD_TEAMS.has(role.team)) return "good";
   if (EVIL_TEAMS.has(role.team)) return "evil";
@@ -70,8 +121,10 @@ export const isRoleAbilityActive = (players, roleId, roles) =>
 
 export const snapshotPlayers = (players = []) =>
   players.map((player) => ({
-    id: player.id,
-    storytellerId: player.storytellerId,
+    id: player.id || "",
+    storytellerId: player.storytellerId || "",
+    name: player.name || "",
+    pronouns: player.pronouns || "",
     roleId: player.role?.id || "",
     gainedRoleId: player.gainedRole?.id || "",
     alignment: getPlayerAlignment(player),

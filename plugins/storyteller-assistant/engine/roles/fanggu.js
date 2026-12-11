@@ -1,3 +1,5 @@
+import { formatPlayerLabel } from "../rules";
+
 export default {
   id: "fanggu",
   action: { players: 1, reminderIndex: 0 },
@@ -60,7 +62,10 @@ export default {
           },
         },
       ],
-      eventText: `${target.name}成为邪恶的方古，原方古${source.name}死亡`,
+      eventText: `${formatPlayerLabel(
+        target,
+        targetIndex,
+      )}成为邪恶的方古，原方古${formatPlayerLabel(source, sourceIndex)}死亡`,
     };
   },
 };

@@ -2,6 +2,7 @@
   <div class="token" @click="setRole" :class="[role.id]">
     <span
       class="icon"
+      :class="iconRecolorClass"
       v-if="role.id"
       :style="{
         backgroundImage: `url(${
@@ -56,8 +57,28 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    alignment: {
+      type: String,
+      default: "",
+    },
   },
   computed: {
+    iconRecolorClass() {
+      const team = this.role && this.role.team;
+      if (
+        this.alignment === "good" &&
+        (team === "minion" || team === "demon")
+      ) {
+        return "recolor-good";
+      }
+      if (
+        this.alignment === "evil" &&
+        (team === "townsfolk" || team === "outsider")
+      ) {
+        return "recolor-evil";
+      }
+      return "";
+    },
     reminderLeaves: function () {
       return (
         (this.role.reminders || []).length +
@@ -128,6 +149,14 @@ export default {
     background-size: 76%;
     background-position: center 26%;
     margin-top: 0;
+
+    &.recolor-good {
+      filter: url("#token-recolor-good");
+    }
+
+    &.recolor-evil {
+      filter: url("#token-recolor-evil");
+    }
   }
 
   span {

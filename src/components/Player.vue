@@ -1,5 +1,12 @@
 <template>
-  <li :style="zoom">
+  <li
+    :style="zoom"
+    :class="{
+      'status-fx-active': Boolean(
+        pluginStatusEffect && pluginStatusEffect.transient,
+      ),
+    }"
+  >
     <div
       ref="player"
       class="player"
@@ -38,10 +45,16 @@
         }}</span>
       </div>
 
-      <transition name="role-change" mode="out-in" :css="isPluginRoleChanging">
+      <transition
+        name="role-change"
+        mode="out-in"
+        type="transition"
+        :css="isPluginRoleChanging"
+      >
         <Token
           :key="player.role.id"
           :role="player.role"
+          :alignment="effectiveAlignment"
           @set-role="handleTokenClick"
         />
       </transition>
@@ -82,18 +95,6 @@
         aria-hidden="true"
       >
         <span class="status-fx-ring"></span>
-        <span class="status-fx-pill">
-          <template v-if="pluginStatusEffect.transient.icon === 'both'">
-            <font-awesome-icon icon="flask" class="status-fx-icon is-poison" />
-            <font-awesome-icon icon="beer" class="status-fx-icon is-drunk" />
-          </template>
-          <font-awesome-icon
-            v-else-if="pluginStatusEffect.transient.icon"
-            :icon="pluginStatusEffect.transient.icon"
-            class="status-fx-icon"
-          />
-          <span>{{ pluginStatusEffect.transient.label }}</span>
-        </span>
       </div>
 
       <div
@@ -208,35 +209,26 @@
       <div
         class="name"
         :style="nameBarStyle"
-        @click="isMenuOpen = !isMenuOpen"
+        @click="toggleMenu"
         :class="{ active: isMenuOpen }"
       >
         <span class="seat-number">{{ index + 1 }}.</span>
         <span class="player-name">{{ player.name || "空座位" }}</span>
-        <font-awesome-icon icon="venus-mars" v-if="player.pronouns" />
-        <div class="pronouns" v-if="player.pronouns">
-          <span>{{ player.pronouns }}</span>
-        </div>
       </div>
 
       <transition name="fold">
         <ul class="menu" v-if="isMenuOpen">
-          <li
-            @click="changePronouns"
-            v-if="
-              !session.isSpectator ||
-              (session.isSpectator && player.id === session.playerId)
-            "
-          >
-            <font-awesome-icon icon="venus-mars" />修改称谓
-          </li>
           <template v-if="!session.isSpectator">
+            <li @click="openRoleModal">
+              <font-awesome-icon icon="address-card" />
+              更换角色
+            </li>
             <li @click="openGainedRoleModal">
               <font-awesome-icon icon="theater-masks" />
               {{
                 player.gainedRole && player.gainedRole.id
                   ? "更换/清除获得能力"
-                  : "设置获得的能力"
+                  : "获得能力"
               }}
             </li>
             <li @click="changeName">
@@ -351,6 +343,10 @@ export default {
       type: Object,
       required: true,
     },
+    isMenuOpen: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     ...mapState("players", ["players"]),
@@ -365,6 +361,19 @@ export default {
       return this.player.gainedRole && this.player.gainedRole.id
         ? this.player.gainedRole
         : this.player.role;
+    },
+    effectiveAlignment() {
+      const manualAlignment = [...(this.player.reminders || [])]
+        .reverse()
+        .find((reminder) => ["good", "evil"].includes(reminder.role));
+      if (manualAlignment) return manualAlignment.role;
+      if (["good", "evil"].includes(this.player.alignment)) {
+        return this.player.alignment;
+      }
+      const team = this.player.role && this.player.role.team;
+      if (team === "townsfolk" || team === "outsider") return "good";
+      if (team === "minion" || team === "demon") return "evil";
+      return "";
     },
     pluginPlayerClasses() {
       return this.$plugins
@@ -420,11 +429,18 @@ export default {
   },
   data() {
     return {
-      isMenuOpen: false,
       isSwap: false,
     };
   },
   methods: {
+    toggleMenu() {
+      this.$emit("trigger", ["toggleMenu"]);
+    },
+    closeMenu() {
+      if (this.isMenuOpen) {
+        this.$emit("trigger", ["closeMenu"]);
+      }
+    },
     handleTokenClick() {
       if (
         this.$plugins &&
@@ -437,15 +453,6 @@ export default {
         return;
       }
       this.$emit("trigger", ["openRoleModal"]);
-    },
-    changePronouns() {
-      if (this.session.isSpectator && this.player.id !== this.session.playerId)
-        return;
-      const pronouns = prompt("请输入玩家称谓", this.player.pronouns);
-      //Only update pronouns if not null (prompt was not cancelled)
-      if (pronouns !== null) {
-        this.updatePlayer("pronouns", pronouns, true);
-      }
     },
     toggleStatus() {
       if (this.grimoire.isPublic) {
@@ -511,35 +518,40 @@ export default {
         });
       }
       if (closeMenu) {
-        this.isMenuOpen = false;
+        this.closeMenu();
       }
     },
     removePlayer() {
-      this.isMenuOpen = false;
+      this.closeMenu();
       this.$emit("trigger", ["removePlayer"]);
     },
     swapPlayer(player) {
-      this.isMenuOpen = false;
+      this.closeMenu();
       this.$emit("trigger", ["swapPlayer", player]);
     },
     movePlayer(player) {
-      this.isMenuOpen = false;
+      this.closeMenu();
       this.$emit("trigger", ["movePlayer", player]);
     },
     nominatePlayer(player) {
-      this.isMenuOpen = false;
+      this.closeMenu();
       this.$emit("trigger", ["nominatePlayer", player]);
     },
     cancel() {
       this.$emit("trigger", ["cancel"]);
     },
+    openRoleModal() {
+      if (this.session.isSpectator) return;
+      this.closeMenu();
+      this.$emit("trigger", ["openRoleModal"]);
+    },
     openGainedRoleModal() {
       if (this.session.isSpectator) return;
-      this.isMenuOpen = false;
+      this.closeMenu();
       this.$emit("trigger", ["openGainedRoleModal"]);
     },
     claimSeat() {
-      this.isMenuOpen = false;
+      this.closeMenu();
       this.$emit("trigger", ["claimSeat"]);
     },
     /**
@@ -931,6 +943,7 @@ export default {
 #townsquare .player .token.role-change-leave-active,
 #townsquare .player .token.role-change-enter-active {
   transition: transform 180ms ease-in-out;
+  animation-delay: 0s;
 }
 
 #townsquare .player .token.role-change-leave-to {

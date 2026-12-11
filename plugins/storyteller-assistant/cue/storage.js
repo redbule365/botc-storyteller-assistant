@@ -62,14 +62,19 @@ export const CUE_DYNAMIC_VARIABLES = [
     desc: "洗脑师 / 麻脸巫婆 / 哲学家等选定的角色名称",
   },
   {
+    token: "{{goodRole}}",
+    label: "筑梦师善良角色",
+    desc: "筑梦师步骤中选定的善良角色名称",
+  },
+  {
+    token: "{{evilRole}}",
+    label: "筑梦师邪恶角色",
+    desc: "筑梦师步骤中选定的邪恶角色名称",
+  },
+  {
     token: "{{bluffs}}",
     label: "恶魔伪装",
     desc: "魔典左下角已配置的 3 个不在场善良角色",
-  },
-  {
-    token: "{{answer}}",
-    label: "参考答案",
-    desc: "卖花女孩 / 城镇公告员 / 钟表匠 / 神谕者 / 女裁缝的自动参考结果",
   },
   {
     token: "{{demonSeats}}",
@@ -247,7 +252,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "clockmaker_num",
     title: "钟表匠数字",
-    content: '数字是\n<span style="color: #d8b26e">{{answer}}</span>',
+    content: '数字是\n<span style="color: #d8b26e">0</span>',
     icon: "⏱️",
     fontSize: 64,
     boundRoles: ["clockmaker"],
@@ -257,8 +262,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "oracle_num",
     title: "神谕者数字",
-    content:
-      '死亡玩家中的邪恶数量\n<span style="color: #d8b26e">{{answer}}</span>',
+    content: '死亡玩家中的邪恶数量\n<span style="color: #d8b26e">0</span>',
     icon: "🔮",
     fontSize: 54,
     boundRoles: ["oracle"],
@@ -289,7 +293,7 @@ export const DEFAULT_CUE_CARDS = [
     id: "dreamer_pair",
     title: "筑梦师信息",
     content:
-      '该玩家可能是：\n<span style="color: #4b7db4">{{targetRole}}</span> / <span style="color: #d64545">（点击编辑填假角色）</span>',
+      '该玩家可能是：\n<span style="color: #4b7db4">{{goodRole}}</span> / <span style="color: #d64545">{{evilRole}}</span>',
     icon: "🌙",
     fontSize: 44,
     boundRoles: ["dreamer"],

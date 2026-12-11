@@ -129,7 +129,6 @@
         <div class="card-selector">
           <div class="selector-head">
             <h3>卡片列表（{{ filteredCards.length }}）</h3>
-            <small>点选预览 · 点 ✎ 编辑与绑定角色</small>
           </div>
 
           <div v-if="!filteredCards.length" class="empty-list-tip">

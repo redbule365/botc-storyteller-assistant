@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T09:20:08.671Z",
+  "updatedAt": "2026-12-11T19:45:12.058Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "展示数字"
@@ -32,28 +32,36 @@
       "firstNightReminder": "唤醒镜像双子和他的对立双子，展示他们的标记。"
     },
     "seamstress": {
-      "firstNightReminder": "限一次，选择两名玩家（除自己），告知两名玩家是否为同一阵营。",
-      "otherNightReminder": "限一次，选择两名玩家（除自己），告知两名玩家是否为同一阵营。"
+      "firstNightReminder": "限一次，选择两名玩家（除自己），告知是否为同一阵营。",
+      "otherNightReminder": "限一次，选择两名玩家（除自己），告知是否为同一阵营。"
     },
     "pithag": {
       "otherNightReminder": "让麻脸巫婆选择一名玩家和一个角色。"
     },
     "fanggu": {
-      "otherNightReminder": "让方古选择一名玩家，标记该玩家死亡。"
+      "otherNightReminder": "让方古选择一名玩家，标记该玩家死亡；若为外来者，则触发能力。"
     },
     "vigormortis": {
-      "otherNightReminder": "让亡骨魔选择一名玩家，标记该玩家死亡。"
+      "otherNightReminder": "让亡骨魔选择一名玩家，标记该玩家死亡；若为爪牙，则触发能力。"
+    },
+    "barber": {
+      "otherNightReminder": "如果理发师今天死亡了，唤醒恶魔“今晚理发”。"
     }
   },
   "system": {
     "demon-info": {
-      "reminder": "唤醒恶魔，指向所有爪牙；展示“恶魔的伪装”"
+      "reminder": "唤醒恶魔，指向所有爪牙；展示恶魔的伪装"
     },
     "minion-info": {
       "reminder": "唤醒所有爪牙，指向恶魔。"
     }
   },
   "ui": {
-    "oncePerGamePrompt": "发动限次能力？"
+    "oncePerGamePrompt": "发动限次能力？",
+    "arbitraryDeathsRecDemonChanged": "原恶魔变换种类，建议平安夜",
+    "arbitraryDeathsRecEvilDemon": "创造新恶魔，建议原恶魔、另一玩家双死",
+    "arbitraryDeathsRecGoodDemon": "创造善良恶魔，建议善良恶魔死亡",
+    "selectTargetEmptyHint": "请点选玩家座位",
+    "arbitraryDeathsPanelPrompt": "额外死亡"
   }
 }

@@ -5,19 +5,21 @@
     "otherNightReminder": "",
     "reminders": [],
     "setup": false,
-    "name": "Doomsayer",
+    "name": "末日预言者",
     "team": "fabled",
-    "ability": "If 4 or more players live, each living player may publicly choose (once per game) that a player of their own alignment dies."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/doomsayer.png",
+    "ability": "如果大于等于四名玩家存活，每名当前存活的玩家可以公开要求你杀死一名与他阵营相同的玩家（每名玩家限一次）。"
   },
   {
     "id": "angel",
     "firstNightReminder": "",
     "otherNightReminder": "",
-    "reminders": ["Protect", "Something Bad"],
+    "reminders": ["庇护", "不好的事"],
     "setup": false,
-    "name": "Angel",
+    "name": "天使",
     "team": "fabled",
-    "ability": "Something bad might happen to whoever is most responsible for the death of a new player."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/angel.png",
+    "ability": "对新玩家的死亡负最大责任的人，可能会遭遇一些不好的事情。"
   },
   {
     "id": "buddhist",
@@ -25,29 +27,32 @@
     "otherNightReminder": "",
     "reminders": [],
     "setup": false,
-    "name": "Buddhist",
+    "name": "佛教徒",
     "team": "fabled",
-    "ability": "For the first 2 minutes of each day, veteran players may not talk."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/buddhist.png",
+    "ability": "每个白天的前两分钟老玩家不能发言。"
   },
   {
     "id": "hellslibrarian",
     "firstNightReminder": "",
     "otherNightReminder": "",
-    "reminders": ["Something Bad"],
+    "reminders": ["不好的事"],
     "setup": false,
-    "name": "Hell's Librarian",
+    "name": "地狱图书管理员",
     "team": "fabled",
-    "ability": "Something bad might happen to whoever talks when the Storyteller has asked for silence."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/hellslibrarian.png",
+    "ability": "当说书人宣布安静时，仍在说话的玩家可能会遭遇一些不好的事情。"
   },
   {
     "id": "revolutionary",
     "firstNightReminder": "",
     "otherNightReminder": "",
-    "reminders": ["Used"],
+    "reminders": ["被当作其他"],
     "setup": false,
-    "name": "Revolutionary",
+    "name": "革命者",
     "team": "fabled",
-    "ability": "2 neighboring players are known to be the same alignment. Once per game, one of them registers falsely."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/revolutionary.png",
+    "ability": "公开声明一对邻座玩家本局游戏一直保持同一阵营。每局游戏限一次，他们中的一人可能被当作其他的角色/阵营。"
   },
   {
     "id": "fiddler",
@@ -55,41 +60,45 @@
     "otherNightReminder": "",
     "reminders": [],
     "setup": false,
-    "name": "Fiddler",
+    "name": "小提琴手",
     "team": "fabled",
-    "ability": "Once per game, the Demon secretly chooses an opposing player: all players choose which of these 2 players win."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/fiddler.png",
+    "ability": "每局游戏限一次，恶魔可以秘密选择一名对立阵营的玩家，所有玩家要表决：这两名玩家中谁的阵营获胜。（平局邪恶阵营获胜）"
   },
   {
     "id": "toymaker",
     "firstNightReminder": "",
     "otherNight": 1,
-    "otherNightReminder": "If it is a night when a Demon attack could end the game, and the Demon is marked “Final night: No Attack,” then the Demon does not act tonight. (Do not wake them.)",
-    "reminders": ["Final Night: No Attack"],
+    "otherNightReminder": "如果今晚恶魔的攻击可能会导致游戏结束，且恶魔身上有“无法攻击”提醒标记，则恶魔今晚不能行动（不要唤醒他）。",
+    "reminders": ["无法攻击"],
     "setup": false,
-    "name": "Toymaker",
+    "name": "玩具匠",
     "team": "fabled",
-    "ability": "The Demon may choose not to attack & must do this at least once per game. Evil players get normal starting info."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/toymaker.png",
+    "ability": "恶魔可以在夜晚选择放弃攻击（每局游戏至少一次）。邪恶玩家照常获取初始信息。"
   },
   {
     "id": "fibbin",
     "firstNightReminder": "",
     "otherNightReminder": "",
-    "reminders": ["Used"],
+    "reminders": ["失去能力"],
     "setup": false,
-    "name": "Fibbin",
+    "name": "骗人精",
     "team": "fabled",
-    "ability": "Once per game, 1 good player might get false information."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/fibbin.png",
+    "ability": "每局游戏限一次，一名善良玩家可能会得知“有问题”的信息。"
   },
   {
     "id": "duchess",
     "firstNightReminder": "",
     "otherNight": 1,
-    "otherNightReminder": "Wake each player marked “Visitor” or “False Info” one at a time. Show them the Duchess token, then fingers (1, 2, 3) equaling the number of evil players marked “Visitor” or, if you are waking the player marked “False Info,” show them any number of fingers except the number of evil players marked “Visitor.”",
-    "reminders": ["Visitor", "False Info"],
+    "otherNightReminder": "依次唤醒每位带有“访客”或“错误信息”提醒标记的玩家。向其展示公爵夫人角色标记，然后用手势告知带有“访客”标记的玩家中有几名邪恶玩家；若是带有“错误信息”标记的玩家，则展示除正确数字以外的任意数字。",
+    "reminders": ["访客", "错误信息"],
     "setup": false,
-    "name": "Duchess",
+    "name": "公爵夫人",
     "team": "fabled",
-    "ability": "Each day, 3 players may choose to visit you. At night*, each visitor learns how many visitors are evil, but 1 gets false info."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/duchess.png",
+    "ability": "每个白天，三名玩家可以一起拜访你。当晚*，他们会得知他们之中有几个是邪恶的，但其中一人的信息是错的。"
   },
   {
     "id": "sentinel",
@@ -97,19 +106,21 @@
     "otherNightReminder": "",
     "reminders": [],
     "setup": true,
-    "name": "Sentinel",
+    "name": "哨兵",
     "team": "fabled",
-    "ability": "There might be 1 extra or 1 fewer Outsider in play."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/sentinel.png",
+    "ability": "在初始设置时，可能会额外增加或减少一个外来者。"
   },
   {
     "id": "spiritofivory",
     "firstNightReminder": "",
     "otherNightReminder": "",
-    "reminders": ["No extra evil"],
+    "reminders": ["禁止邪恶"],
     "setup": false,
-    "name": "Spirit of Ivory",
+    "name": "圣洁之魂",
     "team": "fabled",
-    "ability": "There can't be more than 1 extra evil player."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/spirit_of_ivory.png",
+    "ability": "游戏过程中邪恶玩家的总数最多能比初始设置多一名。"
   },
   {
     "id": "djinn",
@@ -118,19 +129,175 @@
     "otherNightReminder": "",
     "reminders": [],
     "setup": false,
-    "name": "Djinn",
+    "name": "灯神",
     "team": "fabled",
-    "ability": "Use the Djinn's special rule. All players know what it is."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/djinn.png",
+    "ability": "使用灯神的相克规则。所有玩家都会知道其内容。"
+  },
+  {
+    "id": "ferryman",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "name": "摆渡人",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/ferryman.png",
+    "ability": "在游戏的最后一天，所有已死亡玩家会重新获得投票标记。"
+  },
+  {
+    "id": "deusexfiasco",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": ["哎呀！"],
+    "setup": false,
+    "name": "失败的上帝",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202506/c_5600561830571_b65cd416.jpg",
+    "ability": "每局游戏至少一次，说书人将会出现失误，但会纠正并公开承认自己曾处理有误。"
+  },
+  {
+    "id": "qilin",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": ["好的事情"],
+    "setup": false,
+    "name": "麒麟",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/web/icons/qilin.png",
+    "ability": "在游戏的最后一天，最幸运的玩家身上会发生一些好的事情。"
+  },
+  {
+    "id": "shelingchengzhi",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "name": "赦令承旨",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202403/c_4414831380171_0a601ac6.jpg",
+    "ability": "解除所有角色能力在进行选择时的限制条件。"
   },
   {
     "id": "stormcatcher",
     "firstNight": 1,
-    "firstNightReminder": "Mark a good player as \"Safe\". Wake each evil player and show them the marked player.",
+    "firstNightReminder": "将宣布的善良角色对应玩家标记为“不会死亡”。唤醒所有邪恶玩家，向他们展示暴风捕手标记并指向被标记的玩家（若该角色不在场，则告知其不在场）。",
     "otherNightReminder": "",
-    "reminders": ["Safe"],
+    "reminders": ["不会死亡"],
     "setup": false,
-    "name": "Storm Catcher",
+    "name": "暴风捕手-奇遇",
     "team": "fabled",
-    "ability": "Name a good character. If in play, they can only die by execution, but evil players learn which player it is."
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202511/c_3735447082671_3f70d2ad.jpg",
+    "ability": "游戏开始时，你要宣布一个善良角色。如果该角色在场，他只能死于处决，但所有邪恶玩家会在首个夜晚得知他是哪一名玩家。"
+  },
+  {
+    "id": "ventriloquist",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": ["疯狂"],
+    "setup": false,
+    "name": "腹语师-奇遇",
+    "team": "fabled",
+    "image": "https://wiki.bloodontheclocktower.com/images/0/09/Icon_ventriloquist.png",
+    "ability": "如果一名玩家在被提名时“疯狂”地证明自己是一个新的角色，他可能不会死于当天的处决。"
+  },
+  {
+    "id": "knaves",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": ["已互换"],
+    "setup": false,
+    "name": "诡诈杰克-奇遇",
+    "team": "fabled",
+    "image": "https://wiki.bloodontheclocktower.com/images/2/2a/Icon_knaves.png",
+    "ability": "场上有两位说书人：一人说真话，一人说假话。每局游戏限一次，他们可能会在黄昏互换。"
+  },
+  {
+    "id": "pope",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": true,
+    "name": "教皇-奇遇",
+    "team": "fabled",
+    "image": "https://wiki.bloodontheclocktower.com/images/1/14/Icon_pope.png",
+    "ability": "会有重复的善良角色在场。他们也可能是恶魔的伪装。"
+  },
+  {
+    "id": "godofug",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": ["讷帽"],
+    "setup": false,
+    "name": "讷神-奇遇",
+    "team": "fabled",
+    "image": "https://wiki.bloodontheclocktower.com/images/4/4c/Icon_godofug.png",
+    "ability": "会有一顶讷帽。当玩家戴着讷帽的时候，只能说单音节词，但投票算作两票。如果违反规则，讷帽会被转移。"
+  },
+  {
+    "id": "bigwig",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "name": "首席律师-奇遇",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202511/c_0095028082671_f683343a.jpg",
+    "ability": "每个被提名者要选择一名玩家：在投票前，只有他可以发言，并且他要“疯狂”地证明被提名者是善良的，否则他可能死亡。"
+  },
+  {
+    "id": "bootlegger",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "name": "私货商人-奇遇",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202511/c_7284747082671_95e87214.jpg",
+    "ability": "这个剧本包含有自制角色或自制规则。"
+  },
+  {
+    "id": "hindu",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "name": "印度教教徒-奇遇",
+    "team": "fabled",
+    "image": "https://wiki.bloodontheclocktower.com/images/6/69/Icon_hindu.png",
+    "ability": "最先死亡的四名玩家会立刻以相同阵营的旅行者转世重生。"
+  },
+  {
+    "id": "zenomancer",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": ["目标"],
+    "setup": false,
+    "name": "异术士-奇遇",
+    "team": "fabled",
+    "image": "https://wiki.bloodontheclocktower.com/images/4/44/Icon_zenomancer.png",
+    "ability": "一名或多名玩家各自拥有一个目标。当达成目标后，他会获得一条正确信息。"
+  },
+  {
+    "id": "tor",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": true,
+    "name": "遗忘之门-奇遇",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202511/c_6713628082671_9a910c33.jpg",
+    "ability": "玩家不知道自己的角色和阵营。当他们死亡时才会得知这些信息。"
+  },
+  {
+    "id": "gardener",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "name": "园丁-奇遇",
+    "team": "fabled",
+    "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202511/c_1795247082671_39af8d57.jpg",
+    "ability": "由说书人来为一名或更多玩家派发角色。"
   }
 ]

@@ -19,6 +19,8 @@
         `phase-${storyteller.phase}`,
         isMidgameEvilTwinTask
           ? 'team-minion'
+          : isArbitraryDeathPanelActive
+          ? 'team-demon'
           : currentStep && currentStep.team
           ? `team-${currentStep.team}`
           : '',
@@ -52,6 +54,8 @@
         `phase-${storyteller.phase}`,
         isMidgameEvilTwinTask
           ? 'team-minion'
+          : isArbitraryDeathPanelActive
+          ? 'team-demon'
           : currentStep && currentStep.team
           ? `team-${currentStep.team}`
           : '',
@@ -84,27 +88,34 @@
             涡流在场
           </span>
         </div>
-
-        <div class="hub-tools">
-          <button
-            type="button"
-            class="tool-icon"
-            @click="setCollapsed(true)"
-            title="收起并露出剧本封面"
-            aria-label="收起并露出剧本封面"
-          >
-            <font-awesome-icon icon="window-minimize" />
-          </button>
-          <button
-            type="button"
-            class="tool-icon close"
-            @click="toggle(false)"
-            title="关闭说书助手"
-            aria-label="关闭说书助手"
-          >
-            <font-awesome-icon icon="times" />
-          </button>
-        </div>
+        <button
+          v-if="
+            isNight && arbitraryDeathWindowInfo.active && !isMidgameEvilTwinTask
+          "
+          type="button"
+          class="hub-top-arbitrary-btn"
+          :class="{ active: isArbitraryDeathPanelActive }"
+          :title="
+            isArbitraryDeathPanelActive
+              ? currentStep
+                ? '返回步骤'
+                : '返回复核'
+              : '生死无常'
+          "
+          :aria-label="
+            isArbitraryDeathPanelActive
+              ? currentStep
+                ? '返回步骤'
+                : '返回复核'
+              : '生死无常'
+          "
+          @click="toggleArbitraryDeathPanel"
+        >
+          <font-awesome-icon
+            :icon="isArbitraryDeathPanelActive ? 'undo' : 'skull'"
+          />
+          <span v-if="!isArbitraryDeathPanelActive">生死无常</span>
+        </button>
       </header>
 
       <!-- Night Progress Hairline -->
@@ -288,17 +299,13 @@
           v-else-if="isMidgameEvilTwinTask"
           class="phase-content eviltwin-interrupt"
         >
-          <div
-            v-if="isNight && arbitraryDeathWindowInfo.active"
-            class="alert-pill danger"
-          >
-            <font-awesome-icon icon="skull" />
-            <span>{{ arbitraryDeathBannerText }}</span>
-          </div>
-
           <div class="step-hero">
             <div class="role-medallion minion">
-              <Token v-if="evilTwinRole" :role="evilTwinRole" />
+              <Token
+                v-if="evilTwinRole"
+                :role="evilTwinRole"
+                :alignment="evilTwinTaskAlignment"
+              />
               <div v-else class="system-sigil">
                 <font-awesome-icon icon="user-friends" />
               </div>
@@ -353,6 +360,7 @@
                 type="button"
                 class="hub-btn secondary"
                 :class="{ grow: activeEvilTwinTask.candidateIndexes.length }"
+                :title="undoTooltip"
                 @click="undoEvilTwinTrigger"
               >
                 <font-awesome-icon icon="undo" />
@@ -400,7 +408,7 @@
                   v-if="activeEvilTwinTask.canUndoTrigger"
                   type="button"
                   class="hub-btn secondary icon-compact"
-                  title="撤销上一步"
+                  :title="undoTooltip"
                   aria-label="撤销上一步"
                   @click="undoEvilTwinTrigger"
                 >
@@ -462,6 +470,7 @@
                   v-if="activeEvilTwinTask.canUndoTrigger"
                   type="button"
                   class="hub-btn secondary"
+                  :title="undoTooltip"
                   @click="undoEvilTwinTrigger"
                 >
                   <font-awesome-icon icon="undo" />
@@ -482,18 +491,147 @@
 
         <!-- NIGHT PHASE -->
         <div v-else-if="isNight" class="phase-content night">
-          <div v-if="arbitraryDeathWindowInfo.active" class="alert-pill danger">
-            <font-awesome-icon icon="skull" />
-            <span>{{ arbitraryDeathBannerText }}</span>
-          </div>
+          <template v-if="isArbitraryDeathPanelActive">
+            <div class="step-hero">
+              <div class="role-medallion demon">
+                <div class="system-sigil">
+                  <font-awesome-icon icon="skull" />
+                </div>
+              </div>
+              <div class="step-identity">
+                <div class="step-title-row">
+                  <h2 class="role-title">
+                    {{ copyText("arbitraryDeathsTitle") }}
+                  </h2>
+                  <span class="team-pill demon">死亡裁定</span>
+                </div>
+              </div>
+            </div>
 
-          <template v-if="currentStep">
+            <div
+              v-if="arbitraryDeathRecommendationText"
+              class="alert-pill danger compact"
+            >
+              <font-awesome-icon icon="exclamation-triangle" />
+              <span>{{ arbitraryDeathRecommendationText }}</span>
+            </div>
+
+            <div class="interactive-zone">
+              <div class="inline-prompt arbitrary-prompt">
+                <font-awesome-icon icon="skull" />
+                <span>{{ copyText("arbitraryDeathsPanelPrompt") }}</span>
+              </div>
+              <div class="target-row has-action">
+                <div class="target-row-main">
+                  <span
+                    class="target-counter arbitrary-counter"
+                    :class="{
+                      ready: arbitraryDeathWindowInfo.pendingIndexes.length > 0,
+                    }"
+                  >
+                    待判死 {{ arbitraryDeathWindowInfo.pendingIndexes.length }}
+                    人
+                  </span>
+                  <div
+                    v-if="arbitraryDeathWindowInfo.pendingIndexes.length"
+                    class="target-chips"
+                  >
+                    <span
+                      v-for="idx in arbitraryDeathWindowInfo.pendingIndexes"
+                      :key="idx"
+                      class="target-chip danger"
+                    >
+                      {{ formatPlayerLabel(idx) }}
+                    </span>
+                  </div>
+                  <span v-else class="target-empty">
+                    {{ copyText("selectTargetEmptyHint") }}
+                  </span>
+                </div>
+                <button
+                  v-if="arbitraryDeathWindowInfo.pendingIndexes.length"
+                  type="button"
+                  class="hub-btn secondary target-undo-btn"
+                  title="清空待判死名单"
+                  aria-label="清空待判死名单"
+                  @click="clearArbitraryDeathSelection"
+                >
+                  <font-awesome-icon icon="times" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              v-if="arbitraryDeathWindowInfo.killedPlayers.length"
+              class="arbitrary-killed-section"
+            >
+              <div class="arbitrary-killed-head">
+                <span
+                  >本夜已判死（{{
+                    arbitraryDeathWindowInfo.killedPlayers.length
+                  }}人）</span
+                >
+                <span class="arbitrary-killed-hint">误判可点击撤销</span>
+              </div>
+              <div class="arbitrary-killed-list">
+                <span
+                  v-for="item in arbitraryDeathWindowInfo.killedPlayers"
+                  :key="item.playerKey"
+                  class="arbitrary-killed-chip"
+                >
+                  <span class="arbitrary-killed-name">
+                    {{ formatPlayerLabel(item.playerIndex) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="arbitrary-undo-btn"
+                    :title="`撤销 ${formatPlayerLabel(
+                      item.playerIndex,
+                    )} 的死亡`"
+                    :aria-label="`撤销 ${formatPlayerLabel(
+                      item.playerIndex,
+                    )} 的死亡`"
+                    @click="undoArbitraryDeathPlayer(item.playerKey)"
+                  >
+                    <font-awesome-icon icon="undo" />
+                    <span>撤销</span>
+                  </button>
+                </span>
+              </div>
+            </div>
+
+            <div class="hub-actions night-bar">
+              <div class="night-bar-right eviltwin-actions">
+                <button
+                  type="button"
+                  class="hub-btn danger grow"
+                  :disabled="!arbitraryDeathWindowInfo.pendingIndexes.length"
+                  @click="confirmArbitraryDeathPanel"
+                >
+                  <font-awesome-icon icon="skull" />
+                  <span>
+                    {{
+                      arbitraryDeathWindowInfo.pendingIndexes.length
+                        ? `确认判死（${arbitraryDeathWindowInfo.pendingIndexes.length}人）`
+                        : "请先点选座位"
+                    }}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="currentStep">
             <div class="step-hero">
               <div
                 class="role-medallion"
                 :class="[currentStep.team || 'system']"
               >
-                <Token v-if="currentStepRole" :role="currentStepRole" />
+                <Token
+                  v-if="currentStepRole"
+                  :role="currentStepRole"
+                  :alignment="currentStepAlignment"
+                />
                 <div v-else class="system-sigil">
                   <font-awesome-icon
                     :icon="
@@ -506,11 +644,7 @@
                 <div class="step-title-row">
                   <h2 class="role-title">{{ currentStep.roleName }}</h2>
                   <span :class="['team-pill', currentStep.team]">
-                    {{
-                      isArbitraryDeathCheckpointStep
-                        ? "说书人裁定"
-                        : teamLabel(currentStep.team)
-                    }}
+                    {{ teamLabel(currentStep.team) }}
                   </span>
                   <span
                     v-if="
@@ -568,12 +702,6 @@
             >
               <font-awesome-icon icon="exclamation-triangle" />
               <span>{{ copyText("inactiveAbilityAlert") }}</span>
-            </div>
-
-            <!-- Auto Verdict Reference -->
-            <div v-if="currentStep.informationHint" class="verdict-strip">
-              <span class="verdict-tag">{{ copyText("verdictLabel") }}</span>
-              <strong>{{ currentStep.informationHint }}</strong>
             </div>
 
             <!-- Role Night Reminder (kept as user-configured in locales / overrides.json) -->
@@ -645,51 +773,6 @@
                 </div>
               </template>
 
-              <template v-else-if="isArbitraryDeathCheckpointStep">
-                <div class="inline-prompt arbitrary-prompt">
-                  <font-awesome-icon icon="skull" />
-                  <span>点选圆桌存活玩家造成死亡（可多选或留空）</span>
-                </div>
-                <div class="target-row has-action">
-                  <div class="target-row-main">
-                    <span
-                      class="target-counter arbitrary-counter"
-                      :class="{
-                        ready: currentSelection.playerIndexes.length > 0,
-                      }"
-                    >
-                      已选死亡 {{ currentSelection.playerIndexes.length }} 人
-                    </span>
-                    <div
-                      v-if="currentSelection.playerIndexes.length"
-                      class="target-chips"
-                    >
-                      <span
-                        v-for="idx in currentSelection.playerIndexes"
-                        :key="idx"
-                        class="target-chip danger"
-                      >
-                        {{ formatPlayerLabel(idx) }}
-                      </span>
-                    </div>
-                    <span v-else class="target-empty">本节点不造成死亡</span>
-                  </div>
-                  <button
-                    v-if="currentSelection.playerIndexes.length"
-                    type="button"
-                    class="hub-btn secondary target-undo-btn"
-                    title="清空已选玩家"
-                    aria-label="清空已选玩家"
-                    @click="clearArbitraryDeathTargets"
-                  >
-                    <font-awesome-icon icon="times" />
-                  </button>
-                </div>
-                <div class="arbitrary-subnote">
-                  由麻脸巫婆能力造成死亡，不挂恶魔死亡标记（不触发贤者）
-                </div>
-              </template>
-
               <template v-else>
                 <div
                   v-if="currentStep.action.players"
@@ -701,21 +784,20 @@
                       class="target-counter"
                       :class="{
                         ready:
-                          currentSelection.playerIndexes.length ===
-                          requiredTargetCount,
+                          displayedTargetIndexes.length === requiredTargetCount,
                       }"
                     >
                       <font-awesome-icon icon="hand-point-right" />
-                      目标 {{ currentSelection.playerIndexes.length }}/{{
+                      目标 {{ displayedTargetIndexes.length }}/{{
                         requiredTargetCount
                       }}
                     </span>
                     <div
-                      v-if="currentSelection.playerIndexes.length"
+                      v-if="displayedTargetIndexes.length"
                       class="target-chips"
                     >
                       <span
-                        v-for="idx in currentSelection.playerIndexes"
+                        v-for="idx in displayedTargetIndexes"
                         :key="idx"
                         class="target-chip"
                       >
@@ -734,6 +816,39 @@
                   >
                     <font-awesome-icon icon="undo" />
                   </button>
+                </div>
+
+                <div
+                  v-if="vigormortisPoisonStepActive"
+                  class="vigormortis-poison-step"
+                >
+                  <div class="target-row">
+                    <div class="target-row-main">
+                      <span
+                        class="target-counter"
+                        :class="{
+                          ready: vigormortisPoisonTargetIndex !== undefined,
+                        }"
+                      >
+                        <font-awesome-icon icon="flask" />
+                        中毒
+                        {{
+                          vigormortisPoisonTargetIndex !== undefined ? 1 : 0
+                        }}/1
+                      </span>
+                      <div
+                        v-if="vigormortisPoisonTargetIndex !== undefined"
+                        class="target-chips"
+                      >
+                        <span class="target-chip poison">
+                          {{ formatPlayerLabel(vigormortisPoisonTargetIndex) }}
+                        </span>
+                      </div>
+                      <span v-else class="target-empty">
+                        请选择一名邻近镇民中毒
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div
@@ -760,7 +875,7 @@
                         v-if="currentDemonKillDecision === 'block'"
                         icon="check"
                       />
-                      <span>阻止死亡（存活）</span>
+                      <span>阻止死亡</span>
                     </button>
                     <button
                       type="button"
@@ -780,17 +895,42 @@
                       <span>放行击杀</span>
                     </button>
                   </div>
-                  <div class="arbitrary-subnote">
-                    {{
-                      currentDemonKillDecision === "allow"
-                        ? "按正常恶魔击杀结算（可触发贤者、方古跳、亡骨魔效果）"
-                        : "目标存活，不挂恶魔死亡标记，不触发方古跳或亡骨魔附带效果"
-                    }}
-                  </div>
                 </div>
 
                 <div
-                  v-if="currentStep.action.characters"
+                  v-if="
+                    currentStep.action.characterSlots &&
+                    currentStep.action.characterSlots.length
+                  "
+                  class="char-pick-slots"
+                >
+                  <button
+                    v-for="slot in currentStep.action.characterSlots"
+                    :key="slot.key"
+                    type="button"
+                    class="hub-btn secondary grow char-slot-btn"
+                    :class="[
+                      `slot-${slot.key}`,
+                      {
+                        'is-selected': Boolean(
+                          selectedSlotCharacterName(slot.key),
+                        ),
+                      },
+                    ]"
+                    @click="openCharacterSlotChoice(slot)"
+                  >
+                    <font-awesome-icon icon="theater-masks" />
+                    <span>
+                      {{
+                        selectedSlotCharacterName(slot.key) ||
+                        `选择${slot.label}`
+                      }}
+                    </span>
+                  </button>
+                </div>
+
+                <div
+                  v-else-if="currentStep.action.characters"
                   class="char-pick-row"
                   :class="{
                     'has-action':
@@ -841,50 +981,14 @@
               >
                 <font-awesome-icon icon="clone" />
               </button>
-              <div
-                v-if="isArbitraryDeathCheckpointStep"
-                class="night-bar-right eviltwin-actions"
-              >
+              <div class="night-bar-right">
                 <button
                   type="button"
                   class="hub-btn secondary icon-compact"
-                  title="撤销上一步"
+                  :title="undoTooltip"
                   aria-label="撤销上一步"
                   @click="previous"
-                  :disabled="storyteller.stepIndex === 0"
-                >
-                  <font-awesome-icon icon="undo" />
-                </button>
-                <button
-                  type="button"
-                  class="hub-btn grow"
-                  :class="
-                    currentSelection.playerIndexes.length ? 'danger' : 'safe'
-                  "
-                  @click="completeCurrent"
-                >
-                  <font-awesome-icon
-                    :icon="
-                      currentSelection.playerIndexes.length ? 'skull' : 'check'
-                    "
-                  />
-                  <span>
-                    {{
-                      currentSelection.playerIndexes.length
-                        ? `造成死亡（${currentSelection.playerIndexes.length}人）`
-                        : "不造成死亡，继续"
-                    }}
-                  </span>
-                </button>
-              </div>
-              <div v-else class="night-bar-right">
-                <button
-                  type="button"
-                  class="hub-btn secondary icon-compact"
-                  title="撤销上一步"
-                  aria-label="撤销上一步"
-                  @click="previous"
-                  :disabled="storyteller.stepIndex === 0"
+                  :disabled="!canUndo"
                 >
                   <font-awesome-icon icon="undo" />
                 </button>
@@ -924,8 +1028,9 @@
               <button
                 type="button"
                 class="hub-btn secondary"
+                :title="undoTooltip"
                 @click="previous"
-                :disabled="!progress.total"
+                :disabled="!canUndo"
               >
                 <font-awesome-icon icon="undo" />
                 <span>返回检查</span>
@@ -1198,6 +1303,16 @@
             <div v-if="!confirmPeacefulNight" class="hub-actions">
               <button
                 type="button"
+                class="hub-btn secondary icon-compact"
+                :title="undoTooltip"
+                aria-label="撤销上一步"
+                :disabled="!canUndo"
+                @click="previous"
+              >
+                <font-awesome-icon icon="undo" />
+              </button>
+              <button
+                type="button"
                 class="hub-btn secondary"
                 :class="{ active: showFinish }"
                 @click="toggleFinishForm"
@@ -1231,9 +1346,10 @@
           </div>
           <div class="hub-actions">
             <button
-              v-if="storyteller.endUndo"
+              v-if="canUndo"
               type="button"
               class="hub-btn secondary"
+              :title="undoTooltip"
               @click="undoGameEnd"
             >
               <font-awesome-icon icon="undo" />
@@ -1272,7 +1388,7 @@ import Token from "@/components/Token";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import CueDockOverlay from "./CueDockOverlay";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
-import { getPlayerAlignment } from "../engine/rules";
+import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 import { resolveUiCopy } from "../copy/storage";
 
 const phaseNames = {
@@ -1308,6 +1424,7 @@ export default {
       resultReason: "",
       showCharacterChoice: false,
       characterChoiceMode: "action",
+      activeCharacterSlotKey: "",
       pendingCharacterId: "",
       philosopherSkipStepId: "",
       stepCueSummary: null,
@@ -1331,8 +1448,17 @@ export default {
       "isExecutingDay",
       "markedExecutionCandidate",
       "isCurrentArbitraryDemonKillStep",
+      "vigormortisPoisonStepActive",
+      "isArbitraryDeathPanelActive",
       "arbitraryDeathWindowInfo",
+      "canUndo",
+      "nextUndoLabel",
     ]),
+    undoTooltip() {
+      return this.nextUndoLabel
+        ? `撤销：${this.nextUndoLabel} (Ctrl+Z)`
+        : "撤销上一步 (Ctrl+Z)";
+    },
     isVoting() {
       return Boolean(this.session.nomination);
     },
@@ -1352,6 +1478,9 @@ export default {
     collapsedSummary() {
       if (this.isMidgameEvilTwinTask) {
         return `${this.phaseTitle} · 镜像双子：${this.evilTwinTaskTitle}`;
+      }
+      if (this.isArbitraryDeathPanelActive) {
+        return `${this.phaseTitle} · ${this.copyText("arbitraryDeathsTitle")}`;
       }
       if (this.isNight && this.currentStep) {
         return `${this.phaseTitle} ${this.progress.current}/${this.progress.total} · ${this.currentStep.roleName}`;
@@ -1384,6 +1513,13 @@ export default {
     },
     evilTwinRole() {
       return this.roles.get("eviltwin") || null;
+    },
+    evilTwinTaskAlignment() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      const sourcePlayer = this.players[task.sourcePlayerIndex];
+      if (sourcePlayer) return getPlayerAlignment(sourcePlayer);
+      return task.sourceAlignment || "";
     },
     evilTwinTaskTitle() {
       const task = this.activeEvilTwinTask;
@@ -1444,6 +1580,25 @@ export default {
       if (!this.currentStep || !this.currentStep.roleId) return null;
       return this.roles.get(this.currentStep.roleId) || null;
     },
+    currentStepAlignment() {
+      if (!this.currentStep) return "";
+      const indexes =
+        this.currentStep.actorIndexes && this.currentStep.actorIndexes.length
+          ? this.currentStep.actorIndexes
+          : this.currentStep.playerIndexes || [];
+      const alignments = [
+        ...new Set(
+          indexes
+            .map((index) => this.players[index])
+            .filter(Boolean)
+            .map((player) => getPlayerAlignment(player))
+            .filter(
+              (alignment) => alignment === "good" || alignment === "evil",
+            ),
+        ),
+      ];
+      return alignments.length === 1 ? alignments[0] : "";
+    },
     actorSeatSummary() {
       if (!this.currentStep) return "";
       const indexes =
@@ -1471,9 +1626,6 @@ export default {
     isPhilosopherStep() {
       return this.currentStep?.roleId === "philosopher";
     },
-    isArbitraryDeathCheckpointStep() {
-      return this.currentStep?.roleId === "arbitrary-deaths";
-    },
     currentDemonKillDecision() {
       return this.currentSelection.demonKillDecision === "allow"
         ? "allow"
@@ -1483,30 +1635,32 @@ export default {
       const action = this.currentStep?.action;
       if (!action || !action.players) return 0;
       if (action.selectionMode === "vigormortis") {
-        if (
-          this.isCurrentArbitraryDemonKillStep &&
-          this.currentDemonKillDecision !== "allow"
-        ) {
-          return 1;
-        }
-        const firstSelected = this.currentSelection.playerIndexes[0];
-        if (
-          firstSelected !== undefined &&
-          this.players[firstSelected]?.role?.team !== "minion"
-        ) {
-          return 1;
-        }
+        return 1;
       }
       return action.players;
     },
-    arbitraryDeathBannerText() {
+    displayedTargetIndexes() {
+      const selected = this.currentSelection.playerIndexes || [];
+      if (this.currentStep?.action?.selectionMode === "vigormortis") {
+        return selected.slice(0, 1);
+      }
+      return selected;
+    },
+    vigormortisPoisonTargetIndex() {
+      if (!this.vigormortisPoisonStepActive) return undefined;
+      return this.currentSelection.playerIndexes?.[1];
+    },
+    arbitraryDeathRecommendationText() {
       const info = this.arbitraryDeathWindowInfo;
-      const title = this.copyText("arbitraryDeathsTitle");
-      const demonCount = info.remainingDemons.length;
-      const statusPart =
-        demonCount > 0 ? `待唤醒恶魔 ${demonCount} 名` : "恶魔行动已结束";
-      const recPart = info.recommendation ? ` · ${info.recommendation}` : "";
-      return `${title}（${statusPart}）${recPart}`;
+      if (!info.active) return "";
+      const scenarioKeyMap = {
+        demonChanged: "arbitraryDeathsRecDemonChanged",
+        evilDemonCreated: "arbitraryDeathsRecEvilDemon",
+        goodDemonCreated: "arbitraryDeathsRecGoodDemon",
+      };
+      const copyKey = scenarioKeyMap[info.scenario];
+      if (copyKey) return this.copyText(copyKey);
+      return info.recommendation || "";
     },
     isPhilosopherSkipSelected() {
       return Boolean(
@@ -1594,10 +1748,21 @@ export default {
       const role = this.roles.get(this.currentSelection.characterId);
       return role ? role.name : "";
     },
+    activeCharacterSlot() {
+      const slots = this.actionStep?.action?.characterSlots;
+      if (!this.activeCharacterSlotKey || !Array.isArray(slots)) return null;
+      return (
+        slots.find((slot) => slot.key === this.activeCharacterSlotKey) || null
+      );
+    },
     characterChoiceTitle() {
-      return this.characterChoiceMode === "philosopher"
-        ? "哲学家变身角色"
-        : `${this.actionStep.roleName}选择角色`;
+      if (this.characterChoiceMode === "philosopher") {
+        return "哲学家变身角色";
+      }
+      if (this.activeCharacterSlot) {
+        return `${this.actionStep.roleName}选择${this.activeCharacterSlot.label}`;
+      }
+      return `${this.actionStep.roleName}选择角色`;
     },
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
@@ -1618,14 +1783,23 @@ export default {
       const action = this.actionStep && this.actionStep.action;
       if (!action || !action.characters) return [];
       const inPlay = new Set(this.players.map((player) => player.role.id));
+      const slot = this.activeCharacterSlot;
+      const allowedTeams = slot?.teams || action.characterTeams;
+      const excludedDreamerRealRoleId =
+        this.actionStep.roleId === "dreamer" &&
+        this.actionStep.informationPolicy === "false" &&
+        this.currentSelection.playerIndexes.length
+          ? this.players[this.currentSelection.playerIndexes[0]]?.role?.id || ""
+          : "";
       return Array.from(this.roles.values()).filter((role) => {
         if (
           this.actionStep.roleId === "philosopher" &&
           role.id === "philosopher"
         )
           return false;
-        if (action.characterTeams && !action.characterTeams.includes(role.team))
+        if (excludedDreamerRealRoleId && role.id === excludedDreamerRealRoleId)
           return false;
+        if (allowedTeams && !allowedTeams.includes(role.team)) return false;
         if (action.characterNotInPlay && inPlay.has(role.id)) return false;
         return !["traveler", "fabled"].includes(role.team);
       });
@@ -1752,12 +1926,7 @@ export default {
       return healthStatusLabels[status] || "";
     },
     formatPlayerLabel(index) {
-      const player = this.players[index];
-      if (!player) return `${index + 1}号`;
-      const seatLabel = `${index + 1}号`;
-      const trimmed = (player.name || "").trim();
-      if (!trimmed || trimmed === seatLabel) return seatLabel;
-      return `${seatLabel} · ${trimmed}`;
+      return formatPlayerLabel(this.players, index);
     },
     selectSnv() {
       this.$store.commit("setEdition", { id: "snv" });
@@ -1780,25 +1949,9 @@ export default {
     },
     startGame() {
       if (!this.canStart) return;
-      this.$store.commit("players/initializeAlignments");
-      this.$store.commit("storyteller/start", {
-        roleIds: this.players.map((player) => player.role.id),
-        alignments: this.players.map((player) => player.alignment),
+      this.$store.dispatch("storyteller/startGame", {
+        evilTwinPlayerIndex: this.effectiveEvilTwinPlayerIndex,
       });
-      this.$store.dispatch("storyteller/initializeGameEffects");
-      if (this.hasEvilTwin) {
-        const twin = this.players[this.effectiveEvilTwinPlayerIndex];
-        this.$store.commit(
-          "storyteller/setEvilTwinPlayer",
-          this.effectiveEvilTwinPlayerIndex,
-        );
-        this.$store.commit("storyteller/addEvent", {
-          type: "setup",
-          text: `镜像双子的对立双子：${twin.name}（${twin.role.name}）`,
-        });
-      }
-      this.$store.dispatch("setNight", { isNight: true });
-      this.$store.commit("toggleGrimoire", false);
     },
     completeCurrent() {
       if (!this.currentStep) return;
@@ -1817,14 +1970,59 @@ export default {
       this.closeCharacterChoice();
     },
     previous() {
+      if (!this.canUndo) return;
       this.philosopherSkipStepId = "";
-      this.$store.dispatch("storyteller/undoPreviousNightStep");
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.$store.dispatch("storyteller/undoLastAction");
       this.closeCharacterChoice();
+    },
+    handleDocumentKeydown(event) {
+      if (
+        this.session.isSpectator ||
+        !this.storyteller.enabled ||
+        !this.canUndo
+      ) {
+        return;
+      }
+      if (
+        !(event.ctrlKey || event.metaKey) ||
+        event.shiftKey ||
+        event.altKey ||
+        event.key.toLowerCase() !== "z"
+      ) {
+        return;
+      }
+      const target = event.target;
+      const tagName = target?.tagName?.toUpperCase();
+      if (
+        tagName === "INPUT" ||
+        tagName === "TEXTAREA" ||
+        tagName === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      event.preventDefault();
+      this.previous();
     },
     selectActionCharacter(characterId) {
       if (!this.actionStep) return;
       this.$store.commit("storyteller/setSelectionCharacter", {
         stepId: this.actionStep.id,
+        characterId,
+      });
+    },
+    selectedSlotCharacterName(slotKey) {
+      const roleId = this.currentSelection.characterSlots?.[slotKey];
+      const role = roleId ? this.roles.get(roleId) : null;
+      return role ? role.name : "";
+    },
+    selectActionCharacterSlot(slotKey, characterId) {
+      if (!this.actionStep || !slotKey) return;
+      this.$store.commit("storyteller/setSelectionCharacterSlot", {
+        stepId: this.actionStep.id,
+        slotKey,
         characterId,
       });
     },
@@ -1835,12 +2033,27 @@ export default {
         decision,
       });
     },
-    clearArbitraryDeathTargets() {
-      if (!this.currentStep || !this.isArbitraryDeathCheckpointStep) return;
-      this.$store.commit("storyteller/setSelectionPlayers", {
-        stepId: this.currentStep.id,
-        playerIndexes: [],
-      });
+    toggleArbitraryDeathPanel() {
+      if (this.isArbitraryDeathPanelActive) {
+        this.closeArbitraryDeathPanel();
+      } else {
+        this.openArbitraryDeathPanel();
+      }
+    },
+    openArbitraryDeathPanel() {
+      this.$store.dispatch("storyteller/openArbitraryDeathPanel");
+    },
+    closeArbitraryDeathPanel() {
+      this.$store.dispatch("storyteller/closeArbitraryDeathPanel");
+    },
+    clearArbitraryDeathSelection() {
+      this.$store.dispatch("storyteller/clearArbitraryDeathSelection");
+    },
+    confirmArbitraryDeathPanel() {
+      this.$store.dispatch("storyteller/confirmArbitraryDeathPanel");
+    },
+    undoArbitraryDeathPlayer(playerKey) {
+      this.$store.dispatch("storyteller/undoArbitraryDeathPlayer", playerKey);
     },
     selectPhilosopherSkip() {
       if (!this.isPhilosopherStep) return;
@@ -1849,6 +2062,7 @@ export default {
     },
     openPhilosopherChoice() {
       this.characterChoiceMode = "philosopher";
+      this.activeCharacterSlotKey = "";
       this.pendingCharacterId = this.currentSelection.characterId || "";
       this.showCharacterChoice = true;
     },
@@ -1868,17 +2082,35 @@ export default {
     },
     openCharacterChoice() {
       this.characterChoiceMode = "action";
+      this.activeCharacterSlotKey = "";
       this.pendingCharacterId = this.currentSelection.characterId;
+      this.showCharacterChoice = true;
+    },
+    openCharacterSlotChoice(slot) {
+      if (!slot) return;
+      this.characterChoiceMode = "slot";
+      this.activeCharacterSlotKey = slot.key;
+      this.pendingCharacterId =
+        this.currentSelection.characterSlots?.[slot.key] || "";
       this.showCharacterChoice = true;
     },
     closeCharacterChoice() {
       this.showCharacterChoice = false;
+      this.activeCharacterSlotKey = "";
       this.pendingCharacterId = "";
     },
     confirmCharacterChoice() {
       if (!this.pendingCharacterId) return;
       if (this.characterChoiceMode === "philosopher") {
         this.confirmPhilosopherChoice(this.pendingCharacterId);
+        return;
+      }
+      if (this.characterChoiceMode === "slot" && this.activeCharacterSlotKey) {
+        this.selectActionCharacterSlot(
+          this.activeCharacterSlotKey,
+          this.pendingCharacterId,
+        );
+        this.closeCharacterChoice();
         return;
       }
       this.selectActionCharacter(this.pendingCharacterId);
@@ -1984,18 +2216,10 @@ export default {
     },
     finishGame() {
       if (!this.winner || !this.resultReason) return;
-      this.$store.commit("storyteller/finish", {
+      this.$store.dispatch("storyteller/finishGame", {
         winner: this.winner,
         reason: this.resultReason,
-        edition: this.edition.name,
-        players: this.players.map((player) => ({
-          name: player.name,
-          role: player.role.name,
-          roleId: player.role.id,
-          isDead: player.isDead,
-        })),
       });
-      this.$store.dispatch("setNight", { isNight: false });
       this.showFinish = false;
     },
     restartGame() {
@@ -2005,15 +2229,11 @@ export default {
       this.resultReason = "";
     },
     undoGameEnd() {
-      const stepId =
-        this.storyteller.stepHistoryIds[
-          this.storyteller.stepHistoryIds.length - 1
-        ];
-      if (stepId && this.storyteller.stepTransactions[stepId]) {
-        this.$store.dispatch("storyteller/undoPreviousNightStep");
-      } else {
-        this.$store.dispatch("storyteller/undoGameEnd");
-      }
+      this.philosopherSkipStepId = "";
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.closeCharacterChoice();
+      this.$store.dispatch("storyteller/undoGameEnd");
     },
     resetAssistantScroll() {
       this.$nextTick(() => {
@@ -2058,6 +2278,7 @@ export default {
         passive: true,
       });
       document.addEventListener("click", this.handleDocumentClick);
+      document.addEventListener("keydown", this.handleDocumentKeydown);
     }
   },
   beforeDestroy() {
@@ -2068,6 +2289,7 @@ export default {
         { capture: true },
       );
       document.removeEventListener("click", this.handleDocumentClick);
+      document.removeEventListener("keydown", this.handleDocumentKeydown);
     }
   },
 };
@@ -2349,6 +2571,59 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 }
 
+.hub-top-arbitrary-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(#ff7878, 0.68);
+  background: linear-gradient(
+    135deg,
+    rgba($demon, 0.52),
+    rgba(32, 10, 14, 0.82)
+  );
+  color: #ffe8e8;
+  font-size: 62%;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 120ms ease;
+
+  &:hover {
+    border-color: rgba(#ff9a9a, 0.92);
+    background: linear-gradient(
+      135deg,
+      rgba($demon, 0.68),
+      rgba(40, 12, 16, 0.88)
+    );
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &.active {
+    justify-content: center;
+    padding: 4px 8px;
+    border-color: rgba($gold, 0.56);
+    background: rgba(0, 0, 0, 0.5);
+    color: #f6e7c8;
+
+    &:hover {
+      border-color: rgba($gold-bright, 0.85);
+      background: rgba($gold, 0.2);
+    }
+  }
+}
+
 .grimoire-hub.team-townsfolk .hub-phase .phase-dot,
 .grimoire-hub.team-outsider .hub-phase .phase-dot {
   color: #9ec0ff;
@@ -2359,46 +2634,6 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 .grimoire-hub.team-demon .hub-phase .phase-dot {
   color: #ff9c9c;
   filter: drop-shadow(0 0 6px rgba($demon, 0.55));
-}
-
-.hub-tools {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.tool-icon {
-  position: relative;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.24);
-  color: $ink-muted;
-  font-size: 64%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease,
-    background-color 150ms ease;
-
-  &:hover,
-  &.active {
-    color: $gold-bright;
-    border-color: rgba($gold, 0.48);
-    background: rgba($gold, 0.16);
-  }
-
-  &.close:hover {
-    color: #ff9c9c;
-    border-color: rgba($demon, 0.65);
-    background: rgba($demon, 0.24);
-  }
 }
 
 /* Night Progress Hairline */
@@ -2984,31 +3219,6 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 }
 
-/* Auto Verdict Strip */
-.verdict-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba($gold-bright, 0.48);
-  background: rgba($gold, 0.16);
-
-  .verdict-tag {
-    font-size: 58%;
-    font-weight: 700;
-    color: $gold-bright;
-    white-space: nowrap;
-  }
-
-  strong {
-    font-size: 74%;
-    color: #fff8e1;
-    text-align: right;
-  }
-}
-
 /* Role Reminder (clean frameless legibility) */
 .step-reminder {
   margin: 0;
@@ -3103,6 +3313,43 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   flex: 1;
 }
 
+.char-pick-slots {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.char-slot-btn {
+  min-width: 0;
+  padding: 6px 8px;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &.slot-good.is-selected {
+    border-color: rgba(110, 178, 255, 0.6);
+    background: linear-gradient(
+      180deg,
+      rgba(56, 108, 172, 0.34),
+      rgba(30, 58, 96, 0.44)
+    );
+    color: #dbeeff;
+  }
+
+  &.slot-evil.is-selected {
+    border-color: rgba(235, 102, 102, 0.6);
+    background: linear-gradient(
+      180deg,
+      rgba(168, 48, 56, 0.34),
+      rgba(94, 24, 30, 0.44)
+    );
+    color: #ffe0e0;
+  }
+}
+
 .char-pick-row.has-action {
   display: flex;
   align-items: center;
@@ -3182,10 +3429,86 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   border-top: 1px dashed rgba($gold, 0.25);
 }
 
-.arbitrary-subnote {
-  font-size: 58%;
-  line-height: 1.35;
+.vigormortis-poison-step {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(#7be0b4, 0.32);
+}
+
+.target-chip.poison {
+  color: #d6ffea;
+  border-color: rgba(#7be0b4, 0.65);
+  background: rgba(#1f7a55, 0.34);
+}
+
+.arbitrary-killed-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(#ff8080, 0.32);
+  background: rgba(16, 8, 12, 0.58);
+}
+
+.arbitrary-killed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 60%;
+  color: #ffc8c8;
+}
+
+.arbitrary-killed-hint {
+  font-size: 92%;
   color: $ink-muted;
+}
+
+.arbitrary-killed-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.arbitrary-killed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(#ff8080, 0.45);
+  background: rgba($demon, 0.24);
+  font-size: 60%;
+  color: #ffe0e0;
+}
+
+.arbitrary-killed-name {
+  text-decoration: line-through;
+  text-decoration-color: rgba(#ff8a8a, 0.75);
+}
+
+.arbitrary-undo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba($gold, 0.45);
+  background: rgba(0, 0, 0, 0.48);
+  color: #f6e7c8;
+  font-size: 92%;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+
+  &:hover {
+    border-color: rgba($gold-bright, 0.8);
+    background: rgba($gold, 0.26);
+  }
 }
 
 /* Night Complete */

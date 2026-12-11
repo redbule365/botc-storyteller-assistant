@@ -3,7 +3,11 @@ import storeModule from "./store/module";
 import persistence from "./store/persistence";
 import runtime from "./store/runtime";
 import { getPlayerSourceRoleId } from "./engine/grimoire";
-import { getPlayerHealthStatus, reminderHasEffect } from "./engine/rules";
+import {
+  formatPlayerLabel,
+  getPlayerHealthStatus,
+  reminderHasEffect,
+} from "./engine/rules";
 import { triggerBluffsFullscreen } from "./cue/storage";
 import "./styles/player-highlights.scss";
 
@@ -78,6 +82,21 @@ export default {
       },
     },
     {
+      id: "role-edit-lock",
+      tab: "settings",
+      label: "锁定圆牌改角色",
+      visible: (store) =>
+        !store.state.session.isSpectator &&
+        Boolean(store.state.storyteller?.enabled),
+      icon: (store) => [
+        "fas",
+        store.state.storyteller?.roleEditLocked ? "check-square" : "square",
+      ],
+      action: (store) => {
+        store.commit("storyteller/setRoleEditLocked");
+      },
+    },
+    {
       id: "copy-admin",
       tab: "settings",
       label: "说书文案配置",
@@ -108,6 +127,17 @@ export default {
       const selectedTargets =
         store.getters["storyteller/selectedTargetPlayerIndexes"] || [];
       const canSelect = store.getters["storyteller/canSelectPlayer"];
+      const isSelectable = Boolean(canSelect && canSelect(index));
+      const isRoleEditLocked = Boolean(store.state.storyteller?.roleEditLocked);
+      const isVigormortisPoisonActive = Boolean(
+        store.getters["storyteller/vigormortisPoisonStepActive"],
+      );
+      const isTokenLocked =
+        !store.state.session?.isSpectator &&
+        (isRoleEditLocked ||
+          store.getters["storyteller/activeEvilTwinTask"]?.stage ===
+            "reconfigure" ||
+          isVigormortisPoisonActive);
       const isStorytellerPrivate =
         !store.state.session?.isSpectator && !store.state.grimoire?.isPublic;
       const referenceHighlight = isStorytellerPrivate
@@ -123,27 +153,46 @@ export default {
         : null;
       const transient =
         transientRaw && !transientRaw.pending ? transientRaw : null;
-      const isCurrent = highlighted.includes(index);
+      const hasActiveStatusAnimation =
+        isStorytellerPrivate &&
+        Object.keys(store.state.storyteller?.statusChangeAnimations || {})
+          .length > 0;
+      const hasActiveRoleChangeAnimation =
+        (store.state.storyteller?.roleChangeAnimationKeys || []).length > 0;
+      const deferStepHighlight =
+        hasActiveStatusAnimation || hasActiveRoleChangeAnimation;
+      const isCurrent = !deferStepHighlight && highlighted.includes(index);
       const isTarget = selectedTargets.includes(index);
       const isRefDemon =
+        !deferStepHighlight &&
         referenceHighlight.team === "demon" &&
         referenceHighlight.playerIndexes.includes(index);
       const isRefMinion =
+        !deferStepHighlight &&
         referenceHighlight.team === "minion" &&
         referenceHighlight.playerIndexes.includes(index);
+      const isVigormortisCandidate =
+        !deferStepHighlight &&
+        referenceHighlight.team === "vigormortis-poison" &&
+        referenceHighlight.playerIndexes.includes(index);
       const isDimmed =
+        !deferStepHighlight &&
         isStorytellerPrivate &&
         referenceHighlight.playerIndexes.length > 0 &&
         !isCurrent &&
         !isTarget &&
         !isRefDemon &&
-        !isRefMinion;
+        !isRefMinion &&
+        !isVigormortisCandidate;
+      const isDimmedLocked = isDimmed && Boolean(referenceHighlight.lockedDim);
       return {
         "storyteller-current": isCurrent,
         "storyteller-ref-demon": isRefDemon,
         "storyteller-ref-minion": isRefMinion,
         "storyteller-dimmed": isDimmed,
-        "storyteller-selectable": Boolean(canSelect && canSelect(index)),
+        "storyteller-dimmed-locked": isDimmedLocked,
+        "storyteller-selectable": isSelectable,
+        "storyteller-token-locked": isTokenLocked && !isSelectable,
         "storyteller-target": isTarget,
         "storyteller-status-fx-poisoned": transient?.status === "poisoned",
         "storyteller-status-fx-drunk": transient?.status === "drunk",
@@ -208,13 +257,18 @@ export default {
     onPlayerTokenClick({ store, index }) {
       const storyteller = store.state.storyteller;
       const enabled = Boolean(storyteller?.enabled);
-      if (!enabled) return false;
+      if (!enabled || store.state.session?.isSpectator) return false;
       const canSelect = store.getters["storyteller/canSelectPlayer"];
       const activeEvilTwinTask =
         store.getters["storyteller/activeEvilTwinTask"];
+      const isRoleEditLocked = Boolean(storyteller?.roleEditLocked);
+      const isVigormortisPoisonActive = Boolean(
+        store.getters["storyteller/vigormortisPoisonStepActive"],
+      );
       if (
+        isRoleEditLocked ||
         activeEvilTwinTask?.stage === "reconfigure" ||
-        storyteller?.manualStep?.kind === "execution"
+        isVigormortisPoisonActive
       ) {
         if (canSelect && canSelect(index)) {
           store.dispatch("storyteller/selectPlayer", index);
@@ -247,7 +301,7 @@ export default {
           : "恢复投票权";
       store.commit("storyteller/addEvent", {
         type: "status",
-        text: `${player.name}：${status}`,
+        text: `${formatPlayerLabel(player, playerIndex)}：${status}`,
         details: { playerIndex, property, value },
       });
     },
@@ -280,8 +334,6 @@ export default {
         });
         if (ended) {
           commit("toggleNight", false);
-        } else {
-          commit("session/setMarkedPlayer", -1);
         }
       } else if (
         !isNight &&

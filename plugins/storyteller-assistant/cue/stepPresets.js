@@ -1,14 +1,7 @@
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
-import { getPlayerAlignment } from "../engine/rules";
+import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 
-const formatSeat = (players, index) => {
-  const player = players[index];
-  if (!player) return `${index + 1}号`;
-  const seat = `${index + 1}号`;
-  const name = (player.name || "").trim();
-  if (!name || name === seat) return seat;
-  return `${seat}（${name}）`;
-};
+const formatSeat = (players, index) => formatPlayerLabel(players, index);
 
 const getAlignmentColor = (alignment) =>
   alignment === "evil" ? "#d64545" : "#4b7db4";
@@ -114,33 +107,6 @@ const mergeUniqueRoles = (...roleLists) => {
   return merged;
 };
 
-const computeClockmakerDistance = (players) => {
-  const count = players.length;
-  if (!count) return null;
-  const demonIndexes = [];
-  const minionIndexes = [];
-  players.forEach((player, idx) => {
-    if (player?.role?.team === "demon") demonIndexes.push(idx);
-    if (player?.role?.team === "minion") minionIndexes.push(idx);
-  });
-  if (!demonIndexes.length || !minionIndexes.length) return null;
-  let best = Infinity;
-  demonIndexes.forEach((dIdx) => {
-    minionIndexes.forEach((mIdx) => {
-      const diff = Math.abs(dIdx - mIdx);
-      const dist = Math.min(diff, count - diff);
-      if (dist < best) best = dist;
-    });
-  });
-  return Number.isFinite(best) ? best : null;
-};
-
-const computeDeadEvilCount = (players) =>
-  players.filter(
-    (player) =>
-      player && player.isDead && getPlayerAlignment(player) === "evil",
-  ).length;
-
 const makePresetCard = ({
   id,
   title,
@@ -164,13 +130,6 @@ const makePresetCard = ({
   isPreset: true,
 });
 
-const parseYesNoFromHint = (step) => {
-  const hint = step?.informationHint || "";
-  if (hint.includes("必须回答：是") || hint === "回答：是") return "yes";
-  if (hint.includes("必须回答：否") || hint === "回答：否") return "no";
-  return "";
-};
-
 const policyNote = (step) => {
   if (!step) return "";
   if (step.informationPolicy === "false") {
@@ -193,6 +152,14 @@ const buildStepRuntimeContext = ({
     (idx) => idx >= 0 && idx < players.length,
   );
   const selectedRole = getRoleFromMap(roles, selection?.characterId);
+  const selectedGoodRole = getRoleFromMap(
+    roles,
+    selection?.characterSlots?.good,
+  );
+  const selectedEvilRole = getRoleFromMap(
+    roles,
+    selection?.characterSlots?.evil,
+  );
   const validBluffs = (bluffs || []).filter((role) => role && role.id);
   const demonSeats = players
     .map((player, idx) =>
@@ -204,28 +171,6 @@ const buildStepRuntimeContext = ({
       player?.role?.team === "minion" ? formatSeat(players, idx) : "",
     )
     .filter(Boolean);
-
-  let answer = "";
-  const yesNo = parseYesNoFromHint(step);
-  if (yesNo === "yes") answer = "是";
-  else if (yesNo === "no") answer = "否";
-  else if (step?.roleId === "clockmaker") {
-    const dist = computeClockmakerDistance(players);
-    answer =
-      dist !== null && step.informationPolicy !== "false" ? String(dist) : "";
-  } else if (step?.roleId === "oracle") {
-    answer =
-      step.informationPolicy !== "false"
-        ? String(computeDeadEvilCount(players))
-        : "";
-  } else if (step?.roleId === "seamstress" && selectedPlayers.length === 2) {
-    const a1 = getPlayerAlignment(players[selectedPlayers[0]]);
-    const a2 = getPlayerAlignment(players[selectedPlayers[1]]);
-    if (a1 && a2) {
-      const same = step.informationPolicy === "false" ? a1 !== a2 : a1 === a2;
-      answer = same ? "是（同阵营）" : "否（不同阵营）";
-    }
-  }
 
   const twinIdx = getEvilTwinPlayerIndex(players);
   const goodTwinSeat =
@@ -243,9 +188,14 @@ const buildStepRuntimeContext = ({
   } else if (step?.roleId === "eviltwin") {
     const twinRole = twinIdx >= 0 ? players[twinIdx]?.role : null;
     if (twinRole && twinRole.id) contextRoles = [twinRole];
-  } else if (step?.roleId === "dreamer" && selectedPlayers.length) {
-    const realRole = players[selectedPlayers[0]]?.role;
-    if (realRole && realRole.id) contextRoles = [realRole];
+  } else if (step?.roleId === "dreamer") {
+    const pickedRoles = [selectedGoodRole, selectedEvilRole].filter(Boolean);
+    if (pickedRoles.length) {
+      contextRoles = pickedRoles;
+    } else if (selectedPlayers.length && step.informationPolicy === "true") {
+      const realRole = players[selectedPlayers[0]]?.role;
+      if (realRole && realRole.id) contextRoles = [realRole];
+    }
   } else if (step?.roleId === "snakecharmer" && selectedPlayers.length) {
     const targetRole = players[selectedPlayers[0]]?.role;
     if (targetRole && targetRole.team === "demon") contextRoles = [targetRole];
@@ -267,10 +217,11 @@ const buildStepRuntimeContext = ({
 
   const variables = {
     targetRole: targetRoleText,
+    goodRole: selectedGoodRole?.name || "（未选善良角色）",
+    evilRole: selectedEvilRole?.name || "（未选邪恶角色）",
     bluffs: validBluffs.length
       ? validBluffs.map((role) => role.name).join(" / ")
       : "（未配置伪装）",
-    answer: answer || "（请填写结果）",
     demonSeats: demonSeats.length ? demonSeats.join("、") : "（未找到恶魔）",
     minionSeats: minionSeats.length ? minionSeats.join("、") : "（未找到爪牙）",
     targetPlayers: selectedPlayers.length
@@ -291,8 +242,11 @@ const buildStepRuntimeContext = ({
       noteParts.push(`伪装：${validBluffs.map((r) => r.name).join(" / ")}`);
     }
   }
-  if (step?.informationHint) {
-    noteParts.push(step.informationHint);
+  if (step?.roleId === "dreamer" && selectedPlayers.length) {
+    const realRole = players[selectedPlayers[0]]?.role;
+    if (realRole?.name) {
+      noteParts.push(`目标真实角色：${realRole.name}`);
+    }
   }
   const pNote = policyNote(step);
   if (pNote) noteParts.push(pNote);
@@ -300,6 +254,8 @@ const buildStepRuntimeContext = ({
   return {
     selectedPlayers,
     selectedRole,
+    selectedGoodRole,
+    selectedEvilRole,
     validBluffs,
     demonSeats,
     minionSeats,
@@ -404,42 +360,6 @@ export const buildStepPresetCards = ({
 
   if (boundCards.length) {
     const orderedCards = [...boundCards];
-    if (step.roleId === "flowergirl" || step.roleId === "towncrier") {
-      const recommended = parseYesNoFromHint(step);
-      if (recommended === "no") {
-        const yesIdx = orderedCards.findIndex((c) => c.id === "answer_yes");
-        const noIdx = orderedCards.findIndex((c) => c.id === "answer_no");
-        if (yesIdx >= 0 && noIdx > yesIdx) {
-          [orderedCards[yesIdx], orderedCards[noIdx]] = [
-            orderedCards[noIdx],
-            orderedCards[yesIdx],
-          ];
-        }
-      }
-    } else if (
-      step.roleId === "seamstress" &&
-      ctx.selectedPlayers.length === 2
-    ) {
-      const a1 = getPlayerAlignment(players[ctx.selectedPlayers[0]]);
-      const a2 = getPlayerAlignment(players[ctx.selectedPlayers[1]]);
-      if (a1 && a2) {
-        const same = step.informationPolicy === "false" ? a1 !== a2 : a1 === a2;
-        if (!same) {
-          const sameIdx = orderedCards.findIndex(
-            (c) => c.id === "seamstress_same",
-          );
-          const diffIdx = orderedCards.findIndex(
-            (c) => c.id === "seamstress_diff",
-          );
-          if (sameIdx >= 0 && diffIdx > sameIdx) {
-            [orderedCards[sameIdx], orderedCards[diffIdx]] = [
-              orderedCards[diffIdx],
-              orderedCards[sameIdx],
-            ];
-          }
-        }
-      }
-    }
 
     const evilTwinRole =
       step.roleId === "eviltwin" ? getRoleFromMap(roles, "eviltwin") : null;
@@ -455,11 +375,22 @@ export const buildStepPresetCards = ({
       }
       const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
       const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
+      let rawContent = card.content;
+      if (
+        step.roleId === "dreamer" &&
+        card.id === "dreamer_pair" &&
+        typeof rawContent === "string" &&
+        rawContent.includes("（点击编辑填假角色）")
+      ) {
+        rawContent = rawContent
+          .replace("{{targetRole}}", "{{goodRole}}")
+          .replace("（点击编辑填假角色）", "{{evilRole}}");
+      }
       return makePresetCard({
         id: card.id,
         sourceCardId: card.id,
         title: card.title,
-        content: interpolateCueContent(card.content, ctx.variables),
+        content: interpolateCueContent(rawContent, ctx.variables),
         icon: card.icon || "🃏",
         fontSize: card.fontSize || 52,
         roles: cardRoles,
@@ -751,114 +682,72 @@ export const buildStepPresetCards = ({
 
     case "flowergirl":
     case "towncrier": {
-      const recommended = parseYesNoFromHint(step);
-      const yesCard = makePresetCard({
-        id: `${step.roleId}_yes`,
-        title: recommended === "yes" ? "推荐回答：是" : "回答：是",
-        content: `<span style="color: #5a9d6f">是</span>`,
-        icon: "✅",
-        fontSize: 80,
-        storytellerNote: step.informationHint || note || "亮给玩家表示“是”",
-      });
-      const noCard = makePresetCard({
-        id: `${step.roleId}_no`,
-        title: recommended === "no" ? "推荐回答：否" : "回答：否",
-        content: `<span style="color: #d64545">否</span>`,
-        icon: "❌",
-        fontSize: 80,
-        storytellerNote: step.informationHint || note || "亮给玩家表示“否”",
-      });
-      if (recommended === "no") {
-        cards.push(noCard, yesCard);
-      } else {
-        cards.push(yesCard, noCard);
-      }
+      cards.push(
+        makePresetCard({
+          id: `${step.roleId}_yes`,
+          title: "回答：是",
+          content: `<span style="color: #5a9d6f">是</span>`,
+          icon: "✅",
+          fontSize: 80,
+          storytellerNote: note || "亮给玩家表示“是”",
+        }),
+        makePresetCard({
+          id: `${step.roleId}_no`,
+          title: "回答：否",
+          content: `<span style="color: #d64545">否</span>`,
+          icon: "❌",
+          fontSize: 80,
+          storytellerNote: note || "亮给玩家表示“否”",
+        }),
+      );
       break;
     }
 
     case "seamstress": {
-      let computedSame = null;
-      if (selectedPlayers.length === 2) {
-        const a1 = getPlayerAlignment(players[selectedPlayers[0]]);
-        const a2 = getPlayerAlignment(players[selectedPlayers[1]]);
-        if (a1 && a2) computedSame = a1 === a2;
-      }
-      const effectiveSame =
-        computedSame === null
-          ? null
-          : step.informationPolicy === "false"
-          ? !computedSame
-          : computedSame;
-      const hintDetail =
-        computedSame === null
-          ? "点选两名目标后自动参考同/不同阵营"
-          : `实际：${computedSame ? "同阵营" : "不同阵营"}${
-              note ? `；${note}` : ""
-            }`;
-
-      const sameCard = makePresetCard({
-        id: "seamstress_same",
-        title: effectiveSame === true ? "推荐：同阵营（是）" : "同阵营（是）",
-        content: `<span style="color: #5a9d6f">是</span>\n他们属于同一阵营`,
-        icon: "🧵",
-        fontSize: 54,
-        storytellerNote: hintDetail,
-      });
-      const diffCard = makePresetCard({
-        id: "seamstress_diff",
-        title:
-          effectiveSame === false ? "推荐：不同阵营（否）" : "不同阵营（否）",
-        content: `<span style="color: #d64545">否</span>\n他们属于不同阵营`,
-        icon: "🧵",
-        fontSize: 54,
-        storytellerNote: hintDetail,
-      });
-      if (effectiveSame === false) {
-        cards.push(diffCard, sameCard);
-      } else {
-        cards.push(sameCard, diffCard);
-      }
+      cards.push(
+        makePresetCard({
+          id: "seamstress_same",
+          title: "同阵营（是）",
+          content: `<span style="color: #5a9d6f">是</span>\n他们属于同一阵营`,
+          icon: "🧵",
+          fontSize: 54,
+          storytellerNote: note || "亮给玩家表示同阵营",
+        }),
+        makePresetCard({
+          id: "seamstress_diff",
+          title: "不同阵营（否）",
+          content: `<span style="color: #d64545">否</span>\n他们属于不同阵营`,
+          icon: "🧵",
+          fontSize: 54,
+          storytellerNote: note || "亮给玩家表示不同阵营",
+        }),
+      );
       break;
     }
 
     case "clockmaker": {
-      const dist = computeClockmakerDistance(players);
-      const displayVal =
-        dist !== null && step.informationPolicy !== "false"
-          ? String(dist)
-          : "（请填写数字）";
       cards.push(
         makePresetCard({
           id: "clockmaker_num",
           title: "钟表匠数字",
-          content: `数字是\n<span style="color: #d8b26e">${displayVal}</span>`,
+          content: `数字是\n<span style="color: #d8b26e">0</span>`,
           icon: "⏱️",
           fontSize: 64,
-          storytellerNote:
-            dist !== null
-              ? `魔典测算实际距离：${dist}${note ? `；${note}` : ""}`
-              : note || "点击编辑输入告知数字",
+          storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",
         }),
       );
       break;
     }
 
     case "oracle": {
-      const deadEvil = computeDeadEvilCount(players);
-      const displayVal =
-        step.informationPolicy !== "false"
-          ? String(deadEvil)
-          : "（请填写错误数字）";
       cards.push(
         makePresetCard({
           id: "oracle_num",
           title: "神谕者数字",
-          content: `死亡玩家中的邪恶数量\n<span style="color: #d8b26e">${displayVal}</span>`,
+          content: `死亡玩家中的邪恶数量\n<span style="color: #d8b26e">0</span>`,
           icon: "🔮",
           fontSize: 54,
-          storytellerNote: `当前死亡邪恶人数：${deadEvil}${
-            note ? `；${note}` : ""
-          }`,
+          storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",
         }),
       );
       break;
@@ -885,19 +774,24 @@ export const buildStepPresetCards = ({
         ? players[selectedPlayers[0]]
         : null;
       const realRole = targetPlayer?.role?.id ? targetPlayer.role : null;
+      const goodRole = ctx.selectedGoodRole;
+      const evilRole = ctx.selectedEvilRole;
+      const dreamerRoles = [goodRole, evilRole].filter(Boolean);
+      const goodName = goodRole?.name || "（未选善良角色）";
+      const evilName = evilRole?.name || "（未选邪恶角色）";
       cards.push(
         makePresetCard({
           id: "dreamer_pair",
           title: "筑梦师信息",
-          content: realRole
-            ? `该玩家可能是：\n<span style="color: #4b7db4">${realRole.name}</span> / <span style="color: #d64545">（点击编辑填假角色）</span>`
-            : "该玩家可能是：\n（请编辑填写一善一恶两个角色）",
+          content: `该玩家可能是：\n<span style="color: #4b7db4">${goodName}</span> / <span style="color: #d64545">${evilName}</span>`,
           icon: "🌙",
           fontSize: 44,
-          roles: realRole ? [realRole] : [],
-          storytellerNote: realRole
-            ? `目标真实角色：${realRole.name}${note ? `；${note}` : ""}`
-            : note || "点选目标后可点击编辑补全另一个相反阵营角色",
+          roles: dreamerRoles,
+          storytellerNote:
+            note ||
+            (realRole
+              ? `目标真实角色：${realRole.name}`
+              : "请先点选目标并选择善良角色与邪恶角色"),
         }),
       );
       break;

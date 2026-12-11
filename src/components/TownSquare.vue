@@ -13,6 +13,7 @@
         v-for="(player, index) in players"
         :key="index"
         :player="player"
+        :is-menu-open="openMenuIndex === index"
         @trigger="handleTrigger(index, $event)"
         :class="{
           from: Math.max(swap, move, nominate) === index,
@@ -21,6 +22,49 @@
           nominate: nominate > -1,
         }"
       ></Player>
+    </ul>
+
+    <ul
+      v-if="players.length"
+      class="circle status-fx-layer"
+      :class="['size-' + players.length]"
+      aria-hidden="true"
+    >
+      <li
+        v-for="(player, index) in players"
+        :key="`status-fx-layer-${index}`"
+        :style="playerZoomStyle"
+      >
+        <div class="player status-fx-proxy">
+          <div
+            v-if="getPluginStatusTransient(player, index)"
+            :key="`status-fx-${getPluginStatusTransient(player, index).seq}`"
+            class="status-change-fx"
+            :class="[`fx-${getPluginStatusTransient(player, index).status}`]"
+          >
+            <span class="status-fx-pill">
+              <template
+                v-if="getPluginStatusTransient(player, index).icon === 'both'"
+              >
+                <font-awesome-icon
+                  icon="flask"
+                  class="status-fx-icon is-poison"
+                />
+                <font-awesome-icon
+                  icon="beer"
+                  class="status-fx-icon is-drunk"
+                />
+              </template>
+              <font-awesome-icon
+                v-else-if="getPluginStatusTransient(player, index).icon"
+                :icon="getPluginStatusTransient(player, index).icon"
+                class="status-fx-icon"
+              />
+              <span>{{ getPluginStatusTransient(player, index).label }}</span>
+            </span>
+          </div>
+        </div>
+      </li>
     </ul>
 
     <div
@@ -192,6 +236,17 @@ export default {
       }
       return "以下角色不在场";
     },
+    playerZoomStyle() {
+      let base = 12;
+      if (this.players.length < 7) {
+        base = 18;
+      } else if (this.players.length <= 10) {
+        base = 16;
+      } else if (this.players.length <= 15) {
+        base = 14;
+      }
+      return { "--player-size": Math.max(4, base + this.grimoire.zoom) };
+    },
   },
   data() {
     return {
@@ -201,16 +256,28 @@ export default {
       swap: -1,
       move: -1,
       nominate: -1,
+      openMenuIndex: -1,
       isBluffsOpen: true,
       isFabledOpen: true,
       isBluffsFullscreen: false,
       isBluffsFlipped: false,
     };
   },
+  watch: {
+    "players.length"() {
+      this.openMenuIndex = -1;
+    },
+  },
   beforeDestroy() {
     this.unbindBluffsFullscreenKeys();
   },
   methods: {
+    getPluginStatusTransient(player, index) {
+      const effect = this.$plugins
+        ? this.$plugins.getPlayerStatusEffect(this.$store, player, index)
+        : null;
+      return effect && effect.transient ? effect.transient : null;
+    },
     toggleBluffs() {
       this.isBluffsOpen = !this.isBluffsOpen;
     },
@@ -262,6 +329,15 @@ export default {
     handleTrigger(playerIndex, [method, params]) {
       if (typeof this[method] === "function") {
         this[method](playerIndex, params);
+      }
+    },
+    toggleMenu(playerIndex) {
+      this.openMenuIndex =
+        this.openMenuIndex === playerIndex ? -1 : playerIndex;
+    },
+    closeMenu(playerIndex) {
+      if (playerIndex === undefined || this.openMenuIndex === playerIndex) {
+        this.openMenuIndex = -1;
       }
     },
     claimSeat(playerIndex) {
@@ -392,6 +468,7 @@ export default {
       this.move = -1;
       this.swap = -1;
       this.nominate = -1;
+      this.openMenuIndex = -1;
     },
   },
 };
@@ -444,6 +521,32 @@ export default {
       width: 50%;
       pointer-events: all;
     }
+  }
+}
+
+#townsquare > .circle.status-fx-layer {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  bottom: 20px;
+  margin: auto;
+  pointer-events: none;
+  z-index: 40;
+
+  > li {
+    height: 50vh;
+    height: 50dvh;
+    pointer-events: none;
+  }
+
+  > li:hover,
+  > li > .player {
+    pointer-events: none;
+  }
+
+  > li > .player.status-fx-proxy {
+    position: relative;
   }
 }
 

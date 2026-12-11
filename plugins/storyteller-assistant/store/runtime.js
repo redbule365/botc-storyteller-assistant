@@ -1,4 +1,9 @@
-import { getPlayerHealthSnapshot, snapshotPlayers } from "../engine/rules";
+import {
+  formatPlayerLabel,
+  getPlayerHealthSnapshot,
+  snapshotPlayers,
+} from "../engine/rules";
+import { captureUndoSnapshot, createUndoEntry } from "./module";
 
 const RELEVANT_MUTATIONS = [
   "players/update",
@@ -22,15 +27,141 @@ const SILENT_STATUS_MUTATIONS = new Set([
   "storyteller/restore",
   "storyteller/restart",
   "storyteller/restoreStepTransaction",
+  "storyteller/restoreUndoSnapshot",
   "storyteller/toggle",
 ]);
+
+const UNDOABLE_PLAYER_UPDATE_PROPERTIES = new Set([
+  "isDead",
+  "isVoteless",
+  "role",
+  "alignment",
+  "reminders",
+]);
+
+const UNDOABLE_TABLETOP_MUTATIONS = new Set([
+  "players/update",
+  "players/changeRole",
+  "players/setGainedRole",
+  "players/bulkChangeRoles",
+  "players/swapRoles",
+  "players/setManagedReminder",
+  "players/addReminderIfMissing",
+  "players/filterAllReminders",
+  "players/mapAllReminders",
+  "players/setBluff",
+  "players/setFabled",
+  "players/add",
+  "players/remove",
+  "players/swap",
+  "players/move",
+  "session/setMarkedPlayer",
+]);
+
+const SNAPSHOT_SKIP_STORYTELLER_MUTATIONS = new Set([
+  "storyteller/setCopyOverrides",
+  "storyteller/setStatusChangeAnimations",
+  "storyteller/clearStatusChangeAnimations",
+  "storyteller/startRoleChangeAnimation",
+  "storyteller/finishRoleChangeAnimation",
+  "storyteller/setCollapsed",
+  "storyteller/setArbitraryDeathPanelOpen",
+  "storyteller/setArbitraryDeathSelection",
+  "storyteller/pushUndoEntry",
+  "storyteller/popUndoEntry",
+]);
+
+const isUndoableTabletopMutation = (type, payload) => {
+  if (!UNDOABLE_TABLETOP_MUTATIONS.has(type)) return false;
+  if (type === "players/update") {
+    return UNDOABLE_PLAYER_UPDATE_PROPERTIES.has(payload?.property);
+  }
+  return true;
+};
+
+const shouldRefreshBaselineSnapshot = (type) => {
+  if (type.startsWith("players/")) return true;
+  if (type === "session/setMarkedPlayer" || type === "toggleNight") return true;
+  if (
+    type.startsWith("storyteller/") &&
+    !SNAPSHOT_SKIP_STORYTELLER_MUTATIONS.has(type)
+  ) {
+    return true;
+  }
+  return false;
+};
+
+const hasTabletopSnapshotChanged = (before, after) => {
+  if (!before || !after) return false;
+  if (before.markedPlayer !== after.markedPlayer) return true;
+  if (JSON.stringify(before.bluffs) !== JSON.stringify(after.bluffs)) {
+    return true;
+  }
+  if (JSON.stringify(before.fabled) !== JSON.stringify(after.fabled)) {
+    return true;
+  }
+  return JSON.stringify(before.players) !== JSON.stringify(after.players);
+};
+
+const describeTabletopMutation = (type, payload, state) => {
+  const players = state.players?.players || [];
+  if (type === "players/update") {
+    const idx = players.indexOf(payload?.player);
+    const label = idx >= 0 ? formatPlayerLabel(players, idx) : "玩家";
+    switch (payload?.property) {
+      case "isDead":
+        return `手动修改 ${label} 生死状态`;
+      case "isVoteless":
+        return `手动修改 ${label} 投票权`;
+      case "role":
+        return `手动修改 ${label} 角色`;
+      case "alignment":
+        return `手动修改 ${label} 阵营`;
+      case "reminders":
+        return `手动修改 ${label} 提示标记`;
+      default:
+        return `手动修改 ${label} 状态`;
+    }
+  }
+  if (type === "players/changeRole" || type === "players/setGainedRole") {
+    const idx = payload?.playerIndex;
+    const label =
+      Number.isInteger(idx) && idx >= 0
+        ? formatPlayerLabel(players, idx)
+        : "玩家";
+    return `手动修改 ${label} 角色`;
+  }
+  if (type === "players/bulkChangeRoles") return "批量修改玩家角色";
+  if (type === "players/swapRoles") return "交换玩家角色";
+  if (
+    [
+      "players/setManagedReminder",
+      "players/addReminderIfMissing",
+      "players/filterAllReminders",
+      "players/mapAllReminders",
+    ].includes(type)
+  ) {
+    return "手动修改提示标记";
+  }
+  if (type === "players/setBluff") return "修改恶魔伪装";
+  if (type === "players/setFabled") return "修改传奇角色";
+  if (
+    ["players/add", "players/remove", "players/swap", "players/move"].includes(
+      type,
+    )
+  ) {
+    return "调整玩家座位";
+  }
+  if (type === "session/setMarkedPlayer") return "修改待处决标记";
+  return "手动修改魔典";
+};
 
 const STATUS_WATCH_MUTATIONS = new Set([
   ...RELEVANT_MUTATIONS,
   ...SILENT_STATUS_MUTATIONS,
 ]);
 
-const STATUS_ANIMATION_DURATION_MS = 1480;
+const STATUS_ANIMATION_DURATION_MS = 3100;
 const ROLE_CHANGE_FOLLOWUP_DELAY_MS = 850;
 
 const getPlayerKey = (player, index) =>
@@ -60,11 +191,15 @@ const resolveStatusChangeAnimation = (prev, next) => {
 
 export default (store) => {
   let previousPlayers = snapshotPlayers(store.state.players.players);
+  let previousGlobalSnapshot = store.state.storyteller
+    ? captureUndoSnapshot(store.state.storyteller, store.state)
+    : null;
   let previousHealthMap = captureHealthMap(
     store.state.players.players,
     store.state.roles,
   );
   let reconciling = false;
+  let tabletopUndoRecordedInTick = false;
   let statusCheckScheduled = false;
   let silentStatusBatch = false;
   let animationSeq = 0;
@@ -166,15 +301,43 @@ export default (store) => {
     const beforeMutation = previousPlayers;
     previousPlayers = currentPlayers;
 
-    if (STATUS_WATCH_MUTATIONS.has(type)) {
-      scheduleHealthStatusCheck(SILENT_STATUS_MUTATIONS.has(type));
-    }
+    const beforeGlobalSnapshot = previousGlobalSnapshot;
+    const shouldRefreshGlobal =
+      Boolean(state.storyteller) && shouldRefreshBaselineSnapshot(type);
+    const currentGlobalSnapshot = shouldRefreshGlobal
+      ? captureUndoSnapshot(state.storyteller, state)
+      : previousGlobalSnapshot;
 
     if (
-      ["session/vote", "session/voteSync"].includes(type) &&
-      state.storyteller?.enabled
+      !reconciling &&
+      !tabletopUndoRecordedInTick &&
+      state.storyteller?.enabled &&
+      state.storyteller.phase !== "setup" &&
+      !state.storyteller.isApplyingTransaction &&
+      isUndoableTabletopMutation(type, payload) &&
+      beforeGlobalSnapshot &&
+      hasTabletopSnapshotChanged(beforeGlobalSnapshot, currentGlobalSnapshot)
     ) {
-      store.dispatch("storyteller/recordVote", payload?.[0]);
+      tabletopUndoRecordedInTick = true;
+      Promise.resolve().then(() => {
+        tabletopUndoRecordedInTick = false;
+      });
+      store.commit(
+        "storyteller/pushUndoEntry",
+        createUndoEntry({
+          kind: "tabletop",
+          label: describeTabletopMutation(type, payload, state),
+          before: beforeGlobalSnapshot,
+        }),
+      );
+    }
+
+    if (shouldRefreshGlobal) {
+      previousGlobalSnapshot = currentGlobalSnapshot;
+    }
+
+    if (STATUS_WATCH_MUTATIONS.has(type)) {
+      scheduleHealthStatusCheck(SILENT_STATUS_MUTATIONS.has(type));
     }
 
     if (reconciling || !RELEVANT_MUTATIONS.includes(type)) return;
@@ -191,6 +354,12 @@ export default (store) => {
       }),
     ).finally(() => {
       previousPlayers = snapshotPlayers(store.state.players.players);
+      if (store.state.storyteller) {
+        previousGlobalSnapshot = captureUndoSnapshot(
+          store.state.storyteller,
+          store.state,
+        );
+      }
       reconciling = false;
     });
   });

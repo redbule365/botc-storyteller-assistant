@@ -18,6 +18,28 @@
         ></stop>
       </linearGradient>
     </svg>
+    <svg width="0" height="0" aria-hidden="true">
+      <defs>
+        <filter id="token-recolor-good" color-interpolation-filters="sRGB">
+          <feColorMatrix
+            type="matrix"
+            values="0.02 0.49 0.49 0 0
+                    0.78 0.11 0.11 0 0
+                    1.25 -0.125 -0.125 0 0
+                    0 0 0 1 0"
+          />
+        </filter>
+        <filter id="token-recolor-evil" color-interpolation-filters="sRGB">
+          <feColorMatrix
+            type="matrix"
+            values="0.08 0.12 0.80 0 0
+                    0.96 0.02 0.02 0 0
+                    0.96 0.02 0.02 0 0
+                    0 0 0 1 0"
+          />
+        </filter>
+      </defs>
+    </svg>
   </div>
 </template>
 
