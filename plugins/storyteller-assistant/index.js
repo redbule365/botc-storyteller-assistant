@@ -79,7 +79,7 @@ export default {
     },
     {
       id: "copy-admin",
-      tab: "grimoire",
+      tab: "settings",
       label: "说书文案配置",
       visible: (store) => !store.state.session.isSpectator,
       icon: () => ["fas", "clipboard"],
@@ -89,7 +89,7 @@ export default {
     },
     {
       id: "cue-admin",
-      tab: "grimoire",
+      tab: "settings",
       label: "夜间亮牌配置",
       visible: (store) => !store.state.session.isSpectator,
       icon: () => ["fas", "address-card"],
@@ -336,6 +336,23 @@ export default {
       if (!st || !st.enabled || st.collapsed) return false;
       if (store.state.session?.isSpectator) return false;
       if (store.state.session?.nomination) return false;
+      return true;
+    },
+
+    canActivateCenter({ store }) {
+      const st = store.state.storyteller;
+      if (!st || !st.enabled || !st.collapsed) return false;
+      if (store.state.session?.isSpectator) return false;
+      if (store.state.session?.nomination) return false;
+      return true;
+    },
+
+    onCenterClick({ store }) {
+      const st = store.state.storyteller;
+      if (!st || !st.enabled || !st.collapsed) return false;
+      if (store.state.session?.isSpectator) return false;
+      if (store.state.session?.nomination) return false;
+      store.commit("storyteller/setCollapsed", false);
       return true;
     },
 

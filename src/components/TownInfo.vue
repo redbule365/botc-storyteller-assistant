@@ -3,7 +3,15 @@
     <div
       v-if="edition && (edition.id || edition.logo)"
       class="edition-center"
-      :class="['edition-' + edition.id, { watermark: isCenterOccupied }]"
+      :class="[
+        'edition-' + edition.id,
+        {
+          watermark: isCenterOccupied,
+          interactive: canActivateCenter,
+          'is-hovered': canActivateCenter && isCenterHovered,
+          'is-pressed': canActivateCenter && isCenterPressed,
+        },
+      ]"
       :style="{
         backgroundImage: `url(${
           edition.logo && grimoire.isImageOptIn
@@ -11,7 +19,23 @@
             : require('../assets/editions/' + (edition.id || 'custom') + '.png')
         })`,
       }"
-    ></div>
+    >
+      <button
+        v-if="canActivateCenter"
+        type="button"
+        class="edition-center-hitbox"
+        title="展开说书助手"
+        aria-label="展开说书助手"
+        @click.stop="handleCenterClick"
+        @mouseenter="isCenterHovered = true"
+        @mouseleave="resetCenterInteraction"
+        @pointerdown="isCenterPressed = true"
+        @pointerup="isCenterPressed = false"
+        @pointercancel="isCenterPressed = false"
+        @focus="isCenterHovered = true"
+        @blur="resetCenterInteraction"
+      ></button>
+    </div>
     <ul class="info">
       <li
         class="edition"
@@ -71,6 +95,12 @@ import gameJSON from "./../game";
 import { mapState } from "vuex";
 
 export default {
+  data() {
+    return {
+      isCenterHovered: false,
+      isCenterPressed: false,
+    };
+  },
   computed: {
     teams: function () {
       const { players } = this.$store.state.players;
@@ -93,6 +123,31 @@ export default {
       return this.$plugins
         ? this.$plugins.isCenterOccupied(this.$store)
         : false;
+    },
+    canActivateCenter() {
+      return this.$plugins
+        ? this.$plugins.canActivateCenter(this.$store)
+        : false;
+    },
+  },
+  watch: {
+    canActivateCenter(active) {
+      if (!active) {
+        this.resetCenterInteraction();
+      }
+    },
+  },
+  methods: {
+    resetCenterInteraction() {
+      this.isCenterHovered = false;
+      this.isCenterPressed = false;
+    },
+    handleCenterClick() {
+      if (!this.canActivateCenter) return;
+      this.resetCenterInteraction();
+      if (this.$plugins) {
+        this.$plugins.handleCenterClick(this.$store);
+      }
     },
   },
 };
@@ -216,6 +271,41 @@ export default {
     opacity: 0.16;
     filter: blur(1.5px) saturate(0.8) drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5));
     transform: translate(-50%, -50%) scale(0.96);
+  }
+
+  &.interactive.is-hovered {
+    opacity: 1;
+    filter: brightness(1.08) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.82));
+    transform: translate(-50%, -50%) scale(1.03);
+  }
+
+  &.interactive.is-pressed {
+    transform: translate(-50%, -50%) scale(0.98);
+  }
+
+  .edition-center-hitbox {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 56%;
+    height: 62%;
+    min-width: 72px;
+    min-height: 54px;
+    max-width: 168px;
+    max-height: 118px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    pointer-events: auto;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+
+    &:focus-visible {
+      box-shadow: 0 0 0 2px rgba(245, 223, 176, 0.72);
+    }
   }
 }
 

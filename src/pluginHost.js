@@ -121,6 +121,20 @@ const createPluginHost = () => {
       });
     },
 
+    canActivateCenter(store) {
+      return plugins.some((plugin) => {
+        const hook = getHook(plugin, "canActivateCenter");
+        return Boolean(hook && hook({ store }));
+      });
+    },
+
+    handleCenterClick(store) {
+      return plugins.some((plugin) => {
+        const hook = getHook(plugin, "onCenterClick");
+        return Boolean(hook && hook({ store }));
+      });
+    },
+
     resolvePlayerSourceRoleId(player, roles) {
       for (const plugin of plugins) {
         const hook = getHook(plugin, "resolvePlayerSourceRoleId");

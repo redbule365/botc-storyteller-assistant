@@ -34,7 +34,118 @@ import {
   resolveUiCopy,
 } from "../copy/storage";
 
-const DEMON_KILLERS = new Set(["fanggu", "vigormortis", "nodashii", "vortox"]);
+const NON_NIGHT_KILLING_DEMONS = new Set(["leviathan", "riot"]);
+
+const isNightKillingDemonRole = (role) =>
+  Boolean(
+    role &&
+      role.team === "demon" &&
+      Number(role.otherNight) > 0 &&
+      !NON_NIGHT_KILLING_DEMONS.has(role.id),
+  );
+
+const isKillingDemonStep = (step, roles) =>
+  Boolean(
+    step &&
+      step.team === "demon" &&
+      step.roleId !== "arbitrary-deaths" &&
+      !step.skipDead &&
+      isNightKillingDemonRole(
+        roles?.get(step.roleId) || {
+          id: step.roleId,
+          team: step.team,
+          otherNight: step.order,
+        },
+      ),
+  );
+
+const getScriptKillingDemonWindow = (roles) => {
+  if (!roles || typeof roles.values !== "function") return null;
+  const orders = Array.from(roles.values())
+    .filter((role) => isNightKillingDemonRole(role))
+    .map((role) => Number(role.otherNight))
+    .filter((order) => Number.isFinite(order) && order > 0);
+  if (!orders.length) return null;
+  return {
+    firstOrder: Math.min(...orders),
+    lastOrder: Math.max(...orders),
+  };
+};
+
+const isArbitraryDemonKillStep = (state, step, roles) =>
+  Boolean(
+    state.phase === "otherNight" &&
+      state.arbitraryDeathsTonight &&
+      step &&
+      step.abilityActive &&
+      isKillingDemonStep(step, roles),
+  );
+
+const formatSeatName = (players = [], index = -1) => {
+  const player = players[index];
+  if (!player) return index >= 0 ? `${index + 1}号` : "";
+  const seat = `${index + 1}号`;
+  const trimmed = (player.name || "").trim();
+  if (!trimmed || trimmed === seat) return seat;
+  return `${seat}·${trimmed}`;
+};
+
+const buildArbitraryDeathCheckpointStep = ({
+  players = [],
+  order,
+  id,
+  position,
+  upcomingDemons = [],
+  lastCompletedDemon = null,
+}) => {
+  const formatDemonBrief = (demonStep) => {
+    const actorIndex =
+      demonStep.sourcePlayerIndex ?? demonStep.actorIndexes?.[0] ?? -1;
+    const seat = formatSeatName(players, actorIndex);
+    return seat ? `${demonStep.roleName}（${seat}）` : demonStep.roleName;
+  };
+  const nextDemon = upcomingDemons[0] || null;
+  const upcomingSummary = upcomingDemons.map(formatDemonBrief).join("、");
+  let reminder = "";
+  if (position === "beforeFirst" && nextDemon) {
+    reminder = `即将唤醒：${upcomingSummary}。可点选任意存活玩家造成死亡；若此时杀死未唤醒的恶魔，该恶魔当晚不再唤醒。`;
+  } else if (position === "between" && nextDemon) {
+    const prevName = lastCompletedDemon?.roleName || "上一恶魔";
+    reminder = `${prevName}行动已结束，即将唤醒：${upcomingSummary}。可点选任意存活玩家造成死亡；若此时杀死未唤醒的恶魔，该恶魔当晚不再唤醒。`;
+  } else if (position === "afterLast") {
+    reminder =
+      "所有可致死恶魔行动已结束。可点选任意存活玩家补充造成死亡，或直接进入后续夜晚步骤。";
+  } else {
+    reminder =
+      "当前场上无存活可致死恶魔。可点选任意存活玩家造成死亡，或直接跳过继续。";
+  }
+  return {
+    id,
+    order,
+    roleId: "arbitrary-deaths",
+    sourceRoleId: "pithag",
+    roleName: "生死无常·死亡裁定",
+    team: "demon",
+    playerIndexes: [],
+    actorIndexes: [],
+    reminder,
+    action: {
+      players: 1,
+      multiSelect: true,
+      minPlayers: 0,
+      aliveOnly: true,
+    },
+    checkpointPosition: position,
+    upcomingDemons: upcomingDemons.map((demonStep) => ({
+      stepId: demonStep.id,
+      roleId: demonStep.roleId,
+      roleName: demonStep.roleName,
+      playerIndex:
+        demonStep.sourcePlayerIndex ?? demonStep.actorIndexes?.[0] ?? -1,
+    })),
+  };
+};
+
 const SUSPENDED_EFFECTS_KEY = "__suspendedContinuousEffects";
 
 const keepDemonKillReminder = (reminder, roles) =>
@@ -500,6 +611,7 @@ const emptySelection = () => ({
   playerIndexes: [],
   characterId: "",
   abilityConfirmed: false,
+  demonKillDecision: "block",
 });
 
 const initialState = () => ({
@@ -655,8 +767,8 @@ const buildNightSteps = (state, rootState) => {
       return;
     const killedByDemonTonight = (player.reminders || []).some(
       (reminder) =>
-        DEMON_KILLERS.has(reminder.role) &&
-        reminder.storytellerNight === state.night,
+        reminder.storytellerNight === state.night &&
+        reminderHasEffect(reminder, "killedByDemon", rootState.roles),
     );
     if (sourceBehavior.deathTrigger === "demonKill" && !killedByDemonTonight)
       return;
@@ -786,7 +898,116 @@ const buildNightSteps = (state, rootState) => {
     });
   });
 
-  return steps.sort((a, b) => a.order - b.order);
+  steps.sort((a, b) => a.order - b.order);
+
+  if (state.phase === "otherNight" && state.arbitraryDeathsTonight) {
+    const players = rootState.players.players;
+    const window = getScriptKillingDemonWindow(rootState.roles);
+    const remainingBaseSteps = steps.filter(
+      (step) =>
+        step.order >= state.nightCursorOrder &&
+        !state.completedStepIds.includes(step.id) &&
+        !state.skippedStepIds.includes(step.id),
+    );
+    const upcomingKillingDemons = remainingBaseSteps.filter((step) =>
+      isKillingDemonStep(step, rootState.roles),
+    );
+    const historyEntries = state.stepHistoryIds.map((id) => ({
+      id,
+      step: state.stepTransactions[id]?.step || null,
+    }));
+    const lastHistoryEntry = historyEntries[historyEntries.length - 1] || null;
+    const lastWasArbitraryCheckpoint = Boolean(
+      lastHistoryEntry &&
+        (lastHistoryEntry.step?.roleId === "arbitrary-deaths" ||
+          lastHistoryEntry.id.includes("-arbitrary-deaths-")),
+    );
+    const hasCompletedArbitraryCheckpoint = historyEntries.some(
+      (entry) =>
+        entry.step?.roleId === "arbitrary-deaths" ||
+        entry.id.includes("-arbitrary-deaths-"),
+    );
+    const completedKillingDemons = historyEntries
+      .map((entry) => entry.step)
+      .filter((step) => isKillingDemonStep(step, rootState.roles));
+    const lastCompletedDemon =
+      completedKillingDemons[completedKillingDemons.length - 1] || null;
+
+    if (upcomingKillingDemons.length > 0) {
+      upcomingKillingDemons.forEach((demonStep, index) => {
+        const hasIntermediateStep = remainingBaseSteps.some(
+          (step) =>
+            step.order >= state.nightCursorOrder &&
+            step.order < demonStep.order,
+        );
+        const skipRedundantPre =
+          index === 0 && lastWasArbitraryCheckpoint && !hasIntermediateStep;
+        if (!skipRedundantPre) {
+          const position =
+            index === 0 && !completedKillingDemons.length
+              ? "beforeFirst"
+              : "between";
+          steps.push(
+            buildArbitraryDeathCheckpointStep({
+              players,
+              order: demonStep.order - 0.05,
+              id: `${state.phase}-${state.night}-arbitrary-deaths-before-${demonStep.id}`,
+              position,
+              upcomingDemons: upcomingKillingDemons.slice(index),
+              lastCompletedDemon:
+                index === 0
+                  ? lastCompletedDemon
+                  : upcomingKillingDemons[index - 1],
+            }),
+          );
+        }
+      });
+      const lastUpcomingDemon =
+        upcomingKillingDemons[upcomingKillingDemons.length - 1];
+      steps.push(
+        buildArbitraryDeathCheckpointStep({
+          players,
+          order: lastUpcomingDemon.order + 0.05,
+          id: `${state.phase}-${state.night}-arbitrary-deaths-after-${lastUpcomingDemon.id}`,
+          position: "afterLast",
+          upcomingDemons: [],
+          lastCompletedDemon: lastUpcomingDemon,
+        }),
+      );
+    } else if (lastCompletedDemon && !lastWasArbitraryCheckpoint) {
+      steps.push(
+        buildArbitraryDeathCheckpointStep({
+          players,
+          order: lastCompletedDemon.order + 0.05,
+          id: `${state.phase}-${state.night}-arbitrary-deaths-after-${lastCompletedDemon.id}`,
+          position: "afterLast",
+          upcomingDemons: [],
+          lastCompletedDemon,
+        }),
+      );
+    } else if (
+      !completedKillingDemons.length &&
+      !hasCompletedArbitraryCheckpoint
+    ) {
+      const standaloneOrder = window
+        ? Math.max(window.firstOrder - 0.05, state.nightCursorOrder)
+        : Math.max(state.nightCursorOrder, 16.5);
+      steps.push(
+        buildArbitraryDeathCheckpointStep({
+          players,
+          order: standaloneOrder,
+          id: `${state.phase}-${state.night}-arbitrary-deaths-standalone`,
+          position: "standalone",
+          upcomingDemons: [],
+          lastCompletedDemon: null,
+        }),
+      );
+    }
+
+    steps.sort((a, b) => a.order - b.order);
+  }
+
+  return steps;
 };
 
 const state = initialState;
@@ -901,6 +1122,12 @@ const getters = {
     if (action.selectionMode === "vigormortis") {
       const selected = getters.currentSelection.playerIndexes;
       if (!selected.length || selected[0] === playerIndex) return true;
+      if (
+        isArbitraryDemonKillStep(state, step, rootState.roles) &&
+        getters.currentSelection.demonKillDecision !== "allow"
+      ) {
+        return true;
+      }
       const killed = rootState.players.players[selected[0]];
       if (killed?.role?.team !== "minion") return false;
       return getVigormortisPoisonCandidates(
@@ -910,15 +1137,58 @@ const getters = {
     }
     return true;
   },
+  isCurrentArbitraryDemonKillStep: (state, getters, rootState) =>
+    isArbitraryDemonKillStep(state, getters.currentStep, rootState.roles),
+  arbitraryDeathWindowInfo: (state, getters, rootState) => {
+    if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) {
+      return { active: false, remainingDemons: [], recommendation: "" };
+    }
+    const remainingDemons = getters.remainingNightSteps
+      .filter((step) => isKillingDemonStep(step, rootState.roles))
+      .map((step) => ({
+        stepId: step.id,
+        roleId: step.roleId,
+        roleName: step.roleName,
+        playerIndex: step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1,
+      }));
+    const hasRemainingCheckpoint = getters.remainingNightSteps.some(
+      (step) => step.roleId === "arbitrary-deaths",
+    );
+    const currentIsWindowStep = Boolean(
+      getters.currentStep &&
+        (getters.currentStep.roleId === "arbitrary-deaths" ||
+          isKillingDemonStep(getters.currentStep, rootState.roles)),
+    );
+    return {
+      active: Boolean(
+        currentIsWindowStep ||
+          hasRemainingCheckpoint ||
+          remainingDemons.length > 0,
+      ),
+      remainingDemons,
+      recommendation: state.arbitraryDeathRecommendation || "",
+    };
+  },
   isActionComplete: (state, getters, rootState) => {
     const step = getters.activeActionStep;
     const action = step && step.action;
     if (!action) return true;
     const selection = getters.currentSelection;
+    if (action.multiSelect) {
+      const minPlayers = action.minPlayers ?? 0;
+      return (
+        (!action.confirmBeforeUse || selection.abilityConfirmed) &&
+        selection.playerIndexes.length >= minPlayers
+      );
+    }
+    const isBlockedArbitraryDemon =
+      isArbitraryDemonKillStep(state, step, rootState.roles) &&
+      selection.demonKillDecision !== "allow";
     const requiredPlayers =
       action.selectionMode === "vigormortis" &&
-      rootState.players.players[selection.playerIndexes[0]]?.role?.team !==
-        "minion"
+      (isBlockedArbitraryDemon ||
+        rootState.players.players[selection.playerIndexes[0]]?.role?.team !==
+          "minion")
         ? 1
         : action.players || 0;
     return (
@@ -962,12 +1232,14 @@ const getters = {
     }
     return { team: "", playerIndexes: [] };
   },
-  progress: (state, getters) => ({
-    current: getters.nightSteps.length
-      ? Math.min(state.stepHistoryIds.length + 1, getters.nightSteps.length)
-      : 0,
-    total: state.stepHistoryIds.length + getters.remainingNightSteps.length,
-  }),
+  progress: (state, getters) => {
+    const total =
+      state.stepHistoryIds.length + getters.remainingNightSteps.length;
+    return {
+      current: total ? Math.min(state.stepHistoryIds.length + 1, total) : 0,
+      total,
+    };
+  },
   potentialEnd: (state, getters, rootState) => {
     const players = rootState.players.players;
     if (!players.length || state.phase === "setup" || state.phase === "ended")
@@ -1005,6 +1277,27 @@ const getters = {
         };
       })
       .filter((entry) => entry.resolvedIndex >= 0 && entry.player);
+  },
+  canExecuteAgain: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const executedTodayIndexes = new Set(
+      getters.dayExecutionEntries.map((entry) => entry.resolvedIndex),
+    );
+    return players.some((player, index) => {
+      const roleIds = [player.role?.id, player.gainedRole?.id].filter(Boolean);
+      return roleIds.some((roleId) => {
+        if (roleId === "atheist") return true;
+        if (roleId === "butcher") return !player.isDead;
+        if (roleId === "cerenovus") {
+          return !player.isDead || hasRetainedAbility(player, roles);
+        }
+        if (roleId === "mutant") {
+          return !player.isDead || executedTodayIndexes.has(index);
+        }
+        return false;
+      });
+    });
   },
   isExecutingDay: (state) =>
     Boolean(state.phase === "day" && state.manualStep?.kind === "execution"),
@@ -1258,6 +1551,16 @@ const mutations = {
       state.selection = { ...emptySelection(), stepId };
     }
     state.selection.characterId = characterId;
+  },
+  setSelectionDemonKillDecision(state, { stepId, decision }) {
+    const normalized = decision === "allow" ? "allow" : "block";
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.demonKillDecision = normalized;
+    if (normalized === "block" && state.selection.playerIndexes.length > 1) {
+      state.selection.playerIndexes = state.selection.playerIndexes.slice(0, 1);
+    }
   },
   confirmSelectionAbility(state, stepId) {
     if (state.selection.stepId !== stepId) {
@@ -1946,29 +2249,67 @@ const actions = {
       ...getters.currentSelection,
       playerIndexes: [...getters.currentSelection.playerIndexes],
     };
-    if (step.action) {
-      const selectedPlayers = selection.playerIndexes
-        .map((playerIndex) => rootState.players.players[playerIndex]?.name)
-        .filter(Boolean)
-        .join("、");
-      const character = selection.characterId
-        ? rootState.roles.get(selection.characterId)?.name
-        : "";
-      const description = [selectedPlayers, character]
-        .filter(Boolean)
-        .join("；角色：");
+    if (step.roleId === "arbitrary-deaths") {
+      const deadNames = [];
+      selection.playerIndexes.forEach((targetIndex) => {
+        const target = rootState.players.players[targetIndex];
+        if (target && !target.isDead) {
+          deadNames.push(target.name);
+          commit(
+            "players/update",
+            { player: target, property: "isDead", value: true },
+            { root: true },
+          );
+        }
+      });
       commit("addEvent", {
-        type: "night",
-        text: `${step.roleName}确认选择：${description}`,
-        details: { stepId: step.id },
+        type: deadNames.length ? "death" : "night",
+        text: deadNames.length
+          ? `生死无常裁定：${deadNames.join("、")}死亡`
+          : "生死无常裁定：本节点未造成死亡",
+        details: {
+          stepId: step.id,
+          playerIndexes: selection.playerIndexes,
+        },
       });
-    }
-    if (step.actorIndexes?.length) {
-      dispatch("completeRoleAction", {
+    } else {
+      const isArbitraryDemon = isArbitraryDemonKillStep(
+        state,
         step,
-        characterId: selection.characterId,
-        selectedPlayerIndexes: selection.playerIndexes,
-      });
+        rootState.roles,
+      );
+      const blockedByArbitrary =
+        isArbitraryDemon && selection.demonKillDecision !== "allow";
+      if (step.action) {
+        const selectedPlayers = selection.playerIndexes
+          .map((playerIndex) => rootState.players.players[playerIndex]?.name)
+          .filter(Boolean)
+          .join("、");
+        const character = selection.characterId
+          ? rootState.roles.get(selection.characterId)?.name
+          : "";
+        const description = [selectedPlayers, character]
+          .filter(Boolean)
+          .join("；角色：");
+        const suffix = isArbitraryDemon
+          ? blockedByArbitrary
+            ? "（生死无常夜：阻止死亡，目标存活）"
+            : "（生死无常夜：放行击杀）"
+          : "";
+        commit("addEvent", {
+          type: "night",
+          text: `${step.roleName}确认选择：${description}${suffix}`,
+          details: { stepId: step.id },
+        });
+      }
+      if (step.actorIndexes?.length) {
+        dispatch("completeRoleAction", {
+          step,
+          characterId: selection.characterId,
+          selectedPlayerIndexes: selection.playerIndexes,
+          demonKillDecision: selection.demonKillDecision,
+        });
+      }
     }
     commit("completeStep", step);
     dispatch("reconcileGameState", {
@@ -2296,9 +2637,23 @@ const actions = {
   },
   completeRoleAction(
     { state, rootState, commit, dispatch },
-    { step, characterId, selectedPlayerIndexes = [] },
+    {
+      step,
+      characterId,
+      selectedPlayerIndexes = [],
+      demonKillDecision = "block",
+    },
   ) {
     if (!step || !step.actorIndexes.length) return;
+    const isArbitraryDemon = isArbitraryDemonKillStep(
+      state,
+      step,
+      rootState.roles,
+    );
+    const blockedByArbitraryDeaths =
+      isArbitraryDemon && demonKillDecision !== "allow";
+    if (blockedByArbitraryDeaths) return;
+
     const playerIndex = step.sourcePlayerIndex ?? step.actorIndexes[0];
     const player = rootState.players.players[playerIndex];
     const behavior = getRoleBehavior(
@@ -2366,7 +2721,7 @@ const actions = {
     if (
       step.team === "demon" &&
       selectedPlayerIndexes.length &&
-      !state.arbitraryDeathsTonight &&
+      !blockedByArbitraryDeaths &&
       !effects.suppressDemonKill &&
       step.abilityActive
     ) {
@@ -2587,7 +2942,7 @@ const actions = {
       commit("recordDaySignal", "demonVoted");
     }
   },
-  selectPlayer({ state, getters, commit, dispatch }, playerIndex) {
+  selectPlayer({ state, rootState, getters, commit, dispatch }, playerIndex) {
     if (state.pendingEvilTwinTask) {
       if (state.pendingEvilTwinTask.stage === "reconfigure") {
         return dispatch("configureEvilTwinPlayer", playerIndex);
@@ -2602,9 +2957,24 @@ const actions = {
         ? [...state.selection.playerIndexes]
         : [];
     const existing = selected.indexOf(playerIndex);
+    if (action.multiSelect) {
+      if (existing >= 0) selected.splice(existing, 1);
+      else selected.push(playerIndex);
+      commit("setSelectionPlayers", {
+        stepId: step.id,
+        playerIndexes: selected,
+      });
+      return;
+    }
+    const maxPlayers =
+      action.selectionMode === "vigormortis" &&
+      isArbitraryDemonKillStep(state, step, rootState.roles) &&
+      getters.currentSelection.demonKillDecision !== "allow"
+        ? 1
+        : action.players;
     if (existing >= 0) selected.splice(existing, 1);
-    else if (selected.length < action.players) selected.push(playerIndex);
-    else if (action.players === 1) selected.splice(0, 1, playerIndex);
+    else if (selected.length < maxPlayers) selected.push(playerIndex);
+    else if (maxPlayers === 1) selected.splice(0, 1, playerIndex);
     else return;
 
     commit("setSelectionPlayers", { stepId: step.id, playerIndexes: selected });

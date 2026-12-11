@@ -28,20 +28,32 @@
       <font-awesome-icon icon="cog" @click="toggleMenu" />
       <ul>
         <li class="tabs" :class="tab">
-          <font-awesome-icon icon="book-open" @click="tab = 'grimoire'" />
-          <font-awesome-icon icon="broadcast-tower" @click="tab = 'session'" />
+          <font-awesome-icon
+            icon="book-open"
+            title="对局"
+            @click="tab = 'grimoire'"
+          />
+          <font-awesome-icon
+            icon="theater-masks"
+            title="配板"
+            v-if="!session.isSpectator || players.length"
+            @click="tab = 'setup'"
+          />
           <font-awesome-icon
             icon="users"
-            v-if="!session.isSpectator"
-            @click="tab = 'players'"
+            title="帮助"
+            @click="tab = 'reference'"
           />
-          <font-awesome-icon icon="theater-masks" @click="tab = 'characters'" />
-          <font-awesome-icon icon="question" @click="tab = 'help'" />
+          <font-awesome-icon
+            icon="wrench"
+            title="设置"
+            @click="tab = 'settings'"
+          />
         </li>
 
         <template v-if="tab === 'grimoire'">
-          <!-- Grimoire -->
-          <li class="headline">魔典</li>
+          <!-- Match / Grimoire -->
+          <li class="headline">对局</li>
           <li
             v-for="item in grimoirePluginMenuItems"
             :key="item.id"
@@ -52,22 +64,15 @@
               <font-awesome-icon :icon="item.icon($store)" />
             </em>
           </li>
-          <li @click="toggleGrimoire" v-if="players.length">
-            <template v-if="!grimoire.isPublic">隐藏</template>
-            <template v-if="grimoire.isPublic">显示</template>
-            <em>[G]</em>
-          </li>
           <li @click="toggleNight" v-if="!session.isSpectator">
             <template v-if="!grimoire.isNight">切换至夜晚</template>
             <template v-if="grimoire.isNight">切换至白天</template>
             <em>[S]</em>
           </li>
-          <li
-            @click="restartGame"
-            v-if="!session.isSpectator && players.length"
-          >
-            重新开始
-            <em><font-awesome-icon icon="redo-alt" /></em>
+          <li @click="toggleGrimoire" v-if="players.length">
+            <template v-if="!grimoire.isPublic">隐藏</template>
+            <template v-if="grimoire.isPublic">显示</template>
+            <em>[G]</em>
           </li>
           <li @click="toggleNightOrder" v-if="players.length">
             夜晚顺序
@@ -80,115 +85,20 @@
               />
             </em>
           </li>
-          <li v-if="players.length">
-            缩放
-            <em>
-              <font-awesome-icon
-                @click="setZoom(grimoire.zoom - 1)"
-                icon="search-minus"
-              />
-              {{ Math.round(100 + grimoire.zoom * 10) }}%
-              <font-awesome-icon
-                @click="setZoom(grimoire.zoom + 1)"
-                icon="search-plus"
-              />
-            </em>
-          </li>
-          <li @click="setBackground">
-            背景图
-            <em><font-awesome-icon icon="image" /></em>
-          </li>
-          <li v-if="!edition.isOfficial" @click="imageOptIn">
-            <small>显示自定义图片</small>
-            <em
-              ><font-awesome-icon
-                :icon="[
-                  'fas',
-                  grimoire.isImageOptIn ? 'check-square' : 'square',
-                ]"
-            /></em>
-          </li>
-          <li v-if="wakeLockState.supported" @click="toggleWakeLock">
-            屏幕常亮
-            <em
-              ><font-awesome-icon
-                :icon="[
-                  'fas',
-                  wakeLockState.enabled ? 'check-square' : 'square',
-                ]"
-            /></em>
-          </li>
-          <li @click="toggleStatic">
-            关闭动画
-            <em
-              ><font-awesome-icon
-                :icon="['fas', grimoire.isStatic ? 'check-square' : 'square']"
-            /></em>
-          </li>
-          <li @click="toggleMuted">
-            静音
-            <em
-              ><font-awesome-icon
-                :icon="['fas', grimoire.isMuted ? 'volume-mute' : 'volume-up']"
-            /></em>
+          <li
+            @click="restartGame"
+            v-if="!session.isSpectator && players.length"
+          >
+            重新开始
+            <em><font-awesome-icon icon="redo-alt" /></em>
           </li>
         </template>
 
-        <template v-if="tab === 'session'">
-          <!-- Session -->
-          <li class="headline" v-if="session.sessionId">
-            {{ session.isSpectator ? "玩家模式" : "说书人模式" }}
-          </li>
-          <li class="headline" v-else>联机游戏</li>
-          <template v-if="!session.sessionId">
-            <li @click="hostSession">创建房间（说书人）<em>[H]</em></li>
-            <li @click="joinSession">加入房间（玩家）<em>[J]</em></li>
-          </template>
-          <template v-else>
-            <li v-if="session.ping">
-              连接{{ session.isSpectator ? "说书人" : "玩家" }}的延迟
-              <em>{{ session.ping }}ms</em>
-            </li>
-            <li @click="copySessionUrl">
-              复制玩家链接
-              <em><font-awesome-icon icon="copy" /></em>
-            </li>
-            <li v-if="!session.isSpectator" @click="distributeRoles">
-              发送角色
-              <em><font-awesome-icon icon="theater-masks" /></em>
-            </li>
-            <li
-              v-if="session.voteHistory.length || !session.isSpectator"
-              @click="toggleModal('voteHistory')"
-            >
-              投票记录<em>[V]</em>
-            </li>
-            <li @click="leaveSession">
-              离开房间
-              <em>{{ session.sessionId }}</em>
-            </li>
-          </template>
-        </template>
-
-        <template v-if="tab === 'players' && !session.isSpectator">
-          <!-- Users -->
-          <li class="headline">玩家</li>
-          <li @click="addPlayer" v-if="players.length < 20">
-            添加座位<em>[A]</em>
-          </li>
-          <li @click="randomizeSeatings" v-if="players.length > 2">
-            随机排列座位
-            <em><font-awesome-icon icon="dice" /></em>
-          </li>
-          <li @click="clearPlayers" v-if="players.length">
-            移除全部玩家
-            <em><font-awesome-icon icon="trash-alt" /></em>
-          </li>
-        </template>
-
-        <template v-if="tab === 'characters'">
-          <!-- Characters -->
-          <li class="headline">角色</li>
+        <template
+          v-if="tab === 'setup' && (!session.isSpectator || players.length)"
+        >
+          <!-- Setup: Characters & Seats -->
+          <li class="headline">配板</li>
           <li v-if="!session.isSpectator" @click="toggleModal('edition')">
             选择剧本
             <em>[E]</em>
@@ -208,10 +118,23 @@
             移除全部角色
             <em><font-awesome-icon icon="trash-alt" /></em>
           </li>
+          <template v-if="!session.isSpectator">
+            <li @click="addPlayer" v-if="players.length < 20">
+              添加座位<em>[A]</em>
+            </li>
+            <li @click="randomizeSeatings" v-if="players.length > 2">
+              随机排列座位
+              <em><font-awesome-icon icon="dice" /></em>
+            </li>
+            <li @click="clearPlayers" v-if="players.length">
+              移除全部玩家
+              <em><font-awesome-icon icon="trash-alt" /></em>
+            </li>
+          </template>
         </template>
 
-        <template v-if="tab === 'help'">
-          <!-- Help -->
+        <template v-if="tab === 'reference'">
+          <!-- Help & Session -->
           <li class="headline">帮助</li>
           <li @click="toggleModal('reference')">
             角色能力表
@@ -221,9 +144,104 @@
             夜晚顺序表
             <em>[N]</em>
           </li>
+          <li
+            v-if="session.voteHistory.length || !session.isSpectator"
+            @click="toggleModal('voteHistory')"
+          >
+            投票记录<em>[V]</em>
+          </li>
           <li @click="toggleModal('gameState')">
             游戏状态 JSON
             <em><font-awesome-icon icon="file-code" /></em>
+          </li>
+          <template v-if="!session.sessionId">
+            <li @click="hostSession">创建房间（说书人）<em>[H]</em></li>
+            <li @click="joinSession">加入房间（玩家）<em>[J]</em></li>
+          </template>
+          <template v-else>
+            <li v-if="session.ping">
+              连接{{ session.isSpectator ? "说书人" : "玩家" }}的延迟
+              <em>{{ session.ping }}ms</em>
+            </li>
+            <li @click="copySessionUrl">
+              复制玩家链接
+              <em><font-awesome-icon icon="copy" /></em>
+            </li>
+            <li v-if="!session.isSpectator" @click="distributeRoles">
+              发送角色
+              <em><font-awesome-icon icon="theater-masks" /></em>
+            </li>
+            <li @click="leaveSession">
+              离开房间
+              <em>{{ session.sessionId }}</em>
+            </li>
+          </template>
+        </template>
+
+        <template v-if="tab === 'settings'">
+          <!-- Settings & Plugin Config -->
+          <li class="headline">设置</li>
+          <li v-if="players.length">
+            缩放
+            <em>
+              <font-awesome-icon
+                @click="setZoom(grimoire.zoom - 1)"
+                icon="search-minus"
+              />
+              {{ Math.round(100 + grimoire.zoom * 10) }}%
+              <font-awesome-icon
+                @click="setZoom(grimoire.zoom + 1)"
+                icon="search-plus"
+              />
+            </em>
+          </li>
+          <li v-if="wakeLockState.supported" @click="toggleWakeLock">
+            屏幕常亮
+            <em
+              ><font-awesome-icon
+                :icon="[
+                  'fas',
+                  wakeLockState.enabled ? 'check-square' : 'square',
+                ]"
+            /></em>
+          </li>
+          <li @click="toggleMuted">
+            静音
+            <em
+              ><font-awesome-icon
+                :icon="['fas', grimoire.isMuted ? 'volume-mute' : 'volume-up']"
+            /></em>
+          </li>
+          <li @click="toggleStatic">
+            关闭动画
+            <em
+              ><font-awesome-icon
+                :icon="['fas', grimoire.isStatic ? 'check-square' : 'square']"
+            /></em>
+          </li>
+          <li @click="setBackground">
+            背景图
+            <em><font-awesome-icon icon="image" /></em>
+          </li>
+          <li v-if="!edition.isOfficial" @click="imageOptIn">
+            <small>显示自定义图片</small>
+            <em
+              ><font-awesome-icon
+                :icon="[
+                  'fas',
+                  grimoire.isImageOptIn ? 'check-square' : 'square',
+                ]"
+            /></em>
+          </li>
+          <li
+            v-for="item in settingsPluginMenuItems"
+            :key="item.id"
+            @click="item.action($store)"
+          >
+            {{ item.label }}
+            <em>
+              <font-awesome-icon :icon="item.icon($store)" />
+            </em>
           </li>
           <li>
             <a
@@ -258,6 +276,11 @@ export default {
     grimoirePluginMenuItems() {
       return this.$plugins
         ? this.$plugins.getMenuItems("grimoire", this.$store)
+        : [];
+    },
+    settingsPluginMenuItems() {
+      return this.$plugins
+        ? this.$plugins.getMenuItems("settings", this.$store)
         : [];
     },
   },
@@ -523,7 +546,7 @@ export default {
           height: 35px;
           border-bottom: 3px solid black;
           border-right: 3px solid black;
-          padding: 5px 0;
+          padding: 8px 0;
           cursor: pointer;
           transition: color 250ms;
           &:hover {
@@ -534,10 +557,9 @@ export default {
           }
         }
         &.grimoire .fa-book-open,
-        &.players .fa-users,
-        &.characters .fa-theater-masks,
-        &.session .fa-broadcast-tower,
-        &.help .fa-question {
+        &.setup .fa-theater-masks,
+        &.reference .fa-users,
+        &.settings .fa-wrench {
           background: linear-gradient(
             to bottom,
             $townsfolk 0%,
