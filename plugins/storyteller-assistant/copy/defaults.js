@@ -215,6 +215,13 @@ export const DEFAULT_UI_ITEMS = [
     defaultText: "发动一次性能力？",
   },
   {
+    key: "barberPrompt",
+    group: "night",
+    label: "理发师技能确认标题",
+    description: "理发师死亡后唤醒恶魔询问是否交换两名玩家角色的交互卡片标题。",
+    defaultText: "恶魔是否今晚理发？",
+  },
+  {
     key: "selectTargetEmptyHint",
     group: "night",
     label: "未选目标引导提示",

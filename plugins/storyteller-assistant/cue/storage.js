@@ -158,6 +158,17 @@ export const DEFAULT_CUE_CARDS = [
     isDefault: true,
   },
   {
+    id: "barber_wake",
+    title: "理发师",
+    content: "理发师已死亡\n可选择两名玩家交换角色",
+    icon: "💈",
+    fontSize: 48,
+    boundRoles: ["barber"],
+    showTokens: false,
+    tokenRoles: ["barber"],
+    isDefault: true,
+  },
+  {
     id: "you_are",
     title: "你的新角色",
     content: '你是\n<span style="color: #7a6b8e">{{targetRole}}</span>',

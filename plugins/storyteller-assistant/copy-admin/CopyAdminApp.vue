@@ -915,6 +915,7 @@ export default {
       teamList: TEAM_ORDER,
       cueCards: loadCueConfig().cards,
       cueTargetRequest: null,
+      hasAppliedDeepLink: false,
     };
   },
   computed: {
@@ -1206,6 +1207,9 @@ export default {
             ? "firstNight"
             : "otherNight";
         }
+        if (this.hasAppliedDeepLink && this.activeWorkspace === "copy") {
+          this.syncUrlParams();
+        }
       },
     },
   },
@@ -1324,6 +1328,9 @@ export default {
     },
     selectItem(uid) {
       this.selectedUid = uid;
+      if (this.hasAppliedDeepLink && this.activeWorkspace === "copy") {
+        this.syncUrlParams();
+      }
     },
     resetFilters() {
       this.searchQuery = "";
@@ -1505,6 +1512,38 @@ export default {
         }
       }
     },
+    syncUrlParams() {
+      if (
+        typeof window === "undefined" ||
+        !window.history ||
+        typeof window.history.replaceState !== "function"
+      ) {
+        return;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete("tab");
+      url.searchParams.delete("role");
+      url.searchParams.delete("system");
+      url.searchParams.delete("ui");
+
+      if (this.activeWorkspace === "cue") {
+        url.searchParams.set("tab", "cue");
+      } else if (this.selectedUid) {
+        if (this.selectedUid.startsWith("role:")) {
+          url.searchParams.set("role", this.selectedUid.slice(5));
+        } else if (this.selectedUid.startsWith("system:")) {
+          url.searchParams.set("system", this.selectedUid.slice(7));
+        } else if (this.selectedUid.startsWith("ui:")) {
+          url.searchParams.set("ui", this.selectedUid.slice(3));
+        }
+      }
+
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        window.history.replaceState(null, "", nextUrl);
+      }
+    },
     switchWorkspace(mode) {
       if (mode === "cue") {
         this.cueTargetRequest = null;
@@ -1513,6 +1552,7 @@ export default {
         this.cueCards = loadCueConfig().cards;
         this.activeWorkspace = "copy";
       }
+      this.syncUrlParams();
     },
     onCueCardsChange(cards) {
       this.cueCards = Array.isArray(cards) ? cards : loadCueConfig().cards;
@@ -1530,6 +1570,7 @@ export default {
         nonce: Date.now(),
       };
       this.activeWorkspace = "cue";
+      this.syncUrlParams();
     },
     openCopyForRole(roleId) {
       if (!roleId) return;
@@ -1549,6 +1590,7 @@ export default {
       this.cueCards = loadCueConfig().cards;
       this.selectedUid = targetUid;
       this.activeWorkspace = "copy";
+      this.syncUrlParams();
       this.$nextTick(() => {
         const list = this.$refs.catalogList;
         const el = list && list.querySelector(`[data-uid="${targetUid}"]`);
@@ -1591,6 +1633,7 @@ export default {
       } else if (this.allItems.length) {
         this.selectedUid = this.allItems[0].uid;
       }
+      this.hasAppliedDeepLink = true;
     },
     showToast(message, type = "success") {
       this.toastMessage = message;

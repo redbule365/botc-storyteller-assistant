@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T19:45:12.058Z",
+  "updatedAt": "2026-12-12T07:16:29.873Z",
   "roles": {
     "oracle": {
-      "otherNightReminder": "展示数字"
+      "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
     },
     "witch": {
       "firstNightReminder": "选择一名玩家，他被诅咒。",
@@ -36,7 +36,7 @@
       "otherNightReminder": "限一次，选择两名玩家（除自己），告知是否为同一阵营。"
     },
     "pithag": {
-      "otherNightReminder": "让麻脸巫婆选择一名玩家和一个角色。"
+      "otherNightReminder": "麻脸巫婆选择一名玩家aozhiche一个角色。"
     },
     "fanggu": {
       "otherNightReminder": "让方古选择一名玩家，标记该玩家死亡；若为外来者，则触发能力。"
@@ -46,6 +46,13 @@
     },
     "barber": {
       "otherNightReminder": "如果理发师今天死亡了，唤醒恶魔“今晚理发”。"
+    },
+    "dreamer": {
+      "firstNightReminder": "让筑梦师指向一名玩家，展示一正一邪。",
+      "otherNightReminder": "让筑梦师指向一名玩家，展示一正一邪。"
+    },
+    "flowergirl": {
+      "otherNightReminder": "点头或摇头来示意今天白天是否有恶魔投过票。"
     }
   },
   "system": {
@@ -59,9 +66,10 @@
   "ui": {
     "oncePerGamePrompt": "发动限次能力？",
     "arbitraryDeathsRecDemonChanged": "原恶魔变换种类，建议平安夜",
-    "arbitraryDeathsRecEvilDemon": "创造新恶魔，建议原恶魔、另一玩家双死",
+    "arbitraryDeathsRecEvilDemon": "创造新恶魔，建议双死（老恶魔+一名玩家）",
     "arbitraryDeathsRecGoodDemon": "创造善良恶魔，建议善良恶魔死亡",
     "selectTargetEmptyHint": "请点选玩家座位",
-    "arbitraryDeathsPanelPrompt": "额外死亡"
+    "arbitraryDeathsPanelPrompt": "额外死亡",
+    "nightCompleteDesc": "核对玩家状态，唤醒众人迎来黎明。"
   }
 }

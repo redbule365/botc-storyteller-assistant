@@ -26,6 +26,7 @@ import {
   snapshotPlayers,
 } from "../engine/rules";
 import { getNoDashiiPoisonTargets } from "../engine/roles/nodashii";
+import { getPhilosopherDrunkTargets } from "../engine/roles/philosopher";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
   loadCopyOverrides,
@@ -596,6 +597,7 @@ const initialState = () => ({
   arbitraryDeathPanelOpen: false,
   arbitraryDeathSelection: [],
   arbitraryDeathPanelKilledKeys: [],
+  arbitraryDeathNoDeathConfirmed: false,
   reviewStep: null,
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],
@@ -974,6 +976,9 @@ const getters = {
     }
     const player = rootState.players.players[playerIndex];
     if (getters.isArbitraryDeathPanelActive) {
+      if (getters.arbitraryDeathWindowInfo.killedPlayers.length > 0) {
+        return false;
+      }
       return Boolean(player && !player.isDead);
     }
     const step = getters.activeActionStep;
@@ -1037,6 +1042,8 @@ const getters = {
         recommendation: "",
         pendingIndexes: [],
         killedPlayers: [],
+        noDeathConfirmed: false,
+        handled: false,
       };
     }
     const players = rootState.players.players;
@@ -1068,6 +1075,7 @@ const getters = {
         };
       })
       .filter(Boolean);
+    const noDeathConfirmed = Boolean(state.arbitraryDeathNoDeathConfirmed);
     return {
       active: true,
       panelOpen: Boolean(
@@ -1078,6 +1086,8 @@ const getters = {
       recommendation: state.arbitraryDeathRecommendation || "",
       pendingIndexes,
       killedPlayers,
+      noDeathConfirmed,
+      handled: killedPlayers.length > 0 || noDeathConfirmed,
     };
   },
   isActionComplete: (state, getters, rootState) => {
@@ -1183,11 +1193,13 @@ const getters = {
     if (!players.length || state.phase === "setup" || state.phase === "ended")
       return "";
     const alive = players.filter((player) => !player.isDead);
-    const demonDead = players.some(
-      (player) => player.role.team === "demon" && player.isDead,
+    const demons = players.filter((player) => player.role?.team === "demon");
+    const allDemonsDead =
+      demons.length > 0 && demons.every((player) => player.isDead);
+    const hasEvilTwin = players.some(
+      (player) => player.role?.id === "eviltwin",
     );
-    const hasEvilTwin = players.some((player) => player.role.id === "eviltwin");
-    if (demonDead) {
+    if (allDemonsDead) {
       return hasEvilTwin
         ? resolveUiCopy(state.copyOverrides, "potentialEndDemonDeadTwin")
         : resolveUiCopy(state.copyOverrides, "potentialEndDemonDead");
@@ -1315,6 +1327,9 @@ const mutations = {
       )
         ? saved.arbitraryDeathPanelKilledKeys
         : [],
+      arbitraryDeathNoDeathConfirmed: Boolean(
+        saved.arbitraryDeathNoDeathConfirmed,
+      ),
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
     });
@@ -1542,6 +1557,7 @@ const mutations = {
       state.arbitraryDeathPanelOpen = false;
       state.arbitraryDeathSelection = [];
       state.arbitraryDeathPanelKilledKeys = [];
+      state.arbitraryDeathNoDeathConfirmed = false;
     }
   },
   setArbitraryDeathPanelOpen(state, open) {
@@ -1573,6 +1589,12 @@ const mutations = {
     state.arbitraryDeathPanelKilledKeys = (
       state.arbitraryDeathPanelKilledKeys || []
     ).filter((key) => key !== playerKey);
+  },
+  clearArbitraryDeathPanelKilledKeys(state) {
+    state.arbitraryDeathPanelKilledKeys = [];
+  },
+  setArbitraryDeathNoDeathConfirmed(state, confirmed) {
+    state.arbitraryDeathNoDeathConfirmed = Boolean(confirmed);
   },
   resumeFromEnd(state, { phase }) {
     if (state.phase !== "ended") return;
@@ -1759,6 +1781,7 @@ const mutations = {
     state.arbitraryDeathPanelOpen = false;
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
     state.setup.initialRoleIds = Array.isArray(initialRoleIds)
       ? initialRoleIds
       : [];
@@ -1789,6 +1812,7 @@ const mutations = {
     state.arbitraryDeathPanelOpen = false;
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
   },
   beginDay(state, newDeathIndexes = []) {
     state.phase = "day";
@@ -1811,6 +1835,7 @@ const mutations = {
     state.arbitraryDeathPanelOpen = false;
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
     state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
   },
   beginNight(state, deadPlayerIndexes = []) {
@@ -1835,6 +1860,7 @@ const mutations = {
     state.arbitraryDeathPanelOpen = false;
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
     state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
   },
   completeStep(state, step) {
@@ -2517,8 +2543,55 @@ const actions = {
       );
     });
   },
+  syncPhilosopherDrunk({ rootState, commit }) {
+    const players = rootState.players.players;
+    const role = rootState.roles.get("philosopher");
+    const reminderName = role?.reminders?.[0];
+    if (!reminderName) return;
+    const desiredTargets = getPhilosopherDrunkTargets(players, rootState.roles);
+    const desiredKeys = desiredTargets
+      .map(
+        ({ playerIndex, storytellerKey }) => `${playerIndex}:${storytellerKey}`,
+      )
+      .sort();
+    const currentKeys = [];
+    players.forEach((player, playerIndex) => {
+      (player.reminders || []).forEach((reminder) => {
+        if (reminder.role === "philosopher" && reminder.name === reminderName) {
+          currentKeys.push(`${playerIndex}:${reminder.storytellerKey || ""}`);
+        }
+      });
+    });
+    currentKeys.sort();
+    if (
+      desiredKeys.length === currentKeys.length &&
+      desiredKeys.every((key, index) => key === currentKeys[index])
+    ) {
+      return;
+    }
+    clearRoleReminder(commit, { role: "philosopher", name: reminderName });
+    desiredTargets.forEach(({ playerIndex, storytellerKey }) => {
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "philosopher",
+            imageAlt: "philosopher",
+            name: reminderName,
+            lifecycle: "continuous",
+            effect: "drunk",
+            sourceBound: true,
+            storytellerKey,
+          },
+        },
+        { root: true },
+      );
+    });
+  },
   initializeGameEffects({ dispatch }) {
     dispatch("syncNoDashiiPoison");
+    dispatch("syncPhilosopherDrunk");
   },
   completeNightStep({ state, rootState, getters, commit, dispatch }, step) {
     if (!step) return;
@@ -2775,6 +2848,19 @@ const actions = {
     const players = rootState.players.players;
     const undoSpecialWinCandidates = [...(previousSpecialWinCandidates || [])];
     if (
+      mutationType === "players/setGainedRole" &&
+      !mutationPayload?.role?.id
+    ) {
+      const targetIndex = mutationPayload?.playerIndex;
+      const targetPlayer = players[targetIndex];
+      const targetKey = targetPlayer
+        ? getPlayerKey(targetPlayer, targetIndex)
+        : "";
+      if (targetKey && state.roleStates[targetKey]?.roleId === "philosopher") {
+        commit("clearPlayerRoleState", targetKey);
+      }
+    }
+    if (
       mutationType === "players/update" &&
       mutationPayload?.property === "isDead" &&
       mutationPayload.value === false
@@ -2808,6 +2894,7 @@ const actions = {
     const suspended = {
       ...(state.roleStates[SUSPENDED_EFFECTS_KEY] || {}),
     };
+    delete suspended.philosopher;
     Object.keys(suspended).forEach((roleId) => sourceRoleIds.add(roleId));
 
     const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
@@ -2847,6 +2934,7 @@ const actions = {
       return !sourceIsActive(roleId);
     });
     inactiveRoleIds.forEach((roleId) => {
+      if (roleId === "philosopher") return;
       if (!sourcePlayersFor(roleId).length) {
         delete suspended[roleId];
         return;
@@ -2918,6 +3006,7 @@ const actions = {
     if (noDashiiBecameActive || seatingOrRolesChanged) {
       dispatch("syncNoDashiiPoison");
     }
+    dispatch("syncPhilosopherDrunk");
 
     syncEvilTwinTask({ state, rootState, commit }, { previous, triggerStepId });
 
@@ -3251,7 +3340,7 @@ const actions = {
       playerIndex,
       playerKey: player?.storytellerId || player?.id || String(playerIndex),
       roleId: step.sourceRoleId || step.roleId,
-      characterId,
+      characterId: step.abilityActive ? characterId : "",
       night: state.night,
       scope: step.abilityStateScope,
     });
@@ -3326,6 +3415,33 @@ const actions = {
   clearArbitraryDeathSelection({ commit }) {
     commit("setArbitraryDeathSelection", []);
   },
+  confirmArbitraryNoDeath({ state, rootState, commit }) {
+    if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
+    if (
+      (state.arbitraryDeathPanelKilledKeys || []).length > 0 ||
+      state.arbitraryDeathNoDeathConfirmed
+    ) {
+      commit("setArbitraryDeathPanelOpen", false);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setArbitraryDeathSelection", []);
+    commit("setArbitraryDeathNoDeathConfirmed", true);
+    commit("addEvent", {
+      type: "status",
+      text: "生死无常裁定：本夜不额外判死",
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "arbitrary-death",
+        label: "生死无常裁定：本夜不额外判死",
+        before: beforeUndo,
+      }),
+    );
+    commit("setArbitraryDeathPanelOpen", false);
+  },
   confirmArbitraryDeathPanel({ state, rootState, commit, dispatch }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
     const players = rootState.players.players;
@@ -3358,6 +3474,7 @@ const actions = {
       );
     });
     commit("setArbitraryDeathSelection", []);
+    commit("setArbitraryDeathNoDeathConfirmed", false);
     if (deadNames.length) {
       commit("addEvent", {
         type: "death",
@@ -3424,6 +3541,66 @@ const actions = {
       createUndoEntry({
         kind: "arbitrary-death",
         label: `撤销生死无常死亡：${formatPlayerLabel(target, playerIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  undoAllArbitraryDeaths({ state, rootState, commit, dispatch }) {
+    const killedKeys = [...(state.arbitraryDeathPanelKilledKeys || [])];
+    if (!killedKeys.length) return;
+    const players = rootState.players.players;
+    const targets = [];
+    killedKeys.forEach((playerKey) => {
+      const playerIndex = findPlayerIndexByKey(players, playerKey);
+      const target = playerIndex >= 0 ? players[playerIndex] : null;
+      if (target && target.isDead) {
+        targets.push({ playerKey, playerIndex, target });
+      }
+    });
+    if (!targets.length) {
+      commit("clearArbitraryDeathPanelKilledKeys");
+      commit("setArbitraryDeathSelection", []);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const revivedNames = [];
+    const revivedIndexes = [];
+
+    commit("setApplyingTransaction", true);
+    commit("clearArbitraryDeathPanelKilledKeys");
+    commit("setArbitraryDeathSelection", []);
+    targets.forEach(({ playerIndex, target }) => {
+      revivedNames.push(formatPlayerLabel(target, playerIndex));
+      revivedIndexes.push(playerIndex);
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: false },
+        { root: true },
+      );
+      commit(
+        "clearDeathHandled",
+        target?.storytellerId || target?.id || String(playerIndex),
+      );
+    });
+    commit("addEvent", {
+      type: "status",
+      text: `生死无常裁定撤销：${revivedNames.join("、")}恢复存活`,
+      details: { playerIndexes: revivedIndexes, playerKeys: killedKeys },
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoAllArbitraryDeaths",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "arbitrary-death",
+        label: `撤销生死无常死亡：${revivedNames.join("、")}`,
         before: beforeUndo,
       }),
     );

@@ -247,6 +247,11 @@ export default {
       }
       return { "--player-size": Math.max(4, base + this.grimoire.zoom) };
     },
+    isCenterOccupied() {
+      return this.$plugins
+        ? this.$plugins.isCenterOccupied(this.$store)
+        : false;
+    },
   },
   data() {
     return {
@@ -266,6 +271,11 @@ export default {
   watch: {
     "players.length"() {
       this.openMenuIndex = -1;
+    },
+    isCenterOccupied(occupied) {
+      if (occupied) {
+        this.openMenuIndex = -1;
+      }
     },
   },
   beforeDestroy() {
@@ -332,8 +342,15 @@ export default {
       }
     },
     toggleMenu(playerIndex) {
-      this.openMenuIndex =
-        this.openMenuIndex === playerIndex ? -1 : playerIndex;
+      const nextIndex = this.openMenuIndex === playerIndex ? -1 : playerIndex;
+      this.openMenuIndex = nextIndex;
+      if (nextIndex !== -1 && this.$plugins) {
+        this.$plugins.notify("onPlayerMenuOpen", {
+          store: this.$store,
+          playerIndex: nextIndex,
+          player: this.players[nextIndex],
+        });
+      }
     },
     closeMenu(playerIndex) {
       if (playerIndex === undefined || this.openMenuIndex === playerIndex) {

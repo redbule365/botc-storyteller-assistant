@@ -408,6 +408,13 @@ export default {
       return true;
     },
 
+    onPlayerMenuOpen({ store }) {
+      const st = store.state.storyteller;
+      if (!st || !st.enabled || st.collapsed) return;
+      if (store.state.session?.isSpectator) return;
+      store.commit("storyteller/setCollapsed", true);
+    },
+
     resolvePlayerSourceRoleId({ player, roles }) {
       return getPlayerSourceRoleId(player, roles);
     },

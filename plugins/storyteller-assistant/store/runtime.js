@@ -9,6 +9,7 @@ const RELEVANT_MUTATIONS = [
   "players/update",
   "players/set",
   "players/changeRole",
+  "players/setGainedRole",
   "players/bulkChangeRoles",
   "players/swapRoles",
   "players/move",

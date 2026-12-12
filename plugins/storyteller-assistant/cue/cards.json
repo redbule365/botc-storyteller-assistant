@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-11T19:26:51.325Z",
+  "updatedAt": "2026-12-12T07:25:02.489Z",
   "cards": [
     {
       "id": "minions",
@@ -288,6 +288,21 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "barber_wake",
+      "title": "理发师",
+      "content": "理发师已死亡\n是否选择两名玩家交换角色",
+      "icon": "💈",
+      "fontSize": 48,
+      "boundRoles": [
+        "barber"
+      ],
+      "showTokens": false,
+      "tokenRoles": [
+        "barber"
+      ],
       "isDefault": true
     },
     {

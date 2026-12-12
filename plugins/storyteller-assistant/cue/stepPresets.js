@@ -117,8 +117,9 @@ const makePresetCard = ({
   storytellerNote = "",
   badge = "本步推荐",
   sourceCardId = "",
+  defaultActive = false,
 }) => ({
-  id: sourceCardId ? `bound_${sourceCardId}` : `preset_${id}`,
+  id: sourceCardId ? `bound_${id || sourceCardId}` : `preset_${id}`,
   sourceCardId,
   title,
   content,
@@ -127,8 +128,36 @@ const makePresetCard = ({
   roles: roles.filter((role) => role && role.id),
   storytellerNote,
   badge,
+  defaultActive: Boolean(defaultActive),
   isPreset: true,
 });
+
+export const getDefaultStepPresetIndex = (cards = []) => {
+  if (!Array.isArray(cards) || !cards.length) return 0;
+  const idx = cards.findIndex((card) => Boolean(card?.defaultActive));
+  return idx >= 0 ? idx : 0;
+};
+
+const isBarberSwapTemplateCard = (card) =>
+  Boolean(
+    card &&
+      (card.showTokens ||
+        (typeof card.content === "string" &&
+          card.content.includes("{{targetRole}}"))),
+  );
+
+const buildDefaultBarberWakeCard = (roles = null, storytellerNote = "") => {
+  const barberRole = getRoleFromMap(roles, "barber");
+  return makePresetCard({
+    id: "barber_wake",
+    title: "理发师",
+    content: "理发师已死亡\n可选择两名玩家交换角色",
+    icon: "💈",
+    fontSize: 48,
+    roles: barberRole ? [barberRole] : [],
+    storytellerNote: storytellerNote || "唤醒恶魔，确认是否交换两名玩家的角色",
+  });
+};
 
 const policyNote = (step) => {
   if (!step) return "";
@@ -359,6 +388,90 @@ export const buildStepPresetCards = ({
   );
 
   if (boundCards.length) {
+    if (step.roleId === "barber") {
+      const wakeCards = boundCards.filter(
+        (card) => !isBarberSwapTemplateCard(card),
+      );
+      const swapTemplateCards = boundCards.filter((card) =>
+        isBarberSwapTemplateCard(card),
+      );
+      const barberPresets = wakeCards.map((card) => {
+        const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
+        return makePresetCard({
+          id: card.id,
+          sourceCardId: card.id,
+          title: card.title,
+          content: interpolateCueContent(card.content, ctx.variables),
+          icon: card.icon || "💈",
+          fontSize: card.fontSize || 48,
+          roles: fixedRoles,
+          storytellerNote: ctx.storytellerNote,
+          badge: "角色绑定",
+        });
+      });
+
+      if (!barberPresets.length) {
+        barberPresets.push(
+          buildDefaultBarberWakeCard(roles, ctx.storytellerNote),
+        );
+      }
+
+      if (ctx.selectedPlayers.length === 2 && swapTemplateCards.length) {
+        const p1Index = ctx.selectedPlayers[0];
+        const p2Index = ctx.selectedPlayers[1];
+        const p1 = players[p1Index];
+        const p2 = players[p2Index];
+        const swapPairs = [
+          {
+            suffix: "1",
+            recipientIndex: p1Index,
+            newRole: p2?.role?.id ? p2.role : null,
+            note: "理发师交换后通知第一位玩家",
+          },
+          {
+            suffix: "2",
+            recipientIndex: p2Index,
+            newRole: p1?.role?.id ? p1.role : null,
+            note: "理发师交换后通知第二位玩家",
+          },
+        ];
+        let markedDefaultSwap = false;
+        swapTemplateCards.forEach((card) => {
+          const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
+          swapPairs.forEach((pair) => {
+            const dynamicRoles =
+              card.showTokens && pair.newRole ? [pair.newRole] : [];
+            const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
+            const pairVars = {
+              ...ctx.variables,
+              targetRole: pair.newRole?.name || "（新角色）",
+              targetPlayers: formatSeat(players, pair.recipientIndex),
+            };
+            const isDefaultSwap = !markedDefaultSwap;
+            markedDefaultSwap = true;
+            barberPresets.push(
+              makePresetCard({
+                id: `${card.id}_swap_${pair.suffix}`,
+                sourceCardId: card.id,
+                title: `告知 ${formatSeat(players, pair.recipientIndex)}`,
+                content: interpolateCueContent(card.content, pairVars),
+                icon: card.icon || "💈",
+                fontSize: card.fontSize || 48,
+                roles: cardRoles,
+                storytellerNote: ctx.storytellerNote
+                  ? `${pair.note}；${ctx.storytellerNote}`
+                  : pair.note,
+                badge: "角色绑定",
+                defaultActive: isDefaultSwap,
+              }),
+            );
+          });
+        });
+      }
+
+      return barberPresets;
+    }
+
     const orderedCards = [...boundCards];
 
     const evilTwinRole =
@@ -647,6 +760,7 @@ export const buildStepPresetCards = ({
     }
 
     case "barber": {
+      cards.push(buildDefaultBarberWakeCard(roles, note));
       if (selectedPlayers.length === 2) {
         const p1 = players[selectedPlayers[0]];
         const p2 = players[selectedPlayers[1]];
@@ -654,24 +768,25 @@ export const buildStepPresetCards = ({
           makePresetCard({
             id: "barber_swap_1",
             title: `告知 ${formatSeat(players, selectedPlayers[0])}`,
-            content: `你的新角色是\n<span style="color: #d8b26e">${
+            content: `你现在的角色是\n<span style="color: #d89454">${
               p2?.role?.name || "（新角色）"
             }</span>`,
             icon: "💈",
-            fontSize: 50,
+            fontSize: 48,
             roles: p2?.role?.id ? [p2.role] : [],
             storytellerNote: "理发师交换后通知第一位玩家",
+            defaultActive: true,
           }),
         );
         cards.push(
           makePresetCard({
             id: "barber_swap_2",
             title: `告知 ${formatSeat(players, selectedPlayers[1])}`,
-            content: `你的新角色是\n<span style="color: #d8b26e">${
+            content: `你现在的角色是\n<span style="color: #d89454">${
               p1?.role?.name || "（新角色）"
             }</span>`,
             icon: "💈",
-            fontSize: 50,
+            fontSize: 48,
             roles: p1?.role?.id ? [p1.role] : [],
             storytellerNote: "理发师交换后通知第二位玩家",
           }),

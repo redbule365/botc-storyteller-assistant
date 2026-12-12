@@ -241,6 +241,15 @@ module.exports = {
   configureWebpack: (config) => {
     if (isProduction) {
       config.plugins.push(new OfflineServiceWorkerPlugin());
+    } else {
+      config.watchOptions = {
+        ...(config.watchOptions || {}),
+        ignored: [
+          "**/node_modules/**",
+          "**/plugins/storyteller-assistant/copy/overrides.json",
+          "**/plugins/storyteller-assistant/cue/cards.json",
+        ],
+      };
     }
   },
   chainWebpack: (config) => {

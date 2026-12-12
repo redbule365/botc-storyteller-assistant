@@ -67,6 +67,7 @@ import {
   buildBluffsCueCard,
   buildEvilTwinTaskPresetCards,
   buildStepPresetCards,
+  getDefaultStepPresetIndex,
 } from "../cue/stepPresets";
 
 export default {
@@ -231,7 +232,7 @@ export default {
       }
       this.launchCueFullscreen({
         cards: this.currentStepCuePresets,
-        index: 0,
+        index: getDefaultStepPresetIndex(this.currentStepCuePresets),
       });
     },
     closeCueFullscreen() {
