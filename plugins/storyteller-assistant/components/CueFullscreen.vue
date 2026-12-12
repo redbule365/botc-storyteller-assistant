@@ -81,7 +81,7 @@
       </div>
     </div>
 
-    <!-- Main display stage (tapping body NEVER closes fullscreen to prevent grimoire leak) -->
+    <!-- Main display stage: tapping outside card frame returns to grimoire (clean-screen restores HUD first) -->
     <div class="cue-stage" :class="{ flipped }" @click="handleStageTap">
       <div class="cue-card-frame" v-if="activeCard">
         <div
@@ -173,6 +173,7 @@ export default {
       hudHidden: false,
       touchStartX: 0,
       touchStartY: 0,
+      lastSwipeAt: 0,
     };
   },
   computed: {
@@ -217,9 +218,16 @@ export default {
         this.$emit("change-index", this.activeIndex + 1);
       }
     },
-    handleStageTap() {
+    handleStageTap(event) {
+      if (Date.now() - this.lastSwipeAt < 350) {
+        return;
+      }
       if (this.hudHidden) {
         this.hudHidden = false;
+        return;
+      }
+      if (event.target === event.currentTarget) {
+        this.$emit("close");
       }
     },
     onTouchStart(event) {
@@ -235,6 +243,7 @@ export default {
       const dx = touch.clientX - this.touchStartX;
       const dy = touch.clientY - this.touchStartY;
       if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      this.lastSwipeAt = Date.now();
       const effectiveDx = this.flipped ? -dx : dx;
       if (effectiveDx < 0) {
         this.nextCard();

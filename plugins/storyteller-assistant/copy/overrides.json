@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T07:16:29.873Z",
+  "updatedAt": "2026-12-12T08:49:39.080Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -10,8 +10,8 @@
       "otherNightReminder": "选择一名玩家，他被诅咒。"
     },
     "mathematician": {
-      "firstNightReminder": "展示数字",
-      "otherNightReminder": "展示数字"
+      "firstNightReminder": "展示数字，多少玩家因其他角色的能力而未正常生效",
+      "otherNightReminder": "展示数字，多少玩家因其他角色的能力而未正常生效"
     },
     "cerenovus": {
       "firstNightReminder": "洗脑师选择一名玩家和一个善良角色，随后唤醒该玩家",
@@ -32,8 +32,8 @@
       "firstNightReminder": "唤醒镜像双子和他的对立双子，展示他们的标记。"
     },
     "seamstress": {
-      "firstNightReminder": "限一次，选择两名玩家（除自己），告知是否为同一阵营。",
-      "otherNightReminder": "限一次，选择两名玩家（除自己），告知是否为同一阵营。"
+      "firstNightReminder": "选择两名玩家（除自己），告知是否为同一阵营。",
+      "otherNightReminder": "选择两名玩家（除自己），告知是否为同一阵营。"
     },
     "pithag": {
       "otherNightReminder": "麻脸巫婆选择一名玩家aozhiche一个角色。"

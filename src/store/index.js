@@ -134,6 +134,7 @@ const store = new Vuex.Store({
       voteHistory: false,
     },
     edition: editionJSONbyId.get("tb"),
+    isEditionSelected: false,
     roles: getRolesByEdition(),
     otherTravelers: getTravelersNotInEdition(),
     fabled,
@@ -353,6 +354,7 @@ const store = new Vuex.Store({
       } else {
         state.edition = edition;
       }
+      state.isEditionSelected = true;
       state.modals.edition = false;
     },
   },

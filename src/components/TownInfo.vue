@@ -36,7 +36,7 @@
         @blur="resetCenterInteraction"
       ></button>
     </div>
-    <ul class="info">
+    <ul class="info" v-if="players.length">
       <li
         class="edition"
         :class="['edition-' + edition.id]"
