@@ -655,27 +655,41 @@
   }
 }
 
-/* Demon night-kill claw slash effect & delayed shroud reveal */
+/* Demon night-kill gothic claw slash effect & delayed shroud reveal */
 .player .demon-kill-fx {
   position: absolute;
-  inset: -10%;
+  inset: -14%;
   pointer-events: none;
   z-index: 28;
   overflow: visible;
 
-  .demon-kill-flash {
+  .demon-kill-vignette {
     position: absolute;
-    inset: 8%;
+    inset: 11.1%;
     border-radius: 50%;
     background: radial-gradient(
-      circle,
-      rgba(255, 82, 82, 0.72) 0%,
-      rgba(196, 18, 28, 0.45) 48%,
-      rgba(120, 6, 14, 0) 76%
+      circle at 50% 50%,
+      rgba(180, 12, 20, 0.06) 15%,
+      rgba(130, 6, 14, 0.56) 62%,
+      rgba(40, 2, 6, 0.78) 100%
     );
     opacity: 0;
-    transform: scale(0.86);
-    animation: storyteller-demon-kill-flash 0.52s ease-out forwards;
+    mix-blend-mode: multiply;
+    animation: storyteller-demon-kill-vignette 0.78s ease-out forwards;
+  }
+
+  .demon-kill-glint {
+    position: absolute;
+    inset: 9.7%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 55% 45%,
+      rgba(235, 38, 42, 0.42) 0%,
+      rgba(148, 8, 16, 0.22) 48%,
+      rgba(60, 0, 6, 0) 76%
+    );
+    opacity: 0;
+    animation: storyteller-demon-kill-glint 0.48s ease-out forwards;
   }
 
   .demon-kill-claws {
@@ -684,63 +698,71 @@
     width: 100%;
     height: 100%;
     overflow: visible;
-    filter: drop-shadow(0 0 6px rgba(220, 28, 38, 0.85))
-      drop-shadow(0 0 14px rgba(136, 12, 22, 0.7));
   }
 
-  .claw-mark {
-    .claw-glow,
-    .claw-core {
-      fill: none;
-      stroke-linecap: round;
-      stroke-dasharray: 102;
-      stroke-dashoffset: 102;
-      opacity: 0;
-    }
+  .claw-slash-group {
+    opacity: 0;
+    animation: storyteller-demon-claw-fade 0.92s ease-out forwards;
+  }
 
-    .claw-glow {
-      stroke: #dc2626;
-      stroke-width: 8.5;
-      animation: storyteller-claw-glow-slash 0.92s
-        cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
+  .claw-wipe {
+    transform: translate(115px, -115px);
+  }
 
-    .claw-core {
-      stroke: #ffe4e6;
-      stroke-width: 2.8;
-      animation: storyteller-claw-core-slash 0.86s
-        cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
+  .wipe-1 {
+    animation: storyteller-demon-claw-wipe 0.22s
+      cubic-bezier(0.12, 0.9, 0.2, 1) both;
+  }
 
-    &.claw-2 {
-      .claw-glow,
-      .claw-core {
-        animation-delay: 55ms;
-      }
+  .wipe-2 {
+    animation: storyteller-demon-claw-wipe 0.21s
+      cubic-bezier(0.12, 0.9, 0.2, 1) 35ms both;
+  }
 
-      .claw-glow {
-        stroke-width: 9.5;
-      }
+  .wipe-3 {
+    animation: storyteller-demon-claw-wipe 0.205s
+      cubic-bezier(0.12, 0.9, 0.2, 1) 70ms both;
+  }
 
-      .claw-core {
-        stroke-width: 3.2;
-      }
-    }
+  .wipe-4 {
+    animation: storyteller-demon-claw-wipe 0.195s
+      cubic-bezier(0.12, 0.9, 0.2, 1) 105ms both;
+  }
 
-    &.claw-3 {
-      .claw-glow,
-      .claw-core {
-        animation-delay: 110ms;
-      }
+  .claw-sheen {
+    opacity: 0;
+    animation: storyteller-demon-claw-sheen 0.34s ease-out 45ms forwards;
+  }
 
-      .claw-glow {
-        stroke-width: 7.5;
-      }
+  .claw-fleck {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
 
-      .claw-core {
-        stroke-width: 2.4;
-      }
-    }
+  .fleck-1 {
+    animation: storyteller-demon-fleck-a 0.54s
+      cubic-bezier(0.15, 0.85, 0.35, 1) 75ms forwards;
+  }
+
+  .fleck-2 {
+    animation: storyteller-demon-fleck-b 0.58s
+      cubic-bezier(0.15, 0.85, 0.35, 1) 95ms forwards;
+  }
+
+  .fleck-3 {
+    animation: storyteller-demon-fleck-c 0.52s
+      cubic-bezier(0.15, 0.85, 0.35, 1) 110ms forwards;
+  }
+
+  .fleck-4 {
+    animation: storyteller-demon-fleck-d 0.6s
+      cubic-bezier(0.15, 0.85, 0.35, 1) 130ms forwards;
+  }
+
+  .fleck-5 {
+    animation: storyteller-demon-fleck-e 0.56s
+      cubic-bezier(0.15, 0.85, 0.35, 1) 145ms forwards;
   }
 }
 
@@ -753,11 +775,15 @@
   }
 
   .player.dead.storyteller-demon-kill-shroud .shroud:before {
-    transition: all 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 340ms cubic-bezier(0.2, 0.9, 0.25, 1.06),
+      transform 340ms cubic-bezier(0.2, 0.9, 0.25, 1.06);
   }
 
   .player.storyteller-demon-kill-slash .token {
-    animation: storyteller-demon-kill-impact 0.48s ease-out;
+    animation: storyteller-demon-kill-impact 0.46s
+      cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .player.storyteller-role-change-delayed .token.role-change-leave-active {
@@ -770,92 +796,167 @@
   display: none;
 }
 
-@keyframes storyteller-demon-kill-flash {
+@keyframes storyteller-demon-kill-vignette {
   0% {
     opacity: 0;
-    transform: scale(0.84);
   }
-  26% {
-    opacity: 0.95;
-    transform: scale(1.06);
+  18% {
+    opacity: 0.85;
   }
-  100% {
-    opacity: 0;
-    transform: scale(1.24);
-  }
-}
-
-@keyframes storyteller-claw-glow-slash {
-  0% {
-    stroke-dashoffset: 102;
-    opacity: 0;
-  }
-  8% {
-    opacity: 0.95;
-  }
-  30% {
-    stroke-dashoffset: 0;
-    opacity: 0.95;
-  }
-  52% {
-    stroke-dashoffset: 0;
-    opacity: 0.72;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-}
-
-@keyframes storyteller-claw-core-slash {
-  0% {
-    stroke-dashoffset: 102;
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  28% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  46% {
-    stroke-dashoffset: 0;
+  55% {
     opacity: 0.55;
   }
   100% {
-    stroke-dashoffset: 0;
     opacity: 0;
+  }
+}
+
+@keyframes storyteller-demon-kill-glint {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes storyteller-demon-claw-wipe {
+  0% {
+    transform: translate(115px, -115px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes storyteller-demon-claw-fade {
+  0% {
+    opacity: 0;
+  }
+  7% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes storyteller-demon-claw-sheen {
+  0% {
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.88;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes storyteller-demon-fleck-a {
+  0% {
+    opacity: 0;
+    transform: translate(16px, -16px) scale(0.4);
+  }
+  22% {
+    opacity: 0.92;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-14px, 16px) scale(0.55);
+  }
+}
+
+@keyframes storyteller-demon-fleck-b {
+  0% {
+    opacity: 0;
+    transform: translate(18px, -14px) scale(0.4);
+  }
+  24% {
+    opacity: 0.88;
+    transform: translate(0, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-18px, 14px) scale(0.45);
+  }
+}
+
+@keyframes storyteller-demon-fleck-c {
+  0% {
+    opacity: 0;
+    transform: translate(14px, -18px) scale(0.5);
+  }
+  20% {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-12px, 18px) scale(0.4);
+  }
+}
+
+@keyframes storyteller-demon-fleck-d {
+  0% {
+    opacity: 0;
+    transform: translate(12px, -12px) scale(0.4);
+  }
+  25% {
+    opacity: 0.82;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-16px, 12px) scale(0.5);
+  }
+}
+
+@keyframes storyteller-demon-fleck-e {
+  0% {
+    opacity: 0;
+    transform: translate(15px, -15px) scale(0.35);
+  }
+  22% {
+    opacity: 0.85;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-15px, 17px) scale(0.45);
   }
 }
 
 @keyframes storyteller-demon-kill-impact {
-  0%,
-  100% {
-    transform: perspective(400px) rotateY(0deg) translate(0, 0) scale(1);
-    filter: brightness(1);
+  0% {
+    transform: perspective(400px) rotateY(0deg) translate(0, 0) rotate(0deg)
+      scale(1);
   }
   16% {
-    transform: perspective(400px) rotateY(0deg) translate(-5px, 3px)
-      rotate(-3.5deg) scale(0.95);
-    filter: brightness(1.18) saturate(1.35)
-      drop-shadow(0 0 12px rgba(220, 38, 38, 0.85));
+    transform: perspective(400px) rotateY(0deg) translate(-5px, 5px)
+      rotate(-3.5deg) scale(0.94);
   }
-  34% {
-    transform: perspective(400px) rotateY(0deg) translate(5px, -2px)
-      rotate(3deg) scale(1.03);
-    filter: brightness(1.12) saturate(1.25)
-      drop-shadow(0 0 10px rgba(220, 38, 38, 0.65));
+  38% {
+    transform: perspective(400px) rotateY(0deg) translate(2px, -2px)
+      rotate(1.6deg) scale(1.015);
   }
-  56% {
-    transform: perspective(400px) rotateY(0deg) translate(-3px, 1px)
-      rotate(-1.8deg) scale(0.98);
-    filter: brightness(1.04);
+  66% {
+    transform: perspective(400px) rotateY(0deg) translate(-1px, 1px)
+      rotate(-0.6deg) scale(0.995);
   }
-  78% {
-    transform: perspective(400px) rotateY(0deg) translate(2px, -1px)
-      rotate(1deg) scale(1.01);
-    filter: brightness(1);
+  100% {
+    transform: perspective(400px) rotateY(0deg) translate(0, 0) rotate(0deg)
+      scale(1);
   }
 }
 

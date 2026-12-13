@@ -106,48 +106,174 @@
         :class="[`is-${pluginKillEffect.stage}`]"
         aria-hidden="true"
       >
-        <span class="demon-kill-flash"></span>
+        <span class="demon-kill-vignette"></span>
+        <span class="demon-kill-glint"></span>
         <svg
           class="demon-kill-claws"
-          viewBox="0 0 120 120"
+          viewBox="0 0 144 144"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
-          <g class="claw-mark claw-1">
-            <path
-              class="claw-glow"
-              pathLength="100"
-              d="M 90 12 C 70 33, 47 59, 20 91"
-            />
-            <path
-              class="claw-core"
-              pathLength="100"
-              d="M 90 12 C 70 33, 47 59, 20 91"
-            />
+          <defs>
+            <linearGradient
+              :id="`demon-claw-blood-${pluginKillEffect.seq}`"
+              x1="118"
+              y1="16"
+              x2="24"
+              y2="128"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stop-color="#450308" />
+              <stop offset="28%" stop-color="#a80a14" />
+              <stop offset="56%" stop-color="#dc161e" />
+              <stop offset="82%" stop-color="#7c060d" />
+              <stop offset="100%" stop-color="#2b0205" />
+            </linearGradient>
+            <linearGradient
+              :id="`demon-claw-sheen-${pluginKillEffect.seq}`"
+              x1="112"
+              y1="22"
+              x2="30"
+              y2="122"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stop-color="#ffd9c4" stop-opacity="0" />
+              <stop offset="35%" stop-color="#ffbfb0" stop-opacity="0.95" />
+              <stop offset="68%" stop-color="#e5484d" stop-opacity="0.7" />
+              <stop offset="100%" stop-color="#7f080d" stop-opacity="0" />
+            </linearGradient>
+            <filter
+              :id="`demon-claw-shadow-${pluginKillEffect.seq}`"
+              x="-20%"
+              y="-20%"
+              width="140%"
+              height="140%"
+            >
+              <feDropShadow
+                dx="0"
+                dy="1"
+                stdDeviation="2.6"
+                flood-color="#5a0207"
+                flood-opacity="0.95"
+              />
+              <feDropShadow
+                dx="0"
+                dy="0"
+                stdDeviation="5.5"
+                flood-color="#b80c14"
+                flood-opacity="0.55"
+              />
+            </filter>
+            <mask :id="`demon-claw-mask-${pluginKillEffect.seq}-1`">
+              <rect
+                class="claw-wipe wipe-1"
+                x="0"
+                y="0"
+                width="144"
+                height="144"
+                fill="#fff"
+              />
+            </mask>
+            <mask :id="`demon-claw-mask-${pluginKillEffect.seq}-2`">
+              <rect
+                class="claw-wipe wipe-2"
+                x="0"
+                y="0"
+                width="144"
+                height="144"
+                fill="#fff"
+              />
+            </mask>
+            <mask :id="`demon-claw-mask-${pluginKillEffect.seq}-3`">
+              <rect
+                class="claw-wipe wipe-3"
+                x="0"
+                y="0"
+                width="144"
+                height="144"
+                fill="#fff"
+              />
+            </mask>
+            <mask :id="`demon-claw-mask-${pluginKillEffect.seq}-4`">
+              <rect
+                class="claw-wipe wipe-4"
+                x="0"
+                y="0"
+                width="144"
+                height="144"
+                fill="#fff"
+              />
+            </mask>
+          </defs>
+          <g
+            class="claw-slash-group"
+            :filter="`url(#demon-claw-shadow-${pluginKillEffect.seq})`"
+          >
+            <g :mask="`url(#demon-claw-mask-${pluginKillEffect.seq}-1)`">
+              <path
+                d="M 96 17 C 76 34, 54 57, 29 90 C 48 67, 68 47, 83 34 C 89 28, 93 23, 96 17 Z"
+                :fill="`url(#demon-claw-blood-${pluginKillEffect.seq})`"
+              />
+              <path
+                class="claw-sheen"
+                d="M 90 23 C 73 39, 55 58, 36 82"
+                :stroke="`url(#demon-claw-sheen-${pluginKillEffect.seq})`"
+                stroke-width="1.2"
+                stroke-linecap="round"
+              />
+            </g>
+            <g :mask="`url(#demon-claw-mask-${pluginKillEffect.seq}-2)`">
+              <path
+                d="M 116 20 C 92 40, 64 68, 25 114 C 36 104, 49 91, 56 83 L 54 88 C 67 74, 83 58, 98 44 L 94 45 C 103 36, 111 28, 116 20 Z"
+                :fill="`url(#demon-claw-blood-${pluginKillEffect.seq})`"
+              />
+              <path
+                class="claw-sheen"
+                d="M 109 27 C 87 47, 63 72, 34 104"
+                :stroke="`url(#demon-claw-sheen-${pluginKillEffect.seq})`"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              />
+            </g>
+            <g :mask="`url(#demon-claw-mask-${pluginKillEffect.seq}-3)`">
+              <path
+                d="M 124 38 C 100 59, 74 86, 37 125 C 50 114, 65 99, 77 88 L 74 93 C 89 79, 104 64, 116 51 C 120 46, 123 42, 124 38 Z"
+                :fill="`url(#demon-claw-blood-${pluginKillEffect.seq})`"
+              />
+              <path
+                class="claw-sheen"
+                d="M 117 45 C 96 65, 73 89, 46 116"
+                :stroke="`url(#demon-claw-sheen-${pluginKillEffect.seq})`"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </g>
+            <g :mask="`url(#demon-claw-mask-${pluginKillEffect.seq}-4)`">
+              <path
+                d="M 124 64 C 106 82, 87 101, 61 126 C 77 113, 94 97, 108 83 C 115 76, 120 70, 124 64 Z"
+                :fill="`url(#demon-claw-blood-${pluginKillEffect.seq})`"
+              />
+              <path
+                class="claw-sheen"
+                d="M 118 70 C 103 86, 87 102, 68 119"
+                :stroke="`url(#demon-claw-sheen-${pluginKillEffect.seq})`"
+                stroke-width="1.1"
+                stroke-linecap="round"
+              />
+            </g>
           </g>
-          <g class="claw-mark claw-2">
+          <g fill="#a30c14">
             <path
-              class="claw-glow"
-              pathLength="100"
-              d="M 104 24 C 80 49, 53 76, 25 108"
+              class="claw-fleck fleck-1"
+              d="M 38 96 C 35 99, 31 102, 29 101 C 30 98, 34 95, 38 96 Z"
             />
+            <circle class="claw-fleck fleck-2" cx="26" cy="118" r="2.2" />
             <path
-              class="claw-core"
-              pathLength="100"
-              d="M 104 24 C 80 49, 53 76, 25 108"
+              class="claw-fleck fleck-3"
+              d="M 55 117 C 52 121, 47 124, 46 122 C 47 119, 51 116, 55 117 Z"
             />
-          </g>
-          <g class="claw-mark claw-3">
-            <path
-              class="claw-glow"
-              pathLength="100"
-              d="M 108 45 C 86 68, 64 90, 39 112"
-            />
-            <path
-              class="claw-core"
-              pathLength="100"
-              d="M 108 45 C 86 68, 64 90, 39 112"
-            />
+            <circle class="claw-fleck fleck-4" cx="107" cy="24" r="1.7" />
+            <circle class="claw-fleck fleck-5" cx="44" cy="127" r="1.5" />
           </g>
         </svg>
       </div>
