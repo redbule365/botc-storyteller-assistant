@@ -919,6 +919,11 @@ const initialState = () => ({
   arbitraryDeathSelection: [],
   arbitraryDeathPanelKilledKeys: [],
   arbitraryDeathNoDeathConfirmed: false,
+  sweetheartPanelOpen: false,
+  sweetheartSelection: -1,
+  sweetheartHandledRecords: {},
+  madnessPanelOpen: false,
+  madnessSelectionKey: "",
   reviewStep: null,
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],
@@ -940,6 +945,14 @@ const makeEvent = (type, text, details = {}) => ({
 
 const cloneState = (value) => JSON.parse(JSON.stringify(value));
 
+const getPhaseInstanceKey = (state) => {
+  if (state.phase === "day") return `day:${state.day}`;
+  if (state.phase === "firstNight" || state.phase === "otherNight") {
+    return `night:${state.night}`;
+  }
+  return state.phase || "setup";
+};
+
 const snapshotStepState = (state) => {
   const snapshot = {};
   Object.keys(initialState()).forEach((key) => {
@@ -955,6 +968,10 @@ const snapshotStepState = (state) => {
         "copyOverrides",
         "arbitraryDeathPanelOpen",
         "arbitraryDeathSelection",
+        "sweetheartPanelOpen",
+        "sweetheartSelection",
+        "madnessPanelOpen",
+        "madnessSelectionKey",
         "nominationMode",
         "nominationDrag",
         "tbIntroDraft",
@@ -1098,6 +1115,8 @@ const buildNightSteps = (state, rootState) => {
     if (!role[orderKey]) return;
     const sourceBehavior = getRoleBehavior(sourceRoleId);
     const effectiveBehavior = getRoleBehavior(role.id);
+    if (effectiveBehavior.instantDeathEvent || sourceBehavior.instantDeathEvent)
+      return;
     const deathTrigger =
       effectiveBehavior.deathTrigger || sourceBehavior.deathTrigger || "";
     const worksWhenDead = Boolean(
@@ -1431,6 +1450,18 @@ const getters = {
         state.arbitraryDeathPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isSweetheartPanelActive: (state, getters) =>
+    Boolean(
+      getters.sweetheartDeathWindowInfo.active &&
+        state.sweetheartPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isMadnessPanelActive: (state, getters) =>
+    Boolean(
+      getters.madnessWindowInfo.active &&
+        state.madnessPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
   selectedTargetPlayerIndexes: (state, getters, rootState) => {
     if (state.phase === "setup" && state.tbIntroDraft) {
       return state.tbIntroDraft.playerIndexes || [];
@@ -1447,6 +1478,24 @@ const getters = {
         const player = players[idx];
         return Boolean(player && !player.isDead);
       });
+    }
+    if (getters.isSweetheartPanelActive) {
+      const info = getters.sweetheartDeathWindowInfo;
+      if (info.handled) {
+        return info.record && info.record.targetPlayerIndex >= 0
+          ? [info.record.targetPlayerIndex]
+          : [];
+      }
+      return info.pendingTargetIndex >= 0 ? [info.pendingTargetIndex] : [];
+    }
+    if (getters.isMadnessPanelActive) {
+      const info = getters.madnessWindowInfo;
+      const selected = info.candidates.find(
+        (item) => item.key === info.selectedKey,
+      );
+      return selected && selected.playerIndex >= 0
+        ? [selected.playerIndex]
+        : [];
     }
     return getters.currentSelection.playerIndexes;
   },
@@ -1477,6 +1526,15 @@ const getters = {
         return false;
       }
       return Boolean(player && !player.isDead);
+    }
+    if (getters.isSweetheartPanelActive) {
+      if (getters.sweetheartDeathWindowInfo.handled) {
+        return false;
+      }
+      return Boolean(player);
+    }
+    if (getters.isMadnessPanelActive) {
+      return false;
     }
     const step = getters.activeActionStep;
     const action = step && step.action;
@@ -1606,6 +1664,243 @@ const getters = {
       handled: killedPlayers.length > 0 || noDeathConfirmed,
     };
   },
+  sweetheartDeathWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      sweetheartIndex: -1,
+      sweetheartKey: "",
+      sweetheartLabel: "",
+      healthStatus: "healthy",
+      pendingTargetIndex: -1,
+      record: null,
+    };
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
+      return empty;
+    }
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const currentPhaseKey = getPhaseInstanceKey(state);
+    const records = state.sweetheartHandledRecords || {};
+
+    let pendingItem = null;
+    let handledItem = null;
+
+    players.forEach((player, index) => {
+      if (!player || !player.isDead) return;
+      const isSweetheart =
+        player.role?.id === "sweetheart" ||
+        player.gainedRole?.id === "sweetheart";
+      if (!isSweetheart) return;
+      const playerKey = getPlayerKey(player, index);
+      const runtime = state.roleStates?.[playerKey] || {};
+      const record = records[playerKey] || null;
+      if (!runtime.deathHandled) {
+        if (!pendingItem) {
+          pendingItem = {
+            player,
+            playerIndex: index,
+            playerKey,
+            handled: false,
+            record: null,
+          };
+        }
+      } else if (record && record.phaseKey === currentPhaseKey) {
+        if (!handledItem) {
+          handledItem = {
+            player,
+            playerIndex: index,
+            playerKey,
+            handled: true,
+            record,
+          };
+        }
+      }
+    });
+
+    const activeItem = pendingItem || handledItem;
+    if (!activeItem) return empty;
+
+    const pendingTargetIndex =
+      !activeItem.handled &&
+      Number.isInteger(state.sweetheartSelection) &&
+      state.sweetheartSelection >= 0 &&
+      Boolean(players[state.sweetheartSelection])
+        ? state.sweetheartSelection
+        : -1;
+
+    let resolvedRecord = null;
+    if (activeItem.record) {
+      const resolvedTargetIdx =
+        activeItem.record.mode === "drunk"
+          ? resolveExecutionPlayerIndex(players, {
+              playerKey: activeItem.record.targetPlayerKey,
+              playerIndex: activeItem.record.targetPlayerIndex,
+            })
+          : -1;
+      const resolvedTarget =
+        resolvedTargetIdx >= 0 ? players[resolvedTargetIdx] : null;
+      resolvedRecord = {
+        ...activeItem.record,
+        targetPlayerIndex: resolvedTargetIdx,
+        targetLabel: resolvedTarget
+          ? formatPlayerLabel(resolvedTarget, resolvedTargetIdx)
+          : "",
+      };
+    }
+
+    return {
+      active: true,
+      panelOpen: Boolean(
+        state.sweetheartPanelOpen && !getters.activeEvilTwinTask,
+      ),
+      handled: Boolean(activeItem.handled),
+      sweetheartIndex: activeItem.playerIndex,
+      sweetheartKey: activeItem.playerKey,
+      sweetheartLabel: formatPlayerLabel(
+        activeItem.player,
+        activeItem.playerIndex,
+      ),
+      healthStatus: getPlayerHealthStatus(activeItem.player, roles),
+      pendingTargetIndex,
+      record: resolvedRecord,
+    };
+  },
+  madnessWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      candidates: [],
+      selectedKey: "",
+      executedEntries: [],
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const cerenovusRole = roles?.get("cerenovus");
+    const cerenovusMadName = cerenovusRole?.reminders?.[0];
+
+    const cerenovusSources = players.filter(
+      (player) =>
+        player &&
+        (player.role?.id === "cerenovus" ||
+          player.gainedRole?.id === "cerenovus"),
+    );
+    const activeCerenovusSource =
+      cerenovusSources.find(
+        (player) => !player.isDead || hasRetainedAbility(player, roles),
+      ) ||
+      cerenovusSources[0] ||
+      null;
+    let cerenovusSourceWarning = "";
+    if (!activeCerenovusSource) {
+      cerenovusSourceWarning = "洗脑师当前不在场，建议确认是否仍生效";
+    } else if (
+      activeCerenovusSource.isDead &&
+      !hasRetainedAbility(activeCerenovusSource, roles)
+    ) {
+      cerenovusSourceWarning = "洗脑师已死亡，能力通常已失效";
+    } else {
+      const status = getPlayerHealthStatus(activeCerenovusSource, roles);
+      if (status !== "healthy") {
+        cerenovusSourceWarning =
+          status === "both"
+            ? "洗脑师当前同时中毒且醉酒，能力失效"
+            : status === "poisoned"
+            ? "洗脑师当前中毒，能力失效"
+            : "洗脑师当前醉酒，能力失效";
+      }
+    }
+
+    const candidates = [];
+
+    players.forEach((player, index) => {
+      if (!player) return;
+      const madReminder = (player.reminders || []).find(
+        (reminder) =>
+          reminder &&
+          reminder.role === "cerenovus" &&
+          (reminderHasEffect(reminder, "mad", roles) ||
+            (cerenovusMadName && reminder.name === cerenovusMadName)),
+      );
+      if (madReminder) {
+        const madRoleId = madReminder.storytellerCharacterId || "";
+        const madRoleName = madRoleId ? roles?.get(madRoleId)?.name || "" : "";
+        candidates.push({
+          key: `cerenovus:${index}`,
+          source: "cerenovus",
+          sourceName: "洗脑师",
+          sourceLabel: "洗脑师疯狂",
+          playerIndex: index,
+          playerKey: getPlayerKey(player, index),
+          playerLabel: formatPlayerLabel(player, index),
+          isDead: Boolean(player.isDead),
+          madRoleId,
+          madRoleName,
+          detailText: madRoleName
+            ? `需对「${madRoleName}」保持疯狂`
+            : "需对洗脑师指定角色保持疯狂",
+          sourceWarning: cerenovusSourceWarning,
+        });
+      }
+    });
+
+    players.forEach((player, index) => {
+      if (!player) return;
+      const isMutant =
+        player.role?.id === "mutant" || player.gainedRole?.id === "mutant";
+      if (!isMutant) return;
+      if (player.isDead && !hasRetainedAbility(player, roles)) return;
+      const status = getPlayerHealthStatus(player, roles);
+      const sourceWarning =
+        status === "both"
+          ? "畸形秀演员当前同时中毒且醉酒，能力失效"
+          : status === "poisoned"
+          ? "畸形秀演员当前中毒，能力失效"
+          : status === "drunk"
+          ? "畸形秀演员当前醉酒，能力失效"
+          : "";
+      candidates.push({
+        key: `mutant:${index}`,
+        source: "mutant",
+        sourceName: "畸形秀演员",
+        sourceLabel: "畸形秀演员疯狂",
+        playerIndex: index,
+        playerKey: getPlayerKey(player, index),
+        playerLabel: formatPlayerLabel(player, index),
+        isDead: Boolean(player.isDead),
+        madRoleId: "",
+        madRoleName: "",
+        detailText: "不可对自己是外来者保持疯狂",
+        sourceWarning,
+      });
+    });
+
+    const executedEntries = getters.dayExecutionEntries.filter(
+      (entry) => entry.source === "cerenovus" || entry.source === "mutant",
+    );
+    const active = candidates.length > 0 || executedEntries.length > 0;
+    if (!active) return empty;
+
+    const validSelected = candidates.some(
+      (item) => item.key === state.madnessSelectionKey,
+    )
+      ? state.madnessSelectionKey
+      : candidates.length === 1
+      ? candidates[0].key
+      : "";
+
+    return {
+      active: true,
+      panelOpen: Boolean(state.madnessPanelOpen && !getters.activeEvilTwinTask),
+      handled: executedEntries.length > 0,
+      candidates,
+      selectedKey: validSelected,
+      executedEntries,
+    };
+  },
   isActionComplete: (state, getters, rootState) => {
     const step = getters.activeActionStep;
     const action = step && step.action;
@@ -1710,12 +2005,24 @@ const getters = {
     if (getters.isArbitraryDeathPanelActive) {
       return [];
     }
+    if (getters.isSweetheartPanelActive) {
+      const idx = getters.sweetheartDeathWindowInfo.sweetheartIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isMadnessPanelActive) {
+      return [];
+    }
     return getters.activeActionStep && !getters.activeActionStep.skipDead
       ? getters.activeActionStep.playerIndexes
       : [];
   },
   referenceHighlight: (state, getters, rootState) => {
-    if (state.pendingEvilTwinTask || getters.isArbitraryDeathPanelActive) {
+    if (
+      state.pendingEvilTwinTask ||
+      getters.isArbitraryDeathPanelActive ||
+      getters.isSweetheartPanelActive ||
+      getters.isMadnessPanelActive
+    ) {
       return { team: "", playerIndexes: [] };
     }
     const step = getters.activeActionStep;
@@ -2008,6 +2315,15 @@ const mutations = {
       arbitraryDeathNoDeathConfirmed: Boolean(
         saved.arbitraryDeathNoDeathConfirmed,
       ),
+      sweetheartPanelOpen: false,
+      sweetheartSelection: -1,
+      sweetheartHandledRecords:
+        saved.sweetheartHandledRecords &&
+        typeof saved.sweetheartHandledRecords === "object"
+          ? saved.sweetheartHandledRecords
+          : {},
+      madnessPanelOpen: false,
+      madnessSelectionKey: "",
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       amnesiacNote:
@@ -2160,6 +2476,10 @@ const mutations = {
       isApplyingTransaction: false,
       arbitraryDeathPanelOpen: false,
       arbitraryDeathSelection: [],
+      sweetheartPanelOpen: false,
+      sweetheartSelection: -1,
+      madnessPanelOpen: false,
+      madnessSelectionKey: "",
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
     });
@@ -2189,6 +2509,10 @@ const mutations = {
       isApplyingTransaction: true,
       arbitraryDeathPanelOpen: false,
       arbitraryDeathSelection: [],
+      sweetheartPanelOpen: false,
+      sweetheartSelection: -1,
+      madnessPanelOpen: false,
+      madnessSelectionKey: "",
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
     });
@@ -2287,9 +2611,58 @@ const mutations = {
       open && state.phase === "otherNight" && state.arbitraryDeathsTonight,
     );
     state.arbitraryDeathPanelOpen = nextOpen;
-    if (!nextOpen) {
+    if (nextOpen) {
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+    } else {
       state.arbitraryDeathSelection = [];
     }
+  },
+  setSweetheartPanelOpen(state, open) {
+    const nextOpen = Boolean(open);
+    state.sweetheartPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+    } else {
+      state.sweetheartSelection = -1;
+    }
+  },
+  setSweetheartSelection(state, playerIndex) {
+    state.sweetheartSelection =
+      Number.isInteger(playerIndex) && playerIndex >= 0 ? playerIndex : -1;
+  },
+  setSweetheartHandledRecord(state, { playerKey, record }) {
+    if (!playerKey || !record) return;
+    state.sweetheartHandledRecords = {
+      ...(state.sweetheartHandledRecords || {}),
+      [playerKey]: record,
+    };
+  },
+  clearSweetheartHandledRecord(state, playerKey) {
+    if (!playerKey || !state.sweetheartHandledRecords) return;
+    const next = { ...state.sweetheartHandledRecords };
+    delete next[playerKey];
+    state.sweetheartHandledRecords = next;
+  },
+  setMadnessPanelOpen(state, open) {
+    const nextOpen = Boolean(open && state.phase === "day");
+    state.madnessPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+    } else {
+      state.madnessSelectionKey = "";
+    }
+  },
+  setMadnessSelectionKey(state, key) {
+    state.madnessSelectionKey = typeof key === "string" ? key : "";
   },
   setArbitraryDeathSelection(state, playerIndexes) {
     state.arbitraryDeathSelection = Array.isArray(playerIndexes)
@@ -2607,6 +2980,11 @@ const mutations = {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.sweetheartHandledRecords = {};
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
     state.setup.initialRoleIds = Array.isArray(initialRoleIds)
       ? initialRoleIds
       : [];
@@ -2643,6 +3021,10 @@ const mutations = {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
   },
   beginDay(state, newDeathIndexes = []) {
     state.phase = "day";
@@ -2671,6 +3053,10 @@ const mutations = {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
     state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
   },
   beginNight(state, deadPlayerIndexes = []) {
@@ -2701,6 +3087,10 @@ const mutations = {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
     state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
   },
   completeStep(state, step) {
@@ -3597,12 +3987,21 @@ const actions = {
     );
     commit("setApplyingTransaction", false);
   },
-  confirmDayExecution({ state, rootState, getters, commit, dispatch }) {
-    if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
-    const targetIndex = getters.currentSelection.playerIndexes[0];
+  executeDayTarget(
+    { state, rootState, commit, dispatch },
+    {
+      targetIndex,
+      source = "normal",
+      sourceLabel = "",
+      closeManualRole = false,
+      closeMadnessPanel = false,
+    },
+  ) {
+    if (state.phase !== "day") return false;
     const players = rootState.players.players;
     const target = players[targetIndex];
-    if (!target || target.role?.team === "traveler") return;
+    if (!target) return false;
+    if (source === "normal" && target.role?.team === "traveler") return false;
 
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const previousPlayers = snapshotPlayers(players);
@@ -3616,6 +4015,7 @@ const actions = {
       playerIndex: targetIndex,
       playerKey: getPlayerKey(target, targetIndex),
       wasAlreadyDead,
+      ...(source !== "normal" ? { source, sourceLabel } : {}),
     };
 
     const saintLoss = checkSaintExecutionLoss({
@@ -3703,12 +4103,22 @@ const actions = {
     if (rootState.session.markedPlayer === targetIndex) {
       commit("session/setMarkedPlayer", -1, { root: true });
     }
+    const playerLabel = formatPlayerLabel(target, targetIndex);
     commit("addEvent", {
       type: "execution",
-      text: wasAlreadyDead
-        ? `${formatPlayerLabel(target, targetIndex)} 被处决（原本已死亡）`
-        : `${formatPlayerLabel(target, targetIndex)} 被处决`,
-      details: { playerIndex: targetIndex, wasAlreadyDead },
+      text: sourceLabel
+        ? wasAlreadyDead
+          ? `${playerLabel} 因${sourceLabel}被处决（原本已死亡）`
+          : `${playerLabel} 因${sourceLabel}被处决`
+        : wasAlreadyDead
+        ? `${playerLabel} 被处决（原本已死亡）`
+        : `${playerLabel} 被处决`,
+      details: {
+        playerIndex: targetIndex,
+        wasAlreadyDead,
+        source,
+        sourceLabel,
+      },
     });
 
     const evilTwin = players.find(
@@ -3730,10 +4140,18 @@ const actions = {
       });
     }
 
-    commit("finishManualRole");
+    if (closeManualRole) {
+      commit("finishManualRole");
+    }
+    if (closeMadnessPanel) {
+      commit("setMadnessPanelOpen", false);
+    }
 
     dispatch("reconcileGameState", {
-      mutationType: "storyteller/confirmDayExecution",
+      mutationType:
+        source === "normal"
+          ? "storyteller/confirmDayExecution"
+          : "storyteller/confirmMadnessExecution",
       previousPlayers,
       previousRoleStates,
       previousSpecialWinCandidates,
@@ -3744,11 +4162,23 @@ const actions = {
       "pushUndoEntry",
       createUndoEntry({
         kind: "execution",
-        label: `处决 ${formatPlayerLabel(target, targetIndex)}`,
+        label: sourceLabel
+          ? `${sourceLabel}处决 ${playerLabel}`
+          : `处决 ${playerLabel}`,
         before: beforeUndo,
       }),
     );
     commit("setApplyingTransaction", false);
+    return true;
+  },
+  confirmDayExecution({ state, getters, dispatch }) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
+    const targetIndex = getters.currentSelection.playerIndexes[0];
+    return dispatch("executeDayTarget", {
+      targetIndex,
+      source: "normal",
+      closeManualRole: true,
+    });
   },
   undoLastDayExecution({ state, rootState, commit, dispatch }) {
     if (state.phase !== "day" || !state.dayExecutions?.length) return;
@@ -4761,6 +5191,7 @@ const actions = {
                 name: reminderName,
                 storytellerKey: step.id,
                 storytellerNight: state.night,
+                ...(characterId ? { storytellerCharacterId: characterId } : {}),
                 ...(definition || {}),
               },
             },
@@ -5196,6 +5627,206 @@ const actions = {
   closeArbitraryDeathPanel({ commit }) {
     commit("setArbitraryDeathPanelOpen", false);
   },
+  openSweetheartPanel({ getters, commit }) {
+    if (!getters.sweetheartDeathWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setSweetheartPanelOpen", true);
+  },
+  closeSweetheartPanel({ commit }) {
+    commit("setSweetheartPanelOpen", false);
+  },
+  clearSweetheartSelection({ commit }) {
+    commit("setSweetheartSelection", -1);
+  },
+  confirmSweetheartDrunk({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.sweetheartDeathWindowInfo;
+    if (!info.active || info.handled || info.pendingTargetIndex < 0) return;
+    const players = rootState.players.players;
+    const targetIndex = info.pendingTargetIndex;
+    const target = players[targetIndex];
+    if (!target) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const sweetheartRole = rootState.roles.get("sweetheart");
+    const reminderName = sweetheartRole?.reminders?.[0] || "醉酒";
+    const definition = getRoleBehavior("sweetheart").reminders?.[0] || {
+      lifecycle: "continuous",
+      effect: "drunk",
+    };
+    const reminderKey = `sweetheart-drunk-${info.sweetheartKey}`;
+    const targetKey = getPlayerKey(target, targetIndex);
+    const targetLabel = formatPlayerLabel(target, targetIndex);
+
+    commit("setApplyingTransaction", true);
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: targetIndex,
+        reminder: {
+          role: "sweetheart",
+          imageAlt: "sweetheart",
+          name: reminderName,
+          storytellerKey: reminderKey,
+          storytellerNight: state.night,
+          ...definition,
+        },
+      },
+      { root: true },
+    );
+    commit("markDeathHandled", {
+      playerKey: info.sweetheartKey,
+      roleId: "sweetheart",
+    });
+    commit("setSweetheartHandledRecord", {
+      playerKey: info.sweetheartKey,
+      record: {
+        phaseKey: getPhaseInstanceKey(state),
+        mode: "drunk",
+        targetPlayerKey: targetKey,
+        targetPlayerIndex: targetIndex,
+        reminderKey,
+      },
+    });
+    commit("setSweetheartSelection", -1);
+    commit("addEvent", {
+      type: "status",
+      text: `心上人死亡裁定：${targetLabel} 变为醉酒`,
+      details: {
+        sweetheartIndex: info.sweetheartIndex,
+        targetIndex,
+      },
+    });
+    commit("setSweetheartPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmSweetheartDrunk",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "sweetheart-death",
+        label: `心上人醉酒：${targetLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  confirmSweetheartNoDrunk({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.sweetheartDeathWindowInfo;
+    if (!info.active || info.handled) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
+
+    commit("setApplyingTransaction", true);
+    commit("markDeathHandled", {
+      playerKey: info.sweetheartKey,
+      roleId: "sweetheart",
+    });
+    commit("setSweetheartHandledRecord", {
+      playerKey: info.sweetheartKey,
+      record: {
+        phaseKey: getPhaseInstanceKey(state),
+        mode: "skipped",
+        targetPlayerKey: "",
+        targetPlayerIndex: -1,
+        reminderKey: "",
+      },
+    });
+    commit("setSweetheartSelection", -1);
+    commit("addEvent", {
+      type: "status",
+      text: "心上人死亡裁定：本局不触发醉酒",
+      details: { sweetheartIndex: info.sweetheartIndex },
+    });
+    commit("setSweetheartPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmSweetheartNoDrunk",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "sweetheart-death",
+        label: "心上人死亡：不触发醉酒",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  undoSweetheartHandling({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.sweetheartDeathWindowInfo;
+    if (!info.active || !info.handled) return;
+
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "sweetheart-death") {
+      dispatch("undoLastAction");
+      commit("setSweetheartPanelOpen", true);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
+
+    commit("setApplyingTransaction", true);
+    if (info.record?.mode === "drunk" && info.record?.reminderKey) {
+      clearStorytellerReminder(commit, { key: info.record.reminderKey });
+    }
+    commit("clearDeathHandled", info.sweetheartKey);
+    commit("clearSweetheartHandledRecord", info.sweetheartKey);
+    commit("setSweetheartSelection", -1);
+    commit("addEvent", {
+      type: "status",
+      text: "撤销心上人死亡裁定",
+      details: { sweetheartIndex: info.sweetheartIndex },
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoSweetheartHandling",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "sweetheart-death-undo",
+        label: "撤销心上人死亡裁定",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  openMadnessPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.madnessWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setMadnessPanelOpen", true);
+  },
+  closeMadnessPanel({ commit }) {
+    commit("setMadnessPanelOpen", false);
+  },
+  selectMadnessCandidate({ commit }, key) {
+    commit("setMadnessSelectionKey", key || "");
+  },
+  confirmMadnessExecution({ state, getters, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.madnessWindowInfo;
+    if (!info.active || !info.selectedKey) return false;
+    const candidate = info.candidates.find(
+      (item) => item.key === info.selectedKey,
+    );
+    if (!candidate) return false;
+    return dispatch("executeDayTarget", {
+      targetIndex: candidate.playerIndex,
+      source: candidate.source,
+      sourceLabel: candidate.sourceLabel,
+      closeMadnessPanel: true,
+    });
+  },
   clearArbitraryDeathSelection({ commit }) {
     commit("setArbitraryDeathSelection", []);
   },
@@ -5410,6 +6041,17 @@ const actions = {
       if (existing >= 0) selected.splice(existing, 1);
       else selected.push(playerIndex);
       commit("setArbitraryDeathSelection", selected);
+      return;
+    }
+    if (getters.isSweetheartPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setSweetheartSelection",
+        state.sweetheartSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
+    if (getters.isMadnessPanelActive) {
       return;
     }
     const step = getters.activeActionStep;

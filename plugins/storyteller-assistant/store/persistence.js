@@ -49,6 +49,10 @@ export default (store) => {
     "storyteller/finishRoleChangeAnimation",
     "storyteller/setArbitraryDeathPanelOpen",
     "storyteller/setArbitraryDeathSelection",
+    "storyteller/setSweetheartPanelOpen",
+    "storyteller/setSweetheartSelection",
+    "storyteller/setMadnessPanelOpen",
+    "storyteller/setMadnessSelectionKey",
     "storyteller/setNominationMode",
     "storyteller/setNominationDrag",
     "storyteller/setTbIntroDraft",
@@ -102,6 +106,10 @@ export default (store) => {
       delete persisted.roleChangeAnimationKeys;
       delete persisted.arbitraryDeathPanelOpen;
       delete persisted.arbitraryDeathSelection;
+      delete persisted.sweetheartPanelOpen;
+      delete persisted.sweetheartSelection;
+      delete persisted.madnessPanelOpen;
+      delete persisted.madnessSelectionKey;
       delete persisted.nominationMode;
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;

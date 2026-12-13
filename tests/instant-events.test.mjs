@@ -1,0 +1,274 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const Vue = require("vue");
+const Vuex = require("vuex");
+
+import rolesJSON from "@/roles.json";
+import { localizeRole } from "@/locales";
+import playersModule from "@/store/modules/players";
+import storytellerModule from "../plugins/storyteller-assistant/store/module";
+
+Vue.use(Vuex);
+
+const buildRolesMap = (editionId = "snv") => {
+  const map = new Map();
+  rolesJSON
+    .filter((role) => role.edition === editionId)
+    .map((role) => localizeRole(role))
+    .forEach((role) => map.set(role.id, role));
+  return map;
+};
+
+const createTestStore = (editionId = "snv", roleIds = []) => {
+  const roles = buildRolesMap(editionId);
+  const store = new Vuex.Store({
+    modules: {
+      players: {
+        ...playersModule,
+        state: playersModule.state(),
+      },
+      session: {
+        namespaced: true,
+        state: () => ({
+          isSpectator: false,
+          markedPlayer: -1,
+          nomination: false,
+        }),
+        mutations: {
+          setMarkedPlayer(state, idx) {
+            state.markedPlayer = idx;
+          },
+        },
+      },
+      storyteller: {
+        ...storytellerModule,
+        state: storytellerModule.state(),
+      },
+    },
+    state: {
+      edition: {
+        id: editionId,
+        name: editionId === "tb" ? "暗流涌动" : "梦殒春宵",
+      },
+      grimoire: {
+        isNight: false,
+        isPublic: false,
+      },
+      roles,
+    },
+    mutations: {
+      toggleNight(state, val) {
+        state.grimoire.isNight =
+          typeof val === "boolean" ? val : !state.grimoire.isNight;
+      },
+      toggleGrimoire(state, val) {
+        state.grimoire.isPublic =
+          typeof val === "boolean" ? val : !state.grimoire.isPublic;
+      },
+    },
+  });
+
+  roleIds.forEach((roleId, idx) => {
+    store.commit("players/add", `玩家${idx + 1}`);
+    const player = store.state.players.players[idx];
+    store.commit("players/update", {
+      player,
+      property: "role",
+      value: roles.get(roleId) || {},
+    });
+  });
+
+  return store;
+};
+
+test("1. Sweetheart death triggers instant event (not night step), persists across phases if unhandled, assigns permanent drunk, supports undo & hides next phase", () => {
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "sweetheart",
+    "dreamer",
+    "cerenovus",
+    "vortox",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Kill Sweetheart during First Night
+  const sweetheart = store.state.players.players[1];
+  store.commit("players/update", {
+    player: sweetheart,
+    property: "isDead",
+    value: true,
+  });
+
+  // Sweetheart must NOT appear in night step queue
+  const nightSteps = store.getters["storyteller/nightSteps"];
+  assert.equal(
+    nightSteps.some((step) => step.roleId === "sweetheart"),
+    false,
+  );
+
+  // Instant event is active & unhandled
+  let info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(info.sweetheartIndex, 1);
+
+  // Moving to Day without handling keeps it active & unhandled
+  store.commit("storyteller/beginDay", [1]);
+  info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+
+  // Open panel, select target player 0 on circle, confirm drunk
+  store.dispatch("storyteller/openSweetheartPanel");
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), true);
+
+  store.dispatch("storyteller/selectPlayer", 0);
+  assert.equal(
+    store.getters["storyteller/sweetheartDeathWindowInfo"].pendingTargetIndex,
+    0,
+  );
+  assert.deepEqual(
+    store.getters["storyteller/selectedTargetPlayerIndexes"],
+    [0],
+  );
+
+  store.dispatch("storyteller/confirmSweetheartDrunk");
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], false);
+
+  // Target player 0 now has Sweetheart drunk reminder
+  const targetReminders = store.state.players.players[0].reminders || [];
+  assert.equal(
+    targetReminders.some(
+      (r) => r.role === "sweetheart" && r.effect === "drunk",
+    ),
+    true,
+  );
+
+  // Button stays visible in current phase as handled
+  info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, true);
+  assert.equal(info.record.mode, "drunk");
+  assert.equal(info.record.targetPlayerIndex, 0);
+
+  // Undo restores unhandled state and removes drunk reminder
+  store.dispatch("storyteller/undoSweetheartHandling");
+  info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(
+    (store.state.players.players[0].reminders || []).some(
+      (r) => r.role === "sweetheart",
+    ),
+    false,
+  );
+
+  // Confirm "不触发醉酒"
+  store.dispatch("storyteller/confirmSweetheartNoDrunk");
+  info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, true);
+  assert.equal(info.record.mode, "skipped");
+
+  // Transitioning to next night auto-hides handled Sweetheart event
+  store.commit("storyteller/beginNight", [1]);
+  info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(info.active, false);
+});
+
+test("2. Madness instant event unifies Cerenovus & Mutant, records mad character, executes via day pipeline, cascades Sweetheart death, and supports undo", () => {
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "sweetheart",
+    "mutant",
+    "cerenovus",
+    "vortox",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Run Cerenovus First Night step targeting Sweetheart (index 1) as Clockmaker
+  let step = store.getters["storyteller/currentStep"];
+  while (step && step.roleId !== "cerenovus") {
+    store.dispatch("storyteller/skipNightStep", step);
+    step = store.getters["storyteller/currentStep"];
+  }
+  assert.equal(step?.roleId, "cerenovus");
+
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: step.id,
+    characterId: "clockmaker",
+  });
+  store.dispatch("storyteller/completeNightStep", step);
+
+  // Verify Cerenovus reminder stores storytellerCharacterId
+  const madReminder = (store.state.players.players[1].reminders || []).find(
+    (r) => r.role === "cerenovus",
+  );
+  assert.ok(madReminder);
+  assert.equal(madReminder.storytellerCharacterId, "clockmaker");
+
+  // Enter Day 1
+  store.commit("storyteller/beginDay", []);
+
+  const madness = store.getters["storyteller/madnessWindowInfo"];
+  assert.equal(madness.active, true);
+  assert.equal(madness.handled, false);
+  assert.equal(madness.candidates.length, 2);
+
+  const cerenovusCand = madness.candidates.find(
+    (c) => c.source === "cerenovus",
+  );
+  const mutantCand = madness.candidates.find((c) => c.source === "mutant");
+  assert.ok(cerenovusCand);
+  assert.equal(cerenovusCand.playerIndex, 1);
+  assert.equal(cerenovusCand.madRoleId, "clockmaker");
+  assert.match(cerenovusCand.detailText, /钟表匠/);
+
+  assert.ok(mutantCand);
+  assert.equal(mutantCand.playerIndex, 2);
+  assert.equal(mutantCand.sourceWarning, "");
+
+  // Open Madness panel and execute Cerenovus mad target (who is Sweetheart!)
+  store.dispatch("storyteller/openMadnessPanel");
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], true);
+  store.dispatch("storyteller/selectMadnessCandidate", cerenovusCand.key);
+  store.dispatch("storyteller/confirmMadnessExecution");
+
+  // Panel auto-closes and returns to day view
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], false);
+  assert.equal(store.state.players.players[1].isDead, true);
+
+  // Recorded in dayExecutionEntries with source & sourceLabel
+  const execs = store.getters["storyteller/dayExecutionEntries"];
+  assert.equal(execs.length, 1);
+  assert.equal(execs[0].resolvedIndex, 1);
+  assert.equal(execs[0].source, "cerenovus");
+  assert.equal(execs[0].sourceLabel, "洗脑师疯狂");
+  assert.equal(store.getters["storyteller/madnessWindowInfo"].handled, true);
+
+  // Executing Sweetheart immediately activates Sweetheart death instant event!
+  const swInfo = store.getters["storyteller/sweetheartDeathWindowInfo"];
+  assert.equal(swInfo.active, true);
+  assert.equal(swInfo.handled, false);
+
+  // Mutual exclusion: opening Sweetheart panel closes Madness panel and vice versa
+  store.dispatch("storyteller/openMadnessPanel");
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], true);
+  store.dispatch("storyteller/openSweetheartPanel");
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], true);
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], false);
+
+  // Undo madness execution revives Sweetheart and clears Sweetheart instant event
+  store.dispatch("storyteller/undoLastDayExecution");
+  assert.equal(store.state.players.players[1].isDead, false);
+  assert.equal(store.getters["storyteller/dayExecutionEntries"].length, 0);
+  assert.equal(
+    store.getters["storyteller/sweetheartDeathWindowInfo"].active,
+    false,
+  );
+});

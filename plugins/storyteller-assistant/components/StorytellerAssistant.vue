@@ -73,51 +73,139 @@
             涡流在场
           </span>
         </div>
-        <button
-          v-if="
-            isNight && arbitraryDeathWindowInfo.active && !isMidgameEvilTwinTask
-          "
-          type="button"
-          class="hub-top-arbitrary-btn"
-          :class="{
-            active: isArbitraryDeathPanelActive,
-            'needs-attention':
-              !isArbitraryDeathPanelActive && !arbitraryDeathWindowInfo.handled,
-            'is-handled':
-              !isArbitraryDeathPanelActive && arbitraryDeathWindowInfo.handled,
-          }"
-          :title="
-            isArbitraryDeathPanelActive
-              ? currentStep
-                ? '返回步骤'
-                : '返回复核'
-              : arbitraryDeathWindowInfo.handled
-              ? '生死无常（本夜已处理）'
-              : '生死无常（本夜尚未处理）'
-          "
-          :aria-label="
-            isArbitraryDeathPanelActive
-              ? currentStep
-                ? '返回步骤'
-                : '返回复核'
-              : arbitraryDeathWindowInfo.handled
-              ? '生死无常（本夜已处理）'
-              : '生死无常（本夜尚未处理）'
-          "
-          @click="toggleArbitraryDeathPanel"
-        >
-          <font-awesome-icon
-            :icon="isArbitraryDeathPanelActive ? 'undo' : 'skull'"
-          />
-          <span v-if="!isArbitraryDeathPanelActive">生死无常</span>
-          <span
+        <div v-if="hasTopInstantEvents" class="hub-top-instant-events">
+          <button
             v-if="
-              !isArbitraryDeathPanelActive && !arbitraryDeathWindowInfo.handled
+              isNight &&
+              arbitraryDeathWindowInfo.active &&
+              !isMidgameEvilTwinTask
             "
-            class="arbitrary-alert-dot"
-            aria-hidden="true"
-          ></span>
-        </button>
+            type="button"
+            class="hub-top-arbitrary-btn"
+            :class="{
+              active: isArbitraryDeathPanelActive,
+              'needs-attention':
+                !isArbitraryDeathPanelActive &&
+                !arbitraryDeathWindowInfo.handled,
+              'is-handled':
+                !isArbitraryDeathPanelActive &&
+                arbitraryDeathWindowInfo.handled,
+            }"
+            :title="
+              isArbitraryDeathPanelActive
+                ? currentStep
+                  ? '返回步骤'
+                  : '返回复核'
+                : arbitraryDeathWindowInfo.handled
+                ? '生死无常（本夜已处理）'
+                : '生死无常（本夜尚未处理）'
+            "
+            :aria-label="
+              isArbitraryDeathPanelActive
+                ? currentStep
+                  ? '返回步骤'
+                  : '返回复核'
+                : arbitraryDeathWindowInfo.handled
+                ? '生死无常（本夜已处理）'
+                : '生死无常（本夜尚未处理）'
+            "
+            @click="toggleArbitraryDeathPanel"
+          >
+            <font-awesome-icon
+              :icon="isArbitraryDeathPanelActive ? 'undo' : 'skull'"
+            />
+            <span v-if="!isArbitraryDeathPanelActive">生死无常</span>
+            <span
+              v-if="
+                !isArbitraryDeathPanelActive &&
+                !arbitraryDeathWindowInfo.handled
+              "
+              class="arbitrary-alert-dot"
+              aria-hidden="true"
+            ></span>
+          </button>
+
+          <button
+            v-if="sweetheartDeathWindowInfo.active && !isMidgameEvilTwinTask"
+            type="button"
+            class="hub-top-arbitrary-btn is-sweetheart"
+            :class="{
+              active: isSweetheartPanelActive,
+              'needs-attention':
+                !isSweetheartPanelActive && !sweetheartDeathWindowInfo.handled,
+              'is-handled':
+                !isSweetheartPanelActive && sweetheartDeathWindowInfo.handled,
+            }"
+            :title="
+              isSweetheartPanelActive
+                ? isNight
+                  ? currentStep
+                    ? '返回步骤'
+                    : '返回复核'
+                  : '返回白天'
+                : sweetheartDeathWindowInfo.handled
+                ? '心上人死亡（已处理）'
+                : '心上人死亡（待指派醉酒）'
+            "
+            :aria-label="
+              isSweetheartPanelActive
+                ? isNight
+                  ? '返回夜晚'
+                  : '返回白天'
+                : sweetheartDeathWindowInfo.handled
+                ? '心上人死亡（已处理）'
+                : '心上人死亡（待指派醉酒）'
+            "
+            @click="toggleSweetheartPanel"
+          >
+            <font-awesome-icon
+              :icon="isSweetheartPanelActive ? 'undo' : 'beer'"
+            />
+            <span v-if="!isSweetheartPanelActive">心上人</span>
+            <span
+              v-if="
+                !isSweetheartPanelActive && !sweetheartDeathWindowInfo.handled
+              "
+              class="arbitrary-alert-dot"
+              aria-hidden="true"
+            ></span>
+          </button>
+
+          <button
+            v-if="
+              storyteller.phase === 'day' &&
+              madnessWindowInfo.active &&
+              !isMidgameEvilTwinTask
+            "
+            type="button"
+            class="hub-top-arbitrary-btn is-madness"
+            :class="{
+              active: isMadnessPanelActive,
+              'is-standby': !isMadnessPanelActive && !madnessWindowInfo.handled,
+              'is-handled': !isMadnessPanelActive && madnessWindowInfo.handled,
+            }"
+            :title="
+              isMadnessPanelActive
+                ? '返回白天'
+                : madnessWindowInfo.handled
+                ? '疯狂处决（今日已触发）'
+                : '疯狂处决（打破疯狂时点击）'
+            "
+            :aria-label="
+              isMadnessPanelActive
+                ? '返回白天'
+                : madnessWindowInfo.handled
+                ? '疯狂处决（今日已触发）'
+                : '疯狂处决（打破疯狂时点击）'
+            "
+            @click="toggleMadnessPanel"
+          >
+            <font-awesome-icon
+              :icon="isMadnessPanelActive ? 'undo' : 'theater-masks'"
+            />
+            <span v-if="!isMadnessPanelActive">疯狂处决</span>
+          </button>
+        </div>
       </header>
 
       <!-- Night Progress Hairline -->
@@ -761,6 +849,280 @@
               </div>
             </div>
           </template>
+        </div>
+
+        <!-- INSTANT EVENT: SWEETHEART DEATH -->
+        <div
+          v-else-if="isSweetheartPanelActive"
+          class="phase-content instant-event"
+        >
+          <div class="step-hero">
+            <div class="role-medallion outsider">
+              <div class="system-sigil">
+                <font-awesome-icon icon="beer" />
+              </div>
+            </div>
+            <div class="step-identity">
+              <div class="step-title-row">
+                <h2 class="role-title">心上人死亡</h2>
+                <span class="team-pill outsider">即时裁定</span>
+              </div>
+              <p class="instant-sub-meta">
+                {{ sweetheartDeathWindowInfo.sweetheartLabel }} 已死亡
+              </p>
+            </div>
+          </div>
+
+          <div
+            v-if="sweetheartDeathWindowInfo.healthStatus !== 'healthy'"
+            class="alert-pill warning compact"
+          >
+            <font-awesome-icon icon="exclamation-triangle" />
+            <span>
+              {{
+                sweetheartDeathWindowInfo.healthStatus === "both"
+                  ? "心上人死亡时同时中毒且醉酒，能力通常失效，可直接选择「不触发醉酒」"
+                  : sweetheartDeathWindowInfo.healthStatus === "poisoned"
+                  ? "心上人死亡时处于中毒状态，能力通常失效，可直接选择「不触发醉酒」"
+                  : "心上人死亡时处于醉酒状态，能力通常失效，可直接选择「不触发醉酒」"
+              }}
+            </span>
+          </div>
+
+          <div
+            v-if="!sweetheartDeathWindowInfo.handled"
+            class="interactive-zone"
+          >
+            <div class="inline-prompt">
+              <font-awesome-icon icon="hand-point-right" />
+              <span>点选圆桌中一名玩家，使其永久醉酒</span>
+            </div>
+            <div class="target-row has-action">
+              <div class="target-row-main">
+                <div
+                  v-if="sweetheartDeathWindowInfo.pendingTargetIndex >= 0"
+                  class="target-chips"
+                >
+                  <span class="target-chip">
+                    {{
+                      formatPlayerLabel(
+                        sweetheartDeathWindowInfo.pendingTargetIndex,
+                      )
+                    }}
+                  </span>
+                </div>
+                <span v-else class="target-empty">
+                  {{ copyText("selectTargetEmptyHint") }}
+                </span>
+              </div>
+              <button
+                v-if="sweetheartDeathWindowInfo.pendingTargetIndex >= 0"
+                type="button"
+                class="hub-btn secondary target-undo-btn"
+                title="清空选择"
+                aria-label="清空选择"
+                @click="clearSweetheartSelection"
+              >
+                <font-awesome-icon icon="times" />
+              </button>
+            </div>
+          </div>
+
+          <div v-else class="arbitrary-killed-section">
+            <div class="arbitrary-killed-head">
+              <span>
+                {{
+                  sweetheartDeathWindowInfo.record &&
+                  sweetheartDeathWindowInfo.record.mode === "drunk"
+                    ? "已指派心上人醉酒"
+                    : "已标记不触发醉酒"
+                }}
+              </span>
+              <button
+                type="button"
+                class="arbitrary-undo-btn"
+                title="撤销心上人死亡裁定并重选"
+                aria-label="撤销心上人死亡裁定并重选"
+                @click="undoSweetheartHandling"
+              >
+                <font-awesome-icon icon="undo" />
+                <span>撤销</span>
+              </button>
+            </div>
+            <div
+              v-if="
+                sweetheartDeathWindowInfo.record &&
+                sweetheartDeathWindowInfo.record.mode === 'drunk' &&
+                sweetheartDeathWindowInfo.record.targetLabel
+              "
+              class="arbitrary-killed-list"
+            >
+              <span class="arbitrary-killed-chip is-sweetheart">
+                <span class="arbitrary-killed-name">
+                  {{ sweetheartDeathWindowInfo.record.targetLabel }}（永久醉酒）
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div
+            v-if="!sweetheartDeathWindowInfo.handled"
+            class="hub-actions night-bar"
+          >
+            <div class="night-bar-right eviltwin-actions">
+              <button
+                type="button"
+                class="hub-btn secondary"
+                @click="confirmSweetheartNoDrunk"
+              >
+                <font-awesome-icon icon="times" />
+                <span>不触发醉酒</span>
+              </button>
+              <button
+                type="button"
+                class="hub-btn primary grow"
+                :disabled="sweetheartDeathWindowInfo.pendingTargetIndex < 0"
+                @click="confirmSweetheartDrunk"
+              >
+                <font-awesome-icon icon="check" />
+                <span>
+                  {{
+                    sweetheartDeathWindowInfo.pendingTargetIndex >= 0
+                      ? "确认指派醉酒"
+                      : "请先点选座位"
+                  }}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- INSTANT EVENT: MADNESS EXECUTION (CERENOVUS + MUTANT) -->
+        <div
+          v-else-if="isMadnessPanelActive"
+          class="phase-content instant-event"
+        >
+          <div class="step-hero">
+            <div class="role-medallion minion">
+              <div class="system-sigil">
+                <font-awesome-icon icon="theater-masks" />
+              </div>
+            </div>
+            <div class="step-identity">
+              <div class="step-title-row">
+                <h2 class="role-title">疯狂处决</h2>
+                <span class="team-pill minion">即时裁定</span>
+              </div>
+            </div>
+          </div>
+
+          <div
+            v-if="madnessWindowInfo.candidates.length"
+            class="interactive-zone madness-zone"
+          >
+            <div class="inline-prompt">
+              <font-awesome-icon icon="theater-masks" />
+              <span>选择打破疯狂的玩家执行即时处决</span>
+            </div>
+            <div class="madness-candidate-list">
+              <button
+                v-for="item in madnessWindowInfo.candidates"
+                :key="item.key"
+                type="button"
+                class="madness-candidate-card"
+                :class="{
+                  selected: madnessWindowInfo.selectedKey === item.key,
+                  'has-warning': Boolean(item.sourceWarning),
+                }"
+                @click="selectMadnessCandidate(item.key)"
+              >
+                <div class="madness-candidate-top">
+                  <span class="madness-source-tag" :class="`is-${item.source}`">
+                    {{ item.sourceName }}
+                  </span>
+                  <strong class="madness-player-name">
+                    {{ item.playerLabel }}
+                  </strong>
+                  <span v-if="item.isDead" class="madness-dead-tag">
+                    已死亡·补记
+                  </span>
+                </div>
+                <div class="madness-candidate-detail">
+                  {{ item.detailText }}
+                </div>
+                <div v-if="item.sourceWarning" class="madness-candidate-warn">
+                  <font-awesome-icon icon="exclamation-triangle" />
+                  <span>{{ item.sourceWarning }}</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="madnessWindowInfo.executedEntries.length"
+            class="arbitrary-killed-section"
+          >
+            <div class="arbitrary-killed-head">
+              <span>
+                今日已因疯狂处决（{{
+                  madnessWindowInfo.executedEntries.length
+                }}人）
+              </span>
+              <button
+                type="button"
+                class="arbitrary-undo-btn"
+                title="撤销最近一次处决记录"
+                aria-label="撤销最近一次处决记录"
+                @click="undoLastDayExecution"
+              >
+                <font-awesome-icon icon="undo" />
+                <span>撤销</span>
+              </button>
+            </div>
+            <div class="arbitrary-killed-list">
+              <span
+                v-for="entry in madnessWindowInfo.executedEntries"
+                :key="entry.id"
+                class="arbitrary-killed-chip"
+              >
+                <span class="arbitrary-killed-name">
+                  {{ formatPlayerLabel(entry.resolvedIndex) }}（{{
+                    entry.sourceLabel || "疯狂"
+                  }}）
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div
+            v-if="madnessWindowInfo.candidates.length"
+            class="hub-actions night-bar"
+          >
+            <div class="night-bar-right eviltwin-actions">
+              <button
+                type="button"
+                class="hub-btn secondary"
+                @click="closeMadnessPanel"
+              >
+                <span>取消</span>
+              </button>
+              <button
+                type="button"
+                class="hub-btn danger grow"
+                :disabled="!madnessWindowInfo.selectedKey"
+                @click="confirmMadnessExecution"
+              >
+                <font-awesome-icon icon="skull" />
+                <span>
+                  {{
+                    madnessWindowInfo.selectedKey
+                      ? "确认打破疯狂并处决"
+                      : "请先选择玩家"
+                  }}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- NIGHT PHASE -->
@@ -2034,7 +2396,8 @@
                   :key="item.id"
                   class="death-chip"
                 >
-                  {{ formatPlayerLabel(item.resolvedIndex) }}
+                  {{ formatPlayerLabel(item.resolvedIndex)
+                  }}{{ item.sourceLabel ? `（${item.sourceLabel}）` : "" }}
                 </span>
               </div>
             </div>
@@ -2440,6 +2803,10 @@ export default {
       "vigormortisPoisonStepActive",
       "isArbitraryDeathPanelActive",
       "arbitraryDeathWindowInfo",
+      "isSweetheartPanelActive",
+      "sweetheartDeathWindowInfo",
+      "isMadnessPanelActive",
+      "madnessWindowInfo",
       "canUndo",
       "nextUndoLabel",
       "wokeTonightPlayerIndexes",
@@ -2481,6 +2848,12 @@ export default {
       if (this.isArbitraryDeathPanelActive) {
         return `${this.phaseTitle} · ${this.copyText("arbitraryDeathsTitle")}`;
       }
+      if (this.isSweetheartPanelActive) {
+        return `${this.phaseTitle} · 心上人死亡`;
+      }
+      if (this.isMadnessPanelActive) {
+        return `${this.phaseTitle} · 疯狂处决`;
+      }
       if (this.isNight && this.currentStep) {
         return `${this.phaseTitle} ${this.progress.current}/${this.progress.total} · ${this.currentStep.roleName}`;
       }
@@ -2497,6 +2870,14 @@ export default {
     },
     isNight() {
       return ["firstNight", "otherNight"].includes(this.storyteller.phase);
+    },
+    hasTopInstantEvents() {
+      if (this.isMidgameEvilTwinTask) return false;
+      return Boolean(
+        (this.isNight && this.arbitraryDeathWindowInfo.active) ||
+          this.sweetheartDeathWindowInfo.active ||
+          (this.storyteller.phase === "day" && this.madnessWindowInfo.active),
+      );
     },
     isMidgameEvilTwinTask() {
       return Boolean(
@@ -3849,6 +4230,41 @@ export default {
     undoAllArbitraryDeaths() {
       this.$store.dispatch("storyteller/undoAllArbitraryDeaths");
     },
+    toggleSweetheartPanel() {
+      if (this.isSweetheartPanelActive) {
+        this.$store.dispatch("storyteller/closeSweetheartPanel");
+      } else {
+        this.$store.dispatch("storyteller/openSweetheartPanel");
+      }
+    },
+    clearSweetheartSelection() {
+      this.$store.dispatch("storyteller/clearSweetheartSelection");
+    },
+    confirmSweetheartDrunk() {
+      this.$store.dispatch("storyteller/confirmSweetheartDrunk");
+    },
+    confirmSweetheartNoDrunk() {
+      this.$store.dispatch("storyteller/confirmSweetheartNoDrunk");
+    },
+    undoSweetheartHandling() {
+      this.$store.dispatch("storyteller/undoSweetheartHandling");
+    },
+    toggleMadnessPanel() {
+      if (this.isMadnessPanelActive) {
+        this.$store.dispatch("storyteller/closeMadnessPanel");
+      } else {
+        this.$store.dispatch("storyteller/openMadnessPanel");
+      }
+    },
+    closeMadnessPanel() {
+      this.$store.dispatch("storyteller/closeMadnessPanel");
+    },
+    selectMadnessCandidate(key) {
+      this.$store.dispatch("storyteller/selectMadnessCandidate", key);
+    },
+    confirmMadnessExecution() {
+      this.$store.dispatch("storyteller/confirmMadnessExecution");
+    },
     selectPhilosopherSkip() {
       if (!this.isPhilosopherStep) return;
       this.selectActionCharacter("");
@@ -4708,6 +5124,13 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 }
 
+.hub-top-instant-events {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .hub-top-arbitrary-btn {
   position: relative;
   flex-shrink: 0;
@@ -4751,6 +5174,54 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     transform: scale(0.97);
   }
 
+  &.is-sweetheart {
+    border-color: rgba($outsider, 0.72);
+    background: linear-gradient(
+      135deg,
+      rgba($outsider, 0.44),
+      rgba(14, 24, 38, 0.84)
+    );
+    color: #e6f4ff;
+
+    &:hover {
+      border-color: rgba(#7bc8ff, 0.92);
+      background: linear-gradient(
+        135deg,
+        rgba($outsider, 0.62),
+        rgba(18, 32, 48, 0.9)
+      );
+    }
+
+    &.needs-attention {
+      border-color: rgba(#7bc8ff, 0.95);
+      background: linear-gradient(
+        135deg,
+        rgba($outsider, 0.68),
+        rgba(16, 30, 48, 0.92)
+      );
+      color: #f2f9ff;
+    }
+  }
+
+  &.is-madness.is-standby {
+    border-color: rgba(#d78bff, 0.52);
+    background: linear-gradient(
+      135deg,
+      rgba(130, 46, 170, 0.42),
+      rgba(26, 12, 38, 0.84)
+    );
+    color: #f4e4ff;
+
+    &:hover {
+      border-color: rgba(#e6b3ff, 0.85);
+      background: linear-gradient(
+        135deg,
+        rgba(150, 56, 194, 0.58),
+        rgba(34, 14, 48, 0.9)
+      );
+    }
+  }
+
   &.needs-attention {
     border-color: rgba(#ff9191, 0.92);
     background: linear-gradient(
@@ -4789,6 +5260,109 @@ $ink-muted: rgba(246, 239, 224, 0.72);
       background: rgba($gold, 0.2);
     }
   }
+}
+
+.instant-sub-meta {
+  margin: 2px 0 0;
+  font-size: 72%;
+  color: $ink-muted;
+}
+
+.madness-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.madness-candidate-card {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba($gold, 0.24);
+  background: rgba(16, 12, 24, 0.62);
+  color: $ink;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &:hover {
+    border-color: rgba($gold-bright, 0.52);
+    background: rgba(28, 20, 40, 0.76);
+  }
+
+  &.selected {
+    border-color: rgba(#ff8a8a, 0.85);
+    background: linear-gradient(
+      135deg,
+      rgba($demon, 0.28),
+      rgba(26, 12, 20, 0.82)
+    );
+    box-shadow: 0 0 0 1px rgba(#ff8a8a, 0.32);
+  }
+}
+
+.madness-candidate-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.madness-source-tag {
+  font-size: 66%;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+
+  &.is-cerenovus {
+    background: rgba(155, 62, 196, 0.34);
+    border: 1px solid rgba(#d78bff, 0.52);
+    color: #f3dcff;
+  }
+
+  &.is-mutant {
+    background: rgba($outsider, 0.28);
+    border: 1px solid rgba($outsider, 0.55);
+    color: #d8f0ff;
+  }
+}
+
+.madness-player-name {
+  font-size: 84%;
+  color: #fff4e0;
+}
+
+.madness-dead-tag {
+  font-size: 64%;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: $ink-muted;
+}
+
+.madness-candidate-detail {
+  margin-top: 4px;
+  font-size: 74%;
+  color: $ink-muted;
+}
+
+.madness-candidate-warn {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 70%;
+  color: #ffd188;
+}
+
+.arbitrary-killed-chip.is-sweetheart {
+  border-color: rgba($outsider, 0.5);
+  background: rgba($outsider, 0.16);
+  color: #dff2ff;
 }
 
 .arbitrary-alert-dot {
