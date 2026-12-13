@@ -27,7 +27,15 @@ import {
 } from "../engine/rules";
 import { getNoDashiiPoisonTargets } from "../engine/roles/nodashii";
 import { getPhilosopherDrunkTargets } from "../engine/roles/philosopher";
+import { findSageKillerIndex } from "../engine/roles/sage";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
+import {
+  getImpMayorBounceCandidates,
+  getImpStarpassCandidates,
+  isImpSelfTarget,
+  isImpTargetActiveMayor,
+} from "../engine/roles/imp";
+import { findScarletWomanTakeoverTarget } from "../engine/roles/scarletwoman";
 import {
   loadCopyOverrides,
   normalizeCopyOverrides,
@@ -37,6 +45,41 @@ import {
 } from "../copy/storage";
 
 const NON_NIGHT_KILLING_DEMONS = new Set(["leviathan", "riot"]);
+
+const getSageLockedKillerIndex = (step, players = []) => {
+  if (
+    step?.action?.selectionMode !== "sage" ||
+    step.informationPolicy !== "true"
+  ) {
+    return -1;
+  }
+  const idx = step.killerIndex;
+  if (typeof idx !== "number" || idx < 0 || idx >= players.length) return -1;
+  if (idx === step.sourcePlayerIndex) return -1;
+  const killer = players[idx];
+  if (!killer || killer.role?.team === "traveler") return -1;
+  return idx;
+};
+
+const normalizeSageSelectionIndexes = (step, rawIndexes = [], players = []) => {
+  const validIndexes = (rawIndexes || []).filter((idx) => {
+    const player = players[idx];
+    if (!player) return false;
+    if (idx === step.sourcePlayerIndex) return false;
+    if (player.role?.team === "traveler") return false;
+    if (step.informationPolicy === "false" && player.role?.team === "demon") {
+      return false;
+    }
+    return true;
+  });
+  const unique = Array.from(new Set(validIndexes));
+  const lockedKiller = getSageLockedKillerIndex(step, players);
+  if (lockedKiller >= 0) {
+    const decoy = unique.find((idx) => idx !== lockedKiller);
+    return decoy !== undefined ? [lockedKiller, decoy] : [lockedKiller];
+  }
+  return unique.slice(0, 2);
+};
 
 const isNightKillingDemonRole = (role) =>
   Boolean(
@@ -155,6 +198,13 @@ const expireRoleReminders = (commit, { timing, night, roles }) => {
     (reminder) => {
       const definition = getReminderDefinition(reminder, roles);
       if (!reminder.storytellerNight) return true;
+      if (
+        timing === "dawn" &&
+        definition.expires === "nextDawn" &&
+        reminder.storytellerNight <= night
+      ) {
+        return false;
+      }
       if (
         timing === "dawn" &&
         definition.expires === "secondDawn" &&
@@ -558,6 +608,9 @@ const emptySelection = () => ({
   characterSlots: {},
   abilityConfirmed: false,
   demonKillDecision: "block",
+  impDecision: "",
+  impSecondaryIndex: -1,
+  librarianZeroOutsiders: false,
 });
 
 const initialState = () => ({
@@ -603,6 +656,7 @@ const initialState = () => ({
   roleChangeAnimationKeys: [],
   statusChangeAnimations: {},
   pendingEvilTwinTask: null,
+  selectingRedHerring: false,
   copyOverrides: loadCopyOverrides(),
 });
 
@@ -727,8 +781,52 @@ const buildNightSteps = (state, rootState) => {
       night: state.night,
       players: rootState.players.players,
     });
+    if (
+      state.phase === "otherNight" &&
+      runtime.scarletWomanNotifyPending &&
+      !player.isDead
+    ) {
+      const swRole = rootState.roles.get("scarletwoman");
+      steps.push({
+        id: `otherNight-${state.night}-scarletwoman-notify-${playerKey}`,
+        order: Number(swRole?.otherNight) || 19,
+        roleId: "scarletwoman",
+        sourceRoleId: "scarletwoman",
+        roleName: `${swRole?.name || "红唇女郎"}（接班恶魔）`,
+        team: "demon",
+        playerIndexes: [index],
+        playerNames: [player.name],
+        isDead: false,
+        skipDead: false,
+        ability: swRole?.ability || "",
+        reminder: resolveRoleReminder(
+          state.copyOverrides,
+          "scarletwoman",
+          "otherNight",
+          swRole?.otherNightReminder || "",
+        ),
+        actorIndexes: [index],
+        sourcePlayerIndex: index,
+        killerIndex: -1,
+        action: null,
+        oncePerGame: false,
+        abilityStateScope: "base",
+        usedReminderName: "",
+        informationPolicy: "",
+        healthStatus: getPlayerHealthStatus(player, rootState.roles),
+        abilityActive: true,
+        deathTrigger: "",
+        isScarletWomanNotify: true,
+      });
+    }
     if (!role[orderKey]) return;
     const sourceBehavior = getRoleBehavior(sourceRoleId);
+    const effectiveBehavior = getRoleBehavior(role.id);
+    const deathTrigger =
+      effectiveBehavior.deathTrigger || sourceBehavior.deathTrigger || "";
+    const worksWhenDead = Boolean(
+      effectiveBehavior.worksWhenDead || sourceBehavior.worksWhenDead,
+    );
     if (
       isRoleAbilitySpent({
         sourceRoleId,
@@ -754,13 +852,16 @@ const buildNightSteps = (state, rootState) => {
         reminder.storytellerNight === state.night &&
         reminderHasEffect(reminder, "killedByDemon", rootState.roles),
     );
-    if (sourceBehavior.deathTrigger === "demonKill" && !killedByDemonTonight)
-      return;
-    if (sourceBehavior.deathTrigger && runtime.deathHandled) return;
-    if (sourceBehavior.deathTrigger && !player.isDead) return;
+    const diedTonight =
+      killedByDemonTonight ||
+      (player.isDead && !(state.nightDeadPlayerIndexes || []).includes(index));
+    if (deathTrigger === "demonKill" && !killedByDemonTonight) return;
+    if (deathTrigger === "nightDeath" && !diedTonight) return;
+    if (deathTrigger && runtime.deathHandled) return;
+    if (deathTrigger && !player.isDead) return;
     if (
       player.isDead &&
-      !sourceBehavior.deathTrigger &&
+      !deathTrigger &&
       !hasRetainedAbility(player, rootState.roles)
     )
       return;
@@ -787,7 +888,6 @@ const buildNightSteps = (state, rootState) => {
     ) {
       playerIndexes.push(configuredTwinIndex);
     }
-    const effectiveBehavior = getRoleBehavior(role.id);
     if (
       effectiveBehavior.shouldWake &&
       !effectiveBehavior.shouldWake({
@@ -807,6 +907,15 @@ const buildNightSteps = (state, rootState) => {
           roles: rootState.roles,
         })
       : "";
+    const killerIndex =
+      role.id === "sage"
+        ? findSageKillerIndex({
+            player,
+            players: rootState.players.players,
+            roles: rootState.roles,
+            night: state.night,
+          })
+        : -1;
     steps.push({
       id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}`,
       order: role[orderKey],
@@ -821,7 +930,7 @@ const buildNightSteps = (state, rootState) => {
       isDead: player.isDead,
       skipDead:
         player.isDead &&
-        !sourceBehavior.deathTrigger &&
+        !deathTrigger &&
         !hasRetainedAbility(player, rootState.roles),
       ability: role.ability,
       reminder: resolveRoleReminder(
@@ -832,6 +941,7 @@ const buildNightSteps = (state, rootState) => {
       ),
       actorIndexes,
       sourcePlayerIndex: index,
+      killerIndex,
       action: effectiveBehavior.action,
       oncePerGame: isGainedAbility
         ? Boolean(effectiveBehavior.oncePerGame)
@@ -844,10 +954,10 @@ const buildNightSteps = (state, rootState) => {
       informationPolicy,
       healthStatus: getPlayerHealthStatus(player, rootState.roles),
       abilityActive:
-        sourceBehavior.worksWhenDead && player.isDead
+        worksWhenDead && player.isDead
           ? isPlayerSoberAndHealthy(player, rootState.roles)
           : isPlayerAbilityActive(player, rootState.roles),
-      deathTrigger: sourceBehavior.deathTrigger || "",
+      deathTrigger,
     });
   });
 
@@ -884,11 +994,25 @@ const getters = {
   currentStep: (state, getters) =>
     state.reviewStep || getters.remainingNightSteps[0] || null,
   activeActionStep: (state, getters) => getters.currentStep || state.manualStep,
-  currentSelection: (state, getters) => {
+  currentSelection: (state, getters, rootState) => {
     const step = getters.activeActionStep;
-    return step && state.selection.stepId === step.id
-      ? state.selection
-      : emptySelection();
+    const base =
+      step && state.selection.stepId === step.id
+        ? state.selection
+        : emptySelection();
+    if (step?.action?.selectionMode === "sage") {
+      const normalizedIndexes = normalizeSageSelectionIndexes(
+        step,
+        base.playerIndexes,
+        rootState.players.players,
+      );
+      return {
+        ...base,
+        stepId: step.id,
+        playerIndexes: normalizedIndexes,
+      };
+    }
+    return base;
   },
   activeEvilTwinTask: (state, getters, rootState) => {
     const task = state.pendingEvilTwinTask;
@@ -969,6 +1093,14 @@ const getters = {
     return getters.currentSelection.playerIndexes;
   },
   canSelectPlayer: (state, getters, rootState) => (playerIndex) => {
+    if (state.phase === "setup" && state.selectingRedHerring) {
+      const candidate = rootState.players.players[playerIndex];
+      return Boolean(
+        candidate &&
+          candidate.role?.team !== "traveler" &&
+          getPlayerAlignment(candidate) === "good",
+      );
+    }
     const task = getters.activeEvilTwinTask;
     if (task) {
       if (task.stage !== "reconfigure") return false;
@@ -1000,6 +1132,19 @@ const getters = {
       !(step.actorIndexes || []).includes(playerIndex)
     )
       return false;
+    if (action.selectionMode === "sage") {
+      const lockedKiller = getSageLockedKillerIndex(
+        step,
+        rootState.players.players,
+      );
+      if (lockedKiller >= 0 && playerIndex === lockedKiller) {
+        return false;
+      }
+      if (step.informationPolicy === "false" && player.role.team === "demon") {
+        return false;
+      }
+      return true;
+    }
     if (action.selectionMode === "vigormortis") {
       const selection = getters.currentSelection;
       const selected = selection.playerIndexes;
@@ -1019,6 +1164,12 @@ const getters = {
         rootState.players.players,
         selected[0],
       ).includes(playerIndex);
+    }
+    if (
+      action.allowZeroOutsiders &&
+      getters.currentSelection.librarianZeroOutsiders
+    ) {
+      return false;
     }
     return true;
   },
@@ -1095,6 +1246,9 @@ const getters = {
     const action = step && step.action;
     if (!action) return true;
     const selection = getters.currentSelection;
+    if (action.allowZeroOutsiders && selection.librarianZeroOutsiders) {
+      return true;
+    }
     if (action.multiSelect) {
       const minPlayers = action.minPlayers ?? 0;
       return (
@@ -1125,10 +1279,62 @@ const getters = {
       }
       return Boolean(selection.characterId);
     })();
+    const sageValid = (() => {
+      if (action.selectionMode !== "sage") return true;
+      const lockedKiller = getSageLockedKillerIndex(
+        step,
+        rootState.players.players,
+      );
+      if (
+        lockedKiller >= 0 &&
+        !selection.playerIndexes.includes(lockedKiller)
+      ) {
+        return false;
+      }
+      if (
+        step.informationPolicy === "false" &&
+        selection.playerIndexes.some(
+          (idx) => rootState.players.players[idx]?.role?.team === "demon",
+        )
+      ) {
+        return false;
+      }
+      return true;
+    })();
+    const impValid = (() => {
+      if (action.selectionMode !== "imp") return true;
+      if (!selection.playerIndexes.length) return false;
+      if (!step.abilityActive) return true;
+      const targetIndex = selection.playerIndexes[0];
+      const target = rootState.players.players[targetIndex];
+      if (isImpSelfTarget(step, targetIndex)) {
+        const candidates = getImpStarpassCandidates(
+          rootState.players.players,
+          step.sourcePlayerIndex ?? step.actorIndexes?.[0],
+          rootState.roles,
+        );
+        if (!candidates.length) return true;
+        return candidates.includes(selection.impSecondaryIndex);
+      }
+      if (isImpTargetActiveMayor(target, rootState.roles)) {
+        const mode = selection.impDecision || "bounce";
+        if (mode === "bounce") {
+          const bounceCandidates = getImpMayorBounceCandidates(
+            rootState.players.players,
+            targetIndex,
+          );
+          if (!bounceCandidates.length) return true;
+          return bounceCandidates.includes(selection.impSecondaryIndex);
+        }
+      }
+      return true;
+    })();
     return (
       (!action.confirmBeforeUse || selection.abilityConfirmed) &&
       selection.playerIndexes.length === requiredPlayers &&
-      hasRequiredCharacters
+      hasRequiredCharacters &&
+      sageValid &&
+      impValid
     );
   },
   highlightedPlayerIndexes: (state, getters) => {
@@ -1363,6 +1569,20 @@ const mutations = {
     state.pendingEvilTwinTask = null;
     state.selection = emptySelection();
   },
+  setSelectingRedHerring(state, value) {
+    state.selectingRedHerring = Boolean(value);
+  },
+  setScarletWomanNotifyPending(state, { playerKey, pending }) {
+    if (!playerKey) return;
+    const current = state.roleStates[playerKey] || {};
+    state.roleStates = {
+      ...state.roleStates,
+      [playerKey]: {
+        ...current,
+        scarletWomanNotifyPending: Boolean(pending),
+      },
+    };
+  },
   addSpecialWinCandidate(state, candidate) {
     if (!candidate || !candidate.team) return;
     state.specialWinCandidates.push(candidate);
@@ -1496,6 +1716,12 @@ const mutations = {
     Object.entries(suspended).forEach(([roleId, entries]) => {
       const current = entries.filter(({ reminder }) => {
         if (!reminder.storytellerNight) return true;
+        if (
+          timing === "dawn" &&
+          reminder.expires === "nextDawn" &&
+          reminder.storytellerNight <= night
+        )
+          return false;
         if (
           timing === "dawn" &&
           reminder.expires === "secondDawn" &&
@@ -1648,6 +1874,30 @@ const mutations = {
       state.selection.playerIndexes = state.selection.playerIndexes.slice(0, 1);
     }
   },
+  setSelectionImpDecision(state, { stepId, decision }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.impDecision = decision || "";
+  },
+  setSelectionImpSecondaryIndex(state, { stepId, playerIndex }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.impSecondaryIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
+  },
+  setSelectionLibrarianZeroOutsiders(state, { stepId, enabled }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.librarianZeroOutsiders = Boolean(enabled);
+    if (enabled) {
+      state.selection.playerIndexes = [];
+      state.selection.characterId = "";
+    }
+  },
   confirmSelectionAbility(state, stepId) {
     if (state.selection.stepId !== stepId) {
       state.selection = { ...emptySelection(), stepId };
@@ -1766,6 +2016,7 @@ const mutations = {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
     state.nightDeadPlayerIndexes = [];
     state.lastNightDeathIndexes = [];
     state.dayExecutions = [];
@@ -1801,6 +2052,7 @@ const mutations = {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
     state.dayExecutions = [];
     state.reviewStep = null;
     state.nightCursorOrder = 0;
@@ -1821,6 +2073,7 @@ const mutations = {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
     state.dayExecutions = [];
     state.reviewStep = null;
     state.nightCursorOrder = 0;
@@ -1847,6 +2100,7 @@ const mutations = {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;
     state.lastNightDeathIndexes = [];
     state.dayExecutions = [];
@@ -2134,6 +2388,123 @@ const actions = {
   undoEvilTwinTrigger({ getters, dispatch }) {
     if (!getters.activeEvilTwinTask?.canUndoTrigger) return;
     dispatch("undoLastAction");
+  },
+  configureDrunkPlayer(
+    { state, rootState, commit },
+    { playerIndex, disguiseRoleId },
+  ) {
+    const players = rootState.players.players;
+    const player = players[playerIndex];
+    const disguiseRole = rootState.roles.get(disguiseRoleId);
+    const drunkRole = rootState.roles.get("drunk");
+    if (!player || !disguiseRole || disguiseRole.team !== "townsfolk") return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      commit(
+        "players/changeRole",
+        {
+          playerIndex,
+          role: disguiseRole,
+          preserveAlignment: false,
+          roles: rootState.roles,
+          shouldKeepReminder: () => true,
+        },
+        { root: true },
+      );
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "drunk",
+            imageAlt: "drunk",
+            name: drunkRole?.remindersGlobal?.[0] || "是酒鬼",
+            lifecycle: "identity",
+            effect: "drunk",
+            storytellerKey: `drunk-identity-${getPlayerKey(
+              player,
+              playerIndex,
+            )}`,
+          },
+        },
+        { root: true },
+      );
+      commit("addEvent", {
+        type: "setup",
+        text: `酒鬼伪装配置：${formatPlayerLabel(
+          player,
+          playerIndex,
+        )} 伪装为「${disguiseRole.name}」`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-drunk",
+          label: `配置酒鬼伪装：${disguiseRole.name}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  beginRedHerringConfiguration({ commit }) {
+    commit("players/initializeAlignments", null, { root: true });
+    commit("setSelectingRedHerring", true);
+  },
+  cancelRedHerringConfiguration({ commit }) {
+    commit("setSelectingRedHerring", false);
+  },
+  configureRedHerringPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players;
+    const target = players[playerIndex];
+    if (
+      !target ||
+      target.role?.team === "traveler" ||
+      getPlayerAlignment(target) !== "good"
+    ) {
+      return;
+    }
+    const ftRole = rootState.roles.get("fortuneteller");
+    const reminderName = ftRole?.reminders?.[0] || "宿敌";
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRoleReminder(commit, { role: "fortuneteller", name: reminderName });
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "fortuneteller",
+            imageAlt: "fortuneteller",
+            name: reminderName,
+            lifecycle: "identity",
+            effect: "redHerring",
+            storytellerKey: "fortuneteller-red-herring",
+          },
+        },
+        { root: true },
+      );
+      commit("setSelectingRedHerring", false);
+      commit("addEvent", {
+        type: "setup",
+        text: `占卜师宿敌：${formatPlayerLabel(target, playerIndex)}`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-red-herring",
+          label: `指定宿敌：${formatPlayerLabel(target, playerIndex)}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
   },
   startGame(
     { state, rootState, commit, dispatch },
@@ -2654,7 +3025,20 @@ const actions = {
         characterSlots: selection.characterSlots,
         selectedPlayerIndexes: selection.playerIndexes,
         demonKillDecision: selection.demonKillDecision,
+        impDecision: selection.impDecision,
+        impSecondaryIndex: selection.impSecondaryIndex,
+        librarianZeroOutsiders: selection.librarianZeroOutsiders,
       });
+    }
+    if (step.isScarletWomanNotify) {
+      const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
+      const actorPlayer = rootState.players.players[actorIdx];
+      if (actorPlayer) {
+        commit("setScarletWomanNotifyPending", {
+          playerKey: getPlayerKey(actorPlayer, actorIdx),
+          pending: false,
+        });
+      }
     }
     commit("completeStep", step);
     dispatch("reconcileGameState", {
@@ -2702,6 +3086,16 @@ const actions = {
         playerKey: actor?.storytellerId || actor?.id || String(actorIndex),
         roleId: step.sourceRoleId || step.roleId,
       });
+    }
+    if (step.isScarletWomanNotify) {
+      const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
+      const actorPlayer = rootState.players.players[actorIdx];
+      if (actorPlayer) {
+        commit("setScarletWomanNotifyPending", {
+          playerKey: getPlayerKey(actorPlayer, actorIdx),
+          pending: false,
+        });
+      }
     }
     commit("skipStep", step);
     dispatch("reconcileGameState", {
@@ -3010,6 +3404,59 @@ const actions = {
 
     syncEvilTwinTask({ state, rootState, commit }, { previous, triggerStepId });
 
+    // Scarlet Woman automatic takeover check (must run BEFORE victory evaluation)
+    const swTakeover = findScarletWomanTakeoverTarget({
+      players,
+      previous,
+      roles: rootState.roles,
+    });
+    if (swTakeover) {
+      const { scarletWomanIndex, demonRole } = swTakeover;
+      const swPlayer = players[scarletWomanIndex];
+      const swRole = rootState.roles.get("scarletwoman");
+      dispatch("animateRoleChanges", [scarletWomanIndex]);
+      commit(
+        "players/changeRole",
+        {
+          playerIndex: scarletWomanIndex,
+          role: demonRole,
+          preserveAlignment: true,
+          roles: rootState.roles,
+          shouldKeepReminder: keepDemonKillReminder,
+        },
+        { root: true },
+      );
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: scarletWomanIndex,
+          reminder: {
+            role: "scarletwoman",
+            imageAlt: "scarletwoman",
+            name: swRole?.reminders?.[0] || "是恶魔",
+            lifecycle: "identity",
+            effect: "scarletWomanDemon",
+            storytellerKey: `scarletwoman-demon-${getPlayerKey(
+              swPlayer,
+              scarletWomanIndex,
+            )}`,
+          },
+        },
+        { root: true },
+      );
+      commit("setScarletWomanNotifyPending", {
+        playerKey: getPlayerKey(swPlayer, scarletWomanIndex),
+        pending: true,
+      });
+      commit("addEvent", {
+        type: state.phase === "day" ? "day" : "night",
+        text: `红唇女郎（${formatPlayerLabel(
+          swPlayer,
+          scarletWomanIndex,
+        )}）在 ≥5 人存活时接班成为${demonRole.name}`,
+      });
+    }
+
     if (
       mutationType === "players/update" &&
       mutationPayload?.property === "isDead" &&
@@ -3108,6 +3555,9 @@ const actions = {
       characterId,
       selectedPlayerIndexes = [],
       demonKillDecision = "block",
+      impDecision = "",
+      impSecondaryIndex = -1,
+      librarianZeroOutsiders = false,
     },
   ) {
     if (!step || !step.actorIndexes.length) return;
@@ -3135,6 +3585,9 @@ const actions = {
           night: state.night,
           characterId,
           selectedPlayerIndexes,
+          impDecision,
+          impSecondaryIndex,
+          librarianZeroOutsiders,
         })
       : {};
 
@@ -3607,6 +4060,9 @@ const actions = {
     commit("setApplyingTransaction", false);
   },
   selectPlayer({ state, rootState, getters, commit, dispatch }, playerIndex) {
+    if (state.phase === "setup" && state.selectingRedHerring) {
+      return dispatch("configureRedHerringPlayer", playerIndex);
+    }
     if (state.pendingEvilTwinTask) {
       if (state.pendingEvilTwinTask.stage === "reconfigure") {
         return dispatch("configureEvilTwinPlayer", playerIndex);
@@ -3643,6 +4099,36 @@ const actions = {
       state.selection.stepId === step.id
         ? [...state.selection.playerIndexes]
         : [];
+    if (action.selectionMode === "sage") {
+      const sageSelected = [...getters.currentSelection.playerIndexes];
+      const lockedKiller = getSageLockedKillerIndex(
+        step,
+        rootState.players.players,
+      );
+      if (lockedKiller >= 0) {
+        if (playerIndex === lockedKiller) return;
+        const decoyIndex = sageSelected.find((idx) => idx !== lockedKiller);
+        const nextSelected =
+          decoyIndex === playerIndex
+            ? [lockedKiller]
+            : [lockedKiller, playerIndex];
+        commit("setSelectionPlayers", {
+          stepId: step.id,
+          playerIndexes: nextSelected,
+        });
+        return;
+      }
+      const sageExisting = sageSelected.indexOf(playerIndex);
+      if (sageExisting >= 0) sageSelected.splice(sageExisting, 1);
+      else if (sageSelected.length < action.players)
+        sageSelected.push(playerIndex);
+      else return;
+      commit("setSelectionPlayers", {
+        stepId: step.id,
+        playerIndexes: sageSelected,
+      });
+      return;
+    }
     if (action.selectionMode === "vigormortis") {
       const needsPoison = needsVigormortisPoisonSelection(
         state,
@@ -3671,6 +4157,49 @@ const actions = {
     }
 
     commit("setSelectionPlayers", { stepId: step.id, playerIndexes: selected });
+
+    if (action.selectionMode === "imp") {
+      if (!selected.length) {
+        commit("setSelectionImpDecision", { stepId: step.id, decision: "" });
+        commit("setSelectionImpSecondaryIndex", {
+          stepId: step.id,
+          playerIndex: -1,
+        });
+      } else {
+        const targetIndex = selected[0];
+        const target = rootState.players.players[targetIndex];
+        if (isImpSelfTarget(step, targetIndex)) {
+          const candidates = getImpStarpassCandidates(
+            rootState.players.players,
+            step.sourcePlayerIndex ?? step.actorIndexes?.[0],
+            rootState.roles,
+          );
+          commit("setSelectionImpDecision", {
+            stepId: step.id,
+            decision: "starpass",
+          });
+          commit("setSelectionImpSecondaryIndex", {
+            stepId: step.id,
+            playerIndex: candidates[0] ?? -1,
+          });
+        } else if (isImpTargetActiveMayor(target, rootState.roles)) {
+          commit("setSelectionImpDecision", {
+            stepId: step.id,
+            decision: "bounce",
+          });
+          commit("setSelectionImpSecondaryIndex", {
+            stepId: step.id,
+            playerIndex: -1,
+          });
+        } else {
+          commit("setSelectionImpDecision", { stepId: step.id, decision: "" });
+          commit("setSelectionImpSecondaryIndex", {
+            stepId: step.id,
+            playerIndex: -1,
+          });
+        }
+      }
+    }
 
     if (
       step.roleId === "dreamer" &&

@@ -1,17 +1,31 @@
 import { COMMON_ROLE_ACTIONS } from "./actions";
 import artist from "./artist";
 import barber from "./barber";
+import butler from "./butler";
 import cerenovus from "./cerenovus";
+import drunk from "./drunk";
 import fanggu from "./fanggu";
+import imp from "./imp";
 import juggler from "./juggler";
 import klutz from "./klutz";
+import monk from "./monk";
 import nodashii from "./nodashii";
 import pithag from "./pithag";
 import philosopher from "./philosopher";
+import poisoner from "./poisoner";
+import ravenkeeper from "./ravenkeeper";
 import sage from "./sage";
+import scarletwoman from "./scarletwoman";
 import seamstress from "./seamstress";
 import snakecharmer from "./snakecharmer";
 import sweetheart from "./sweetheart";
+import {
+  fortunetellerBehavior,
+  investigatorBehavior,
+  librarianBehavior,
+  undertakerBehavior,
+  washerwomanBehavior,
+} from "./tbInfo";
 import vigormortis from "./vigormortis";
 import vortox from "./vortox";
 import witch from "./witch";
@@ -19,19 +33,47 @@ import witch from "./witch";
 const SPECIAL_ROLE_BEHAVIORS = {
   artist,
   barber,
+  butler,
   cerenovus,
+  drunk,
   fanggu,
+  fortuneteller: fortunetellerBehavior,
+  imp,
+  investigator: investigatorBehavior,
   juggler,
   klutz,
+  librarian: librarianBehavior,
+  monk,
   nodashii,
   pithag,
   philosopher,
+  poisoner,
+  ravenkeeper,
   sage,
+  scarletwoman,
   seamstress,
+  slayer: {
+    id: "slayer",
+    oncePerGame: true,
+    usedReminderIndex: 0,
+    reminders: {
+      0: { lifecycle: "usage", effect: "abilityUsed" },
+    },
+  },
   snakecharmer,
   sweetheart,
+  undertaker: undertakerBehavior,
   vigormortis,
+  virgin: {
+    id: "virgin",
+    oncePerGame: true,
+    usedReminderIndex: 0,
+    reminders: {
+      0: { lifecycle: "usage", effect: "abilityUsed" },
+    },
+  },
   vortox,
+  washerwoman: washerwomanBehavior,
   witch,
 };
 
@@ -47,6 +89,15 @@ const INFORMATION_ROLES = new Set([
   "artist",
   "juggler",
   "sage",
+  // Trouble Brewing information roles
+  "washerwoman",
+  "librarian",
+  "investigator",
+  "chef",
+  "empath",
+  "fortuneteller",
+  "undertaker",
+  "ravenkeeper",
 ]);
 
 export const getRoleBehavior = (roleId) => {

@@ -33,6 +33,28 @@ export const getEvilTwinPlayerIndex = (players) => {
   });
 };
 
+export const getRedHerringPlayerIndex = (players = [], roles = null) => {
+  const ftRole =
+    (roles && typeof roles.get === "function" && roles.get("fortuneteller")) ||
+    players.find((player) => player.role?.id === "fortuneteller")?.role;
+  const reminderName = ftRole?.reminders?.[0] || "";
+  return findReminderHolderIndex(players, {
+    roleId: "fortuneteller",
+    reminderName,
+  });
+};
+
+export const getUndertakerExecutedIndex = (players = [], roles = null) => {
+  const role =
+    (roles && typeof roles.get === "function" && roles.get("undertaker")) ||
+    players.find((player) => player.role?.id === "undertaker")?.role;
+  const reminderName = role?.reminders?.[0] || "";
+  return findReminderHolderIndex(players, {
+    roleId: "undertaker",
+    reminderName,
+  });
+};
+
 export const getPlayerSourceRoleId = (player, roles) => {
   const philosopher = roles?.get("philosopher");
   const identityReminder = philosopher?.reminders?.[1];

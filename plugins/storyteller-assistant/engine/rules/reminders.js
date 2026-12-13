@@ -23,12 +23,33 @@ export const getReminderDefinition = (reminder, roles) => {
   }
 
   const role = getRole(roles, reminder.role);
+  const behavior = getRoleBehavior(reminder.role);
   const reminderIndex =
     role && Array.isArray(role.reminders)
       ? role.reminders.indexOf(reminder.name)
       : -1;
-  if (reminderIndex < 0) return {};
-  return getRoleBehavior(reminder.role).reminders?.[reminderIndex] || {};
+  if (reminderIndex >= 0) {
+    return behavior.reminders?.[reminderIndex] || {};
+  }
+  const globalIndex =
+    role && Array.isArray(role.remindersGlobal)
+      ? role.remindersGlobal.indexOf(reminder.name)
+      : -1;
+  if (globalIndex >= 0) {
+    return behavior.remindersGlobal?.[globalIndex] || {};
+  }
+  if (
+    reminder.role === "drunk" &&
+    (reminder.name === "是酒鬼" || reminder.name === "Drunk")
+  ) {
+    return (
+      behavior.remindersGlobal?.[0] || {
+        lifecycle: REMINDER_LIFECYCLE.IDENTITY,
+        effect: "drunk",
+      }
+    );
+  }
+  return {};
 };
 
 export const decorateReminder = (reminder, roles) => ({

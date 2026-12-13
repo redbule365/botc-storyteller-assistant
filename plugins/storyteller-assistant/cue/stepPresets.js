@@ -1,4 +1,6 @@
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
+import { computeTbInfoHelper } from "../engine/roles/tbInfo";
+import { isImpSelfTarget } from "../engine/roles/imp";
 import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 
 const formatSeat = (players, index) => formatPlayerLabel(players, index);
@@ -244,6 +246,17 @@ const buildStepRuntimeContext = ({
     (contextRoles.length === 1 ? contextRoles[0].name : "") ||
     "（请填写角色）";
 
+  const formatSageSeatPair = (indexes = []) => {
+    if (!Array.isArray(indexes) || indexes.length !== 2) return "";
+    return [...indexes]
+      .sort((a, b) => a - b)
+      .map((idx) => `${idx + 1}号`)
+      .join(" / ");
+  };
+
+  const sageSeats =
+    step?.roleId === "sage" ? formatSageSeatPair(selectedPlayers) : "";
+
   const variables = {
     targetRole: targetRoleText,
     goodRole: selectedGoodRole?.name || "（未选善良角色）",
@@ -256,6 +269,7 @@ const buildStepRuntimeContext = ({
     targetPlayers: selectedPlayers.length
       ? selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
       : "（未点选目标）",
+    sageSeats,
     goodTwinSeat,
     evilTwinSeat,
   };
@@ -276,6 +290,13 @@ const buildStepRuntimeContext = ({
     if (realRole?.name) {
       noteParts.push(`目标真实角色：${realRole.name}`);
     }
+  }
+  if (step?.roleId === "sage" && selectedPlayers.length === 2) {
+    const sortedPlayers = [...selectedPlayers]
+      .sort((a, b) => a - b)
+      .map((idx) => formatSeat(players, idx))
+      .join(" / ");
+    noteParts.push(`已选展示：${sortedPlayers}`);
   }
   const pNote = policyNote(step);
   if (pNote) noteParts.push(pNote);
@@ -499,13 +520,27 @@ export const buildStepPresetCards = ({
           .replace("{{targetRole}}", "{{goodRole}}")
           .replace("（点击编辑填假角色）", "{{evilRole}}");
       }
+      if (
+        step.roleId === "sage" &&
+        card.id === "sage_info" &&
+        ctx.variables.sageSeats &&
+        typeof rawContent === "string" &&
+        !rawContent.includes("{{sageSeats}}")
+      ) {
+        rawContent = `<span style="color: #d8b26e">${ctx.variables.sageSeats}</span>\n${rawContent}`;
+      }
       return makePresetCard({
         id: card.id,
         sourceCardId: card.id,
         title: card.title,
         content: interpolateCueContent(rawContent, ctx.variables),
         icon: card.icon || "🃏",
-        fontSize: card.fontSize || 52,
+        fontSize:
+          step.roleId === "sage" &&
+          card.id === "sage_info" &&
+          ctx.variables.sageSeats
+            ? Math.min(card.fontSize || 52, 48)
+            : card.fontSize || 52,
         roles: cardRoles,
         storytellerNote: ctx.storytellerNote,
         badge: "角色绑定",
@@ -913,14 +948,238 @@ export const buildStepPresetCards = ({
     }
 
     case "sage": {
+      const sageSeats = ctx.variables.sageSeats;
       cards.push(
         makePresetCard({
           id: "sage_info",
           title: "贤者信息",
-          content: "其中一名是杀死你的恶魔",
+          content: sageSeats
+            ? `<span style="color: #d8b26e">${sageSeats}</span>\n其中一名是杀死你的恶魔`
+            : "其中一名是杀死你的恶魔",
           icon: "🦉",
-          fontSize: 52,
-          storytellerNote: note || "亮牌后配合手势指向两名玩家",
+          fontSize: sageSeats ? 48 : 52,
+          storytellerNote:
+            ctx.storytellerNote ||
+            note ||
+            "请先点选两名玩家，或亮牌后配合手势指向",
+        }),
+      );
+      break;
+    }
+
+    case "washerwoman":
+    case "librarian":
+    case "investigator": {
+      const roleIcon =
+        step.roleId === "washerwoman"
+          ? "🧺"
+          : step.roleId === "librarian"
+          ? "📚"
+          : "🔎";
+      const color = step.roleId === "investigator" ? "#d64545" : "#4b7db4";
+      if (step.roleId === "librarian" && selection?.librarianZeroOutsiders) {
+        cards.push(
+          makePresetCard({
+            id: "librarian_zero",
+            title: "场无外来者",
+            content: `本局没有外来者在场\n<span style="color: #d8b26e">0</span>`,
+            icon: roleIcon,
+            fontSize: 54,
+            storytellerNote: note || "向图书管理员展示本局没有外来者在场",
+            defaultActive: true,
+          }),
+        );
+        break;
+      }
+      const seatText = selectedPlayers.length
+        ? selectedPlayers.map((idx) => formatSeat(players, idx)).join(" / ")
+        : "这两名玩家";
+      const roleName = selectedRole?.name || "（请选择角色）";
+      cards.push(
+        makePresetCard({
+          id: `${step.roleId}_info`,
+          title: `${step.roleName}信息`,
+          content: `<span style="color: #d8b26e">${seatText}</span>\n其中一名是 <span style="color: ${color}">${roleName}</span>`,
+          icon: roleIcon,
+          fontSize: 44,
+          roles: selectedRole ? [selectedRole] : [],
+          storytellerNote:
+            note ||
+            (selectedRole
+              ? `展示角色圆牌：${selectedRole.name}`
+              : "请先选择两名玩家和一个角色"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "chef": {
+      const info = computeTbInfoHelper({ step, players, roles, selection });
+      const refNum = info?.referenceNumber ?? 0;
+      const options = Array.from(
+        new Set([refNum, 0, 1, 2, 3].filter((n) => n >= 0)),
+      );
+      options.forEach((num) => {
+        cards.push(
+          makePresetCard({
+            id: `chef_num_${num}`,
+            title: num === refNum ? `数字 ${num}（参考）` : `数字 ${num}`,
+            content: `邻座邪恶玩家对数\n<span style="color: #d8b26e">${num}</span>`,
+            icon: "👨‍🍳",
+            fontSize: 58,
+            storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
+            defaultActive: num === refNum,
+          }),
+        );
+      });
+      break;
+    }
+
+    case "empath": {
+      const info = computeTbInfoHelper({ step, players, roles, selection });
+      const refNum = info?.referenceNumber ?? 0;
+      [0, 1, 2].forEach((num) => {
+        cards.push(
+          makePresetCard({
+            id: `empath_num_${num}`,
+            title: num === refNum ? `数字 ${num}（参考）` : `数字 ${num}`,
+            content: `存活邻座中的邪恶人数\n<span style="color: #d8b26e">${num}</span>`,
+            icon: "💗",
+            fontSize: 56,
+            storytellerNote: [info?.headline, info?.detail, note]
+              .filter(Boolean)
+              .join("；"),
+            defaultActive: num === refNum,
+          }),
+        );
+      });
+      break;
+    }
+
+    case "fortuneteller": {
+      const info = computeTbInfoHelper({ step, players, roles, selection });
+      const isYes = info?.baseAnswer === true;
+      const isNo = info?.baseAnswer === false;
+      cards.push(
+        makePresetCard({
+          id: "fortuneteller_yes",
+          title: isYes ? "回答：是（参考）" : "回答：是",
+          content: `<span style="color: #5a9d6f">是</span>\n他们之中有恶魔`,
+          icon: "🔮",
+          fontSize: 56,
+          storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
+          defaultActive: isYes,
+        }),
+        makePresetCard({
+          id: "fortuneteller_no",
+          title: isNo ? "回答：否（参考）" : "回答：否",
+          content: `<span style="color: #d64545">否</span>\n他们之中没有恶魔`,
+          icon: "🔮",
+          fontSize: 56,
+          storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
+          defaultActive: isNo,
+        }),
+      );
+      break;
+    }
+
+    case "undertaker": {
+      const info = computeTbInfoHelper({ step, players, roles, selection });
+      const role = info?.executedRole || null;
+      const roleName = info?.executedRoleName || "（无处决角色）";
+      cards.push(
+        makePresetCard({
+          id: "undertaker_info",
+          title: "送葬者信息",
+          content: `今天被处决的玩家是\n<span style="color: #d8b26e">${roleName}</span>`,
+          icon: "⚰️",
+          fontSize: 48,
+          roles: role ? [role] : [],
+          storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "ravenkeeper": {
+      const info = computeTbInfoHelper({ step, players, roles, selection });
+      const role = info?.targetRole || null;
+      const roleName = info?.targetRoleName || "（请先点选目标）";
+      cards.push(
+        makePresetCard({
+          id: "ravenkeeper_info",
+          title: "守鸦人信息",
+          content: `该玩家的角色是\n<span style="color: #d8b26e">${roleName}</span>`,
+          icon: "🐦",
+          fontSize: 48,
+          roles: role ? [role] : [],
+          storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "imp": {
+      const impRole = getRoleFromMap(roles, "imp");
+      const targetIdx = selectedPlayers[0];
+      if (isImpSelfTarget(step, targetIdx)) {
+        const heirIdx = selection?.impSecondaryIndex ?? -1;
+        const heirLabel =
+          heirIdx >= 0 && players[heirIdx]
+            ? formatSeat(players, heirIdx)
+            : "新小恶魔";
+        cards.push(
+          makePresetCard({
+            id: "imp_starpass_notify",
+            title: "传位新小恶魔",
+            content: `你是\n<span style="color: #d64545">小恶魔</span>\n你是邪恶的`,
+            icon: "😈",
+            fontSize: 52,
+            roles: impRole ? [impRole] : [],
+            storytellerNote: `唤醒接班爪牙（${heirLabel}）展示此卡`,
+            defaultActive: true,
+          }),
+        );
+      }
+      break;
+    }
+
+    case "scarletwoman": {
+      const impRole = getRoleFromMap(roles, "imp");
+      const targetPlayer =
+        step.sourcePlayerIndex >= 0 ? players[step.sourcePlayerIndex] : null;
+      const demonRole =
+        (targetPlayer?.role?.team === "demon" && targetPlayer.role) || impRole;
+      cards.push(
+        makePresetCard({
+          id: "scarletwoman_new_demon",
+          title: "红唇女郎接班",
+          content: `你是\n<span style="color: #d64545">${
+            demonRole?.name || "小恶魔"
+          }</span>`,
+          icon: "💋",
+          fontSize: 54,
+          roles: demonRole ? [demonRole] : [],
+          storytellerNote: "唤醒已接班的红唇女郎，展示“你是”与恶魔角色标记",
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "spy": {
+      cards.push(
+        makePresetCard({
+          id: "spy_grimoire",
+          title: "间谍查看魔典",
+          content: "请查看魔典",
+          icon: "🕵️",
+          fontSize: 60,
+          storytellerNote: "将魔典界面展示给间谍查看",
+          defaultActive: true,
         }),
       );
       break;

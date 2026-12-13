@@ -282,6 +282,88 @@
                   <span>{{ isEvilTwinConfigured ? "改选" : "点选" }}</span>
                 </button>
               </li>
+
+              <li
+                v-if="hasDrunkSetupItem"
+                :class="{
+                  done: !hasUnconfiguredDrunk,
+                  active: hasUnconfiguredDrunk,
+                }"
+              >
+                <span class="check-icon">
+                  <font-awesome-icon
+                    :icon="
+                      !hasUnconfiguredDrunk
+                        ? 'check-square'
+                        : 'exclamation-triangle'
+                    "
+                  />
+                </span>
+                <span class="check-title">酒鬼伪装</span>
+                <span class="check-meta">
+                  <template v-if="hasUnconfiguredDrunk">
+                    {{ formatPlayerLabel(unconfiguredDrunkSeatIndex) }} ·
+                    待选镇民
+                  </template>
+                  <template v-else>
+                    {{ formatPlayerLabel(configuredDrunkSeatIndex) }}（{{
+                      configuredDrunkRoleName
+                    }}）
+                  </template>
+                </span>
+                <button
+                  v-if="hasUnconfiguredDrunk"
+                  type="button"
+                  class="mini-action active"
+                  @click="openDrunkDisguiseChoice"
+                >
+                  <font-awesome-icon icon="theater-masks" />
+                  <span>选伪装</span>
+                </button>
+              </li>
+
+              <li
+                v-if="hasFortuneTeller"
+                :class="{
+                  done: isRedHerringConfigured,
+                  active: storyteller.selectingRedHerring,
+                }"
+              >
+                <span class="check-icon">
+                  <font-awesome-icon
+                    :icon="
+                      isRedHerringConfigured
+                        ? 'check-square'
+                        : 'exclamation-triangle'
+                    "
+                  />
+                </span>
+                <span class="check-title">占卜师宿敌</span>
+                <span class="check-meta">
+                  <template v-if="storyteller.selectingRedHerring">
+                    请点圆桌善良玩家
+                  </template>
+                  <template v-else-if="isRedHerringConfigured">
+                    {{ formatPlayerLabel(redHerringPlayerIndex) }}
+                  </template>
+                  <template v-else>待指定</template>
+                </span>
+                <button
+                  type="button"
+                  class="mini-action"
+                  :class="{ active: storyteller.selectingRedHerring }"
+                  @click="toggleRedHerringConfiguration"
+                >
+                  <font-awesome-icon icon="hand-point-right" />
+                  <span>{{
+                    storyteller.selectingRedHerring
+                      ? "取消"
+                      : isRedHerringConfigured
+                      ? "改选"
+                      : "点选"
+                  }}</span>
+                </button>
+              </li>
             </ul>
 
             <div class="hub-actions">
@@ -720,6 +802,22 @@
               {{ currentStep.reminder }}
             </p>
 
+            <!-- TB Information Intelligence & Interference Helper -->
+            <div v-if="tbInfoHelper" class="tb-info-helper">
+              <div class="tb-info-headline">{{ tbInfoHelper.headline }}</div>
+              <div v-if="tbInfoHelper.detail" class="tb-info-detail">
+                {{ tbInfoHelper.detail }}
+              </div>
+              <div
+                v-for="(warn, wIdx) in tbInfoHelper.interferences"
+                :key="wIdx"
+                class="tb-info-warning"
+              >
+                <font-awesome-icon icon="exclamation-triangle" />
+                <span>{{ warn }}</span>
+              </div>
+            </div>
+
             <!-- Interactive Target / Ability Controls -->
             <div v-if="showInteractiveCard" class="interactive-zone">
               <template v-if="currentStep.roleId === 'philosopher'">
@@ -806,7 +904,38 @@
                     </div>
                     <div class="sage-guide-text">{{ sageGuidanceText }}</div>
                   </div>
-                  <div v-if="currentStep.action.players" class="target-row">
+                  <div
+                    v-if="currentStep.action.allowZeroOutsiders"
+                    class="tb-zero-outsiders-row"
+                  >
+                    <button
+                      type="button"
+                      class="hub-btn full"
+                      :class="
+                        currentSelection.librarianZeroOutsiders
+                          ? 'primary'
+                          : 'secondary'
+                      "
+                      @click="toggleLibrarianZeroOutsiders"
+                    >
+                      <font-awesome-icon
+                        :icon="
+                          currentSelection.librarianZeroOutsiders
+                            ? 'check-square'
+                            : 'square'
+                        "
+                      />
+                      <span>无外来者在场（展示 0）</span>
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="
+                      currentStep.action.players &&
+                      !currentSelection.librarianZeroOutsiders
+                    "
+                    class="target-row"
+                  >
                     <div class="target-row-main">
                       <span
                         class="target-counter"
@@ -889,6 +1018,114 @@
                     </div>
                   </div>
 
+                  <!-- Imp Special Branches: Protection / Starpass / Mayor Bounce -->
+                  <div v-if="impSpecialState" class="tb-imp-branch">
+                    <div
+                      v-if="impSpecialState.kind === 'protected'"
+                      class="alert-pill warning compact"
+                    >
+                      <font-awesome-icon icon="shield-alt" />
+                      <span>{{ impSpecialState.message }}</span>
+                    </div>
+
+                    <template v-else-if="impSpecialState.kind === 'starpass'">
+                      <div class="inline-prompt">
+                        <font-awesome-icon icon="skull" />
+                        <span>自杀传位 · 选择接班爪牙</span>
+                      </div>
+                      <div
+                        v-if="impSpecialState.candidates.length"
+                        class="tb-choice-chips"
+                      >
+                        <button
+                          v-for="idx in impSpecialState.candidates"
+                          :key="idx"
+                          type="button"
+                          class="tb-choice-chip"
+                          :class="{
+                            active: currentSelection.impSecondaryIndex === idx,
+                          }"
+                          @click="setImpSecondaryIndex(idx)"
+                        >
+                          {{ formatPlayerLabel(idx) }}（{{
+                            players[idx] && players[idx].role
+                              ? players[idx].role.name
+                              : ""
+                          }}）
+                        </button>
+                      </div>
+                      <div v-else class="alert-pill warning compact">
+                        <span>场上无存活爪牙可传位，原小恶魔将直接死亡</span>
+                      </div>
+                    </template>
+
+                    <template v-else-if="impSpecialState.kind === 'mayor'">
+                      <div class="inline-prompt">
+                        <font-awesome-icon icon="shield-alt" />
+                        <span>目标为健康镇长 · 选择裁定</span>
+                      </div>
+                      <div class="hub-actions compact">
+                        <button
+                          type="button"
+                          class="hub-btn grow"
+                          :class="
+                            (currentSelection.impDecision || 'bounce') ===
+                            'bounce'
+                              ? 'primary'
+                              : 'secondary'
+                          "
+                          @click="setImpDecision('bounce')"
+                        >
+                          <span>弹刀改杀</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="hub-btn grow"
+                          :class="
+                            currentSelection.impDecision === 'killMayor'
+                              ? 'danger'
+                              : 'secondary'
+                          "
+                          @click="setImpDecision('killMayor')"
+                        >
+                          <span>镇长死亡</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="hub-btn grow"
+                          :class="
+                            currentSelection.impDecision === 'noDeath'
+                              ? 'safe'
+                              : 'secondary'
+                          "
+                          @click="setImpDecision('noDeath')"
+                        >
+                          <span>无人死亡</span>
+                        </button>
+                      </div>
+                      <div
+                        v-if="
+                          (currentSelection.impDecision || 'bounce') ===
+                          'bounce'
+                        "
+                        class="tb-choice-chips"
+                      >
+                        <button
+                          v-for="idx in impSpecialState.bounceCandidates"
+                          :key="idx"
+                          type="button"
+                          class="tb-choice-chip"
+                          :class="{
+                            active: currentSelection.impSecondaryIndex === idx,
+                          }"
+                          @click="setImpSecondaryIndex(idx)"
+                        >
+                          {{ formatPlayerLabel(idx) }}
+                        </button>
+                      </div>
+                    </template>
+                  </div>
+
                   <div
                     v-if="isCurrentArbitraryDemonKillStep"
                     class="arbitrary-demon-decision"
@@ -968,7 +1205,10 @@
                   </div>
 
                   <div
-                    v-else-if="currentStep.action.characters"
+                    v-else-if="
+                      currentStep.action.characters &&
+                      !currentSelection.librarianZeroOutsiders
+                    "
                     class="char-pick-row"
                   >
                     <button
@@ -1409,8 +1649,23 @@ import { mapGetters, mapMutations, mapState } from "vuex";
 import Token from "@/components/Token";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import CueDockOverlay from "./CueDockOverlay";
-import { getEvilTwinPlayerIndex } from "../engine/grimoire";
-import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
+import {
+  getEvilTwinPlayerIndex,
+  getRedHerringPlayerIndex,
+} from "../engine/grimoire";
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  isPlayerTheDrunk,
+} from "../engine/rules";
+import { computeTbInfoHelper } from "../engine/roles/tbInfo";
+import {
+  getImpMayorBounceCandidates,
+  getImpStarpassCandidates,
+  getImpTargetProtectionReason,
+  isImpSelfTarget,
+  isImpTargetActiveMayor,
+} from "../engine/roles/imp";
 import { resolveUiCopy } from "../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../editions";
 
@@ -1457,6 +1712,7 @@ export default {
       resultReason: "",
       showCharacterChoice: false,
       characterChoiceMode: "action",
+      drunkSetupSeatIndex: -1,
       activeCharacterSlotKey: "",
       pendingCharacterId: "",
       abilitySkipStepId: "",
@@ -1816,8 +2072,101 @@ export default {
       return (
         this.players.length >= 5 &&
         this.assignedCount === this.players.length &&
-        this.isEvilTwinConfigured
+        this.isEvilTwinConfigured &&
+        !this.hasUnconfiguredDrunk &&
+        this.isRedHerringConfigured
       );
+    },
+    unconfiguredDrunkSeatIndex() {
+      return this.players.findIndex((player) => player.role?.id === "drunk");
+    },
+    hasUnconfiguredDrunk() {
+      return this.unconfiguredDrunkSeatIndex >= 0;
+    },
+    configuredDrunkSeatIndex() {
+      return this.players.findIndex(
+        (player) =>
+          player.role?.id !== "drunk" && isPlayerTheDrunk(player, this.roles),
+      );
+    },
+    configuredDrunkRoleName() {
+      const idx = this.configuredDrunkSeatIndex;
+      return idx >= 0 ? this.players[idx]?.role?.name || "" : "";
+    },
+    hasDrunkSetupItem() {
+      return this.hasUnconfiguredDrunk || this.configuredDrunkSeatIndex >= 0;
+    },
+    hasFortuneTeller() {
+      return this.players.some((player) => player.role?.id === "fortuneteller");
+    },
+    redHerringPlayerIndex() {
+      return getRedHerringPlayerIndex(this.players, this.roles);
+    },
+    isRedHerringConfigured() {
+      if (!this.hasFortuneTeller) return true;
+      const idx = this.redHerringPlayerIndex;
+      return (
+        idx >= 0 &&
+        idx < this.players.length &&
+        getPlayerAlignment(this.players[idx]) === "good"
+      );
+    },
+    tbInfoHelper() {
+      if (!this.currentStep) return null;
+      return computeTbInfoHelper({
+        step: this.currentStep,
+        players: this.players,
+        roles: this.roles,
+        selection: this.currentSelection,
+      });
+    },
+    impSpecialState() {
+      if (
+        !this.currentStep ||
+        this.currentStep.action?.selectionMode !== "imp" ||
+        !this.currentStep.abilityActive
+      ) {
+        return null;
+      }
+      const targetIndex = this.currentSelection.playerIndexes?.[0];
+      if (targetIndex === undefined || !this.players[targetIndex]) return null;
+      const target = this.players[targetIndex];
+      if (isImpSelfTarget(this.currentStep, targetIndex)) {
+        const sourceIndex =
+          this.currentStep.sourcePlayerIndex ??
+          this.currentStep.actorIndexes?.[0];
+        return {
+          kind: "starpass",
+          candidates: getImpStarpassCandidates(
+            this.players,
+            sourceIndex,
+            this.roles,
+          ),
+        };
+      }
+      const protection = getImpTargetProtectionReason(target, this.roles);
+      if (protection === "monk") {
+        return {
+          kind: "protected",
+          message: "目标正受僧侣保护，小恶魔攻击不会使其死亡",
+        };
+      }
+      if (protection === "soldier") {
+        return {
+          kind: "protected",
+          message: "目标为健康士兵，免疫恶魔杀害",
+        };
+      }
+      if (isImpTargetActiveMayor(target, this.roles)) {
+        return {
+          kind: "mayor",
+          bounceCandidates: getImpMayorBounceCandidates(
+            this.players,
+            targetIndex,
+          ),
+        };
+      }
+      return null;
     },
     hasEvilTwin() {
       return this.players.some((player) => player.role.id === "eviltwin");
@@ -1863,6 +2212,8 @@ export default {
       if (this.assignedCount !== this.players.length)
         return this.copyText("setupUnassignedHint");
       if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
+      if (this.hasUnconfiguredDrunk) return "请为酒鬼选择伪装镇民";
+      if (!this.isRedHerringConfigured) return "请指定占卜师的宿敌";
       return "";
     },
     actionStep() {
@@ -1880,6 +2231,9 @@ export default {
       );
     },
     characterChoiceTitle() {
+      if (this.characterChoiceMode === "drunk-setup") {
+        return "为酒鬼选择不在场的镇民伪装";
+      }
       if (this.characterChoiceMode === "philosopher") {
         return "哲学家变身角色";
       }
@@ -1904,6 +2258,12 @@ export default {
         }));
     },
     availableActionCharacters() {
+      if (this.characterChoiceMode === "drunk-setup") {
+        const inPlay = new Set(this.players.map((player) => player.role?.id));
+        return Array.from(this.roles.values()).filter(
+          (role) => role.team === "townsfolk" && !inPlay.has(role.id),
+        );
+      }
       const action = this.actionStep && this.actionStep.action;
       if (!action || !action.characters) return [];
       const inPlay = new Set(this.players.map((player) => player.role.id));
@@ -2071,6 +2431,42 @@ export default {
     beginEvilTwinConfiguration() {
       this.$store.dispatch("storyteller/beginEvilTwinConfiguration", {
         reason: "setup",
+      });
+    },
+    openDrunkDisguiseChoice() {
+      if (this.unconfiguredDrunkSeatIndex < 0) return;
+      this.drunkSetupSeatIndex = this.unconfiguredDrunkSeatIndex;
+      this.characterChoiceMode = "drunk-setup";
+      this.activeCharacterSlotKey = "";
+      this.pendingCharacterId = "";
+      this.showCharacterChoice = true;
+    },
+    toggleRedHerringConfiguration() {
+      if (this.storyteller.selectingRedHerring) {
+        this.$store.dispatch("storyteller/cancelRedHerringConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginRedHerringConfiguration");
+      }
+    },
+    toggleLibrarianZeroOutsiders() {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionLibrarianZeroOutsiders", {
+        stepId: this.currentStep.id,
+        enabled: !this.currentSelection.librarianZeroOutsiders,
+      });
+    },
+    setImpDecision(decision) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionImpDecision", {
+        stepId: this.currentStep.id,
+        decision,
+      });
+    },
+    setImpSecondaryIndex(playerIndex) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionImpSecondaryIndex", {
+        stepId: this.currentStep.id,
+        playerIndex,
       });
     },
     reselectEvilTwinPlayer() {
@@ -2246,6 +2642,17 @@ export default {
     },
     confirmCharacterChoice() {
       if (!this.pendingCharacterId) return;
+      if (this.characterChoiceMode === "drunk-setup") {
+        if (this.drunkSetupSeatIndex >= 0) {
+          this.$store.dispatch("storyteller/configureDrunkPlayer", {
+            playerIndex: this.drunkSetupSeatIndex,
+            disguiseRoleId: this.pendingCharacterId,
+          });
+        }
+        this.drunkSetupSeatIndex = -1;
+        this.closeCharacterChoice();
+        return;
+      }
       if (this.characterChoiceMode === "philosopher") {
         this.confirmPhilosopherChoice(this.pendingCharacterId);
         return;
@@ -2845,6 +3252,70 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   100% {
     transform: scale(2.1);
     opacity: 0;
+  }
+}
+
+.tb-info-helper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(14, 17, 28, 0.56);
+  border: 1px solid rgba(216, 178, 110, 0.28);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tb-info-headline {
+  color: #f3dfba;
+  font-weight: 600;
+}
+
+.tb-info-detail {
+  color: rgba(235, 224, 200, 0.8);
+  font-size: 11.5px;
+}
+
+.tb-info-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: #f5b963;
+  font-size: 11.5px;
+}
+
+.tb-zero-outsiders-row {
+  margin-bottom: 6px;
+}
+
+.tb-imp-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tb-choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tb-choice-chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 178, 110, 0.35);
+  background: rgba(26, 22, 34, 0.72);
+  color: #f1e6d2;
+  font-size: 11.5px;
+  cursor: pointer;
+
+  &.active {
+    border-color: #e4b566;
+    background: rgba(216, 162, 74, 0.28);
+    color: #fff6e0;
+    font-weight: 600;
   }
 }
 
@@ -4127,6 +4598,70 @@ select {
   .hub-btn {
     min-height: 28px;
     padding: 3px 8px;
+  }
+}
+
+.tb-info-helper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(14, 17, 28, 0.56);
+  border: 1px solid rgba(216, 178, 110, 0.28);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.tb-info-headline {
+  color: #f3dfba;
+  font-weight: 600;
+}
+
+.tb-info-detail {
+  color: rgba(235, 224, 200, 0.8);
+  font-size: 11.5px;
+}
+
+.tb-info-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: #f5b963;
+  font-size: 11.5px;
+}
+
+.tb-zero-outsiders-row {
+  margin-bottom: 6px;
+}
+
+.tb-imp-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tb-choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tb-choice-chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 178, 110, 0.35);
+  background: rgba(26, 22, 34, 0.72);
+  color: #f1e6d2;
+  font-size: 11.5px;
+  cursor: pointer;
+
+  &.active {
+    border-color: #e4b566;
+    background: rgba(216, 162, 74, 0.28);
+    color: #fff6e0;
+    font-weight: 600;
   }
 }
 

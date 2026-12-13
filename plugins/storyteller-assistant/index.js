@@ -135,6 +135,7 @@ export default {
       const isTokenLocked =
         !store.state.session?.isSpectator &&
         (isRoleEditLocked ||
+          Boolean(store.state.storyteller?.selectingRedHerring) ||
           store.getters["storyteller/activeEvilTwinTask"]?.stage ===
             "reconfigure" ||
           isVigormortisPoisonActive);
@@ -267,6 +268,7 @@ export default {
       );
       if (
         isRoleEditLocked ||
+        Boolean(storyteller?.selectingRedHerring) ||
         activeEvilTwinTask?.stage === "reconfigure" ||
         isVigormortisPoisonActive
       ) {

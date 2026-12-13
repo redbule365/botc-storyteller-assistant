@@ -71,8 +71,39 @@ export const getPlayerAlignment = (player = {}) => {
   );
 };
 
+export const isPlayerTheDrunk = (player, roles) => {
+  if (!player) return false;
+  if (player.role?.id === "drunk") return true;
+  const drunkRole =
+    roles && typeof roles.get === "function" ? roles.get("drunk") : null;
+  const globalName = drunkRole?.remindersGlobal?.[0];
+  return (player.reminders || []).some(
+    (reminder) =>
+      reminder.role === "drunk" &&
+      (reminder.effect === "drunk" ||
+        (globalName && reminder.name === globalName) ||
+        reminder.name === "是酒鬼" ||
+        reminder.name === "Drunk"),
+  );
+};
+
+export const getPlayerRealTeam = (player, roles) => {
+  if (!player) return "";
+  if (isPlayerTheDrunk(player, roles)) return "outsider";
+  return player.role?.team || "";
+};
+
+export const getPlayerRealRoleId = (player, roles) => {
+  if (!player) return "";
+  if (isPlayerTheDrunk(player, roles)) return "drunk";
+  return player.role?.id || "";
+};
+
+export const isPlayerProtectedByMonk = (player, roles) =>
+  playerHasEffect(player, "monkProtected", roles);
+
 export const isPlayerDrunk = (player, roles) =>
-  playerHasEffect(player, "drunk", roles);
+  isPlayerTheDrunk(player, roles) || playerHasEffect(player, "drunk", roles);
 
 export const isPlayerPoisoned = (player, roles) =>
   playerHasEffect(player, "poisoned", roles);
@@ -118,6 +149,14 @@ export const findActiveRolePlayers = (players, roleId, roles) =>
 
 export const isRoleAbilityActive = (players, roleId, roles) =>
   findActiveRolePlayers(players, roleId, roles).length > 0;
+
+export const canRegisterAsEvil = (player, roles) =>
+  Boolean(
+    player?.role?.id === "recluse" && isPlayerSoberAndHealthy(player, roles),
+  );
+
+export const canRegisterAsGood = (player, roles) =>
+  Boolean(player?.role?.id === "spy" && isPlayerSoberAndHealthy(player, roles));
 
 export const snapshotPlayers = (players = []) =>
   players.map((player) => ({

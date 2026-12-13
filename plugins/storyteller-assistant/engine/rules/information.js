@@ -1,4 +1,8 @@
-import { isPlayerSoberAndHealthy, isRoleAbilityActive } from "./players";
+import {
+  getPlayerRealTeam,
+  isPlayerSoberAndHealthy,
+  isRoleAbilityActive,
+} from "./players";
 
 export const INFORMATION_POLICY = Object.freeze({
   TRUE: "true",
@@ -8,7 +12,7 @@ export const INFORMATION_POLICY = Object.freeze({
 
 export const getInformationPolicy = ({ actor, players, roles }) => {
   const vortoxForcesFalse =
-    actor?.role?.team === "townsfolk" &&
+    getPlayerRealTeam(actor, roles) === "townsfolk" &&
     isRoleAbilityActive(players, "vortox", roles);
   if (vortoxForcesFalse) return INFORMATION_POLICY.FALSE;
   if (!isPlayerSoberAndHealthy(actor, roles)) {
