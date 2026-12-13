@@ -338,7 +338,7 @@
                     "
                   />
                 </span>
-                <span class="check-title">占卜师宿敌</span>
+                <span class="check-title">占卜师干扰项</span>
                 <span class="check-meta">
                   <template v-if="storyteller.selectingRedHerring">
                     请点圆桌善良玩家
@@ -2378,7 +2378,7 @@ export default {
         return this.copyText("setupUnassignedHint");
       if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
       if (this.hasUnconfiguredDrunk) return "请为酒鬼选择伪装镇民";
-      if (!this.isRedHerringConfigured) return "请指定占卜师的宿敌";
+      if (!this.isRedHerringConfigured) return "请指定占卜师的干扰项";
       return "";
     },
     actionStep() {

@@ -2532,7 +2532,7 @@ const actions = {
       return;
     }
     const ftRole = rootState.roles.get("fortuneteller");
-    const reminderName = ftRole?.reminders?.[0] || "宿敌";
+    const reminderName = ftRole?.reminders?.[0] || "干扰项";
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
@@ -2556,13 +2556,13 @@ const actions = {
       commit("setSelectingRedHerring", false);
       commit("addEvent", {
         type: "setup",
-        text: `占卜师宿敌：${formatPlayerLabel(target, playerIndex)}`,
+        text: `占卜师干扰项：${formatPlayerLabel(target, playerIndex)}`,
       });
       commit(
         "pushUndoEntry",
         createUndoEntry({
           kind: "setup-red-herring",
-          label: `指定宿敌：${formatPlayerLabel(target, playerIndex)}`,
+          label: `指定干扰项：${formatPlayerLabel(target, playerIndex)}`,
           before: beforeUndo,
         }),
       );
