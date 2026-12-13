@@ -1362,6 +1362,126 @@
             </div>
           </template>
 
+          <template
+            v-else-if="
+              storyteller.manualStep && storyteller.manualStep.kind === 'virgin'
+            "
+          >
+            <div class="interactive-zone">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="shield-alt" />
+                <span>贞洁者能力 · 点选提名者</span>
+              </div>
+              <div class="target-row">
+                <span
+                  class="target-empty"
+                  v-if="!currentSelection.playerIndexes.length"
+                >
+                  请点击圆桌中提名贞洁者的玩家
+                </span>
+                <div v-else class="target-chips">
+                  <span
+                    v-for="idx in currentSelection.playerIndexes"
+                    :key="idx"
+                    class="target-chip"
+                  >
+                    {{ formatPlayerLabel(idx) }}
+                  </span>
+                </div>
+              </div>
+              <div v-if="virginEvalPreview" class="tb-info-helper">
+                <div class="tb-info-headline">
+                  {{ virginEvalPreview.reason }}
+                </div>
+                <label
+                  v-if="virginEvalPreview.isSpyCandidate"
+                  class="tb-confirm-check"
+                >
+                  <input v-model="virginRegisterSpy" type="checkbox" />
+                  <span>将间谍当作镇民触发处决</span>
+                </label>
+              </div>
+              <div class="hub-actions compact">
+                <button
+                  type="button"
+                  class="hub-btn secondary grow"
+                  @click="cancelManualRole"
+                >
+                  <span>取消</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn primary grow"
+                  :disabled="!isActionComplete"
+                  @click="confirmDayVirgin"
+                >
+                  <font-awesome-icon icon="check" />
+                  <span>确认结算</span>
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <template
+            v-else-if="
+              storyteller.manualStep && storyteller.manualStep.kind === 'slayer'
+            "
+          >
+            <div class="interactive-zone">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="crosshairs" />
+                <span>猎手开枪 · 点选目标玩家</span>
+              </div>
+              <div class="target-row">
+                <span
+                  class="target-empty"
+                  v-if="!currentSelection.playerIndexes.length"
+                >
+                  请点击圆桌中猎手射杀的存活玩家
+                </span>
+                <div v-else class="target-chips">
+                  <span
+                    v-for="idx in currentSelection.playerIndexes"
+                    :key="idx"
+                    class="target-chip"
+                  >
+                    {{ formatPlayerLabel(idx) }}
+                  </span>
+                </div>
+              </div>
+              <div v-if="slayerEvalPreview" class="tb-info-helper">
+                <div class="tb-info-headline">
+                  {{ slayerEvalPreview.reason }}
+                </div>
+                <label
+                  v-if="slayerEvalPreview.isRecluseCandidate"
+                  class="tb-confirm-check"
+                >
+                  <input v-model="slayerRegisterRecluse" type="checkbox" />
+                  <span>将陌客当作恶魔击杀</span>
+                </label>
+              </div>
+              <div class="hub-actions compact">
+                <button
+                  type="button"
+                  class="hub-btn secondary grow"
+                  @click="cancelManualRole"
+                >
+                  <span>取消</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn danger grow"
+                  :disabled="!isActionComplete"
+                  @click="confirmDaySlayer"
+                >
+                  <font-awesome-icon icon="crosshairs" />
+                  <span>确认开枪</span>
+                </button>
+              </div>
+            </div>
+          </template>
+
           <template v-else-if="storyteller.manualStep">
             <div class="interactive-zone">
               <div class="inline-prompt">
@@ -1436,6 +1556,41 @@
             <div v-if="potentialEnd" class="alert-pill warning">
               <font-awesome-icon icon="exclamation-triangle" />
               <span>{{ potentialEnd }}</span>
+            </div>
+
+            <div v-if="tbDayStatusBadges.length" class="tb-day-badges">
+              <span
+                v-for="badge in tbDayStatusBadges"
+                :key="badge.id"
+                class="tb-day-badge"
+                :class="`tone-${badge.tone}`"
+              >
+                {{ badge.text }}
+              </span>
+            </div>
+
+            <div
+              v-if="availableVirgin || availableSlayer"
+              class="tb-day-skills"
+            >
+              <button
+                v-if="availableVirgin"
+                type="button"
+                class="hub-btn secondary grow"
+                @click="beginDayVirgin"
+              >
+                <font-awesome-icon icon="shield-alt" />
+                <span>触发贞洁者</span>
+              </button>
+              <button
+                v-if="availableSlayer"
+                type="button"
+                class="hub-btn secondary grow"
+                @click="beginDaySlayer"
+              >
+                <font-awesome-icon icon="crosshairs" />
+                <span>猎手开枪</span>
+              </button>
             </div>
 
             <button
@@ -1666,6 +1821,14 @@ import {
   isImpSelfTarget,
   isImpTargetActiveMayor,
 } from "../engine/roles/imp";
+import {
+  checkMayorPeacefulDayWin,
+  computeTbDayStatusBadges,
+  evaluateSlayerShot,
+  evaluateVirginNomination,
+  findAvailableSlayerSeat,
+  findAvailableVirginSeat,
+} from "../engine/roles/tbDay";
 import { resolveUiCopy } from "../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../editions";
 
@@ -1718,6 +1881,8 @@ export default {
       abilitySkipStepId: "",
       stepCueSummary: null,
       blankPointerDown: null,
+      virginRegisterSpy: false,
+      slayerRegisterRecluse: false,
     };
   },
   computed: {
@@ -2299,13 +2464,76 @@ export default {
       });
       return index < 0 ? null : { player: this.players[index], index };
     },
+    availableVirgin() {
+      if (this.storyteller.phase !== "day") return null;
+      return findAvailableVirginSeat(
+        this.players,
+        this.roles,
+        this.storyteller.roleStates,
+      );
+    },
+    availableSlayer() {
+      if (this.storyteller.phase !== "day") return null;
+      return findAvailableSlayerSeat(
+        this.players,
+        this.roles,
+        this.storyteller.roleStates,
+      );
+    },
+    virginEvalPreview() {
+      if (this.storyteller.manualStep?.kind !== "virgin") return null;
+      const virginIdx = this.storyteller.manualStep.actorIndexes?.[0];
+      const nominatorIdx = this.currentSelection.playerIndexes?.[0];
+      if (virginIdx === undefined || nominatorIdx === undefined) return null;
+      return evaluateVirginNomination({
+        virgin: this.players[virginIdx],
+        nominator: this.players[nominatorIdx],
+        roles: this.roles,
+        registerSpyAsTownsfolk: this.virginRegisterSpy,
+      });
+    },
+    slayerEvalPreview() {
+      if (this.storyteller.manualStep?.kind !== "slayer") return null;
+      const slayerIdx = this.storyteller.manualStep.actorIndexes?.[0];
+      const targetIdx = this.currentSelection.playerIndexes?.[0];
+      if (slayerIdx === undefined || targetIdx === undefined) return null;
+      return evaluateSlayerShot({
+        slayer: this.players[slayerIdx],
+        target: this.players[targetIdx],
+        roles: this.roles,
+        registerRecluseAsDemon: this.slayerRegisterRecluse,
+      });
+    },
+    tbDayStatusBadges() {
+      if (this.storyteller.phase !== "day") return [];
+      return computeTbDayStatusBadges({
+        players: this.players,
+        roles: this.roles,
+        hasExecutionToday: this.dayExecutionEntries.length > 0,
+      });
+    },
+    isMayorPeacefulWinPending() {
+      if (this.storyteller.phase !== "day") return false;
+      return Boolean(
+        checkMayorPeacefulDayWin({
+          players: this.players,
+          hasExecutionToday: this.dayExecutionEntries.length > 0,
+          roles: this.roles,
+        }),
+      );
+    },
     needsPeacefulNightConfirm() {
       return (
         !this.dayExecutionEntries.length &&
-        (this.isActiveVortox || Boolean(this.markedExecutionCandidate))
+        (this.isActiveVortox ||
+          this.isMayorPeacefulWinPending ||
+          Boolean(this.markedExecutionCandidate))
       );
     },
     peacefulNightConfirmTitle() {
+      if (this.isMayorPeacefulWinPending) {
+        return "镇长在场且仅剩 3 人存活";
+      }
       if (this.isActiveVortox && this.markedExecutionCandidate) {
         return "涡流在场且存在待处决标记";
       }
@@ -2315,6 +2543,9 @@ export default {
       return "存在未执行的待处决标记";
     },
     peacefulNightConfirmDesc() {
+      if (this.isMayorPeacefulWinPending) {
+        return "今日无人被处决且场上仅剩 3 名非旅行者存活，确认按平安日入夜将触发镇长能力判定善良阵营获胜！";
+      }
       const markedLabel = this.markedExecutionCandidate
         ? this.formatPlayerLabel(this.markedExecutionCandidate.index)
         : "";
@@ -2692,6 +2923,40 @@ export default {
       this.confirmPeacefulNight = false;
       this.showFinish = false;
       this.$store.dispatch("storyteller/beginDayExecution");
+    },
+    beginDayVirgin() {
+      if (!this.availableVirgin) return;
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.virginRegisterSpy = false;
+      this.$store.dispatch(
+        "storyteller/beginDayVirgin",
+        this.availableVirgin.index,
+      );
+    },
+    confirmDayVirgin() {
+      if (!this.isActionComplete) return;
+      this.$store.dispatch("storyteller/confirmDayVirgin", {
+        registerSpyAsTownsfolk: this.virginRegisterSpy,
+      });
+      this.virginRegisterSpy = false;
+    },
+    beginDaySlayer() {
+      if (!this.availableSlayer) return;
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.slayerRegisterRecluse = false;
+      this.$store.dispatch(
+        "storyteller/beginDaySlayer",
+        this.availableSlayer.index,
+      );
+    },
+    confirmDaySlayer() {
+      if (!this.isActionComplete) return;
+      this.$store.dispatch("storyteller/confirmDaySlayer", {
+        registerRecluseAsDemon: this.slayerRegisterRecluse,
+      });
+      this.slayerRegisterRecluse = false;
     },
     cancelDayExecution() {
       this.$store.dispatch("storyteller/cancelDayExecution");
@@ -3317,6 +3582,54 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     color: #fff6e0;
     font-weight: 600;
   }
+}
+
+.tb-day-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tb-day-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(216, 178, 110, 0.32);
+  background: rgba(24, 22, 32, 0.72);
+  color: #f0dfb8;
+
+  &.tone-good {
+    border-color: rgba(112, 168, 255, 0.45);
+    background: rgba(34, 62, 110, 0.48);
+    color: #b7d3ff;
+  }
+
+  &.tone-warning {
+    border-color: rgba(242, 181, 78, 0.45);
+    background: rgba(112, 74, 18, 0.48);
+    color: #ffd88a;
+  }
+
+  &.tone-evil {
+    border-color: rgba(235, 95, 95, 0.45);
+    background: rgba(115, 28, 32, 0.48);
+    color: #ffb3b3;
+  }
+}
+
+.tb-day-skills {
+  display: flex;
+  gap: 6px;
+}
+
+.tb-confirm-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f7c777;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4663,6 +4976,54 @@ select {
     color: #fff6e0;
     font-weight: 600;
   }
+}
+
+.tb-day-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tb-day-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(216, 178, 110, 0.32);
+  background: rgba(24, 22, 32, 0.72);
+  color: #f0dfb8;
+
+  &.tone-good {
+    border-color: rgba(112, 168, 255, 0.45);
+    background: rgba(34, 62, 110, 0.48);
+    color: #b7d3ff;
+  }
+
+  &.tone-warning {
+    border-color: rgba(242, 181, 78, 0.45);
+    background: rgba(112, 74, 18, 0.48);
+    color: #ffd88a;
+  }
+
+  &.tone-evil {
+    border-color: rgba(235, 95, 95, 0.45);
+    background: rgba(115, 28, 32, 0.48);
+    color: #ffb3b3;
+  }
+}
+
+.tb-day-skills {
+  display: flex;
+  gap: 6px;
+}
+
+.tb-confirm-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f7c777;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

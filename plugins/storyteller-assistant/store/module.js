@@ -37,6 +37,12 @@ import {
 } from "../engine/roles/imp";
 import { findScarletWomanTakeoverTarget } from "../engine/roles/scarletwoman";
 import {
+  checkMayorPeacefulDayWin,
+  checkSaintExecutionLoss,
+  evaluateSlayerShot,
+  evaluateVirginNomination,
+} from "../engine/roles/tbDay";
+import {
   loadCopyOverrides,
   normalizeCopyOverrides,
   resolveRoleReminder,
@@ -144,6 +150,34 @@ const clearRoleReminder = (commit, { role, name = "" }) => {
     "players/filterAllReminders",
     (reminder) =>
       reminder.role !== role || (Boolean(name) && reminder.name !== name),
+    { root: true },
+  );
+};
+
+const applyUndertakerExecutedReminder = (
+  commit,
+  { targetIndex, target, roles },
+) => {
+  const undertakerRole = roles?.get("undertaker");
+  const reminderName = undertakerRole?.reminders?.[0];
+  if (!reminderName || !target) return;
+  clearRoleReminder(commit, { role: "undertaker", name: reminderName });
+  commit(
+    "players/setManagedReminder",
+    {
+      playerIndex: targetIndex,
+      reminder: {
+        role: "undertaker",
+        imageAlt: "undertaker",
+        name: reminderName,
+        lifecycle: "event",
+        effect: "executedToday",
+        storytellerKey: `undertaker-executed-${getPlayerKey(
+          target,
+          targetIndex,
+        )}`,
+      },
+    },
     { root: true },
   );
 };
@@ -1980,6 +2014,36 @@ const mutations = {
           : [],
     };
   },
+  beginDayVirginStep(state, virginIndex) {
+    const stepId = `day-virgin-${state.day}-${Date.now()}`;
+    state.manualStep = {
+      id: stepId,
+      kind: "virgin",
+      roleId: "virgin",
+      roleName: "贞洁者能力",
+      team: "townsfolk",
+      playerIndexes: [virginIndex],
+      actorIndexes: [virginIndex],
+      reminder: "选择提名贞洁者的玩家",
+      action: { players: 1 },
+    };
+    state.selection = { ...emptySelection(), stepId };
+  },
+  beginDaySlayerStep(state, slayerIndex) {
+    const stepId = `day-slayer-${state.day}-${Date.now()}`;
+    state.manualStep = {
+      id: stepId,
+      kind: "slayer",
+      roleId: "slayer",
+      roleName: "猎手开枪",
+      team: "townsfolk",
+      playerIndexes: [slayerIndex],
+      actorIndexes: [slayerIndex],
+      reminder: "选择猎手公开射杀的目标玩家",
+      action: { players: 1, aliveOnly: true },
+    };
+    state.selection = { ...emptySelection(), stepId };
+  },
   addDayExecution(state, entry) {
     if (!entry) return;
     state.dayExecutions = [...(state.dayExecutions || []), entry];
@@ -2593,6 +2657,234 @@ const actions = {
     if (state.manualStep?.kind !== "execution") return;
     commit("finishManualRole");
   },
+  beginDayVirgin({ state, commit }, virginIndex) {
+    if (
+      state.phase !== "day" ||
+      !Number.isInteger(virginIndex) ||
+      virginIndex < 0
+    )
+      return;
+    commit("beginDayVirginStep", virginIndex);
+  },
+  confirmDayVirgin(
+    { state, rootState, getters, commit, dispatch },
+    { registerSpyAsTownsfolk = false } = {},
+  ) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "virgin") return;
+    const virginIndex = state.manualStep.actorIndexes?.[0];
+    const nominatorIndex = getters.currentSelection.playerIndexes[0];
+    const players = rootState.players.players;
+    const virgin = players[virginIndex];
+    const nominator = players[nominatorIndex];
+    if (!virgin || !nominator) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const evaluation = evaluateVirginNomination({
+      virgin,
+      nominator,
+      roles: rootState.roles,
+      registerSpyAsTownsfolk,
+    });
+    const virginRole = rootState.roles.get("virgin");
+    const usedReminderName = virginRole?.reminders?.[0] || "失去能力";
+
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: virginIndex,
+      playerKey: getPlayerKey(virgin, virginIndex),
+      roleId: "virgin",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: virginIndex,
+        reminder: {
+          role: "virgin",
+          imageAlt: "virgin",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${virginIndex}-virgin`,
+        },
+      },
+      { root: true },
+    );
+
+    if (evaluation.triggersExecution) {
+      const wasAlreadyDead = Boolean(nominator.isDead);
+      const saintLoss = checkSaintExecutionLoss({
+        target: nominator,
+        wasAlreadyDead,
+        roles: rootState.roles,
+      });
+      commit("addDayExecution", {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        playerIndex: nominatorIndex,
+        playerKey: getPlayerKey(nominator, nominatorIndex),
+        wasAlreadyDead,
+      });
+      if (!wasAlreadyDead) {
+        commit(
+          "players/update",
+          { player: nominator, property: "isDead", value: true },
+          { root: true },
+        );
+        applyUndertakerExecutedReminder(commit, {
+          targetIndex: nominatorIndex,
+          target: nominator,
+          roles: rootState.roles,
+        });
+      }
+      if (saintLoss) {
+        commit("addSpecialWinCandidate", saintLoss);
+      }
+      commit("addEvent", {
+        type: "execution",
+        text: `${formatPlayerLabel(
+          nominator,
+          nominatorIndex,
+        )}提名贞洁者触发能力，立刻被处决`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "day",
+        text: `${formatPlayerLabel(nominator, nominatorIndex)}提名贞洁者：${
+          evaluation.reason
+        }（贞洁者失去能力）`,
+      });
+    }
+
+    commit("finishManualRole");
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmDayVirgin",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "virgin",
+        label: `贞洁者能力（提名者：${formatPlayerLabel(
+          nominator,
+          nominatorIndex,
+        )}）`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  beginDaySlayer({ state, commit }, slayerIndex) {
+    if (
+      state.phase !== "day" ||
+      !Number.isInteger(slayerIndex) ||
+      slayerIndex < 0
+    )
+      return;
+    commit("beginDaySlayerStep", slayerIndex);
+  },
+  confirmDaySlayer(
+    { state, rootState, getters, commit, dispatch },
+    { registerRecluseAsDemon = false } = {},
+  ) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "slayer") return;
+    const slayerIndex = state.manualStep.actorIndexes?.[0];
+    const targetIndex = getters.currentSelection.playerIndexes[0];
+    const players = rootState.players.players;
+    const slayer = players[slayerIndex];
+    const target = players[targetIndex];
+    if (!slayer || !target) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const evaluation = evaluateSlayerShot({
+      slayer,
+      target,
+      roles: rootState.roles,
+      registerRecluseAsDemon,
+    });
+    const slayerRole = rootState.roles.get("slayer");
+    const usedReminderName = slayerRole?.reminders?.[0] || "失去能力";
+
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: slayerIndex,
+      playerKey: getPlayerKey(slayer, slayerIndex),
+      roleId: "slayer",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: slayerIndex,
+        reminder: {
+          role: "slayer",
+          imageAlt: "slayer",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${slayerIndex}-slayer`,
+        },
+      },
+      { root: true },
+    );
+
+    if (evaluation.killsTarget) {
+      if (!target.isDead) {
+        commit(
+          "players/update",
+          { player: target, property: "isDead", value: true },
+          { root: true },
+        );
+      }
+      commit("addEvent", {
+        type: "death",
+        text: `猎手开枪射杀 ${formatPlayerLabel(target, targetIndex)}（${
+          evaluation.reason
+        }）`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "day",
+        text: `猎手向 ${formatPlayerLabel(target, targetIndex)} 开枪：${
+          evaluation.reason
+        }`,
+      });
+    }
+
+    commit("finishManualRole");
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmDaySlayer",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "slayer",
+        label: `猎手开枪：${formatPlayerLabel(target, targetIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
   confirmDayExecution({ state, rootState, getters, commit, dispatch }) {
     if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
     const targetIndex = getters.currentSelection.playerIndexes[0];
@@ -2614,6 +2906,12 @@ const actions = {
       wasAlreadyDead,
     };
 
+    const saintLoss = checkSaintExecutionLoss({
+      target,
+      wasAlreadyDead,
+      roles: rootState.roles,
+    });
+
     commit("setApplyingTransaction", true);
     commit("addDayExecution", executionEntry);
     if (!wasAlreadyDead) {
@@ -2622,6 +2920,14 @@ const actions = {
         { player: target, property: "isDead", value: true },
         { root: true },
       );
+      applyUndertakerExecutedReminder(commit, {
+        targetIndex,
+        target,
+        roles: rootState.roles,
+      });
+    }
+    if (saintLoss) {
+      commit("addSpecialWinCandidate", saintLoss);
     }
     if (rootState.session.markedPlayer === targetIndex) {
       commit("session/setMarkedPlayer", -1, { root: true });
@@ -2784,6 +3090,13 @@ const actions = {
       night: state.night,
       roles: rootState.roles,
     });
+    const undertakerRole = rootState.roles.get("undertaker");
+    if (undertakerRole?.reminders?.[0]) {
+      clearRoleReminder(commit, {
+        role: "undertaker",
+        name: undertakerRole.reminders[0],
+      });
+    }
     dispatch("reconcileGameState", {
       mutationType: "storyteller/beginDay",
       previousPlayers: snapshotPlayers(rootState.players.players),
@@ -2828,6 +3141,14 @@ const actions = {
         condition: "noExecution",
         reason: "涡流在场，今天没有玩家被处决",
       });
+    }
+    const mayorWin = checkMayorPeacefulDayWin({
+      players,
+      hasExecutionToday,
+      roles: rootState.roles,
+    });
+    if (mayorWin) {
+      commit("addSpecialWinCandidate", mayorWin);
     }
 
     dispatch("reconcileGameState", {
