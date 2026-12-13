@@ -15,16 +15,24 @@ import {
   getInformationPolicy,
   getPlayerAlignment,
   getPlayerHealthStatus,
+  getPlayerRealRoleId,
+  getPlayerRealTeam,
   getReminderDefinition,
   hydratePlayerSnapshot,
   hasRetainedAbility,
   isRoleAbilityActive,
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
+  isPlayerTheDrunk,
   isSourceBoundReminder,
   reminderHasEffect,
   snapshotPlayers,
 } from "../engine/rules";
+import {
+  TB_INTRO_META,
+  TB_INTRO_ROLE_IDS,
+  buildTbIntroReminders,
+} from "../engine/roles/tbInfo";
 import { getNoDashiiPoisonTargets } from "../engine/roles/nodashii";
 import { getPhilosopherDrunkTargets } from "../engine/roles/philosopher";
 import { findSageKillerIndex } from "../engine/roles/sage";
@@ -41,7 +49,23 @@ import {
   checkSaintExecutionLoss,
   evaluateSlayerShot,
   evaluateVirginNomination,
+  findAvailableVirginSeat,
 } from "../engine/roles/tbDay";
+import { evaluateCannibalExecution } from "../engine/roles/cannibal";
+import {
+  evaluateGoblinExecution,
+  hasGoblinClaimed,
+} from "../engine/roles/goblin";
+import {
+  LEVIATHAN_GOOD_EXECUTION_LIMIT,
+  LEVIATHAN_MAX_DAYS,
+  countLeviathanGoodExecutions,
+  evaluateLeviathanDayEnd,
+  evaluateLeviathanExecution,
+  findActiveLeviathan,
+  getLeviathanDayFromPlayers,
+} from "../engine/roles/leviathan";
+import { evaluateLunaticNight } from "../engine/roles/lunatic";
 import {
   loadCopyOverrides,
   normalizeCopyOverrides,
@@ -154,6 +178,88 @@ const clearRoleReminder = (commit, { role, name = "" }) => {
   );
 };
 
+const clearRemindersByKeyPrefix = (commit, prefix) => {
+  if (!prefix) return;
+  commit(
+    "players/filterAllReminders",
+    (reminder) => !String(reminder.storytellerKey || "").startsWith(prefix),
+    { root: true },
+  );
+};
+
+const resolveTbIntroSeatRoleId = (player) => {
+  if (!player) return "";
+  if (TB_INTRO_ROLE_IDS.includes(player.role?.id)) {
+    return player.role.id;
+  }
+  if (
+    player.role?.id === "drunk" &&
+    TB_INTRO_ROLE_IDS.includes(player.gainedRole?.id)
+  ) {
+    return player.gainedRole.id;
+  }
+  return "";
+};
+
+const resolveSavedTbIntroConfig = (
+  savedConfig,
+  { players = [], actorIndex = -1, roleId = "" },
+) => {
+  if (!savedConfig || savedConfig.roleId !== roleId) return null;
+  if (savedConfig.zeroOutsiders && roleId === "librarian") {
+    return {
+      roleId,
+      playerIndexes: [],
+      characterId: "",
+      zeroOutsiders: true,
+      valid: true,
+    };
+  }
+  const resolvedIndexes = [];
+  const rawKeys = Array.isArray(savedConfig.playerKeys)
+    ? savedConfig.playerKeys
+    : [];
+  const rawIndexes = Array.isArray(savedConfig.playerIndexes)
+    ? savedConfig.playerIndexes
+    : [];
+  if (rawKeys.length) {
+    rawKeys.forEach((key, pos) => {
+      let idx = findPlayerIndexByKey(players, key);
+      if (idx < 0 && Number.isInteger(rawIndexes[pos])) {
+        idx = rawIndexes[pos];
+      }
+      if (
+        idx >= 0 &&
+        idx < players.length &&
+        idx !== actorIndex &&
+        !resolvedIndexes.includes(idx)
+      ) {
+        resolvedIndexes.push(idx);
+      }
+    });
+  } else {
+    rawIndexes.forEach((idx) => {
+      if (
+        Number.isInteger(idx) &&
+        idx >= 0 &&
+        idx < players.length &&
+        idx !== actorIndex &&
+        !resolvedIndexes.includes(idx)
+      ) {
+        resolvedIndexes.push(idx);
+      }
+    });
+  }
+  const characterId = savedConfig.characterId || "";
+  return {
+    roleId,
+    playerIndexes: resolvedIndexes.slice(0, 2),
+    characterId,
+    zeroOutsiders: false,
+    valid: resolvedIndexes.length === 2 && Boolean(characterId),
+  };
+};
+
 const applyUndertakerExecutedReminder = (
   commit,
   { targetIndex, target, roles },
@@ -180,6 +286,130 @@ const applyUndertakerExecutedReminder = (
     },
     { root: true },
   );
+};
+
+const applyCannibalExecutionEffect = (
+  commit,
+  { players = [], targetIndex, target, roles },
+) => {
+  const cannibalRole = roles?.get("cannibal");
+  const cannibals = players
+    .map((player, index) => ({ player, index }))
+    .filter(({ player }) => player.role?.id === "cannibal" && !player.isDead);
+  if (!cannibalRole || !cannibals.length || !target) return;
+
+  const poisonedReminderName = cannibalRole.reminders?.[0] || "中毒";
+  const executedReminderName = cannibalRole.reminders?.[1] || "死于处决";
+
+  clearRoleReminder(commit, { role: "cannibal", name: executedReminderName });
+  commit(
+    "players/setManagedReminder",
+    {
+      playerIndex: targetIndex,
+      reminder: {
+        role: "cannibal",
+        imageAlt: "cannibal",
+        name: executedReminderName,
+        lifecycle: "continuous",
+        effect: "cannibalExecuted",
+        storytellerKey: `cannibal-executed-${getPlayerKey(
+          target,
+          targetIndex,
+        )}`,
+      },
+    },
+    { root: true },
+  );
+
+  const evaluation = evaluateCannibalExecution({
+    executee: target,
+    executeeIndex: targetIndex,
+    roles,
+  });
+
+  clearRoleReminder(commit, { role: "cannibal", name: poisonedReminderName });
+
+  cannibals.forEach(({ player: cannibal, index: cannibalIndex }) => {
+    if (evaluation.poisoned) {
+      commit(
+        "players/setGainedRole",
+        { playerIndex: cannibalIndex, role: {} },
+        { root: true },
+      );
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: cannibalIndex,
+          reminder: {
+            role: "cannibal",
+            imageAlt: "cannibal",
+            name: poisonedReminderName,
+            lifecycle: "continuous",
+            effect: "poisoned",
+            sourceBound: true,
+            storytellerKey: `cannibal-poisoned-${getPlayerKey(
+              cannibal,
+              cannibalIndex,
+            )}`,
+          },
+        },
+        { root: true },
+      );
+    } else if (evaluation.gainedRole) {
+      commit(
+        "players/setGainedRole",
+        { playerIndex: cannibalIndex, role: evaluation.gainedRole },
+        { root: true },
+      );
+    }
+  });
+
+  if (evaluation.reason) {
+    commit("addEvent", {
+      type: evaluation.poisoned ? "warning" : "status",
+      text: evaluation.reason,
+    });
+  }
+};
+
+const applyLeviathanNightDayReminder = (
+  commit,
+  { players = [], night = 1, roles },
+) => {
+  const leviathanRole = roles?.get("leviathan");
+  const leviathans = players
+    .map((player, index) => ({ player, index }))
+    .filter(({ player }) => player.role?.id === "leviathan" && !player.isDead);
+  if (!leviathanRole || !leviathans.length) return 0;
+
+  const dayNum = Math.min(Math.max(1, Number(night) || 1), LEVIATHAN_MAX_DAYS);
+  const dayNames = (leviathanRole.reminders || []).slice(0, LEVIATHAN_MAX_DAYS);
+  dayNames.forEach((name) => {
+    clearRoleReminder(commit, { role: "leviathan", name });
+  });
+  const reminderName = dayNames[dayNum - 1];
+  if (!reminderName) return dayNum;
+
+  leviathans.forEach(({ player, index }) => {
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: index,
+        reminder: {
+          role: "leviathan",
+          imageAlt: "leviathan",
+          name: reminderName,
+          lifecycle: "continuous",
+          effect: "leviathanDay",
+          day: dayNum,
+          storytellerKey: `leviathan-day-${getPlayerKey(player, index)}`,
+        },
+      },
+      { root: true },
+    );
+  });
+
+  return dayNum;
 };
 
 const clearStorytellerReminder = (commit, { key, role }) => {
@@ -665,12 +895,16 @@ const initialState = () => ({
     evilTwinPlayerIndex: -1,
     initialRoleIds: [],
     initialAlignments: [],
+    tbIntroConfigs: {},
   },
   selection: emptySelection(),
   manualStep: null,
   nightDeadPlayerIndexes: [],
   lastNightDeathIndexes: [],
   dayExecutions: [],
+  dayNominations: [],
+  nominationMode: false,
+  nominationDrag: null,
   roleStates: {},
   specialWinCandidates: [],
   stepTransactions: {},
@@ -691,6 +925,8 @@ const initialState = () => ({
   statusChangeAnimations: {},
   pendingEvilTwinTask: null,
   selectingRedHerring: false,
+  tbIntroDraft: null,
+  amnesiacNote: "",
   copyOverrides: loadCopyOverrides(),
 });
 
@@ -719,6 +955,9 @@ const snapshotStepState = (state) => {
         "copyOverrides",
         "arbitraryDeathPanelOpen",
         "arbitraryDeathSelection",
+        "nominationMode",
+        "nominationDrag",
+        "tbIntroDraft",
       ].includes(key)
     )
       return;
@@ -765,7 +1004,10 @@ const buildNightSteps = (state, rootState) => {
     state.phase === "firstNight" ? "firstNightReminder" : "otherNightReminder";
   const steps = [];
 
-  if (state.phase === "firstNight" && rootState.players.players.length > 6) {
+  const nonTravelerCount = rootState.players.players.filter(
+    (player) => player.role?.team !== "traveler",
+  ).length;
+  if (state.phase === "firstNight" && nonTravelerCount > 6) {
     const minionInfoCopy = resolveSystemStepCopy(
       state.copyOverrides,
       "minion-info",
@@ -923,6 +1165,17 @@ const buildNightSteps = (state, rootState) => {
       playerIndexes.push(configuredTwinIndex);
     }
     if (
+      state.phase === "otherNight" &&
+      role.id === "lunatic" &&
+      !evaluateLunaticNight({
+        players: rootState.players.players,
+        night: state.night,
+        nonTravelers: nonTravelerCount,
+      }).needsNightAttackChoice
+    ) {
+      return;
+    }
+    if (
       effectiveBehavior.shouldWake &&
       !effectiveBehavior.shouldWake({
         player,
@@ -956,7 +1209,9 @@ const buildNightSteps = (state, rootState) => {
       roleId: role.id,
       sourceRoleId,
       roleName: isGainedAbility
-        ? `${sourceRole.name}（${role.name}能力）`
+        ? sourceRoleId === "drunk"
+          ? `${sourceRole.name}（伪装${role.name}）`
+          : `${sourceRole.name}（${role.name}能力）`
         : role.name,
       team: role.team,
       playerIndexes,
@@ -1030,10 +1285,38 @@ const getters = {
   activeActionStep: (state, getters) => getters.currentStep || state.manualStep,
   currentSelection: (state, getters, rootState) => {
     const step = getters.activeActionStep;
-    const base =
+    let base =
       step && state.selection.stepId === step.id
         ? state.selection
         : emptySelection();
+    if (
+      step &&
+      state.phase === "firstNight" &&
+      step.action?.selectionMode === "tbIntro" &&
+      state.selection.stepId !== step.id
+    ) {
+      const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      const actor =
+        actorIndex >= 0 ? rootState.players.players[actorIndex] : null;
+      if (actor) {
+        const playerKey = getPlayerKey(actor, actorIndex);
+        const saved = state.setup?.tbIntroConfigs?.[playerKey];
+        const resolved = resolveSavedTbIntroConfig(saved, {
+          players: rootState.players.players,
+          actorIndex,
+          roleId: step.roleId,
+        });
+        if (resolved && resolved.valid) {
+          base = {
+            ...emptySelection(),
+            stepId: step.id,
+            playerIndexes: resolved.playerIndexes,
+            characterId: resolved.characterId,
+            librarianZeroOutsiders: Boolean(resolved.zeroOutsiders),
+          };
+        }
+      }
+    }
     if (step?.action?.selectionMode === "sage") {
       const normalizedIndexes = normalizeSageSelectionIndexes(
         step,
@@ -1048,6 +1331,44 @@ const getters = {
     }
     return base;
   },
+  tbIntroSetupItems: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const configs = state.setup?.tbIntroConfigs || {};
+    const draft = state.tbIntroDraft;
+    const items = [];
+    players.forEach((player, playerIndex) => {
+      const roleId = resolveTbIntroSeatRoleId(player);
+      if (!roleId) return;
+      const meta = TB_INTRO_META[roleId];
+      if (!meta) return;
+      const playerKey = getPlayerKey(player, playerIndex);
+      const roleObj = roles?.get(roleId);
+      const resolved = resolveSavedTbIntroConfig(configs[playerKey], {
+        players,
+        actorIndex: playerIndex,
+        roleId,
+      });
+      items.push({
+        playerIndex,
+        playerKey,
+        roleId,
+        roleName: roleObj?.name || roleId,
+        teamTarget: meta.teamTarget,
+        teamLabel: meta.teamLabel,
+        allowZeroOutsiders: Boolean(meta.allowZeroOutsiders),
+        isDrunkDisguise: isPlayerTheDrunk(player, roles),
+        config: resolved,
+        configured: Boolean(resolved?.valid),
+        isActive: Boolean(
+          draft && draft.playerKey === playerKey && draft.roleId === roleId,
+        ),
+      });
+    });
+    return items;
+  },
+  isTbIntroConfigured: (state, getters) =>
+    getters.tbIntroSetupItems.every((item) => item.configured),
   activeEvilTwinTask: (state, getters, rootState) => {
     const task = state.pendingEvilTwinTask;
     if (!task) return null;
@@ -1111,6 +1432,9 @@ const getters = {
         !getters.activeEvilTwinTask,
     ),
   selectedTargetPlayerIndexes: (state, getters, rootState) => {
+    if (state.phase === "setup" && state.tbIntroDraft) {
+      return state.tbIntroDraft.playerIndexes || [];
+    }
     const task = getters.activeEvilTwinTask;
     if (task) {
       return task.stage !== "reconfigure" && task.twinPlayerIndex >= 0
@@ -1127,6 +1451,13 @@ const getters = {
     return getters.currentSelection.playerIndexes;
   },
   canSelectPlayer: (state, getters, rootState) => (playerIndex) => {
+    if (state.phase === "setup" && state.tbIntroDraft) {
+      if (state.tbIntroDraft.zeroOutsiders) return false;
+      const candidate = rootState.players.players[playerIndex];
+      return Boolean(
+        candidate && playerIndex !== state.tbIntroDraft.playerIndex,
+      );
+    }
     if (state.phase === "setup" && state.selectingRedHerring) {
       const candidate = rootState.players.players[playerIndex];
       return Boolean(
@@ -1447,7 +1778,52 @@ const getters = {
     if (alive.length <= 2) {
       return resolveUiCopy(state.copyOverrides, "potentialEndTwoAlive");
     }
+    if (getters.leviathanStatus.active) {
+      if (
+        getters.leviathanStatus.goodExecutions >= LEVIATHAN_GOOD_EXECUTION_LIMIT
+      ) {
+        return "利维坦在场且已处决 1 名善良玩家，再处决善良玩家将导致邪恶直接获胜！";
+      }
+      if (state.phase === "day" && state.day >= LEVIATHAN_MAX_DAYS) {
+        return "利维坦第 5 天！今日未处决利维坦将在入夜时判定邪恶获胜。";
+      }
+    }
     return "";
+  },
+  wokeTonightPlayerIndexes: (state, getters) => {
+    const completedSet = new Set(state.completedStepIds || []);
+    const woke = new Set();
+    (getters.nightSteps || []).forEach((step) => {
+      if (!completedSet.has(step.id)) return;
+      if (
+        step.roleId === "minion-info" ||
+        step.roleId === "demon-info" ||
+        step.roleId === "leviathan"
+      ) {
+        return;
+      }
+      (step.actorIndexes || []).forEach((idx) => {
+        if (Number.isInteger(idx) && idx >= 0) woke.add(idx);
+      });
+    });
+    return Array.from(woke);
+  },
+  leviathanStatus: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const inPlay = players.some((p) => p.role?.id === "leviathan");
+    const active = Boolean(findActiveLeviathan(players, roles));
+    const currentDay =
+      getLeviathanDayFromPlayers(players, roles) || state.day || 0;
+    const goodExecutions = countLeviathanGoodExecutions(players, roles);
+    return {
+      inPlay,
+      active,
+      currentDay,
+      goodExecutions,
+      maxDays: LEVIATHAN_MAX_DAYS,
+      goodLimit: LEVIATHAN_GOOD_EXECUTION_LIMIT,
+    };
   },
   isActiveVortox: (state, getters, rootState) =>
     rootState.players.players.some(
@@ -1491,6 +1867,58 @@ const getters = {
   },
   isExecutingDay: (state) =>
     Boolean(state.phase === "day" && state.manualStep?.kind === "execution"),
+  isNominatingDay: (state, getters, rootState) =>
+    Boolean(
+      state.phase === "day" &&
+        state.nominationMode &&
+        !state.manualStep &&
+        !rootState.session?.nomination,
+    ),
+  dayNominationEntries: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const markedPlayer = rootState.session?.markedPlayer;
+    return (state.dayNominations || [])
+      .map((entry) => {
+        const resolvedNominatorIndex = resolveExecutionPlayerIndex(players, {
+          playerKey: entry.nominatorKey,
+          playerIndex: entry.nominatorIndex,
+        });
+        const resolvedNomineeIndex = resolveExecutionPlayerIndex(players, {
+          playerKey: entry.nomineeKey,
+          playerIndex: entry.nomineeIndex,
+        });
+        return {
+          ...entry,
+          resolvedNominatorIndex,
+          resolvedNomineeIndex,
+          nominator:
+            resolvedNominatorIndex >= 0
+              ? players[resolvedNominatorIndex]
+              : null,
+          nominee:
+            resolvedNomineeIndex >= 0 ? players[resolvedNomineeIndex] : null,
+          isMarked:
+            resolvedNomineeIndex >= 0 && markedPlayer === resolvedNomineeIndex,
+        };
+      })
+      .filter(
+        (entry) =>
+          entry.resolvedNominatorIndex >= 0 &&
+          entry.resolvedNomineeIndex >= 0 &&
+          entry.nominator &&
+          entry.nominee,
+      );
+  },
+  dayNominatorIndexes: (state, getters) => [
+    ...new Set(
+      getters.dayNominationEntries.map((entry) => entry.resolvedNominatorIndex),
+    ),
+  ],
+  dayNomineeIndexes: (state, getters) => [
+    ...new Set(
+      getters.dayNominationEntries.map((entry) => entry.resolvedNomineeIndex),
+    ),
+  ],
   markedExecutionCandidate: (state, getters, rootState) => {
     const idx = rootState.session?.markedPlayer;
     if (!Number.isInteger(idx) || idx < 0) return null;
@@ -1533,6 +1961,11 @@ const mutations = {
       setup: {
         ...initialState().setup,
         ...(saved.setup || {}),
+        tbIntroConfigs:
+          saved.setup?.tbIntroConfigs &&
+          typeof saved.setup.tbIntroConfigs === "object"
+            ? { ...saved.setup.tbIntroConfigs }
+            : {},
       },
       selection: {
         ...emptySelection(),
@@ -1547,6 +1980,11 @@ const mutations = {
       dayExecutions: Array.isArray(saved.dayExecutions)
         ? saved.dayExecutions
         : [],
+      dayNominations: Array.isArray(saved.dayNominations)
+        ? saved.dayNominations
+        : [],
+      nominationMode: false,
+      nominationDrag: null,
       undoStack: Array.isArray(saved.undoStack) ? saved.undoStack : [],
       roleStates:
         saved.roleStates && typeof saved.roleStates === "object"
@@ -1572,7 +2010,12 @@ const mutations = {
       ),
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
+      amnesiacNote:
+        typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
     });
+  },
+  setAmnesiacNote(state, note) {
+    state.amnesiacNote = typeof note === "string" ? note : "";
   },
   setCopyOverrides(state, overrides) {
     state.copyOverrides = normalizeCopyOverrides(overrides);
@@ -1605,6 +2048,25 @@ const mutations = {
   },
   setSelectingRedHerring(state, value) {
     state.selectingRedHerring = Boolean(value);
+  },
+  setTbIntroDraft(state, draft) {
+    state.tbIntroDraft = draft ? cloneState(draft) : null;
+  },
+  setTbIntroConfig(state, { playerKey, config }) {
+    if (!playerKey) return;
+    if (!state.setup.tbIntroConfigs) {
+      state.setup.tbIntroConfigs = {};
+    }
+    state.setup.tbIntroConfigs = {
+      ...state.setup.tbIntroConfigs,
+      [playerKey]: cloneState(config),
+    };
+  },
+  removeTbIntroConfig(state, playerKey) {
+    if (!playerKey || !state.setup?.tbIntroConfigs) return;
+    const next = { ...state.setup.tbIntroConfigs };
+    delete next[playerKey];
+    state.setup.tbIntroConfigs = next;
   },
   setScarletWomanNotifyPending(state, { playerKey, pending }) {
     if (!playerKey) return;
@@ -1994,6 +2456,8 @@ const mutations = {
   },
   beginDayExecutionStep(state, preselectedPlayerIndex = -1) {
     const stepId = `day-execution-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.manualStep = {
       id: stepId,
       kind: "execution",
@@ -2014,8 +2478,16 @@ const mutations = {
           : [],
     };
   },
-  beginDayVirginStep(state, virginIndex) {
+  beginDayVirginStep(state, payload) {
+    const virginIndex =
+      typeof payload === "number" ? payload : payload?.virginIndex;
+    const preselectedNominatorIndex =
+      typeof payload === "object" && payload !== null
+        ? payload.preselectedNominatorIndex
+        : -1;
     const stepId = `day-virgin-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.manualStep = {
       id: stepId,
       kind: "virgin",
@@ -2027,10 +2499,20 @@ const mutations = {
       reminder: "选择提名贞洁者的玩家",
       action: { players: 1 },
     };
-    state.selection = { ...emptySelection(), stepId };
+    state.selection = {
+      ...emptySelection(),
+      stepId,
+      playerIndexes:
+        Number.isInteger(preselectedNominatorIndex) &&
+        preselectedNominatorIndex >= 0
+          ? [preselectedNominatorIndex]
+          : [],
+    };
   },
   beginDaySlayerStep(state, slayerIndex) {
     const stepId = `day-slayer-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.manualStep = {
       id: stepId,
       kind: "slayer",
@@ -2043,6 +2525,30 @@ const mutations = {
       action: { players: 1, aliveOnly: true },
     };
     state.selection = { ...emptySelection(), stepId };
+  },
+  setNominationMode(state, active) {
+    state.nominationMode = Boolean(active);
+    if (!state.nominationMode) {
+      state.nominationDrag = null;
+    }
+  },
+  setNominationDrag(state, payload) {
+    state.nominationDrag = payload ? { ...payload } : null;
+  },
+  addDayNomination(state, entry) {
+    if (!entry) return;
+    state.dayNominations = [...(state.dayNominations || []), entry];
+  },
+  removeDayNominationById(state, entryId) {
+    if (!entryId) return;
+    state.dayNominations = (state.dayNominations || []).filter(
+      (entry) => entry.id !== entryId,
+    );
+  },
+  restoreDayNominations(state, nominations) {
+    state.dayNominations = Array.isArray(nominations)
+      ? cloneState(nominations)
+      : [];
   },
   addDayExecution(state, entry) {
     if (!entry) return;
@@ -2081,9 +2587,13 @@ const mutations = {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = [];
     state.lastNightDeathIndexes = [];
     state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.roleStates = {};
     state.stepTransactions = {};
     state.stepHistoryIds = [];
@@ -2117,7 +2627,11 @@ const mutations = {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
     state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -2138,7 +2652,11 @@ const mutations = {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
     state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -2165,9 +2683,13 @@ const mutations = {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;
     state.lastNightDeathIndexes = [];
     state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.reviewStep = null;
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
@@ -2228,6 +2750,8 @@ const mutations = {
     state.winner = winner;
     state.resultReason = reason;
     state.pendingEvilTwinTask = null;
+    state.nominationMode = false;
+    state.nominationDrag = null;
     state.events = [
       ...state.events,
       makeEvent("result", `${winner}阵营获胜：${reason}`, {
@@ -2460,53 +2984,193 @@ const actions = {
     const players = rootState.players.players;
     const player = players[playerIndex];
     const disguiseRole = rootState.roles.get(disguiseRoleId);
-    const drunkRole = rootState.roles.get("drunk");
     if (!player || !disguiseRole || disguiseRole.team !== "townsfolk") return;
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
+    const playerKey = getPlayerKey(player, playerIndex);
+    const previousDisguiseId = player.gainedRole?.id || "";
     commit("setApplyingTransaction", true);
     try {
       commit(
-        "players/changeRole",
+        "players/setGainedRole",
         {
           playerIndex,
           role: disguiseRole,
-          preserveAlignment: false,
-          roles: rootState.roles,
-          shouldKeepReminder: () => true,
         },
         { root: true },
       );
-      commit(
-        "players/setManagedReminder",
-        {
-          playerIndex,
-          reminder: {
-            role: "drunk",
-            imageAlt: "drunk",
-            name: drunkRole?.remindersGlobal?.[0] || "是酒鬼",
-            lifecycle: "identity",
-            effect: "drunk",
-            storytellerKey: `drunk-identity-${getPlayerKey(
-              player,
-              playerIndex,
-            )}`,
-          },
-        },
-        { root: true },
-      );
+      if (previousDisguiseId && previousDisguiseId !== disguiseRole.id) {
+        if (state.setup?.tbIntroConfigs?.[playerKey]) {
+          commit("removeTbIntroConfig", playerKey);
+        }
+        clearRemindersByKeyPrefix(commit, `tb-intro-${playerKey}-`);
+        if (state.tbIntroDraft?.playerKey === playerKey) {
+          commit("setTbIntroDraft", null);
+        }
+      }
       commit("addEvent", {
         type: "setup",
-        text: `酒鬼伪装配置：${formatPlayerLabel(
+        text: `酒鬼认知覆盖配置：${formatPlayerLabel(
           player,
           playerIndex,
-        )} 伪装为「${disguiseRole.name}」`,
+        )} 认为自己是「${disguiseRole.name}」`,
       });
       commit(
         "pushUndoEntry",
         createUndoEntry({
           kind: "setup-drunk",
-          label: `配置酒鬼伪装：${disguiseRole.name}`,
+          label: `配置酒鬼认知覆盖：${disguiseRole.name}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  beginTbIntroConfiguration({ state, rootState, commit }, { playerIndex }) {
+    const players = rootState.players.players || [];
+    const player = players[playerIndex];
+    if (!player) return;
+    const roleId = resolveTbIntroSeatRoleId(player);
+    if (!roleId) return;
+    const playerKey = getPlayerKey(player, playerIndex);
+    const saved = state.setup?.tbIntroConfigs?.[playerKey];
+    const resolved = resolveSavedTbIntroConfig(saved, {
+      players,
+      actorIndex: playerIndex,
+      roleId,
+    });
+    commit("setSelectingRedHerring", false);
+    commit("setTbIntroDraft", {
+      playerIndex,
+      playerKey,
+      roleId,
+      isDrunkDisguise: isPlayerTheDrunk(player, rootState.roles),
+      playerIndexes: resolved ? [...resolved.playerIndexes] : [],
+      characterId: resolved ? resolved.characterId : "",
+      zeroOutsiders: Boolean(resolved?.zeroOutsiders),
+    });
+  },
+  cancelTbIntroConfiguration({ commit }) {
+    commit("setTbIntroDraft", null);
+  },
+  toggleTbIntroDraftPlayer({ state, rootState, commit }, playerIndex) {
+    const draft = state.tbIntroDraft;
+    if (!draft || draft.zeroOutsiders) return;
+    const players = rootState.players.players || [];
+    const candidate = players[playerIndex];
+    if (!candidate || playerIndex === draft.playerIndex) return;
+    const nextIndexes = [...(draft.playerIndexes || [])];
+    const existing = nextIndexes.indexOf(playerIndex);
+    if (existing >= 0) {
+      nextIndexes.splice(existing, 1);
+    } else if (nextIndexes.length < 2) {
+      nextIndexes.push(playerIndex);
+    } else {
+      return;
+    }
+    const meta = TB_INTRO_META[draft.roleId];
+    let nextCharacterId = draft.characterId || "";
+    if (existing < 0 && meta) {
+      const candidateRealTeam = getPlayerRealTeam(candidate, rootState.roles);
+      const candidateRealRoleId = getPlayerRealRoleId(
+        candidate,
+        rootState.roles,
+      );
+      if (
+        !nextCharacterId &&
+        candidateRealTeam === meta.teamTarget &&
+        candidateRealRoleId
+      ) {
+        nextCharacterId = candidateRealRoleId;
+      }
+    }
+    commit("setTbIntroDraft", {
+      ...draft,
+      playerIndexes: nextIndexes,
+      characterId: nextCharacterId,
+    });
+  },
+  setTbIntroDraftCharacter({ state, commit }, characterId) {
+    if (!state.tbIntroDraft) return;
+    commit("setTbIntroDraft", {
+      ...state.tbIntroDraft,
+      characterId: characterId || "",
+    });
+  },
+  toggleTbIntroDraftZeroOutsiders({ state, commit }) {
+    const draft = state.tbIntroDraft;
+    if (!draft || draft.roleId !== "librarian") return;
+    const nextZero = !draft.zeroOutsiders;
+    commit("setTbIntroDraft", {
+      ...draft,
+      zeroOutsiders: nextZero,
+      playerIndexes: nextZero ? [] : draft.playerIndexes,
+      characterId: nextZero ? "" : draft.characterId,
+    });
+  },
+  confirmTbIntroConfiguration({ state, rootState, commit }) {
+    const draft = state.tbIntroDraft;
+    if (!draft) return;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const actor = players[draft.playerIndex];
+    if (!actor) return;
+    const isZero = draft.roleId === "librarian" && Boolean(draft.zeroOutsiders);
+    if (!isZero && (draft.playerIndexes.length !== 2 || !draft.characterId)) {
+      return;
+    }
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    const playerKey = draft.playerKey || getPlayerKey(actor, draft.playerIndex);
+    const roleName = roles?.get(draft.roleId)?.name || draft.roleId;
+    const actorPrefix = draft.isDrunkDisguise
+      ? `酒鬼（伪装${roleName}）`
+      : roleName;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRemindersByKeyPrefix(commit, `tb-intro-${playerKey}-`);
+      if (!isZero) {
+        const reminders = buildTbIntroReminders({
+          roleId: draft.roleId,
+          players,
+          roles,
+          characterId: draft.characterId,
+          selectedPlayerIndexes: draft.playerIndexes,
+          keyPrefix: `tb-intro-${playerKey}-${draft.roleId}`,
+        });
+        reminders.forEach(({ playerIndex: targetIdx, reminder }) => {
+          commit(
+            "players/setManagedReminder",
+            { playerIndex: targetIdx, reminder },
+            { root: true },
+          );
+        });
+      }
+      const config = {
+        roleId: draft.roleId,
+        playerIndexes: isZero ? [] : [...draft.playerIndexes],
+        playerKeys: isZero
+          ? []
+          : draft.playerIndexes.map((idx) => getPlayerKey(players[idx], idx)),
+        characterId: isZero ? "" : draft.characterId,
+        zeroOutsiders: isZero,
+      };
+      commit("setTbIntroConfig", { playerKey, config });
+      commit("setTbIntroDraft", null);
+      const targetRoleName = roles?.get(draft.characterId)?.name || "";
+      const labels = draft.playerIndexes
+        .map((idx) => formatPlayerLabel(players, idx))
+        .join("、");
+      const eventText = isZero
+        ? `准备配置 ${actorPrefix}：本局没有外来者在场（0）`
+        : `准备配置 ${actorPrefix}：${labels} 之一是${targetRoleName}`;
+      commit("addEvent", { type: "setup", text: eventText });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-tb-intro",
+          label: `配置${actorPrefix}信息`,
           before: beforeUndo,
         }),
       );
@@ -2515,6 +3179,7 @@ const actions = {
     }
   },
   beginRedHerringConfiguration({ commit }) {
+    commit("setTbIntroDraft", null);
     commit("players/initializeAlignments", null, { root: true });
     commit("setSelectingRedHerring", true);
   },
@@ -2741,9 +3406,56 @@ const actions = {
           target: nominator,
           roles: rootState.roles,
         });
+        applyCannibalExecutionEffect(commit, {
+          players,
+          targetIndex: nominatorIndex,
+          target: nominator,
+          roles: rootState.roles,
+        });
       }
       if (saintLoss) {
         commit("addSpecialWinCandidate", saintLoss);
+      }
+      const virginLeviathanEval = evaluateLeviathanExecution({
+        players,
+        executee: nominator,
+        goodExecutionsBefore: countLeviathanGoodExecutions(
+          players,
+          rootState.roles,
+        ),
+        roles: rootState.roles,
+      });
+      if (virginLeviathanEval.active && virginLeviathanEval.isGoodExecutee) {
+        const leviathanRole = rootState.roles.get("leviathan");
+        const execReminderName = leviathanRole?.reminders?.[5] || "善良被处决";
+        commit(
+          "players/setManagedReminder",
+          {
+            playerIndex: nominatorIndex,
+            reminder: {
+              role: "leviathan",
+              imageAlt: "leviathan",
+              name: execReminderName,
+              lifecycle: "continuous",
+              effect: "leviathanGoodExecuted",
+              storytellerKey: `leviathan-good-exec-${nominatorIndex}-${state.day}`,
+            },
+          },
+          { root: true },
+        );
+        if (virginLeviathanEval.evilWins) {
+          commit("addSpecialWinCandidate", {
+            roleId: "leviathan",
+            team: "evil",
+            condition: "twoGoodExecuted",
+            reason: virginLeviathanEval.reason,
+          });
+        } else if (virginLeviathanEval.warning) {
+          commit("addEvent", {
+            type: "warning",
+            text: virginLeviathanEval.warning,
+          });
+        }
       }
       commit("addEvent", {
         type: "execution",
@@ -2911,6 +3623,10 @@ const actions = {
       wasAlreadyDead,
       roles: rootState.roles,
     });
+    const goblinEval = evaluateGoblinExecution({
+      goblin: target,
+      roles: rootState.roles,
+    });
 
     commit("setApplyingTransaction", true);
     commit("addDayExecution", executionEntry);
@@ -2925,9 +3641,64 @@ const actions = {
         target,
         roles: rootState.roles,
       });
+      applyCannibalExecutionEffect(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+      });
     }
     if (saintLoss) {
       commit("addSpecialWinCandidate", saintLoss);
+    }
+    if (goblinEval.wins) {
+      commit("addSpecialWinCandidate", {
+        roleId: "goblin",
+        team: "evil",
+        condition: "goblinExecutedAfterClaim",
+        reason: goblinEval.reason,
+      });
+    }
+    const leviathanEval = evaluateLeviathanExecution({
+      players,
+      executee: target,
+      goodExecutionsBefore: countLeviathanGoodExecutions(
+        players,
+        rootState.roles,
+      ),
+      roles: rootState.roles,
+    });
+    if (leviathanEval.active && leviathanEval.isGoodExecutee) {
+      const leviathanRole = rootState.roles.get("leviathan");
+      const execReminderName = leviathanRole?.reminders?.[5] || "善良被处决";
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: targetIndex,
+          reminder: {
+            role: "leviathan",
+            imageAlt: "leviathan",
+            name: execReminderName,
+            lifecycle: "continuous",
+            effect: "leviathanGoodExecuted",
+            storytellerKey: `leviathan-good-exec-${targetIndex}-${state.day}`,
+          },
+        },
+        { root: true },
+      );
+      if (leviathanEval.evilWins) {
+        commit("addSpecialWinCandidate", {
+          roleId: "leviathan",
+          team: "evil",
+          condition: "twoGoodExecuted",
+          reason: leviathanEval.reason,
+        });
+      } else if (leviathanEval.warning) {
+        commit("addEvent", {
+          type: "warning",
+          text: leviathanEval.warning,
+        });
+      }
     }
     if (rootState.session.markedPlayer === targetIndex) {
       commit("session/setMarkedPlayer", -1, { root: true });
@@ -3150,6 +3921,19 @@ const actions = {
     if (mayorWin) {
       commit("addSpecialWinCandidate", mayorWin);
     }
+    const leviathanDayEnd = evaluateLeviathanDayEnd({
+      players,
+      currentDay: state.day,
+      roles: rootState.roles,
+    });
+    if (leviathanDayEnd.evilWins) {
+      commit("addSpecialWinCandidate", {
+        roleId: "leviathan",
+        team: "evil",
+        condition: "dayFiveEnded",
+        reason: leviathanDayEnd.reason,
+      });
+    }
 
     dispatch("reconcileGameState", {
       mutationType: "storyteller/checkDuskVictory",
@@ -3351,6 +4135,20 @@ const actions = {
         librarianZeroOutsiders: selection.librarianZeroOutsiders,
       });
     }
+    if (step.roleId === "leviathan" && step.abilityActive) {
+      const dayNum = applyLeviathanNightDayReminder(commit, {
+        players: rootState.players.players,
+        night: state.night,
+        roles: rootState.roles,
+      });
+      if (dayNum > 0) {
+        commit("addEvent", {
+          type: "night",
+          text: `利维坦天数推进至第 ${dayNum} 天（天亮时向所有玩家宣布）`,
+          details: { stepId: step.id, dayNum },
+        });
+      }
+    }
     if (step.isScarletWomanNotify) {
       const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
       const actorPlayer = rootState.players.players[actorIdx];
@@ -3407,6 +4205,20 @@ const actions = {
         playerKey: actor?.storytellerId || actor?.id || String(actorIndex),
         roleId: step.sourceRoleId || step.roleId,
       });
+    }
+    if (step.roleId === "leviathan" && step.abilityActive) {
+      const dayNum = applyLeviathanNightDayReminder(commit, {
+        players: rootState.players.players,
+        night: state.night,
+        roles: rootState.roles,
+      });
+      if (dayNum > 0) {
+        commit("addEvent", {
+          type: "night",
+          text: `利维坦天数推进至第 ${dayNum} 天（天亮时向所有玩家宣布）`,
+          details: { stepId: step.id, dayNum },
+        });
+      }
     }
     if (step.isScarletWomanNotify) {
       const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
@@ -4084,9 +4896,19 @@ const actions = {
         );
       }
     });
+    if (effects.clearStorytellerKeyPrefix) {
+      clearRemindersByKeyPrefix(commit, effects.clearStorytellerKeyPrefix);
+    }
     (effects.reminders || []).forEach((reminder) => {
-      if (!step.abilityActive) return;
-      commit("players/setManagedReminder", reminder, { root: true });
+      if (!step.abilityActive && !reminder.applyWhenInactive) return;
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: reminder.playerIndex,
+          reminder: reminder.reminder,
+        },
+        { root: true },
+      );
     });
     if (step.abilityActive && effects.eventText) {
       commit("addEvent", { type: "night", text: effects.eventText });
@@ -4178,6 +5000,194 @@ const actions = {
         { root: true },
       );
     }
+  },
+  toggleNominationMode({ state, commit }, value) {
+    if (state.phase !== "day" || state.manualStep) {
+      commit("setNominationMode", false);
+      return false;
+    }
+    const next = typeof value === "boolean" ? value : !state.nominationMode;
+    commit("setNominationMode", next);
+    return next;
+  },
+  submitDayNomination(
+    { state, rootState, getters, commit },
+    { nominatorIndex, nomineeIndex } = {},
+  ) {
+    if (state.phase !== "day") return null;
+    const players = rootState.players.players || [];
+    const nominator = players[nominatorIndex];
+    const nominee = players[nomineeIndex];
+    if (!nominator || !nominee) return null;
+
+    const warnings = [];
+    const isTravelerNominee = nominee.role?.team === "traveler";
+    if (nominator.isDead && !isTravelerNominee) {
+      warnings.push("已死亡玩家发起提名");
+    }
+    if (getters.dayNominatorIndexes.includes(nominatorIndex)) {
+      warnings.push("今日已发起过提名");
+    }
+    if (getters.dayNomineeIndexes.includes(nomineeIndex)) {
+      warnings.push("今日已被提名过");
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const entryId = `day-nom-${state.day}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
+    const nominatorLabel = formatPlayerLabel(nominator, nominatorIndex);
+    const nomineeLabel = formatPlayerLabel(nominee, nomineeIndex);
+    const isSelf = nominatorIndex === nomineeIndex;
+
+    const witch = rootState.roles.get("witch");
+    const cursedName = witch?.reminders?.[0];
+    const isCursed = (nominator.reminders || []).some(
+      (reminder) => reminder.role === "witch" && reminder.name === cursedName,
+    );
+    const living = players.filter((player) => !player.isDead).length;
+    const witchKilled = Boolean(
+      !nominator.isDead &&
+        living > 3 &&
+        isCursed &&
+        isRoleAbilityActive(players, "witch", rootState.roles),
+    );
+
+    const entry = {
+      id: entryId,
+      day: state.day,
+      nominatorIndex,
+      nominatorKey: getPlayerKey(nominator, nominatorIndex),
+      nomineeIndex,
+      nomineeKey: getPlayerKey(nominee, nomineeIndex),
+      isSelf,
+      warnings,
+      witchKilled,
+      timestamp: new Date().toISOString(),
+    };
+
+    commit("setApplyingTransaction", true);
+    try {
+      commit("addDayNomination", entry);
+      commit("addEvent", {
+        type: "nomination",
+        text: isSelf
+          ? `${nominatorLabel} 自我提名`
+          : `${nominatorLabel} 提名 ${nomineeLabel}`,
+        details: {
+          nomination: [nominatorIndex, nomineeIndex],
+          entryId,
+          warnings,
+          source: "drag",
+        },
+      });
+
+      if (witchKilled) {
+        commit("addEvent", {
+          type: "death",
+          text: `${nominatorLabel}因女巫诅咒提名而死亡`,
+        });
+        commit(
+          "players/update",
+          { player: nominator, property: "isDead", value: true },
+          { root: true },
+        );
+      }
+
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "nomination",
+          label: isSelf
+            ? `提名：${nominatorLabel}（自提）`
+            : `提名：${nominatorLabel} → ${nomineeLabel}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", false);
+    }
+
+    const availableVirgin = findAvailableVirginSeat(
+      players,
+      rootState.roles,
+      state.roleStates,
+    );
+    const triggeredVirgin = Boolean(
+      availableVirgin && availableVirgin.index === nomineeIndex,
+    );
+    if (triggeredVirgin) {
+      commit("beginDayVirginStep", {
+        virginIndex: nomineeIndex,
+        preselectedNominatorIndex: nominatorIndex,
+      });
+    }
+
+    return {
+      entry,
+      warnings,
+      witchKilled,
+      triggeredVirgin,
+    };
+  },
+  removeDayNomination(
+    { state, rootState, getters, commit, dispatch },
+    entryId,
+  ) {
+    if (state.phase !== "day" || !entryId) return false;
+    const entries = getters.dayNominationEntries;
+    const target = entries.find((item) => item.id === entryId);
+    if (!target) return false;
+
+    const isLatest =
+      entries.length > 0 && entries[entries.length - 1].id === entryId;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (isLatest && topUndo?.kind === "nomination") {
+      dispatch("undoLastAction");
+      return true;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const nominatorLabel = formatPlayerLabel(
+      target.nominator,
+      target.resolvedNominatorIndex,
+    );
+    const nomineeLabel = formatPlayerLabel(
+      target.nominee,
+      target.resolvedNomineeIndex,
+    );
+    commit("setApplyingTransaction", true);
+    try {
+      commit("removeDayNominationById", entryId);
+      commit("addEvent", {
+        type: "status",
+        text: target.isSelf
+          ? `撤销提名：${nominatorLabel}（自提）`
+          : `撤销提名：${nominatorLabel} → ${nomineeLabel}`,
+        details: { entryId },
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "nomination-remove",
+          label: target.isSelf
+            ? `撤销提名：${nominatorLabel}（自提）`
+            : `撤销提名：${nominatorLabel} → ${nomineeLabel}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", false);
+    }
+    return true;
+  },
+  toggleMarkNomineeForExecution({ rootState, commit }, playerIndex) {
+    if (!Number.isInteger(playerIndex) || playerIndex < 0) return;
+    const player = rootState.players.players[playerIndex];
+    if (!player || player.role?.team === "traveler") return;
+    const next =
+      rootState.session?.markedPlayer === playerIndex ? -1 : playerIndex;
+    commit("session/setMarkedPlayer", next, { root: true });
   },
   openArbitraryDeathPanel({ state, commit }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
@@ -4381,6 +5391,9 @@ const actions = {
     commit("setApplyingTransaction", false);
   },
   selectPlayer({ state, rootState, getters, commit, dispatch }, playerIndex) {
+    if (state.phase === "setup" && state.tbIntroDraft) {
+      return dispatch("toggleTbIntroDraftPlayer", playerIndex);
+    }
     if (state.phase === "setup" && state.selectingRedHerring) {
       return dispatch("configureRedHerringPlayer", playerIndex);
     }
@@ -4402,6 +5415,30 @@ const actions = {
     const step = getters.activeActionStep;
     if (!step || !getters.canSelectPlayer(playerIndex)) return;
     const action = step.action;
+    if (
+      state.selection.stepId !== step.id &&
+      action.selectionMode === "tbIntro"
+    ) {
+      const prefilledSelection = getters.currentSelection;
+      if (prefilledSelection.stepId === step.id) {
+        commit("setSelectionPlayers", {
+          stepId: step.id,
+          playerIndexes: [...prefilledSelection.playerIndexes],
+        });
+        if (prefilledSelection.characterId) {
+          commit("setSelectionCharacter", {
+            stepId: step.id,
+            characterId: prefilledSelection.characterId,
+          });
+        }
+        if (prefilledSelection.librarianZeroOutsiders) {
+          commit("setSelectionLibrarianZeroOutsiders", {
+            stepId: step.id,
+            enabled: true,
+          });
+        }
+      }
+    }
     const selected =
       state.selection.stepId === step.id
         ? [...state.selection.playerIndexes]
@@ -4562,6 +5599,227 @@ const actions = {
         });
       }
     }
+  },
+  setWidowKnowsPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players || [];
+    const target = players[playerIndex];
+    if (!target) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const widowRole = rootState.roles.get("widow");
+    const reminderName = widowRole?.remindersGlobal?.[0] || "被知晓";
+    commit("setApplyingTransaction", true);
+    clearRoleReminder(commit, { role: "widow", name: reminderName });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex,
+        reminder: {
+          role: "widow",
+          imageAlt: "widow",
+          name: reminderName,
+          lifecycle: "event",
+          effect: "widowKnows",
+          storytellerKey: `widow-knows-${getPlayerKey(target, playerIndex)}`,
+        },
+      },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "night",
+      text: `寡妇知情：已通知 ${formatPlayerLabel(
+        target,
+        playerIndex,
+      )} 寡妇在场`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "widow-knows",
+        label: `寡妇知情：${formatPlayerLabel(target, playerIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  toggleGoblinClaim({ state, rootState, commit }, goblinIndex) {
+    const players = rootState.players.players || [];
+    const goblin = players[goblinIndex];
+    if (!goblin || goblin.role?.id !== "goblin") return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const goblinRole = rootState.roles.get("goblin");
+    const reminderName = goblinRole?.reminders?.[0] || "已公开声明";
+    const alreadyClaimed = hasGoblinClaimed(goblin, rootState.roles);
+    commit("setApplyingTransaction", true);
+    clearRoleReminder(commit, { role: "goblin", name: reminderName });
+    if (!alreadyClaimed) {
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: goblinIndex,
+          reminder: {
+            role: "goblin",
+            imageAlt: "goblin",
+            name: reminderName,
+            lifecycle: "duration",
+            effect: "goblinClaimed",
+            expires: "nextDusk",
+            storytellerNight: state.night,
+            storytellerKey: `goblin-claimed-${getPlayerKey(
+              goblin,
+              goblinIndex,
+            )}`,
+          },
+        },
+        { root: true },
+      );
+      commit("addEvent", {
+        type: "day",
+        text: `哥布林（${formatPlayerLabel(
+          goblin,
+          goblinIndex,
+        )}）被提名后公开宣称自己是哥布林`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "status",
+        text: `已取消哥布林（${formatPlayerLabel(
+          goblin,
+          goblinIndex,
+        )}）的宣称标记`,
+      });
+    }
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "goblin-claim",
+        label: alreadyClaimed ? "取消哥布林宣称" : "标记哥布林已宣称",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  useFishermanAbility({ state, rootState, commit }, fishermanIndex) {
+    const players = rootState.players.players || [];
+    const player = players[fishermanIndex];
+    if (!player) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const role = rootState.roles.get("fisherman");
+    const usedReminderName = role?.reminders?.[0] || "失去能力";
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: fishermanIndex,
+      playerKey: getPlayerKey(player, fishermanIndex),
+      roleId: "fisherman",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: fishermanIndex,
+        reminder: {
+          role: "fisherman",
+          imageAlt: "fisherman",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${fishermanIndex}-fisherman`,
+        },
+      },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "day",
+      text: `渔夫（${formatPlayerLabel(
+        player,
+        fishermanIndex,
+      )}）使用了每局一次的建议能力`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "fisherman",
+        label: `渔夫使用能力：${formatPlayerLabel(player, fishermanIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  useArtistAbility({ state, rootState, commit }, artistIndex) {
+    const players = rootState.players.players || [];
+    const player = players[artistIndex];
+    if (!player) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const role = rootState.roles.get("artist");
+    const usedReminderName = role?.reminders?.[0] || "失去能力";
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: artistIndex,
+      playerKey: getPlayerKey(player, artistIndex),
+      roleId: "artist",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: artistIndex,
+        reminder: {
+          role: "artist",
+          imageAlt: "artist",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${artistIndex}-artist`,
+        },
+      },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "day",
+      text: `艺术家（${formatPlayerLabel(
+        player,
+        artistIndex,
+      )}）使用了每局一次的是非提问能力`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "artist",
+        label: `艺术家使用能力：${formatPlayerLabel(player, artistIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  recordAmnesiacGuess(
+    { state, rootState, commit },
+    { playerIndex, ratingLabel },
+  ) {
+    const players = rootState.players.players || [];
+    const player = players[playerIndex];
+    if (!player || !ratingLabel) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    commit("addEvent", {
+      type: "day",
+      text: `失忆者（${formatPlayerLabel(
+        player,
+        playerIndex,
+      )}）猜测能力：${ratingLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "amnesiac-guess",
+        label: `失忆者猜测：${ratingLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  updateAmnesiacNote({ commit }, note) {
+    commit("setAmnesiacNote", note);
   },
 };
 

@@ -1,20 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T07:25:02.489Z",
+  "updatedAt": "2026-12-13T15:51:13.074Z",
   "cards": [
-    {
-      "id": "minions",
-      "title": "哲学家",
-      "content": "是否使用限次技能？",
-      "icon": "📋",
-      "fontSize": 48,
-      "boundRoles": [
-        "philosopher"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": true
-    },
     {
       "id": "custom_1796916176162_z10s",
       "title": "恶魔信息",

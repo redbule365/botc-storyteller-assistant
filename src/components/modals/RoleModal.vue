@@ -9,7 +9,13 @@
     <h3 v-else>
       为
       {{ players.length ? players[playerIndex].name : "" }}
-      {{ mode === "gainedRole" ? "选择获得的能力" : "选择新角色" }}
+      {{
+        mode === "gainedRole"
+          ? isDrunkGainedMode
+            ? "选择认知覆盖镇民"
+            : "选择获得的能力"
+          : "选择新角色"
+      }}
     </h3>
     <ul
       class="tokens"
@@ -66,7 +72,9 @@
         players[playerIndex].gainedRole.id
       "
     >
-      <span class="button demon" @click="setRole({})">清除获得的能力</span>
+      <span class="button demon" @click="setRole({})">{{
+        isDrunkGainedMode ? "清除认知覆盖" : "清除获得的能力"
+      }}</span>
     </div>
     <div
       class="button-group"
@@ -118,6 +126,13 @@ export default {
     isBluffMode() {
       return this.playerIndex < 0;
     },
+    isDrunkGainedMode() {
+      return (
+        this.mode === "gainedRole" &&
+        this.playerIndex >= 0 &&
+        this.players[this.playerIndex]?.role?.id === "drunk"
+      );
+    },
     availableRoles() {
       const availableRoles = [];
       const players = this.$store.state.players.players;
@@ -126,12 +141,28 @@ export default {
           const isGoodTeam =
             role.team === "townsfolk" || role.team === "outsider";
           const isAssigned = players.some(
-            (player) => player.role.id === role.id,
+            (player) =>
+              player.role.id === role.id ||
+              (player.role.id === "drunk" &&
+                player.gainedRole &&
+                player.gainedRole.id === role.id),
           );
           if (
             isGoodTeam &&
             (!isAssigned || this.selectedBluffIds.includes(role.id))
           ) {
+            availableRoles.push(role);
+          }
+        } else if (this.isDrunkGainedMode) {
+          const isTakenByOther = players.some(
+            (player, idx) =>
+              player.role.id === role.id ||
+              (idx !== this.playerIndex &&
+                player.role.id === "drunk" &&
+                player.gainedRole &&
+                player.gainedRole.id === role.id),
+          );
+          if (role.team === "townsfolk" && !isTakenByOther) {
             availableRoles.push(role);
           }
         } else {

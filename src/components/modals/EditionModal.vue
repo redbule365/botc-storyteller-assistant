@@ -4,10 +4,9 @@
       <div
         class="intro-cover"
         :style="{
-          backgroundImage: `url(${
-            introEdition.logo ||
-            require('../../assets/editions/' + introEdition.id + '.png')
-          })`,
+          backgroundImage: `url(${require(
+            '../../assets/editions/' + introEdition.id + '.png',
+          )})`,
         }"
       ></div>
       <h3>{{ introEdition.name }}</h3>
@@ -41,10 +40,9 @@
           <div
             class="edition-cover"
             :style="{
-              backgroundImage: `url(${
-                edition.logo ||
-                require('../../assets/editions/' + edition.id + '.png')
-              })`,
+              backgroundImage: `url(${require(
+                '../../assets/editions/' + edition.id + '.png',
+              )})`,
             }"
           ></div>
           <div class="edition-name">{{ edition.name }}</div>
@@ -120,7 +118,7 @@
 
 <script>
 import editionJSON from "../../editions";
-import { mapMutations, mapState } from "vuex";
+import { mapActions, mapMutations, mapState } from "vuex";
 import Modal from "./Modal";
 
 export default {
@@ -172,7 +170,7 @@ export default {
     },
     selectEdition(edition) {
       this.introEdition = null;
-      this.setEdition(edition);
+      this.switchEdition(edition);
     },
     openUpload() {
       this.$refs.upload.click();
@@ -230,8 +228,8 @@ export default {
         meta = roles.splice(metaIndex, 1).pop();
       }
       this.$store.commit("setCustomRoles", roles);
-      this.$store.commit(
-        "setEdition",
+      this.$store.dispatch(
+        "switchEdition",
         Object.assign({}, meta, { id: "custom" }),
       );
       // check for fabled and set those too, if present
@@ -246,7 +244,8 @@ export default {
       }
       this.isCustom = false;
     },
-    ...mapMutations(["toggleModal", "setEdition"]),
+    ...mapActions(["switchEdition"]),
+    ...mapMutations(["toggleModal"]),
   },
 };
 </script>
@@ -265,7 +264,7 @@ export default {
 }
 
 .edition-picker {
-  width: min(880px, 84vw);
+  width: min(980px, 90vw);
   padding: 14px 16px 8px;
   h3 {
     font-family: inherit;
@@ -280,8 +279,8 @@ export default {
 
 ul.editions {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 20px 36px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px 24px;
   list-style: none;
   margin: 0 auto;
   padding: 0 4px;

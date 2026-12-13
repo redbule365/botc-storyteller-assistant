@@ -1,6 +1,10 @@
+import editionJSON from "@/editions.json";
+
 export const SUPPORTED_EDITIONS = Object.freeze([
-  { id: "tb", name: "暗流涌动", shortName: "暗流涌动" },
-  { id: "snv", name: "梦殒春宵", shortName: "梦殒春宵" },
+  { id: "tb", name: "暗流涌动", shortName: "暗流涌动", isTeensyville: false },
+  { id: "snv", name: "梦殒春宵", shortName: "梦殒春宵", isTeensyville: false },
+  { id: "ngj", name: "无上愉悦", shortName: "无上愉悦", isTeensyville: true },
+  { id: "luf", name: "窃窃私语", shortName: "窃窃私语", isTeensyville: true },
 ]);
 
 export const SUPPORTED_EDITION_IDS = Object.freeze(
@@ -16,11 +20,51 @@ export const SUPPORTED_EDITION_MAP = Object.freeze(
   }, {}),
 );
 
+const EDITION_ROLE_SETS = Object.freeze(
+  SUPPORTED_EDITIONS.reduce((acc, edition) => {
+    const raw = editionJSON.find((item) => item.id === edition.id);
+    acc[edition.id] = new Set(Array.isArray(raw?.roles) ? raw.roles : []);
+    return acc;
+  }, {}),
+);
+
 export const isSupportedEdition = (editionOrId) => {
   const id =
     typeof editionOrId === "string" ? editionOrId : editionOrId?.id || "";
   return SUPPORTED_EDITION_SET.has(id);
 };
 
+export const isTeensyvilleEdition = (editionOrId) => {
+  const id =
+    typeof editionOrId === "string" ? editionOrId : editionOrId?.id || "";
+  return Boolean(SUPPORTED_EDITION_MAP[id]?.isTeensyville);
+};
+
 export const getSupportedEditionName = (editionId) =>
   SUPPORTED_EDITION_MAP[editionId]?.name || editionId || "";
+
+export const getSupportedEditionsForRole = (role) => {
+  if (!role || !role.id) return [];
+  return SUPPORTED_EDITION_IDS.filter((editionId) => {
+    const roleSet = EDITION_ROLE_SETS[editionId];
+    if (roleSet && roleSet.size > 0) {
+      return roleSet.has(role.id);
+    }
+    return role.edition === editionId;
+  });
+};
+
+export const isRoleInSupportedEdition = (role, editionId = "") => {
+  const editions = getSupportedEditionsForRole(role);
+  if (!editionId || editionId === "all") return editions.length > 0;
+  return editions.includes(editionId);
+};
+
+export const getPrimarySupportedEditionId = (role) => {
+  const editions = getSupportedEditionsForRole(role);
+  if (!editions.length) return role?.edition || "";
+  if (role?.edition && editions.includes(role.edition)) {
+    return role.edition;
+  }
+  return editions[0];
+};

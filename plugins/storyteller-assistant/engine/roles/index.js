@@ -1,13 +1,21 @@
 import { COMMON_ROLE_ACTIONS } from "./actions";
+import amnesiac from "./amnesiac";
 import artist from "./artist";
+import balloonist from "./balloonist";
 import barber from "./barber";
 import butler from "./butler";
+import cannibal from "./cannibal";
 import cerenovus from "./cerenovus";
+import chambermaid from "./chambermaid";
 import drunk from "./drunk";
 import fanggu from "./fanggu";
+import fisherman from "./fisherman";
+import goblin from "./goblin";
 import imp from "./imp";
 import juggler from "./juggler";
 import klutz from "./klutz";
+import leviathan from "./leviathan";
+import lunatic from "./lunatic";
 import monk from "./monk";
 import nodashii from "./nodashii";
 import pithag from "./pithag";
@@ -28,21 +36,30 @@ import {
 } from "./tbInfo";
 import vigormortis from "./vigormortis";
 import vortox from "./vortox";
+import widow from "./widow";
 import witch from "./witch";
 
 const getSpecialRoleBehaviors = () => ({
+  amnesiac,
   artist,
+  balloonist,
   barber,
   butler,
+  cannibal,
   cerenovus,
+  chambermaid,
   drunk,
   fanggu,
+  fisherman,
   fortuneteller: fortunetellerBehavior,
+  goblin,
   imp,
   investigator: investigatorBehavior,
   juggler,
   klutz,
+  leviathan,
   librarian: librarianBehavior,
+  lunatic,
   monk,
   nodashii,
   pithag,
@@ -74,6 +91,7 @@ const getSpecialRoleBehaviors = () => ({
   },
   vortox,
   washerwoman: washerwomanBehavior,
+  widow,
   witch,
 });
 
@@ -98,6 +116,11 @@ const INFORMATION_ROLES = new Set([
   "fortuneteller",
   "undertaker",
   "ravenkeeper",
+  // Teensyville (No Greater Joy & Laissez un Faire) information roles
+  "chambermaid",
+  "balloonist",
+  "amnesiac",
+  "fisherman",
 ]);
 
 export const getRoleBehavior = (roleId) => {

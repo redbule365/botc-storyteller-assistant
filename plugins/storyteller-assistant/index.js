@@ -84,7 +84,7 @@ export default {
     {
       id: "role-edit-lock",
       tab: "settings",
-      label: "锁定圆牌改角色",
+      label: "锁定圆盘",
       visible: (store) =>
         !store.state.session.isSpectator &&
         Boolean(store.state.storyteller?.enabled),
@@ -132,9 +132,30 @@ export default {
       const isVigormortisPoisonActive = Boolean(
         store.getters["storyteller/vigormortisPoisonStepActive"],
       );
+      const isNominatingDay = Boolean(
+        store.getters["storyteller/isNominatingDay"],
+      );
+      const nominationDrag = isNominatingDay
+        ? store.state.storyteller?.nominationDrag || null
+        : null;
+      const dayNominatorIndexes = isNominatingDay
+        ? store.getters["storyteller/dayNominatorIndexes"] || []
+        : [];
+      const dayNomineeIndexes = isNominatingDay
+        ? store.getters["storyteller/dayNomineeIndexes"] || []
+        : [];
+      const isNomSource =
+        isNominatingDay && nominationDrag?.fromIndex === index;
+      const isNomTarget =
+        isNominatingDay &&
+        nominationDrag &&
+        nominationDrag.overIndex === index &&
+        (nominationDrag.overIndex !== nominationDrag.fromIndex ||
+          Boolean(nominationDrag.leftOrigin));
       const isTokenLocked =
         !store.state.session?.isSpectator &&
         (isRoleEditLocked ||
+          isNominatingDay ||
           Boolean(store.state.storyteller?.selectingRedHerring) ||
           store.getters["storyteller/activeEvilTwinTask"]?.stage ===
             "reconfigure" ||
@@ -195,6 +216,13 @@ export default {
         "storyteller-selectable": isSelectable,
         "storyteller-token-locked": isTokenLocked && !isSelectable,
         "storyteller-target": isTarget,
+        "storyteller-nominating-mode": isNominatingDay,
+        "storyteller-nom-source": isNomSource,
+        "storyteller-nom-target": isNomTarget,
+        "storyteller-nom-used-nominator":
+          isNominatingDay && dayNominatorIndexes.includes(index),
+        "storyteller-nom-used-nominee":
+          isNominatingDay && dayNomineeIndexes.includes(index),
         "storyteller-status-fx-poisoned": transient?.status === "poisoned",
         "storyteller-status-fx-drunk": transient?.status === "drunk",
         "storyteller-status-fx-both": transient?.status === "both",
@@ -259,6 +287,9 @@ export default {
       const storyteller = store.state.storyteller;
       const enabled = Boolean(storyteller?.enabled);
       if (!enabled || store.state.session?.isSpectator) return false;
+      if (store.getters["storyteller/isNominatingDay"]) {
+        return true;
+      }
       const canSelect = store.getters["storyteller/canSelectPlayer"];
       const activeEvilTwinTask =
         store.getters["storyteller/activeEvilTwinTask"];
@@ -359,6 +390,10 @@ export default {
     },
 
     onAfterRestartGame({ commit }) {
+      commit("storyteller/restart");
+    },
+
+    onBeforeSwitchEdition({ commit }) {
       commit("storyteller/restart");
     },
 

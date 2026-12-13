@@ -11,7 +11,9 @@
         <div>
           <div class="brand-row">
             <h1>说书文案配置后台</h1>
-            <span class="edition-tag">暗流涌动 · 梦殒春宵 · 线下说书助手</span>
+            <span class="edition-tag">
+              暗流涌动 · 梦殒春宵 · 无上愉悦 · 窃窃私语 · 线下说书助手
+            </span>
           </div>
           <p class="brand-sub">
             修改即刻自动写入浏览器本地存储，并实时同步到已打开的魔典页面。
@@ -980,6 +982,7 @@ export default {
           uid: `role:${role.id}`,
           kind: "role",
           edition: role.edition,
+          editions: role.editions || [role.edition],
           editionName: role.editionName,
           codeId: role.id,
           team: role.team,
@@ -1076,7 +1079,8 @@ export default {
           (this.activeCategory === "all" || this.activeCategory === "roles") &&
           this.activeEdition !== "all"
         ) {
-          if (item.kind !== "role" || item.edition !== this.activeEdition) {
+          const editions = item.editions || [item.edition];
+          if (item.kind !== "role" || !editions.includes(this.activeEdition)) {
             return false;
           }
         }

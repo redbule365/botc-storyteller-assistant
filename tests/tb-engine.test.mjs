@@ -163,7 +163,12 @@ test("2. Drunk setup disguise, manual reminder recognition, info policy, and Vir
   });
 
   const drunkPlayer = store.state.players.players[1];
-  assert.equal(drunkPlayer.role.id, "empath");
+  assert.equal(drunkPlayer.role.id, "drunk");
+  assert.equal(drunkPlayer.gainedRole.id, "empath");
+  assert.equal(
+    drunkPlayer.reminders.some((r) => r.role === "drunk"),
+    false,
+  );
   assert.equal(isPlayerTheDrunk(drunkPlayer, store.state.roles), true);
   assert.equal(isPlayerDrunk(drunkPlayer, store.state.roles), true);
   assert.equal(getPlayerRealTeam(drunkPlayer, store.state.roles), "outsider");
@@ -182,14 +187,27 @@ test("2. Drunk setup disguise, manual reminder recognition, info policy, and Vir
   // Drunk nominating Virgin must NOT trigger execution
   const virginEval = evaluateVirginNomination({
     virgin: store.state.players.players[2],
-    nominator: drunkPlayer,
+    nominator: store.state.players.players[1],
     roles: store.state.roles,
   });
   assert.equal(virginEval.triggersExecution, false);
 
-  // Undo restores Drunk token cleanly
+  // Undo restores Drunk gainedRole cleanly
   store.dispatch("storyteller/undoLastAction");
   assert.equal(store.state.players.players[1].role.id, "drunk");
+  assert.equal(store.state.players.players[1].gainedRole?.id || "", "");
+
+  // Re-configure Drunk as Empath and verify First Night wakes at Empath's order with abilityActive = false
+  store.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 1,
+    disguiseRoleId: "empath",
+  });
+  store.dispatch("storyteller/startGame");
+  const empathStep = findStep(store, "empath");
+  assert.ok(empathStep);
+  assert.equal(empathStep.sourceRoleId, "drunk");
+  assert.equal(empathStep.sourcePlayerIndex, 1);
+  assert.equal(empathStep.abilityActive, false);
 
   // Manual tabletop reminder "是酒鬼" on any Townsfolk also works
   const washer = store.state.players.players[0];
@@ -815,4 +833,101 @@ test("12. SNV regression: Vortox false policy, peaceful day win, and Fang Gu jum
   assert.equal(storeFg.state.players.players[4].isDead, true);
   assert.equal(storeFg.state.players.players[2].role.id, "fanggu");
   assert.equal(storeFg.state.players.players[2].alignment, "evil");
+});
+
+test("13. TB intro roles (Washerwoman/Librarian/Investigator + Drunk disguise) setup config & First Night handoff", () => {
+  const store = createTestStore("tb", [
+    "washerwoman",
+    "librarian",
+    "investigator",
+    "drunk",
+    "poisoner",
+    "imp",
+  ]);
+
+  // Initially 3 TB intro items need setup (seats 0, 1, 2)
+  assert.equal(store.getters["storyteller/tbIntroSetupItems"].length, 3);
+  assert.equal(store.getters["storyteller/isTbIntroConfigured"], false);
+
+  // Configure Drunk (seat 3) to think they are Washerwoman -> adds a 4th TB intro item marked isDrunkDisguise
+  store.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 3,
+    disguiseRoleId: "washerwoman",
+  });
+  const itemsWithDrunk = store.getters["storyteller/tbIntroSetupItems"];
+  assert.equal(itemsWithDrunk.length, 4);
+  const drunkWwItem = itemsWithDrunk.find((item) => item.playerIndex === 3);
+  assert.ok(drunkWwItem);
+  assert.equal(drunkWwItem.roleId, "washerwoman");
+  assert.equal(drunkWwItem.isDrunkDisguise, true);
+
+  // Configure seat 0 (Washerwoman): click seat 1 (Librarian -> auto-prefills "librarian") and seat 4 (Poisoner)
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 0 });
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false); // cannot select self
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), true);
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(store.state.storyteller.tbIntroDraft.characterId, "librarian");
+  store.dispatch("storyteller/selectPlayer", 4);
+  store.dispatch("storyteller/confirmTbIntroConfiguration");
+
+  // Setup immediately places 镇民 on seat 1 and 错误 on seat 4
+  assert.ok(
+    store.state.players.players[1].reminders.some((r) => r.name === "镇民"),
+  );
+  assert.ok(
+    store.state.players.players[4].reminders.some((r) => r.name === "错误"),
+  );
+
+  // Configure seat 1 (Librarian) with 0 outsiders toggle
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 1 });
+  store.dispatch("storyteller/toggleTbIntroDraftZeroOutsiders");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), false);
+  store.dispatch("storyteller/confirmTbIntroConfiguration");
+
+  // Configure seat 2 (Investigator) -> Poisoner (4) + Imp (5)
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 2 });
+  store.dispatch("storyteller/selectPlayer", 4);
+  assert.equal(store.state.storyteller.tbIntroDraft.characterId, "poisoner");
+  store.dispatch("storyteller/selectPlayer", 5);
+  store.dispatch("storyteller/confirmTbIntroConfiguration");
+
+  // Configure seat 3 (Drunk pretending to be Washerwoman) with arbitrary false info -> seats 0 & 5 as Chef
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 3 });
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/selectPlayer", 5);
+  store.dispatch("storyteller/setTbIntroDraftCharacter", "chef");
+  store.dispatch("storyteller/confirmTbIntroConfiguration");
+
+  assert.equal(store.getters["storyteller/isTbIntroConfigured"], true);
+
+  // Start First Night -> Washerwoman (seat 0) should pre-fill selection from setup config
+  store.dispatch("storyteller/startGame");
+  const wwStep = advanceToStep(store, "washerwoman");
+  assert.ok(wwStep);
+  assert.equal(wwStep.sourcePlayerIndex, 0);
+  const prefilled = store.getters["storyteller/currentSelection"];
+  assert.deepEqual(prefilled.playerIndexes, [1, 4]);
+  assert.equal(prefilled.characterId, "librarian");
+  assert.equal(store.getters["storyteller/isActionComplete"], true);
+
+  // Temporary edit on First Night (e.g. poisoned -> swap seat 4 to seat 2) replaces old setup reminder cleanly
+  store.dispatch("storyteller/selectPlayer", 4); // deselect seat 4
+  store.dispatch("storyteller/selectPlayer", 2); // select seat 2
+  assert.equal(
+    store.getters["storyteller/currentSelection"].characterId,
+    "librarian",
+  );
+  store.dispatch("storyteller/completeNightStep", wwStep);
+  assert.ok(
+    store.state.players.players[1].reminders.some((r) => r.name === "镇民"),
+  );
+  assert.ok(
+    store.state.players.players[2].reminders.some((r) => r.name === "错误"),
+  );
+  assert.equal(
+    store.state.players.players[4].reminders.some(
+      (r) => r.role === "washerwoman",
+    ),
+    false,
+  );
 });

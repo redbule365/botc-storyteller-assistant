@@ -10,6 +10,7 @@
     <div
       ref="player"
       class="player"
+      :data-player-index="index"
       :class="[
         {
           dead: player.isDead,
@@ -134,7 +135,11 @@
               }"
             ></span>
             <div class="gained-tooltip-title">
-              <span class="gained-tooltip-tag">获得能力</span>
+              <span class="gained-tooltip-tag">{{
+                player.role && player.role.id === "drunk"
+                  ? "认知覆盖"
+                  : "获得能力"
+              }}</span>
               <strong>{{ player.gainedRole.name }}</strong>
             </div>
           </div>
@@ -226,7 +231,11 @@
             <li @click="openGainedRoleModal">
               <font-awesome-icon icon="theater-masks" />
               {{
-                player.gainedRole && player.gainedRole.id
+                player.role && player.role.id === "drunk"
+                  ? player.gainedRole && player.gainedRole.id
+                    ? "更换/清除认知覆盖"
+                    : "设置认知覆盖"
+                  : player.gainedRole && player.gainedRole.id
                   ? "更换/清除获得能力"
                   : "获得能力"
               }}

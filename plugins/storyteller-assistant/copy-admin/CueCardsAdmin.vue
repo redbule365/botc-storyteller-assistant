@@ -737,10 +737,13 @@ import {
   DEFAULT_SYSTEM_STEPS,
   SUPPORTED_EDITIONS,
   SUPPORTED_EDITION_MAP,
-  SUPPORTED_EDITION_SET,
   TEAM_LABELS,
   TEAM_ORDER,
 } from "../copy/defaults";
+import {
+  getSupportedEditionsForRole,
+  isRoleInSupportedEdition,
+} from "../editions";
 import {
   CUE_CARDS_STORAGE_KEY,
   CUE_COLOR_PALETTE,
@@ -775,21 +778,23 @@ const buildBindableRoleGroups = () => {
   ];
 
   const supportedRoles = rolesJSON
-    .filter((role) => SUPPORTED_EDITION_SET.has(role.edition))
+    .filter((role) => isRoleInSupportedEdition(role))
     .map((rawRole) => {
       const localized = localizeRole(rawRole);
+      const editions = getSupportedEditionsForRole(rawRole);
       return {
         id: rawRole.id,
         name: localized.name || rawRole.name,
         team: rawRole.team,
-        edition: rawRole.edition,
+        edition: editions[0] || rawRole.edition,
+        editions,
         imageAlt: rawRole.imageAlt || "",
       };
     });
 
   SUPPORTED_EDITIONS.forEach((edition) => {
-    const editionRoles = supportedRoles.filter(
-      (role) => role.edition === edition.id,
+    const editionRoles = supportedRoles.filter((role) =>
+      role.editions.includes(edition.id),
     );
     TEAM_ORDER.forEach((team) => {
       const items = editionRoles.filter((role) => role.team === team);
@@ -863,7 +868,13 @@ export default {
       const map = {};
       this.bindableRoleGroups.forEach((group) => {
         group.items.forEach((item) => {
-          map[item.id] = item.edition || group.edition || "";
+          const prev = map[item.id] || [];
+          const next = item.editions
+            ? item.editions
+            : [item.edition || group.edition || ""];
+          map[item.id] = Array.from(
+            new Set([...prev, ...next].filter(Boolean)),
+          );
         });
       });
       return map;
@@ -880,8 +891,12 @@ export default {
       return this.cards.filter((card) => {
         if (!card.boundRoles || !card.boundRoles.length) return true;
         return card.boundRoles.some((roleId) => {
-          const ed = this.roleEditionMap[roleId];
-          return !ed || ed === "system" || ed === this.editionFilter;
+          const eds = this.roleEditionMap[roleId] || [];
+          return (
+            !eds.length ||
+            eds.includes("system") ||
+            eds.includes(this.editionFilter)
+          );
         });
       });
     },
@@ -1007,8 +1022,12 @@ export default {
         this.roleFilter !== "global" &&
         this.editionFilter !== "all"
       ) {
-        const ed = this.roleEditionMap[this.roleFilter];
-        if (ed && ed !== "system" && ed !== this.editionFilter) {
+        const eds = this.roleEditionMap[this.roleFilter] || [];
+        if (
+          eds.length &&
+          !eds.includes("system") &&
+          !eds.includes(this.editionFilter)
+        ) {
           this.roleFilter = "all";
         }
       }

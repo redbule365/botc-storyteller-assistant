@@ -49,6 +49,9 @@ export default (store) => {
     "storyteller/finishRoleChangeAnimation",
     "storyteller/setArbitraryDeathPanelOpen",
     "storyteller/setArbitraryDeathSelection",
+    "storyteller/setNominationMode",
+    "storyteller/setNominationDrag",
+    "storyteller/setTbIntroDraft",
   ]);
 
   const persistStorytellerState = (persisted) => {
@@ -99,6 +102,9 @@ export default (store) => {
       delete persisted.roleChangeAnimationKeys;
       delete persisted.arbitraryDeathPanelOpen;
       delete persisted.arbitraryDeathSelection;
+      delete persisted.nominationMode;
+      delete persisted.nominationDrag;
+      delete persisted.tbIntroDraft;
       persistStorytellerState(persisted);
     }
   });

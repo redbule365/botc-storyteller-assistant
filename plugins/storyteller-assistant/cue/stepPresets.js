@@ -1,6 +1,13 @@
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { computeTbInfoHelper } from "../engine/roles/tbInfo";
 import { isImpSelfTarget } from "../engine/roles/imp";
+import { calculateChambermaidInfo } from "../engine/roles/chambermaid";
+import {
+  BALLOONIST_TEAM_LABELS,
+  getBalloonistCandidates,
+} from "../engine/roles/balloonist";
+import { evaluateLunaticNight } from "../engine/roles/lunatic";
+import { getWidowKnowsPlayerIndex } from "../engine/roles/widow";
 import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 
 const formatSeat = (players, index) => formatPlayerLabel(players, index);
@@ -387,6 +394,7 @@ export const buildStepPresetCards = ({
   roles = null,
   selection = null,
   libraryCards = [],
+  wokeTonightPlayerIndexes = [],
 }) => {
   if (!step || !step.roleId) return [];
 
@@ -1179,6 +1187,174 @@ export const buildStepPresetCards = ({
           icon: "🕵️",
           fontSize: 60,
           storytellerNote: "将魔典界面展示给间谍查看",
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "chambermaid": {
+      const info = calculateChambermaidInfo({
+        players,
+        targetIndexes: selectedPlayers,
+        wokePlayerIndexes: wokeTonightPlayerIndexes,
+        roles,
+      });
+      const detail = info.targets.length
+        ? info.targets
+            .map((t) => `${t.label}（${t.woke ? "已唤醒" : "未唤醒"}）`)
+            .join("、")
+        : "请先在魔典点选两名存活玩家";
+      [0, 1, 2].forEach((num) => {
+        const isRecommended = info.targets.length === 2 && info.count === num;
+        cards.push(
+          makePresetCard({
+            id: `chambermaid_${num}`,
+            title: isRecommended
+              ? `唤醒人数：${num}（参考）`
+              : `唤醒人数：${num}`,
+            content: `今晚因自身能力被唤醒的人数：\n<span style="color: #d8b26e">${num}</span>`,
+            icon: "🧹",
+            fontSize: 54,
+            storytellerNote: [detail, ...info.notes, note]
+              .filter(Boolean)
+              .join("；"),
+            defaultActive: isRecommended,
+          }),
+        );
+      });
+      break;
+    }
+
+    case "balloonist": {
+      const info = getBalloonistCandidates({ players, roles });
+      const targetIdx = selectedPlayers[0];
+      const targetSeat =
+        targetIdx !== undefined && targetIdx >= 0
+          ? formatSeat(players, targetIdx)
+          : "（请点选一名玩家）";
+      const unseenLabel = info.unseenTeams
+        .map((t) => BALLOONIST_TEAM_LABELS[t] || t)
+        .join("、");
+      cards.push(
+        makePresetCard({
+          id: "balloonist_point",
+          title: "气球驾驶员得知玩家",
+          content: `今晚你得知的玩家是\n<span style="color: #4b7db4">${targetSeat}</span>`,
+          icon: "🎈",
+          fontSize: 50,
+          storytellerNote: [
+            unseenLabel
+              ? `尚未得知的类型：${unseenLabel}`
+              : "场上类型已全部得知",
+            note,
+          ]
+            .filter(Boolean)
+            .join("；"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "amnesiac": {
+      cards.push(
+        makePresetCard({
+          id: "amnesiac_wake",
+          title: "失忆者夜间互动",
+          content: "请选择或接收你的失忆者信息",
+          icon: "❓",
+          fontSize: 52,
+          storytellerNote: ["按说书人预设的失忆者能力执行互动", note]
+            .filter(Boolean)
+            .join("；"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "lunatic": {
+      const nonTravelers = players.filter(
+        (p) => p.role?.team !== "traveler",
+      ).length;
+      const evalInfo = evaluateLunaticNight({
+        players,
+        night: step.id?.startsWith("firstNight") ? 1 : 2,
+        nonTravelers,
+      });
+      const lunaticRole = getRoleFromMap(roles, "lunatic");
+      cards.push(
+        makePresetCard({
+          id: "lunatic_to_demon",
+          title: "告知真恶魔疯子是谁",
+          content: `这位玩家是你的疯子\n<span style="color: #d89454">${
+            evalInfo.lunaticLabel || "（疯子）"
+          }</span>`,
+          icon: "🤪",
+          fontSize: 48,
+          roles: lunaticRole ? [lunaticRole] : [],
+          storytellerNote: evalInfo.demonLabel
+            ? `唤醒真恶魔（${evalInfo.demonLabel}）并指向疯子（${evalInfo.lunaticLabel}）`
+            : "唤醒真恶魔并指向疯子",
+          defaultActive: true,
+        }),
+      );
+      if (evalInfo.showFakeMinionsAndBluffs) {
+        cards.push(
+          makePresetCard({
+            id: "lunatic_fake_bluffs",
+            title: "向疯子展示伪装（7人+）",
+            content: "这些角色不在场",
+            icon: "🎭",
+            fontSize: 54,
+            roles: validBluffs,
+            storytellerNote: "7人及以上局向疯子展示任意“爪牙”与3个善良伪装角色",
+          }),
+        );
+      }
+      break;
+    }
+
+    case "widow": {
+      const widowRole = getRoleFromMap(roles, "widow");
+      const knowsIdx = getWidowKnowsPlayerIndex(players, roles);
+      const knowsLabel =
+        knowsIdx >= 0 ? formatSeat(players, knowsIdx) : "一名善良玩家";
+      cards.push(
+        makePresetCard({
+          id: "widow_grimoire",
+          title: "寡妇查看魔典",
+          content: "请查看魔典\n并选择一名玩家中毒",
+          icon: "🕷️",
+          fontSize: 50,
+          storytellerNote: "先向寡妇展示魔典，让她指认中毒目标",
+          defaultActive: true,
+        }),
+        makePresetCard({
+          id: "widow_in_play",
+          title: "通知善良玩家寡妇在场",
+          content: `这些角色在场\n<span style="color: #d64545">寡妇</span>`,
+          icon: "🕷️",
+          fontSize: 52,
+          roles: widowRole ? [widowRole] : [],
+          storytellerNote: `唤醒善良玩家（${knowsLabel}）展示此卡`,
+        }),
+      );
+      break;
+    }
+
+    case "leviathan": {
+      const dayMatch = String(step.id || "").match(/otherNight-(\d+)/);
+      const dayNum = dayMatch ? Math.min(Number(dayMatch[1]) || 2, 5) : 1;
+      cards.push(
+        makePresetCard({
+          id: `leviathan_day_${dayNum}`,
+          title: `利维坦第 ${dayNum} 天公告`,
+          content: `利维坦在场\n今天是 <span style="color: #d64545">第 ${dayNum} 天</span>`,
+          icon: "🐉",
+          fontSize: 52,
+          storytellerNote: "天亮时向所有玩家公开宣布（利维坦无需唤醒）",
           defaultActive: true,
         }),
       );

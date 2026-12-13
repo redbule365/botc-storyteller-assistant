@@ -115,11 +115,11 @@
             <em><font-awesome-icon icon="dragon" /></em>
           </li>
           <li @click="clearRoles" v-if="players.length">
-            移除全部角色
+            重置角色
             <em><font-awesome-icon icon="trash-alt" /></em>
           </li>
           <template v-if="!session.isSpectator">
-            <li @click="addPlayer" v-if="players.length < 20">
+            <li @click="addPlayer" v-if="players.length < maxPlayers">
               添加座位<em>[A]</em>
             </li>
             <li @click="randomizeSeatings" v-if="players.length > 2">
@@ -273,6 +273,9 @@ export default {
   computed: {
     ...mapState(["grimoire", "session", "edition"]),
     ...mapState("players", ["players"]),
+    maxPlayers() {
+      return Number(this.edition?.maxPlayers) || 20;
+    },
     grimoirePluginMenuItems() {
       return this.$plugins
         ? this.$plugins.getMenuItems("grimoire", this.$store)
@@ -356,8 +359,25 @@ export default {
     },
     addPlayer() {
       if (this.session.isSpectator) return;
-      if (this.players.length >= 20) return;
+      if (this.players.length >= this.maxPlayers) return;
       this.$store.commit("players/add", "空座位");
+    },
+    removeLastPlayer() {
+      if (this.session.isSpectator || this.session.lockedVote) return;
+      const lastIndex = this.players.length - 1;
+      if (lastIndex < 0) return;
+      const { nomination } = this.session;
+      if (nomination) {
+        if (nomination.includes(lastIndex)) {
+          this.$store.commit("session/nomination");
+        } else if (nomination[0] > lastIndex || nomination[1] > lastIndex) {
+          this.$store.commit("session/setNomination", [
+            nomination[0] > lastIndex ? nomination[0] - 1 : nomination[0],
+            nomination[1] > lastIndex ? nomination[1] - 1 : nomination[1],
+          ]);
+        }
+      }
+      this.$store.commit("players/remove", lastIndex);
     },
     randomizeSeatings() {
       if (this.session.isSpectator) return;

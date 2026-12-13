@@ -4,6 +4,9 @@ import {
   SUPPORTED_EDITIONS,
   SUPPORTED_EDITION_MAP,
   SUPPORTED_EDITION_SET,
+  getPrimarySupportedEditionId,
+  getSupportedEditionsForRole,
+  isRoleInSupportedEdition,
 } from "../editions";
 
 export { SUPPORTED_EDITIONS, SUPPORTED_EDITION_MAP, SUPPORTED_EDITION_SET };
@@ -82,14 +85,15 @@ export const DEFAULT_UI_ITEMS = [
     group: "setup",
     label: "未接入剧本标题",
     description: "当魔典当前剧本尚未接入说书助手时显示的告警标题。",
-    defaultText: "当前支持《暗流涌动》与《梦殒春宵》",
+    defaultText: "当前支持暗流涌动、梦殒春宵、无上愉悦与窃窃私语",
   },
   {
     key: "unsupportedEditionDesc",
     group: "setup",
     label: "未接入剧本说明",
     description: "提示说书人先切换至已支持剧本再配置角色的说明文案。",
-    defaultText: "请先切换至《暗流涌动》或《梦殒春宵》剧本。",
+    defaultText:
+      "请先切换至《暗流涌动》《梦殒春宵》《无上愉悦》或《窃窃私语》剧本。",
   },
   {
     key: "setupNote",
@@ -291,15 +295,19 @@ const EDITION_ORDER = SUPPORTED_EDITIONS.map((edition) => edition.id);
 export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
   .filter(
     (role) =>
-      SUPPORTED_EDITION_SET.has(role.edition) &&
-      (role.firstNight || role.otherNight),
+      isRoleInSupportedEdition(role) && (role.firstNight || role.otherNight),
   )
   .map((rawRole) => {
     const localized = localizeRole(rawRole);
+    const editions = getSupportedEditionsForRole(rawRole);
+    const primaryEdition = getPrimarySupportedEditionId(rawRole);
     return {
       id: rawRole.id,
-      edition: rawRole.edition,
-      editionName: SUPPORTED_EDITION_MAP[rawRole.edition]?.name || "",
+      edition: primaryEdition,
+      editions,
+      editionName: editions
+        .map((id) => SUPPORTED_EDITION_MAP[id]?.name || id)
+        .join(" / "),
       name: localized.name || rawRole.name,
       nameEnglish: rawRole.name,
       team: rawRole.team,

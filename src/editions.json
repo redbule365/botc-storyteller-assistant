@@ -3,7 +3,6 @@
     "id": "tb",
     "name": "暗流涌动",
     "author": "The Pandemonium Institute",
-    "logo": "https://oss.gstonegames.com/static/image/team/202206/c_5935045915561_5940ef2d.jpg",
     "description": "乌云在鸦木布拉夫的天空中翻滚着，让这个沉睡中的小镇和迷信的居民们笼罩在不祥的阴影之中。刚洗过的衣物在屋舍间的细绳上诡异地起舞。烟囱向外吐出滚滚的浓烟。\n\n坩埚在角落里悄悄地冒着泡，混杂着奇异的气味从窗户和门缝中飘散开来。一股不寻常的秋日暖风环绕着藤蔓覆盖的墙壁，向那些敢于行走在鹅卵石街道上的人们发出不祥的低语。\n\n当远处的地平线上雷声响起时，焦虑的母亲们把玩耍中的孩子唤回家中。然而，如果你再仔细聆听，仍然可以听见近处森林里的诡异回声。远处一座隐约可见的修道院里，有人影在一道道门洞间穿行。\n\n只有那些读懂迹象的人，才能明白，有什么正在……\n\n暗流涌动。",
     "playerRange": "支持5 - 15",
     "level": "初学者",
@@ -14,7 +13,7 @@
     "id": "bmr",
     "name": "黯月初升",
     "author": "The Pandemonium Institute",
-    "description": "太阳被锯齿状的地平线吞噬，又一个冬日向黑夜屈服。橙红的光斑褪成深沉的褐色，森林在无声地等待即将降临的暴雪。\n\n饥饿的狼群在镇外岩石裂谷深处嚎叫，惊起栖息在枝头的飞鸟。旅人们匆匆赶往酒馆躲避寒意，却不知一双双诡异而恶毒的眼睛正从这座古老城市的废墟中窥视着他们。\n\n今晚，就连牲畜都知道……黯月已初升。",
+    "description": "冬日的暮色渐近，太阳被盘陀的天际线所吞噬，橙红的枫叶被黑色斑点逐渐侵蚀，森林无声地期待着雪花将至。\n\n小镇边缘的岩隙深处传来阵阵饿狼的嚎叫，受惊的鸦群从舒适的栖身之处四散而逃。旅行者们匆匆步入旅店，试图回避渐增的刺骨寒意。众人靠着温热的茶水、悠扬的乐曲和浓烈的麦酒来暖和身子，却浑然不觉一双双怪异而邪恶的眼睛正向他们悄然逼近。\n\n众生皆知，今夜将有……\n\n黯月初升。",
     "playerRange": "支持7 - 15",
     "level": "中等",
     "roles": [],
@@ -31,13 +30,49 @@
     "isOfficial": true
   },
   {
-    "id": "luf",
+    "id": "ngj",
     "name": "无上愉悦",
     "author": "The Pandemonium Institute",
-    "description": "专为 5–6 人小规模对局设计的紧凑型官方剧本（Teensyville）。节奏明快、信息高度浓缩，适合快速开局体验高强度的推理与伪装博弈。",
+    "description": "《无上愉悦》是官方的第一个小型剧本，也是官方的第一个成型作品，作为一个巧妙运用简单角色进行游戏理念传达的小型剧本，《无上愉悦》设计得非常成功。",
     "playerRange": "支持5 - 6",
+    "maxPlayers": 6,
     "level": "初学者",
-    "roles": ["balloonist", "savant", "amnesiac", "fisherman", "artist", "cannibal", "mutant", "lunatic", "widow", "goblin", "leviathan"],
+    "roles": [
+      "clockmaker",
+      "investigator",
+      "empath",
+      "chambermaid",
+      "artist",
+      "sage",
+      "drunk",
+      "klutz",
+      "scarletwoman",
+      "baron",
+      "imp"
+    ],
+    "isOfficial": true
+  },
+  {
+    "id": "luf",
+    "name": "窃窃私语",
+    "author": "The Pandemonium Institute",
+    "description": "来自于官方第四个大型剧本《游园惊梦》的利维坦虽然早就被设计了出来，但是却因为后续剧本的长期测试而难以在测试人员之外的玩家群体中带来乐趣。因此在一个闲暇的午后，几位设计师闲聊时决定要为利维坦这个有趣的恶魔设计一个专门的小型剧本，经过一段时间的测试和修改，这个逻辑缜密，受人喜爱的小型剧本就诞生了。\n\n一开始此剧本的难度被定为5级，不过随着《凶宅魅影》的逐渐完善，Steven直言没有一个剧本能比我的《凶宅》难，于是《窃窃私语》的难度便下调为了4级。",
+    "playerRange": "支持5 - 6",
+    "maxPlayers": 6,
+    "level": "进阶",
+    "roles": [
+      "balloonist",
+      "savant",
+      "amnesiac",
+      "fisherman",
+      "artist",
+      "cannibal",
+      "mutant",
+      "lunatic",
+      "widow",
+      "goblin",
+      "leviathan"
+    ],
     "isOfficial": true
   }
 ]

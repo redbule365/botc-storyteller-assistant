@@ -90,6 +90,7 @@ export default {
       "currentStep",
       "currentSelection",
       "activeEvilTwinTask",
+      "wokeTonightPlayerIndexes",
     ]),
     isNightMode() {
       return Boolean(
@@ -131,6 +132,7 @@ export default {
         roles: this.roles,
         selection: this.currentSelection,
         libraryCards: this.cueCards,
+        wokeTonightPlayerIndexes: this.wokeTonightPlayerIndexes,
       });
     },
     cueStepLabel() {

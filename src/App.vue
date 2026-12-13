@@ -26,12 +26,14 @@
       <TownInfo v-else-if="players.length || isEditionSelected"></TownInfo>
       <Intro v-else-if="!isPluginCenterOccupied"></Intro>
     </transition>
-    <TownSquare></TownSquare>
+    <TownSquare ref="townSquare"></TownSquare>
     <component
       v-for="overlay in pluginOverlays"
       :key="overlay.id"
       :is="overlay.component"
       @add-player="$refs.menu.addPlayer()"
+      @remove-player="$refs.menu.removeLastPlayer()"
+      @open-bluffs="$refs.townSquare.openRoleModal(-1)"
     />
     <Menu ref="menu"></Menu>
     <EditionModal />

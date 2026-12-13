@@ -25,7 +25,9 @@ const getPlayerDisplayRoleInfo = (player, roles) => {
     const drunkRole = getRole(roles, "drunk");
     const drunkName = drunkRole?.name || "酒鬼";
     const disguiseName =
-      player.role.id !== "drunk" ? player.role.name || player.role.id : "";
+      player.role.id === "drunk"
+        ? player.gainedRole?.name || player.gainedRole?.id || ""
+        : player.role.name || player.role.id;
     return {
       realRoleId: "drunk",
       realRoleName: disguiseName
@@ -222,57 +224,104 @@ export const calculateFortuneTellerInfo = (
   };
 };
 
+export const TB_INTRO_ROLE_IDS = ["washerwoman", "librarian", "investigator"];
+
+export const TB_INTRO_META = {
+  washerwoman: {
+    teamTarget: "townsfolk",
+    teamLabel: "镇民",
+    allowZeroOutsiders: false,
+  },
+  librarian: {
+    teamTarget: "outsider",
+    teamLabel: "外来者",
+    allowZeroOutsiders: true,
+  },
+  investigator: {
+    teamTarget: "minion",
+    teamLabel: "爪牙",
+    allowZeroOutsiders: false,
+  },
+};
+
+export const buildTbIntroReminders = ({
+  roleId,
+  players = [],
+  roles = null,
+  characterId = "",
+  selectedPlayerIndexes = [],
+  keyPrefix = "",
+}) => {
+  if (!selectedPlayerIndexes.length) return [];
+  const role = getRole(roles, roleId);
+  const primaryReminderName = role?.reminders?.[0];
+  const wrongReminderName = role?.reminders?.[1];
+  if (!primaryReminderName || !wrongReminderName) return [];
+
+  // Determine which of the two selected players actually matches characterId
+  let primaryIndex = selectedPlayerIndexes[0];
+  let wrongIndex = selectedPlayerIndexes[1];
+  if (
+    characterId &&
+    selectedPlayerIndexes.length === 2 &&
+    getPlayerRealRoleId(players[selectedPlayerIndexes[1]], roles) ===
+      characterId &&
+    getPlayerRealRoleId(players[selectedPlayerIndexes[0]], roles) !==
+      characterId
+  ) {
+    primaryIndex = selectedPlayerIndexes[1];
+    wrongIndex = selectedPlayerIndexes[0];
+  }
+
+  const prefix = keyPrefix || `tb-intro-${roleId}`;
+  const reminders = [];
+  if (primaryIndex !== undefined) {
+    reminders.push({
+      playerIndex: primaryIndex,
+      applyWhenInactive: true,
+      reminder: {
+        role: roleId,
+        imageAlt: roleId,
+        name: primaryReminderName,
+        lifecycle: "event",
+        effect: `${roleId}Target`,
+        storytellerKey: `${prefix}-primary`,
+      },
+    });
+  }
+  if (wrongIndex !== undefined) {
+    reminders.push({
+      playerIndex: wrongIndex,
+      applyWhenInactive: true,
+      reminder: {
+        role: roleId,
+        imageAlt: roleId,
+        name: wrongReminderName,
+        lifecycle: "event",
+        effect: `${roleId}Wrong`,
+        storytellerKey: `${prefix}-wrong`,
+      },
+    });
+  }
+  return reminders;
+};
+
 const buildIntroTwoPlayerOnUse =
   (roleId, teamTarget) =>
   ({ players, roles, step, characterId, selectedPlayerIndexes = [] }) => {
     if (!selectedPlayerIndexes.length) return {};
-    const role = getRole(roles, roleId);
-    const primaryReminderName = role?.reminders?.[0];
-    const wrongReminderName = role?.reminders?.[1];
-    if (!primaryReminderName || !wrongReminderName) return {};
-
-    // Determine which of the two selected players actually matches characterId
-    let primaryIndex = selectedPlayerIndexes[0];
-    let wrongIndex = selectedPlayerIndexes[1];
-    if (
-      characterId &&
-      selectedPlayerIndexes.length === 2 &&
-      getPlayerRealRoleId(players[selectedPlayerIndexes[1]], roles) ===
-        characterId &&
-      getPlayerRealRoleId(players[selectedPlayerIndexes[0]], roles) !==
-        characterId
-    ) {
-      primaryIndex = selectedPlayerIndexes[1];
-      wrongIndex = selectedPlayerIndexes[0];
-    }
-
-    const reminders = [];
-    if (primaryIndex !== undefined) {
-      reminders.push({
-        playerIndex: primaryIndex,
-        reminder: {
-          role: roleId,
-          imageAlt: roleId,
-          name: primaryReminderName,
-          lifecycle: "event",
-          effect: `${roleId}Target`,
-          storytellerKey: `${step.id}-primary`,
-        },
-      });
-    }
-    if (wrongIndex !== undefined) {
-      reminders.push({
-        playerIndex: wrongIndex,
-        reminder: {
-          role: roleId,
-          imageAlt: roleId,
-          name: wrongReminderName,
-          lifecycle: "event",
-          effect: `${roleId}Wrong`,
-          storytellerKey: `${step.id}-wrong`,
-        },
-      });
-    }
+    const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+    const actor = actorIndex >= 0 ? players[actorIndex] : null;
+    const playerKey =
+      actor?.storytellerId || actor?.id || String(Math.max(actorIndex, 0));
+    const reminders = buildTbIntroReminders({
+      roleId,
+      players,
+      roles,
+      characterId,
+      selectedPlayerIndexes,
+      keyPrefix: `tb-intro-${playerKey}-${roleId}`,
+    });
 
     const roleName = getRole(roles, characterId)?.name || "";
     const labels = selectedPlayerIndexes
@@ -280,6 +329,7 @@ const buildIntroTwoPlayerOnUse =
       .join("、");
     return {
       suppressGenericReminder: true,
+      clearStorytellerKeyPrefix: `tb-intro-${playerKey}-`,
       reminders,
       eventText: roleName
         ? `${step.roleName}得知：${labels} 之一是${roleName}`
@@ -328,8 +378,13 @@ export const librarianBehavior = {
     librarianZeroOutsiders = false,
   }) {
     if (librarianZeroOutsiders) {
+      const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      const actor = actorIndex >= 0 ? players[actorIndex] : null;
+      const playerKey =
+        actor?.storytellerId || actor?.id || String(Math.max(actorIndex, 0));
       return {
         suppressGenericReminder: true,
+        clearStorytellerKeyPrefix: `tb-intro-${playerKey}-`,
         eventText: `${step.roleName}得知：本局没有外来者在场（0）`,
       };
     }

@@ -107,7 +107,7 @@ const store = new Vuex.Store({
   state: {
     grimoire: {
       isNight: false,
-      isNightOrder: true,
+      isNightOrder: false,
       isPublic: true,
       isMenuOpen: false,
       isStatic: false,
@@ -177,6 +177,32 @@ const store = new Vuex.Store({
       commit("session/resetGameState");
       pluginHost.notify("onAfterRestartGame", { state, commit });
       commit("toggleNight", false);
+    },
+    switchEdition({ state, commit, dispatch }, edition) {
+      if (!edition || !edition.id) return false;
+      const previousEditionId = state.edition?.id;
+      const isSameOfficialEdition =
+        previousEditionId === edition.id && edition.id !== "custom";
+      commit("setEdition", edition);
+      if (isSameOfficialEdition) {
+        return false;
+      }
+      pluginHost.notify("onBeforeSwitchEdition", {
+        state,
+        commit,
+        dispatch,
+        edition: state.edition,
+      });
+      dispatch("players/clearRoles");
+      commit("session/resetGameState");
+      commit("toggleNight", false);
+      pluginHost.notify("onAfterSwitchEdition", {
+        state,
+        commit,
+        dispatch,
+        edition: state.edition,
+      });
+      return true;
     },
     bulkAssignPlayerRoles({ state, commit }, { assignments = [] }) {
       const resolvedAssignments = assignments
