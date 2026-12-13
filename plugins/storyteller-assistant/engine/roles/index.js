@@ -30,7 +30,7 @@ import vigormortis from "./vigormortis";
 import vortox from "./vortox";
 import witch from "./witch";
 
-const SPECIAL_ROLE_BEHAVIORS = {
+const getSpecialRoleBehaviors = () => ({
   artist,
   barber,
   butler,
@@ -75,7 +75,7 @@ const SPECIAL_ROLE_BEHAVIORS = {
   vortox,
   washerwoman: washerwomanBehavior,
   witch,
-};
+});
 
 const INFORMATION_ROLES = new Set([
   "clockmaker",
@@ -101,7 +101,7 @@ const INFORMATION_ROLES = new Set([
 ]);
 
 export const getRoleBehavior = (roleId) => {
-  const special = SPECIAL_ROLE_BEHAVIORS[roleId] || {};
+  const special = getSpecialRoleBehaviors()[roleId] || {};
   return {
     ...special,
     information: special.information || INFORMATION_ROLES.has(roleId),

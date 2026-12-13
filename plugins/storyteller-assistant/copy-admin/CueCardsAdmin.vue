@@ -2533,17 +2533,20 @@ button.bind-chip-link {
   }
   .parchment-main {
     flex-direction: column;
+    flex: 0 0 auto;
     overflow: visible;
   }
   .left-panel {
     width: 100%;
     min-width: 0;
+    flex: 0 0 auto;
     overflow: visible;
   }
   .card-selector {
     max-height: 360px;
   }
   .right-panel {
+    flex: 0 0 auto;
     min-height: 320px;
     overflow: visible;
   }

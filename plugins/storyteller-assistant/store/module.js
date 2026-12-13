@@ -2982,7 +2982,7 @@ const actions = {
   undoLastDayExecution({ state, rootState, commit, dispatch }) {
     if (state.phase !== "day" || !state.dayExecutions?.length) return;
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
-    if (topUndo?.kind === "execution") {
+    if (topUndo?.kind === "execution" || topUndo?.kind === "virgin") {
       dispatch("undoLastAction");
       return;
     }
