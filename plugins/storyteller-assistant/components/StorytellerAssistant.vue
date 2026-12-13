@@ -147,19 +147,21 @@
       <div class="hub-body">
         <!-- SETUP PHASE: Interactive Beginner Checklist -->
         <div v-if="storyteller.phase === 'setup'" class="phase-content setup">
-          <template v-if="edition.id !== 'snv'">
+          <template v-if="!isSupportedEdition">
             <div class="alert-pill warning">
               <font-awesome-icon icon="exclamation-triangle" />
               <span>{{ copyText("unsupportedEditionTitle") }}</span>
             </div>
             <div class="hub-actions">
               <button
+                v-for="item in supportedEditions"
+                :key="item.id"
                 type="button"
                 class="hub-btn primary grow"
-                @click="selectSnv"
+                @click="selectEdition(item.id)"
               >
                 <font-awesome-icon icon="exchange-alt" />
-                <span>切换《梦殒春宵》</span>
+                <span>切换《{{ item.name }}》</span>
               </button>
             </div>
           </template>
@@ -792,6 +794,18 @@
                 </template>
 
                 <template v-if="!requiresUseConfirmation">
+                  <div v-if="isSageStep" class="sage-helper-bar">
+                    <div v-if="sageKillerSummary" class="sage-killer-row">
+                      <span class="sage-killer-label">
+                        <font-awesome-icon icon="skull" />
+                        杀手恶魔
+                      </span>
+                      <strong class="sage-killer-name">
+                        {{ sageKillerSummary }}
+                      </strong>
+                    </div>
+                    <div class="sage-guide-text">{{ sageGuidanceText }}</div>
+                  </div>
                   <div v-if="currentStep.action.players" class="target-row">
                     <div class="target-row-main">
                       <span
@@ -815,8 +829,25 @@
                           v-for="idx in displayedTargetIndexes"
                           :key="idx"
                           class="target-chip"
+                          :class="{
+                            danger: isSageStep && isSageDemonChip(idx),
+                          }"
                         >
+                          <font-awesome-icon
+                            v-if="isSageStep"
+                            :icon="
+                              isSageLockedChip(idx)
+                                ? 'lock'
+                                : isSageDemonChip(idx)
+                                ? 'skull'
+                                : 'user'
+                            "
+                            class="target-chip-icon"
+                          />
                           {{ formatPlayerLabel(idx) }}
+                          <span v-if="isSageStep" class="target-chip-role">
+                            {{ isSageDemonChip(idx) ? "恶魔" : "干扰" }}
+                          </span>
                         </span>
                       </div>
                       <span v-else class="target-empty">点选玩家座位</span>
@@ -1381,6 +1412,7 @@ import CueDockOverlay from "./CueDockOverlay";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 import { resolveUiCopy } from "../copy/storage";
+import { SUPPORTED_EDITIONS, isSupportedEdition } from "../editions";
 
 const phaseNames = {
   setup: "对局准备",
@@ -1455,6 +1487,12 @@ export default {
       "canUndo",
       "nextUndoLabel",
     ]),
+    isSupportedEdition() {
+      return isSupportedEdition(this.edition);
+    },
+    supportedEditions() {
+      return SUPPORTED_EDITIONS;
+    },
     undoTooltip() {
       return this.nextUndoLabel
         ? `撤销：${this.nextUndoLabel} (Ctrl+Z)`
@@ -1664,6 +1702,39 @@ export default {
     },
     isPhilosopherStep() {
       return this.currentStep?.roleId === "philosopher";
+    },
+    isSageStep() {
+      return this.currentStep?.action?.selectionMode === "sage";
+    },
+    sageKillerIndex() {
+      if (!this.isSageStep) return -1;
+      const idx = this.currentStep.killerIndex;
+      return typeof idx === "number" && idx >= 0 && this.players[idx]
+        ? idx
+        : -1;
+    },
+    sageKillerSummary() {
+      if (this.sageKillerIndex < 0) return "";
+      const killer = this.players[this.sageKillerIndex];
+      const roleName = killer?.role?.name || "";
+      return `${this.formatPlayerLabel(this.sageKillerIndex)}${
+        roleName ? `（${roleName}）` : ""
+      }`;
+    },
+    sageGuidanceText() {
+      if (!this.isSageStep) return "";
+      if (this.currentStep.informationPolicy === "false") {
+        return "涡流在场：请选择 2 名非恶魔玩家";
+      }
+      if (this.currentStep.informationPolicy === "arbitrary") {
+        return "醉酒/中毒：可任意选择 2 名玩家";
+      }
+      if (this.sageKillerIndex >= 0) {
+        return this.displayedTargetIndexes.length >= 2
+          ? "已选定恶魔与干扰项，可亮牌或点其他座位替换干扰项"
+          : "已锁定恶魔，请再点选 1 名干扰项";
+      }
+      return "请点选 2 名玩家展示给贤者";
     },
     currentDemonKillDecision() {
       return this.currentSelection.demonKillDecision === "allow"
@@ -1899,8 +1970,7 @@ export default {
   methods: {
     ...mapMutations("storyteller", ["toggle", "setCollapsed"]),
     hasBlockingOverlayOpen() {
-      if (this.showCharacterChoice || this.grimoire.isMenuOpen) return true;
-      if (Object.values(this.modals || {}).some(Boolean)) return true;
+      if (this.showCharacterChoice) return true;
       if (typeof document === "undefined") return false;
       return Boolean(
         document.querySelector(
@@ -1981,8 +2051,22 @@ export default {
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);
     },
-    selectSnv() {
-      this.$store.commit("setEdition", { id: "snv" });
+    isSageDemonChip(index) {
+      if (!this.isSageStep) return false;
+      return (
+        index === this.sageKillerIndex ||
+        this.players[index]?.role?.team === "demon"
+      );
+    },
+    isSageLockedChip(index) {
+      return (
+        this.isSageStep &&
+        this.currentStep?.informationPolicy === "true" &&
+        index === this.sageKillerIndex
+      );
+    },
+    selectEdition(editionId) {
+      this.$store.commit("setEdition", { id: editionId });
     },
     beginEvilTwinConfiguration() {
       this.$store.dispatch("storyteller/beginEvilTwinConfiguration", {
@@ -3519,6 +3603,7 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 .target-chip {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 2px 8px;
   border-radius: 99px;
   font-size: 66%;
@@ -3533,6 +3618,62 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     border-color: rgba(#ff8080, 0.65);
     background: rgba($demon, 0.34);
   }
+}
+
+.target-chip-icon {
+  font-size: 90%;
+  opacity: 0.9;
+}
+
+.target-chip-role {
+  font-size: 85%;
+  font-weight: 600;
+  opacity: 0.85;
+  padding-left: 3px;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.sage-helper-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba($gold, 0.28);
+  background: rgba(16, 13, 24, 0.56);
+  text-align: left;
+}
+
+.sage-killer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 68%;
+  line-height: 1.3;
+}
+
+.sage-killer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffb8b8;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sage-killer-name {
+  color: #ffe7e7;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sage-guide-text {
+  font-size: 64%;
+  line-height: 1.35;
+  color: rgba(#f5e9d4, 0.86);
 }
 
 .arbitrary-prompt {

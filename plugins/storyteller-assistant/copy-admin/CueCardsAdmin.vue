@@ -95,12 +95,28 @@
           </div>
 
           <div class="role-filter-row">
+            <label for="cue-edition-filter">剧本：</label>
+            <select id="cue-edition-filter" v-model="editionFilter">
+              <option value="all">全部剧本</option>
+              <option
+                v-for="ed in supportedEditions"
+                :key="ed.id"
+                :value="ed.id"
+              >
+                {{ ed.name }}
+              </option>
+            </select>
+          </div>
+
+          <div class="role-filter-row">
             <label for="cue-role-filter">按绑定角色筛选：</label>
             <select id="cue-role-filter" v-model="roleFilter">
-              <option value="all">全部卡片（{{ cards.length }}）</option>
+              <option value="all">
+                全部卡片（{{ filteredByEditionCount }}）
+              </option>
               <option value="global">仅全局通用卡</option>
               <optgroup
-                v-for="group in bindableRoleGroups"
+                v-for="group in visibleBindableRoleGroups"
                 :key="group.label"
                 :label="group.label"
               >
@@ -716,9 +732,12 @@
 
 <script>
 import rolesJSON from "@/roles.json";
-import snvZhCN from "@/locales/snv.zh-CN";
+import { localizeRole } from "@/locales";
 import {
   DEFAULT_SYSTEM_STEPS,
+  SUPPORTED_EDITIONS,
+  SUPPORTED_EDITION_MAP,
+  SUPPORTED_EDITION_SET,
   TEAM_LABELS,
   TEAM_ORDER,
 } from "../copy/defaults";
@@ -746,30 +765,42 @@ const buildBindableRoleGroups = () => {
   const groups = [
     {
       label: "系统夜晚步骤",
+      edition: "system",
       items: DEFAULT_SYSTEM_STEPS.map((step) => ({
         id: step.id,
         name: step.defaultRoleName,
+        edition: "system",
       })),
     },
   ];
 
-  const snvRoles = rolesJSON
-    .filter((role) => role.edition === "snv")
-    .map((role) => ({
-      id: role.id,
-      name: (snvZhCN[role.id] && snvZhCN[role.id].name) || role.name,
-      team: role.team,
-      imageAlt: role.imageAlt || "",
-    }));
+  const supportedRoles = rolesJSON
+    .filter((role) => SUPPORTED_EDITION_SET.has(role.edition))
+    .map((rawRole) => {
+      const localized = localizeRole(rawRole);
+      return {
+        id: rawRole.id,
+        name: localized.name || rawRole.name,
+        team: rawRole.team,
+        edition: rawRole.edition,
+        imageAlt: rawRole.imageAlt || "",
+      };
+    });
 
-  TEAM_ORDER.forEach((team) => {
-    const items = snvRoles.filter((role) => role.team === team);
-    if (items.length) {
-      groups.push({
-        label: TEAM_LABELS[team] || team,
-        items,
-      });
-    }
+  SUPPORTED_EDITIONS.forEach((edition) => {
+    const editionRoles = supportedRoles.filter(
+      (role) => role.edition === edition.id,
+    );
+    TEAM_ORDER.forEach((team) => {
+      const items = editionRoles.filter((role) => role.team === team);
+      if (items.length) {
+        groups.push({
+          label: `${edition.name} · ${TEAM_LABELS[team] || team}`,
+          edition: edition.id,
+          items,
+        });
+      }
+    });
   });
 
   return groups;
@@ -778,6 +809,7 @@ const buildBindableRoleGroups = () => {
 const buildTokenRoleGroups = (bindableGroups) =>
   bindableGroups.slice(1).map((group) => ({
     label: group.label,
+    edition: group.edition,
     items: group.items,
   }));
 
@@ -801,7 +833,10 @@ export default {
       isSavingToProject: false,
       selectedCardId: initialConfig.cards[0]?.id || "",
       newCardContent: "",
+      editionFilter: "all",
       roleFilter: "all",
+      supportedEditions: SUPPORTED_EDITIONS,
+      editionNameMap: SUPPORTED_EDITION_MAP,
       showEnlargeModal: false,
       editingCard: null,
       isCreatingCard: false,
@@ -824,6 +859,35 @@ export default {
     };
   },
   computed: {
+    roleEditionMap() {
+      const map = {};
+      this.bindableRoleGroups.forEach((group) => {
+        group.items.forEach((item) => {
+          map[item.id] = item.edition || group.edition || "";
+        });
+      });
+      return map;
+    },
+    visibleBindableRoleGroups() {
+      if (this.editionFilter === "all") return this.bindableRoleGroups;
+      return this.bindableRoleGroups.filter(
+        (group) =>
+          group.edition === "system" || group.edition === this.editionFilter,
+      );
+    },
+    cardsForEdition() {
+      if (this.editionFilter === "all") return this.cards;
+      return this.cards.filter((card) => {
+        if (!card.boundRoles || !card.boundRoles.length) return true;
+        return card.boundRoles.some((roleId) => {
+          const ed = this.roleEditionMap[roleId];
+          return !ed || ed === "system" || ed === this.editionFilter;
+        });
+      });
+    },
+    filteredByEditionCount() {
+      return this.cardsForEdition.length;
+    },
     roleNameMap() {
       const map = {};
       this.bindableRoleGroups.forEach((group) => {
@@ -851,13 +915,14 @@ export default {
         .filter(Boolean);
     },
     filteredCards() {
-      if (this.roleFilter === "all") return this.cards;
+      const base = this.cardsForEdition;
+      if (this.roleFilter === "all") return base;
       if (this.roleFilter === "global") {
-        return this.cards.filter(
+        return base.filter(
           (card) => !card.boundRoles || !card.boundRoles.length,
         );
       }
-      return this.cards.filter(
+      return base.filter(
         (card) =>
           Array.isArray(card.boundRoles) &&
           card.boundRoles.includes(this.roleFilter),
@@ -880,7 +945,7 @@ export default {
       }
 
       const groups = [];
-      const globalCards = this.cards.filter(
+      const globalCards = this.cardsForEdition.filter(
         (card) => !card.boundRoles || !card.boundRoles.length,
       );
       if (globalCards.length) {
@@ -894,9 +959,9 @@ export default {
         });
       }
 
-      this.bindableRoleGroups.forEach((group) => {
+      this.visibleBindableRoleGroups.forEach((group) => {
         group.items.forEach((item) => {
-          const matched = this.cards.filter(
+          const matched = this.cardsForEdition.filter(
             (card) =>
               Array.isArray(card.boundRoles) &&
               card.boundRoles.includes(item.id),
@@ -936,6 +1001,18 @@ export default {
     },
   },
   watch: {
+    editionFilter() {
+      if (
+        this.roleFilter !== "all" &&
+        this.roleFilter !== "global" &&
+        this.editionFilter !== "all"
+      ) {
+        const ed = this.roleEditionMap[this.roleFilter];
+        if (ed && ed !== "system" && ed !== this.editionFilter) {
+          this.roleFilter = "all";
+        }
+      }
+    },
     targetRoleRequest: {
       immediate: true,
       handler(req) {

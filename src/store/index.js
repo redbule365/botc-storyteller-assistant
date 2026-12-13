@@ -10,15 +10,9 @@ import editionJSON from "../editions.json";
 import rolesJSON from "../roles.json";
 import fabledJSON from "../fabled.json";
 import jinxesJSON from "../hatred.json";
-import snvZhCN from "../locales/snv.zh-CN";
+import { localizeRole } from "../locales";
 
 Vue.use(Vuex);
-
-// helper functions
-const localizeRole = (role) =>
-  role.edition === "snv" && snvZhCN[role.id]
-    ? { ...role, ...snvZhCN[role.id], nameEnglish: role.name }
-    : role;
 
 const getRolesByEdition = (edition = editionJSON[0]) => {
   return new Map(

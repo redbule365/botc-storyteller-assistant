@@ -11,7 +11,7 @@
         <div>
           <div class="brand-row">
             <h1>说书文案配置后台</h1>
-            <span class="edition-tag">梦殒春宵 · 线下说书助手</span>
+            <span class="edition-tag">暗流涌动 · 梦殒春宵 · 线下说书助手</span>
           </div>
           <p class="brand-sub">
             修改即刻自动写入浏览器本地存储，并实时同步到已打开的魔典页面。
@@ -160,6 +160,28 @@
             </div>
 
             <div class="filter-bar">
+              <div
+                v-if="activeCategory === 'all' || activeCategory === 'roles'"
+                class="team-chips edition-chips"
+              >
+                <button
+                  class="chip"
+                  :class="{ active: activeEdition === 'all' }"
+                  @click="activeEdition = 'all'"
+                >
+                  全部剧本
+                </button>
+                <button
+                  v-for="ed in supportedEditions"
+                  :key="ed.id"
+                  class="chip"
+                  :class="{ active: activeEdition === ed.id }"
+                  @click="activeEdition = ed.id"
+                >
+                  {{ ed.name }}
+                </button>
+              </div>
+
               <div
                 v-if="activeCategory === 'all' || activeCategory === 'roles'"
                 class="team-chips"
@@ -864,6 +886,7 @@ import {
   DEFAULT_SYSTEM_STEP_MAP,
   DEFAULT_UI_ITEMS,
   DEFAULT_UI_ITEM_MAP,
+  SUPPORTED_EDITIONS,
   TEAM_LABELS,
   TEAM_ORDER,
   UI_GROUP_LABELS,
@@ -901,6 +924,7 @@ export default {
       isSavingToProject: false,
       searchQuery: "",
       activeCategory: "all",
+      activeEdition: "all",
       activeTeam: "all",
       onlyModified: false,
       selectedUid: "",
@@ -911,6 +935,7 @@ export default {
       toastMessage: "",
       toastType: "success",
       toastTimer: null,
+      supportedEditions: SUPPORTED_EDITIONS,
       teamLabels: TEAM_LABELS,
       teamList: TEAM_ORDER,
       cueCards: loadCueConfig().cards,
@@ -954,12 +979,18 @@ export default {
         return {
           uid: `role:${role.id}`,
           kind: "role",
+          edition: role.edition,
+          editionName: role.editionName,
           codeId: role.id,
           team: role.team,
           title: role.name,
           englishName: role.nameEnglish,
-          subtitle: TEAM_LABELS[role.team] || role.team,
-          categoryLabel: `${TEAM_LABELS[role.team] || "角色"} · 夜间指引`,
+          subtitle: `${role.editionName ? `${role.editionName} · ` : ""}${
+            TEAM_LABELS[role.team] || role.team
+          }`,
+          categoryLabel: `${role.editionName ? `${role.editionName} · ` : ""}${
+            TEAM_LABELS[role.team] || "角色"
+          } · 夜间指引`,
           badges,
           contextText: role.ability,
           raw: role,
@@ -1041,6 +1072,14 @@ export default {
         if (this.activeCategory === "system" && item.kind !== "system")
           return false;
         if (this.activeCategory === "ui" && item.kind !== "ui") return false;
+        if (
+          (this.activeCategory === "all" || this.activeCategory === "roles") &&
+          this.activeEdition !== "all"
+        ) {
+          if (item.kind !== "role" || item.edition !== this.activeEdition) {
+            return false;
+          }
+        }
         if (
           (this.activeCategory === "all" || this.activeCategory === "roles") &&
           this.activeTeam !== "all" &&
@@ -1335,6 +1374,7 @@ export default {
     resetFilters() {
       this.searchQuery = "";
       this.activeCategory = "all";
+      this.activeEdition = "all";
       this.activeTeam = "all";
       this.onlyModified = false;
     },

@@ -1,5 +1,12 @@
 import rolesJSON from "@/roles.json";
-import snvZhCN from "@/locales/snv.zh-CN";
+import { localizeRole } from "@/locales";
+import {
+  SUPPORTED_EDITIONS,
+  SUPPORTED_EDITION_MAP,
+  SUPPORTED_EDITION_SET,
+} from "../editions";
+
+export { SUPPORTED_EDITIONS, SUPPORTED_EDITION_MAP, SUPPORTED_EDITION_SET };
 
 export const TEAM_ORDER = [
   "townsfolk",
@@ -74,15 +81,15 @@ export const DEFAULT_UI_ITEMS = [
     key: "unsupportedEditionTitle",
     group: "setup",
     label: "未接入剧本标题",
-    description: "当魔典当前剧本不是《梦殒春宵》时显示的告警标题。",
-    defaultText: "当前仅支持《梦殒春宵》",
+    description: "当魔典当前剧本尚未接入说书助手时显示的告警标题。",
+    defaultText: "当前支持《暗流涌动》与《梦殒春宵》",
   },
   {
     key: "unsupportedEditionDesc",
     group: "setup",
     label: "未接入剧本说明",
-    description: "提示说书人先切换剧本再配置角色的说明文案。",
-    defaultText: "请先切换至《梦殒春宵》剧本。",
+    description: "提示说书人先切换至已支持剧本再配置角色的说明文案。",
+    defaultText: "请先切换至《暗流涌动》或《梦殒春宵》剧本。",
   },
   {
     key: "setupNote",
@@ -279,29 +286,38 @@ export const DEFAULT_UI_ITEM_MAP = Object.freeze(
   }, {}),
 );
 
+const EDITION_ORDER = SUPPORTED_EDITIONS.map((edition) => edition.id);
+
 export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
   .filter(
-    (role) => role.edition === "snv" && (role.firstNight || role.otherNight),
+    (role) =>
+      SUPPORTED_EDITION_SET.has(role.edition) &&
+      (role.firstNight || role.otherNight),
   )
-  .map((role) => {
-    const localized = snvZhCN[role.id] || {};
+  .map((rawRole) => {
+    const localized = localizeRole(rawRole);
     return {
-      id: role.id,
-      name: localized.name || role.name,
-      nameEnglish: role.name,
-      team: role.team,
-      ability: localized.ability || role.ability || "",
-      firstNight: Number(role.firstNight) || 0,
-      otherNight: Number(role.otherNight) || 0,
-      hasFirstNight: Boolean(role.firstNight),
-      hasOtherNight: Boolean(role.otherNight),
+      id: rawRole.id,
+      edition: rawRole.edition,
+      editionName: SUPPORTED_EDITION_MAP[rawRole.edition]?.name || "",
+      name: localized.name || rawRole.name,
+      nameEnglish: rawRole.name,
+      team: rawRole.team,
+      ability: localized.ability || rawRole.ability || "",
+      firstNight: Number(rawRole.firstNight) || 0,
+      otherNight: Number(rawRole.otherNight) || 0,
+      hasFirstNight: Boolean(rawRole.firstNight),
+      hasOtherNight: Boolean(rawRole.otherNight),
       defaultFirstNightReminder:
-        localized.firstNightReminder || role.firstNightReminder || "",
+        localized.firstNightReminder || rawRole.firstNightReminder || "",
       defaultOtherNightReminder:
-        localized.otherNightReminder || role.otherNightReminder || "",
+        localized.otherNightReminder || rawRole.otherNightReminder || "",
     };
   })
   .sort((a, b) => {
+    const editionDiff =
+      EDITION_ORDER.indexOf(a.edition) - EDITION_ORDER.indexOf(b.edition);
+    if (editionDiff !== 0) return editionDiff;
     const teamDiff = TEAM_ORDER.indexOf(a.team) - TEAM_ORDER.indexOf(b.team);
     if (teamDiff !== 0) return teamDiff;
     const orderA = a.firstNight || a.otherNight || 999;
