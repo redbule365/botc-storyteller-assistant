@@ -14,7 +14,7 @@
       ]"
       :style="{
         backgroundImage: `url(${
-          edition.logo && grimoire.isImageOptIn
+          edition.logo && (edition.isOfficial || grimoire.isImageOptIn)
             ? edition.logo
             : require('../assets/editions/' + (edition.id || 'custom') + '.png')
         })`,
@@ -42,7 +42,7 @@
         :class="['edition-' + edition.id]"
         :style="{
           backgroundImage: `url(${
-            edition.logo && grimoire.isImageOptIn
+            edition.logo && (edition.isOfficial || grimoire.isImageOptIn)
               ? edition.logo
               : require('../assets/editions/' + edition.id + '.png')
           })`,

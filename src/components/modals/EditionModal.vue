@@ -4,9 +4,10 @@
       <div
         class="intro-cover"
         :style="{
-          backgroundImage: `url(${require(
-            '../../assets/editions/' + introEdition.id + '.png',
-          )})`,
+          backgroundImage: `url(${
+            introEdition.logo ||
+            require('../../assets/editions/' + introEdition.id + '.png')
+          })`,
         }"
       ></div>
       <h3>{{ introEdition.name }}</h3>
@@ -40,9 +41,10 @@
           <div
             class="edition-cover"
             :style="{
-              backgroundImage: `url(${require(
-                '../../assets/editions/' + edition.id + '.png',
-              )})`,
+              backgroundImage: `url(${
+                edition.logo ||
+                require('../../assets/editions/' + edition.id + '.png')
+              })`,
             }"
           ></div>
           <div class="edition-name">{{ edition.name }}</div>
