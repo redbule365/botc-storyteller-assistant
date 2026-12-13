@@ -63,6 +63,9 @@ const SNAPSHOT_SKIP_STORYTELLER_MUTATIONS = new Set([
   "storyteller/setCopyOverrides",
   "storyteller/setStatusChangeAnimations",
   "storyteller/clearStatusChangeAnimations",
+  "storyteller/setDemonKillAnimations",
+  "storyteller/advanceDemonKillAnimations",
+  "storyteller/clearDemonKillAnimations",
   "storyteller/startRoleChangeAnimation",
   "storyteller/finishRoleChangeAnimation",
   "storyteller/setCollapsed",
@@ -164,6 +167,7 @@ const STATUS_WATCH_MUTATIONS = new Set([
 
 const STATUS_ANIMATION_DURATION_MS = 3100;
 const ROLE_CHANGE_FOLLOWUP_DELAY_MS = 850;
+const DEMON_KILL_FOLLOWUP_DELAY_MS = 550;
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
@@ -249,6 +253,12 @@ export default (store) => {
         ) {
           store.commit("storyteller/clearStatusChangeAnimations");
         }
+        if (
+          state.storyteller &&
+          Object.keys(state.storyteller.demonKillAnimations || {}).length
+        ) {
+          store.commit("storyteller/clearDemonKillAnimations");
+        }
         return;
       }
 
@@ -280,7 +290,15 @@ export default (store) => {
 
       const hasActiveRoleChange =
         (state.storyteller.roleChangeAnimationKeys || []).length > 0;
-      if (hasActiveRoleChange) {
+      const hasActiveDemonKill =
+        Object.keys(state.storyteller.demonKillAnimations || {}).length > 0;
+      if (hasActiveRoleChange || hasActiveDemonKill) {
+        const delayMs =
+          hasActiveDemonKill && hasActiveRoleChange
+            ? DEMON_KILL_FOLLOWUP_DELAY_MS + 500
+            : hasActiveRoleChange
+            ? ROLE_CHANGE_FOLLOWUP_DELAY_MS
+            : DEMON_KILL_FOLLOWUP_DELAY_MS;
         const pendingEntries = {};
         Object.entries(changedEntries).forEach(([playerKey, entry]) => {
           pendingEntries[playerKey] = { ...entry, pending: true };
@@ -289,7 +307,7 @@ export default (store) => {
         const delayTimer = setTimeout(() => {
           pendingStatusTimers.delete(delayTimer);
           commitStatusAnimations(changedEntries, cleanupEntries);
-        }, ROLE_CHANGE_FOLLOWUP_DELAY_MS);
+        }, delayMs);
         pendingStatusTimers.add(delayTimer);
       } else {
         commitStatusAnimations(changedEntries, cleanupEntries);

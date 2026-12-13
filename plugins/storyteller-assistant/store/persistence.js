@@ -45,6 +45,9 @@ export default (store) => {
     "storyteller/setCopyOverrides",
     "storyteller/setStatusChangeAnimations",
     "storyteller/clearStatusChangeAnimations",
+    "storyteller/setDemonKillAnimations",
+    "storyteller/advanceDemonKillAnimations",
+    "storyteller/clearDemonKillAnimations",
     "storyteller/startRoleChangeAnimation",
     "storyteller/finishRoleChangeAnimation",
     "storyteller/setArbitraryDeathPanelOpen",
@@ -103,6 +106,7 @@ export default (store) => {
       const persisted = { ...state.storyteller };
       delete persisted.copyOverrides;
       delete persisted.statusChangeAnimations;
+      delete persisted.demonKillAnimations;
       delete persisted.roleChangeAnimationKeys;
       delete persisted.arbitraryDeathPanelOpen;
       delete persisted.arbitraryDeathSelection;

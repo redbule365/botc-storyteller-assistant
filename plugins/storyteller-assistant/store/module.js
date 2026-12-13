@@ -877,6 +877,16 @@ const emptySelection = () => ({
   librarianZeroOutsiders: false,
 });
 
+const DEMON_KILL_SHROUD_DELAY_MS = 550;
+const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
+let demonKillAnimationSeq = 0;
+const pendingDemonKillTimers = new Set();
+
+const clearPendingDemonKillTimers = () => {
+  pendingDemonKillTimers.forEach((timerId) => clearTimeout(timerId));
+  pendingDemonKillTimers.clear();
+};
+
 const initialState = () => ({
   enabled: true,
   collapsed: false,
@@ -928,6 +938,7 @@ const initialState = () => ({
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],
   statusChangeAnimations: {},
+  demonKillAnimations: {},
   pendingEvilTwinTask: null,
   selectingRedHerring: false,
   tbIntroDraft: null,
@@ -965,6 +976,7 @@ const snapshotStepState = (state) => {
         "isApplyingTransaction",
         "roleChangeAnimationKeys",
         "statusChangeAnimations",
+        "demonKillAnimations",
         "copyOverrides",
         "arbitraryDeathPanelOpen",
         "arbitraryDeathSelection",
@@ -2326,6 +2338,7 @@ const mutations = {
       madnessSelectionKey: "",
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
+      demonKillAnimations: {},
       amnesiacNote:
         typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
     });
@@ -2448,6 +2461,46 @@ const mutations = {
       state.statusChangeAnimations = next;
     }
   },
+  setDemonKillAnimations(state, entries = {}) {
+    state.demonKillAnimations = {
+      ...state.demonKillAnimations,
+      ...entries,
+    };
+  },
+  advanceDemonKillAnimations(state, { entries = {}, stage = "shroud" } = {}) {
+    const next = { ...state.demonKillAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (next[playerKey] && next[playerKey].seq === seq) {
+        next[playerKey] = { ...next[playerKey], stage };
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.demonKillAnimations = next;
+    }
+  },
+  clearDemonKillAnimations(state, entries) {
+    if (!entries) {
+      clearPendingDemonKillTimers();
+      state.demonKillAnimations = {};
+      return;
+    }
+    const next = { ...state.demonKillAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.demonKillAnimations = next;
+    }
+  },
   saveStepTransaction(
     state,
     { step, before, after, beforeStepState, afterStepState, selection, result },
@@ -2467,6 +2520,7 @@ const mutations = {
   },
   restoreStepTransaction(state, { snapshot, step }) {
     if (!snapshot || !step) return;
+    clearPendingDemonKillTimers();
     const transactions = state.stepTransactions;
     const undoStack = state.undoStack;
     Object.assign(state, cloneState(snapshot), {
@@ -2482,6 +2536,7 @@ const mutations = {
       madnessSelectionKey: "",
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
+      demonKillAnimations: {},
     });
   },
   pushUndoEntry(state, entry) {
@@ -2497,6 +2552,7 @@ const mutations = {
   },
   restoreUndoSnapshot(state, { snapshot, reviewStep = null }) {
     if (!snapshot) return;
+    clearPendingDemonKillTimers();
     const undoStack = state.undoStack;
     const transactions = state.stepTransactions;
     const nextRoleEditLocked =
@@ -2515,6 +2571,7 @@ const mutations = {
       madnessSelectionKey: "",
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
+      demonKillAnimations: {},
     });
   },
   restoreRoleStates(state, roleStates) {
@@ -3153,12 +3210,46 @@ const mutations = {
   restart(state) {
     const enabled = state.enabled;
     const copyOverrides = state.copyOverrides || loadCopyOverrides();
+    clearPendingDemonKillTimers();
     Object.assign(state, initialState(), { enabled, copyOverrides });
   },
 };
 
 const actions = {
-  animateRoleChanges({ rootState, commit }, playerIndexes = []) {
+  animateDemonKills({ rootState, commit }, playerIndexes = []) {
+    const playerKeys = [...new Set(playerIndexes)]
+      .map((playerIndex) => {
+        const player = rootState.players.players[playerIndex];
+        return player ? getPlayerKey(player, playerIndex) : "";
+      })
+      .filter(Boolean);
+    if (!playerKeys.length) return;
+    const entries = {};
+    const seqMap = {};
+    playerKeys.forEach((playerKey) => {
+      demonKillAnimationSeq += 1;
+      entries[playerKey] = {
+        seq: demonKillAnimationSeq,
+        stage: "slash",
+      };
+      seqMap[playerKey] = demonKillAnimationSeq;
+    });
+    commit("setDemonKillAnimations", entries);
+    const shroudTimer = setTimeout(() => {
+      pendingDemonKillTimers.delete(shroudTimer);
+      commit("advanceDemonKillAnimations", {
+        entries: seqMap,
+        stage: "shroud",
+      });
+    }, DEMON_KILL_SHROUD_DELAY_MS);
+    const cleanupTimer = setTimeout(() => {
+      pendingDemonKillTimers.delete(cleanupTimer);
+      commit("clearDemonKillAnimations", seqMap);
+    }, DEMON_KILL_ANIMATION_DURATION_MS);
+    pendingDemonKillTimers.add(shroudTimer);
+    pendingDemonKillTimers.add(cleanupTimer);
+  },
+  animateRoleChanges({ state, rootState, commit }, playerIndexes = []) {
     const playerKeys = [...new Set(playerIndexes)]
       .map((playerIndex) => {
         const player = rootState.players.players[playerIndex];
@@ -3166,8 +3257,16 @@ const actions = {
       })
       .filter(Boolean);
     if (!playerKeys.length) return;
+    const hasActiveDemonKill =
+      Object.keys(state.demonKillAnimations || {}).length > 0;
+    const durationMs = hasActiveDemonKill
+      ? DEMON_KILL_SHROUD_DELAY_MS + 450
+      : 450;
     commit("startRoleChangeAnimation", playerKeys);
-    setTimeout(() => commit("finishRoleChangeAnimation", playerKeys), 450);
+    setTimeout(
+      () => commit("finishRoleChangeAnimation", playerKeys),
+      durationMs,
+    );
   },
   beginEvilTwinConfiguration(
     { state, rootState, commit },
@@ -5201,6 +5300,7 @@ const actions = {
       }
     }
 
+    const demonKillAnimatedIndexes = [];
     if (
       step.team === "demon" &&
       selectedPlayerIndexes.length &&
@@ -5208,14 +5308,29 @@ const actions = {
       !effects.suppressDemonKill &&
       step.abilityActive
     ) {
-      const target = rootState.players.players[selectedPlayerIndexes[0]];
+      const targetIndex = selectedPlayerIndexes[0];
+      const target = rootState.players.players[targetIndex];
       if (target) {
+        if (!target.isDead) {
+          demonKillAnimatedIndexes.push(targetIndex);
+        }
         commit(
           "players/update",
           { player: target, property: "isDead", value: true },
           { root: true },
         );
       }
+    }
+    if (step.team === "demon" && step.abilityActive) {
+      (effects.deaths || []).forEach((deadPlayerIndex) => {
+        const deadPlayer = rootState.players.players[deadPlayerIndex];
+        if (deadPlayer && !deadPlayer.isDead) {
+          demonKillAnimatedIndexes.push(deadPlayerIndex);
+        }
+      });
+    }
+    if (demonKillAnimatedIndexes.length) {
+      dispatch("animateDemonKills", demonKillAnimatedIndexes);
     }
 
     if (step.oncePerGame) {

@@ -168,21 +168,32 @@ export default {
             playerIndexes: [],
           }
         : { team: "", playerIndexes: [] };
+      const playerKey = getPlayerKey(player, index);
       const transientRaw = isStorytellerPrivate
-        ? store.state.storyteller?.statusChangeAnimations?.[
-            getPlayerKey(player, index)
-          ]
+        ? store.state.storyteller?.statusChangeAnimations?.[playerKey]
         : null;
       const transient =
         transientRaw && !transientRaw.pending ? transientRaw : null;
+      const demonKillAnim = isStorytellerPrivate
+        ? store.state.storyteller?.demonKillAnimations?.[playerKey] || null
+        : null;
       const hasActiveStatusAnimation =
         isStorytellerPrivate &&
         Object.keys(store.state.storyteller?.statusChangeAnimations || {})
           .length > 0;
+      const hasActiveDemonKillAnimation =
+        isStorytellerPrivate &&
+        Object.keys(store.state.storyteller?.demonKillAnimations || {}).length >
+          0;
+      const isRoleFlipping = (
+        store.state.storyteller?.roleChangeAnimationKeys || []
+      ).includes(playerKey);
       const hasActiveRoleChangeAnimation =
         (store.state.storyteller?.roleChangeAnimationKeys || []).length > 0;
       const deferStepHighlight =
-        hasActiveStatusAnimation || hasActiveRoleChangeAnimation;
+        hasActiveStatusAnimation ||
+        hasActiveRoleChangeAnimation ||
+        hasActiveDemonKillAnimation;
       const isCurrent = !deferStepHighlight && highlighted.includes(index);
       const isTarget = selectedTargets.includes(index);
       const isRefDemon =
@@ -227,6 +238,10 @@ export default {
         "storyteller-status-fx-drunk": transient?.status === "drunk",
         "storyteller-status-fx-both": transient?.status === "both",
         "storyteller-status-fx-healthy": transient?.status === "healthy",
+        "storyteller-demon-kill-slash": demonKillAnim?.stage === "slash",
+        "storyteller-demon-kill-shroud": demonKillAnim?.stage === "shroud",
+        "storyteller-role-change-delayed":
+          hasActiveDemonKillAnimation && isRoleFlipping,
       };
     },
 
@@ -275,6 +290,24 @@ export default {
                 label: transientMeta.label,
               }
             : null,
+      };
+    },
+
+    getPlayerKillEffect({ store, player, index }) {
+      if (
+        !store.state.storyteller?.enabled ||
+        store.state.session?.isSpectator ||
+        store.state.grimoire?.isPublic
+      ) {
+        return null;
+      }
+      const playerKey = getPlayerKey(player, index);
+      const entry =
+        store.state.storyteller?.demonKillAnimations?.[playerKey] || null;
+      if (!entry) return null;
+      return {
+        seq: entry.seq,
+        stage: entry.stage,
       };
     },
 

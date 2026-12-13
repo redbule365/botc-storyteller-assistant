@@ -86,6 +86,16 @@ const createPluginHost = () => {
       return null;
     },
 
+    getPlayerKillEffect(store, player, index) {
+      for (const plugin of plugins) {
+        const hook = getHook(plugin, "getPlayerKillEffect");
+        if (!hook) continue;
+        const result = hook({ store, player, index });
+        if (result) return result;
+      }
+      return null;
+    },
+
     shouldAnimateRoleChange(store, player, index) {
       return plugins.some((plugin) => {
         const hook = getHook(plugin, "shouldAnimateRoleChange");

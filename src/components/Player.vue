@@ -3,7 +3,8 @@
     :style="zoom"
     :class="{
       'status-fx-active': Boolean(
-        pluginStatusEffect && pluginStatusEffect.transient,
+        (pluginStatusEffect && pluginStatusEffect.transient) ||
+          pluginKillEffect,
       ),
     }"
   >
@@ -96,6 +97,59 @@
         aria-hidden="true"
       >
         <span class="status-fx-ring"></span>
+      </div>
+
+      <div
+        v-if="pluginKillEffect"
+        :key="`demon-kill-fx-${pluginKillEffect.seq}`"
+        class="demon-kill-fx"
+        :class="[`is-${pluginKillEffect.stage}`]"
+        aria-hidden="true"
+      >
+        <span class="demon-kill-flash"></span>
+        <svg
+          class="demon-kill-claws"
+          viewBox="0 0 120 120"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <g class="claw-mark claw-1">
+            <path
+              class="claw-glow"
+              pathLength="100"
+              d="M 90 12 C 70 33, 47 59, 20 91"
+            />
+            <path
+              class="claw-core"
+              pathLength="100"
+              d="M 90 12 C 70 33, 47 59, 20 91"
+            />
+          </g>
+          <g class="claw-mark claw-2">
+            <path
+              class="claw-glow"
+              pathLength="100"
+              d="M 104 24 C 80 49, 53 76, 25 108"
+            />
+            <path
+              class="claw-core"
+              pathLength="100"
+              d="M 104 24 C 80 49, 53 76, 25 108"
+            />
+          </g>
+          <g class="claw-mark claw-3">
+            <path
+              class="claw-glow"
+              pathLength="100"
+              d="M 108 45 C 86 68, 64 90, 39 112"
+            />
+            <path
+              class="claw-core"
+              pathLength="100"
+              d="M 108 45 C 86 68, 64 90, 39 112"
+            />
+          </g>
+        </svg>
       </div>
 
       <div
@@ -392,6 +446,15 @@ export default {
     pluginStatusEffect() {
       return this.$plugins
         ? this.$plugins.getPlayerStatusEffect(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : null;
+    },
+    pluginKillEffect() {
+      return this.$plugins
+        ? this.$plugins.getPlayerKillEffect(
             this.$store,
             this.player,
             this.index,
