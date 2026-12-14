@@ -36,6 +36,17 @@ export const UI_GROUP_LABELS = {
 
 export const DEFAULT_SYSTEM_STEPS = [
   {
+    id: "teensyville-info",
+    order: 0.5,
+    team: "system",
+    phaseLabel: "首夜（汀模式）",
+    defaultRoleName: "汀模式首夜提示",
+    defaultReminder:
+      "本局为汀西维尔模式：恶魔与爪牙不互认，恶魔无伪装角色。无需唤醒邪恶阵营，直接进入首夜角色唤醒。",
+    description:
+      "汀西维尔模式（汀剧本或 5–6 人对局）的首夜第 1 步系统提示，提醒说书人恶魔与爪牙不互认且恶魔无伪装。",
+  },
+  {
     id: "minion-info",
     order: 5,
     team: "minion",

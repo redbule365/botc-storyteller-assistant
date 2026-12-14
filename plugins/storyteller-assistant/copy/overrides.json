@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T06:05:12.709Z",
+  "updatedAt": "2026-12-14T07:24:46.703Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -61,6 +61,10 @@
     },
     "minion-info": {
       "reminder": "唤醒所有爪牙，指向恶魔。"
+    },
+    "teensyville-info": {
+      "roleName": "汀西维尔",
+      "reminder": "本局为汀西维尔模式：\n  - 邪恶阵营不互认\n  - 恶魔无伪装"
     }
   },
   "ui": {

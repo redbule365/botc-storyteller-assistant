@@ -1,4 +1,5 @@
 import editionJSON from "@/editions.json";
+import { isTeensyvilleEdition as isCoreTeensyvilleEdition } from "@/teensyville";
 
 export const SUPPORTED_EDITIONS = Object.freeze([
   { id: "tb", name: "暗流涌动", shortName: "暗流涌动", isTeensyville: false },
@@ -37,7 +38,10 @@ export const isSupportedEdition = (editionOrId) => {
 export const isTeensyvilleEdition = (editionOrId) => {
   const id =
     typeof editionOrId === "string" ? editionOrId : editionOrId?.id || "";
-  return Boolean(SUPPORTED_EDITION_MAP[id]?.isTeensyville);
+  return Boolean(
+    SUPPORTED_EDITION_MAP[id]?.isTeensyville ||
+      isCoreTeensyvilleEdition(editionOrId),
+  );
 };
 
 export const getSupportedEditionName = (editionId) =>

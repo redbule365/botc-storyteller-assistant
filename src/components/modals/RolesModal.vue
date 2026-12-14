@@ -3,47 +3,44 @@
     <div class="role-config-content">
       <header class="role-config-header">
         <div>
-          <h3>为 {{ nonTravelers }} 名玩家配置角色</h3>
-          <p v-if="activeMode === 'entry'">
+          <h3 v-if="!isPickingPool">为 {{ nonTravelers }} 名玩家配置角色</h3>
+          <h3 v-else>为 {{ nonTravelers }} 名玩家随机选角</h3>
+          <p v-if="!isPickingPool">
             {{ entrySelectedCount }} / {{ targetCount }} 名非旅行者已配置
           </p>
-          <p v-else>已选择 {{ selectedRoles }} 个角色</p>
+          <p v-else>
+            已选择 {{ pendingPoolTotal }} / {{ nonTravelers }} 个备选角色
+          </p>
         </div>
-        <div class="mode-switch" role="tablist" aria-label="角色配置方式">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="activeMode === 'entry'"
-            :class="{ active: activeMode === 'entry' }"
-            @click="setMode('entry')"
-          >
-            <font-awesome-icon icon="list-ol" />
-            按座位录入
-          </button>
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="activeMode === 'random'"
-            :class="{ active: activeMode === 'random' }"
-            :disabled="!canUseRandom"
-            :title="canUseRandom ? '随机分配角色' : '至少需要 5 名非旅行者'"
-            @click="setMode('random')"
-          >
-            <font-awesome-icon icon="random" />
-            随机分配
-          </button>
-        </div>
+        <button
+          v-if="!isPickingPool"
+          type="button"
+          class="header-action"
+          :disabled="!canUseRandom"
+          :title="
+            canUseRandom ? '随机生成一组备选角色' : '至少需要 5 名非旅行者'
+          "
+          @click="startRandomPicking"
+        >
+          <font-awesome-icon icon="random" />
+          随机选角
+        </button>
+        <button
+          v-else
+          type="button"
+          class="header-action"
+          @click="cancelRandomPicking"
+        >
+          <font-awesome-icon icon="undo" />
+          返回
+        </button>
       </header>
 
       <p v-if="!canUseRandom" class="mode-hint">
-        随机分配需要至少 5 名非旅行者，当前仍可按座位录入。
+        随机选角需要至少 5 名非旅行者，当前仍可按座位录入。
       </p>
 
-      <section
-        v-if="activeMode === 'entry'"
-        class="seat-ribbon"
-        aria-label="玩家座位"
-      >
+      <section v-if="!isPickingPool" class="seat-ribbon" aria-label="玩家座位">
         <button
           v-for="(player, index) in players"
           :key="player.storytellerId || player.id || index"
@@ -98,15 +95,12 @@
             role="button"
             tabindex="0"
             :aria-label="role.name"
-            :aria-disabled="
-              activeMode === 'entry' && isEntryRoleUnavailable(role.id)
-            "
+            :aria-disabled="!isPickingPool && isEntryRoleUnavailable(role.id)"
             :class="[
               role.team,
               {
                 selected: isRoleSelected(role.id),
-                unavailable:
-                  activeMode === 'entry' && isEntryRoleUnavailable(role.id),
+                unavailable: !isPickingPool && isEntryRoleUnavailable(role.id),
               },
             ]"
             @click="selectRole(role)"
@@ -116,25 +110,23 @@
             <Token :role="role" />
             <font-awesome-icon icon="exclamation-triangle" v-if="role.setup" />
             <span
-              v-if="
-                activeMode === 'entry' && assignedSeatNumbers(role.id).length
-              "
+              v-if="!isPickingPool && assignedSeatNumbers(role.id).length"
               class="assigned-seats"
             >
               {{ assignedSeatNumbers(role.id).join("、") }}
             </span>
             <div
               class="role-count-buttons"
-              v-if="activeMode === 'random' && randomAllowMultiple"
+              v-if="isPickingPool && allowMultiple"
             >
               <font-awesome-icon
                 icon="minus-circle"
-                @click.stop="adjustRandomRole(role.id, -1)"
+                @click.stop="adjustPendingPoolRole(role.id, -1)"
               />
-              <span>{{ randomRoleCount(role.id) || "" }}</span>
+              <span>{{ pendingPoolRoleCount(role.id) || "" }}</span>
               <font-awesome-icon
                 icon="plus-circle"
-                @click.stop="adjustRandomRole(role.id, 1)"
+                @click.stop="adjustPendingPoolRole(role.id, 1)"
               />
             </div>
           </li>
@@ -147,19 +139,19 @@
       </div>
 
       <footer class="role-config-actions">
-        <label class="multiple" :class="{ checked: currentAllowMultiple }">
+        <label class="multiple" :class="{ checked: allowMultiple }">
           <input
             type="checkbox"
-            :checked="currentAllowMultiple"
+            :checked="allowMultiple"
             @change="setAllowMultiple($event.target.checked)"
           />
           <font-awesome-icon
-            :icon="currentAllowMultiple ? 'check-square' : 'square'"
+            :icon="allowMultiple ? 'check-square' : 'square'"
           />
           允许重复角色
         </label>
 
-        <div v-if="activeMode === 'entry'" class="button-group">
+        <div v-if="!isPickingPool" class="button-group">
           <button class="button" type="button" @click="clearEntryDraft">
             <font-awesome-icon icon="trash-alt" />
             全部清除
@@ -176,18 +168,27 @@
         </div>
 
         <div v-else class="button-group">
+          <button class="button" type="button" @click="rollPendingPool">
+            <font-awesome-icon icon="random" />
+            重新随机
+          </button>
           <button
             class="button"
             type="button"
-            :disabled="selectedRoles > nonTravelers || !selectedRoles"
-            @click="assignRandomRoles"
+            :disabled="!canAssignPendingPool"
+            @click="applyPendingPoolToSeats"
           >
             <font-awesome-icon icon="people-arrows" />
-            随机分配 {{ selectedRoles }} 个角色
+            直接随机分座位
           </button>
-          <button class="button" type="button" @click="selectRandomRoles">
-            <font-awesome-icon icon="random" />
-            随机选择角色
+          <button
+            class="button primary-action"
+            type="button"
+            :disabled="!pendingPoolTotal"
+            @click="startSeatEntryFromPool"
+          >
+            <font-awesome-icon icon="list-ol" />
+            开始录入座位
           </button>
         </div>
       </footer>
@@ -213,12 +214,12 @@ export default {
   components: { Token, Modal },
   data() {
     return {
-      activeMode: "entry",
+      isPickingPool: false,
       activePlayerIndex: -1,
       draftRoleIds: [],
-      entryAllowMultiple: false,
-      randomAllowMultiple: false,
-      selectedRoleCounts: {},
+      allowMultiple: false,
+      highlightedPoolCounts: {},
+      pendingPoolCounts: {},
       game: gameJSON,
     };
   },
@@ -254,10 +255,17 @@ export default {
         this.targetPlayerIndexes.every((index) => this.draftRoleIds[index])
       );
     },
-    selectedRoles() {
-      return Object.values(this.selectedRoleCounts).reduce(
+    pendingPoolTotal() {
+      return Object.values(this.pendingPoolCounts).reduce(
         (total, count) => total + count,
         0,
+      );
+    },
+    canAssignPendingPool() {
+      return (
+        this.canUseRandom &&
+        this.pendingPoolTotal > 0 &&
+        this.pendingPoolTotal <= this.nonTravelers
       );
     },
     baseComposition() {
@@ -265,9 +273,7 @@ export default {
       return this.game[Math.min(this.nonTravelers, 15) - 5] || {};
     },
     composition() {
-      return this.activeMode === "entry"
-        ? this.entryComposition
-        : this.randomComposition;
+      return this.isPickingPool ? this.poolComposition : this.entryComposition;
     },
     entryComposition() {
       return adjustCompositionForRoles(
@@ -275,10 +281,10 @@ export default {
         this.entryRoleCounts,
       );
     },
-    randomComposition() {
+    poolComposition() {
       return adjustCompositionForRoles(
         this.baseComposition,
-        this.selectedRoleCounts,
+        this.pendingPoolCounts,
       );
     },
     entryRoleCounts() {
@@ -289,9 +295,7 @@ export default {
       }, {});
     },
     activeRoleCounts() {
-      return this.activeMode === "random"
-        ? this.selectedRoleCounts
-        : this.entryRoleCounts;
+      return this.isPickingPool ? this.pendingPoolCounts : this.entryRoleCounts;
     },
     hasStandardComposition() {
       return this.nonTravelers >= 5;
@@ -305,11 +309,6 @@ export default {
           this.activeRoleCounts[roleId] > 0 && COMPOSITION_ROLE_IDS.has(roleId),
       );
     },
-    currentAllowMultiple() {
-      return this.activeMode === "entry"
-        ? this.entryAllowMultiple
-        : this.randomAllowMultiple;
-    },
     isGameInProgress() {
       return this.$plugins
         ? this.$plugins.isGameInProgress(this.$store.state)
@@ -319,13 +318,23 @@ export default {
     ...mapState("players", ["players"]),
   },
   methods: {
-    setMode(mode) {
-      if (mode === "random" && !this.canUseRandom) return;
-      this.activeMode = mode;
+    startRandomPicking() {
+      if (!this.canUseRandom) return;
+      this.rollPendingPool();
+      this.isPickingPool = true;
+    },
+    cancelRandomPicking() {
+      this.isPickingPool = false;
+    },
+    resetModalDraft() {
+      this.isPickingPool = false;
+      this.highlightedPoolCounts = {};
+      this.pendingPoolCounts = {};
+      this.resetEntryDraft();
     },
     resetEntryDraft() {
       this.draftRoleIds = this.players.map((player) => player.role?.id || "");
-      this.entryAllowMultiple = this.hasDuplicateEntryRoles();
+      this.allowMultiple = this.hasDuplicateEntryRoles();
       this.activePlayerIndex =
         this.targetPlayerIndexes.find((index) => !this.draftRoleIds[index]) ??
         this.targetPlayerIndexes[0] ??
@@ -337,20 +346,16 @@ export default {
         .filter(Boolean);
       return new Set(roleIds).size !== roleIds.length;
     },
-    resetRandomDraft() {
-      this.selectedRoleCounts = {};
-      if (this.canUseRandom) this.selectRandomRoles();
+    pendingPoolRoleCount(roleId) {
+      return this.pendingPoolCounts[roleId] || 0;
     },
-    randomRoleCount(roleId) {
-      return this.selectedRoleCounts[roleId] || 0;
-    },
-    randomTeamCount(team) {
+    pendingPoolTeamCount(team) {
       const group = this.roleGroups.find(
         (candidate) => candidate.team === team,
       );
       return group
         ? group.roles.reduce(
-            (total, role) => total + this.randomRoleCount(role.id),
+            (total, role) => total + this.pendingPoolRoleCount(role.id),
             0,
           )
         : 0;
@@ -362,18 +367,22 @@ export default {
       }, 0);
     },
     activeTeamCount(team) {
-      return this.activeMode === "entry"
-        ? this.entryTeamCount(team)
-        : this.randomTeamCount(team);
+      return this.isPickingPool
+        ? this.pendingPoolTeamCount(team)
+        : this.entryTeamCount(team);
     },
     isRoleSelected(roleId) {
-      return this.activeMode === "entry"
-        ? this.assignedSeatNumbers(roleId).length > 0
-        : this.randomRoleCount(roleId) > 0;
+      if (this.isPickingPool) {
+        return this.pendingPoolRoleCount(roleId) > 0;
+      }
+      return (
+        this.assignedSeatNumbers(roleId).length > 0 ||
+        (this.highlightedPoolCounts[roleId] || 0) > 0
+      );
     },
     selectRole(role) {
-      if (this.activeMode === "entry") this.selectEntryRole(role);
-      else this.toggleRandomRole(role.id);
+      if (this.isPickingPool) this.togglePendingPoolRole(role.id);
+      else this.selectEntryRole(role);
     },
     selectEntryRole(role) {
       if (
@@ -386,23 +395,23 @@ export default {
       const nextIndex = this.nextEmptyPlayerIndex(this.activePlayerIndex);
       if (nextIndex >= 0) this.activePlayerIndex = nextIndex;
     },
-    toggleRandomRole(roleId) {
+    togglePendingPoolRole(roleId) {
       this.$set(
-        this.selectedRoleCounts,
+        this.pendingPoolCounts,
         roleId,
-        this.randomRoleCount(roleId) ? 0 : 1,
+        this.pendingPoolRoleCount(roleId) ? 0 : 1,
       );
     },
-    adjustRandomRole(roleId, amount) {
+    adjustPendingPoolRole(roleId, amount) {
       this.$set(
-        this.selectedRoleCounts,
+        this.pendingPoolCounts,
         roleId,
-        Math.max(0, this.randomRoleCount(roleId) + amount),
+        Math.max(0, this.pendingPoolRoleCount(roleId) + amount),
       );
     },
-    selectRandomRoles() {
+    rollPendingPool() {
       if (!this.canUseRandom) return;
-      this.selectedRoleCounts = {};
+      this.pendingPoolCounts = {};
       Object.entries(this.baseComposition).forEach(([team, count]) => {
         const group = this.roleGroups.find(
           (candidate) => candidate.team === team,
@@ -410,15 +419,15 @@ export default {
         const available = group ? group.roles : [];
         for (let index = 0; index < count; index += 1) {
           const candidates = available.filter(
-            (role) => !this.randomRoleCount(role.id),
+            (role) => !this.pendingPoolRoleCount(role.id),
           );
           if (!candidates.length) break;
-          this.$set(this.selectedRoleCounts, randomElement(candidates).id, 1);
+          this.$set(this.pendingPoolCounts, randomElement(candidates).id, 1);
         }
       });
-      this.balanceRandomSelection();
+      this.balancePendingPool();
     },
-    balanceRandomSelection() {
+    balancePendingPool() {
       for (let pass = 0; pass < 12; pass += 1) {
         let changed = false;
         TEAM_ORDER.forEach((team) => {
@@ -426,25 +435,27 @@ export default {
             (candidate) => candidate.team === team,
           );
           if (!group) return;
-          const target = this.randomComposition[team] || 0;
-          while (this.randomTeamCount(team) > target) {
+          const target = this.poolComposition[team] || 0;
+          while (this.pendingPoolTeamCount(team) > target) {
             const selected = group.roles.filter(
-              (role) => this.randomRoleCount(role.id) > 0,
+              (role) => this.pendingPoolRoleCount(role.id) > 0,
             );
-            const removable =
-              selected.filter(
-                (role) => !COMPOSITION_ROLE_IDS.has(role.id),
-              )[0] || selected[0];
+            const nonComposition = selected.filter(
+              (role) => !COMPOSITION_ROLE_IDS.has(role.id),
+            );
+            const removable = nonComposition.length
+              ? randomElement(nonComposition)
+              : randomElement(selected);
             if (!removable) break;
-            this.$set(this.selectedRoleCounts, removable.id, 0);
+            this.$set(this.pendingPoolCounts, removable.id, 0);
             changed = true;
           }
-          while (this.randomTeamCount(team) < target) {
+          while (this.pendingPoolTeamCount(team) < target) {
             const available = group.roles.filter(
-              (role) => !this.randomRoleCount(role.id),
+              (role) => !this.pendingPoolRoleCount(role.id),
             );
             if (!available.length) break;
-            this.$set(this.selectedRoleCounts, randomElement(available).id, 1);
+            this.$set(this.pendingPoolCounts, randomElement(available).id, 1);
             changed = true;
           }
         });
@@ -472,7 +483,7 @@ export default {
         .map((index) => index + 1);
     },
     isEntryRoleUnavailable(roleId) {
-      if (this.entryAllowMultiple) return false;
+      if (this.allowMultiple) return false;
       return this.targetPlayerIndexes.some(
         (index) =>
           index !== this.activePlayerIndex &&
@@ -490,20 +501,20 @@ export default {
       return earlier === undefined ? -1 : earlier;
     },
     setAllowMultiple(value) {
-      if (this.activeMode === "random") {
-        this.randomAllowMultiple = value;
-        if (!value) {
-          Object.keys(this.selectedRoleCounts).forEach((roleId) => {
-            if (this.selectedRoleCounts[roleId] > 1) {
-              this.$set(this.selectedRoleCounts, roleId, 1);
-            }
-          });
-        }
-        return;
-      }
-
-      this.entryAllowMultiple = value;
+      this.allowMultiple = value;
       if (value) return;
+
+      Object.keys(this.pendingPoolCounts).forEach((roleId) => {
+        if (this.pendingPoolCounts[roleId] > 1) {
+          this.$set(this.pendingPoolCounts, roleId, 1);
+        }
+      });
+      Object.keys(this.highlightedPoolCounts).forEach((roleId) => {
+        if (this.highlightedPoolCounts[roleId] > 1) {
+          this.$set(this.highlightedPoolCounts, roleId, 1);
+        }
+      });
+
       const seen = new Set();
       let firstCleared = -1;
       this.targetPlayerIndexes.forEach((index) => {
@@ -518,11 +529,47 @@ export default {
       });
       if (firstCleared >= 0) this.activePlayerIndex = firstCleared;
     },
-    clearEntryDraft() {
+    clearNonTravelerDraftSeats() {
       this.targetPlayerIndexes.forEach((index) => {
         this.$set(this.draftRoleIds, index, "");
       });
       this.activePlayerIndex = this.targetPlayerIndexes[0] ?? -1;
+    },
+    clearEntryDraft() {
+      this.highlightedPoolCounts = {};
+      this.clearNonTravelerDraftSeats();
+    },
+    startSeatEntryFromPool() {
+      if (!this.pendingPoolTotal) return;
+      const nextHighlighted = {};
+      Object.entries(this.pendingPoolCounts).forEach(([roleId, count]) => {
+        if (count > 0) nextHighlighted[roleId] = count;
+      });
+      this.highlightedPoolCounts = nextHighlighted;
+      this.clearNonTravelerDraftSeats();
+      this.isPickingPool = false;
+    },
+    applyPendingPoolToSeats() {
+      if (!this.canAssignPendingPool) return;
+      const shuffledRoleIds = this.roleGroups
+        .flatMap(({ roles }) =>
+          roles.flatMap((role) =>
+            Array(this.pendingPoolRoleCount(role.id)).fill(role.id),
+          ),
+        )
+        .map((roleId) => [Math.random(), roleId])
+        .sort((first, second) => first[0] - second[0])
+        .map(([, roleId]) => roleId);
+
+      this.targetPlayerIndexes.forEach((playerIndex, index) => {
+        this.$set(this.draftRoleIds, playerIndex, shuffledRoleIds[index] || "");
+      });
+      this.highlightedPoolCounts = {};
+      this.activePlayerIndex =
+        this.targetPlayerIndexes.find((index) => !this.draftRoleIds[index]) ??
+        this.targetPlayerIndexes[0] ??
+        -1;
+      this.isPickingPool = false;
     },
     confirmBulkChange() {
       return (
@@ -541,55 +588,28 @@ export default {
       await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
       this.toggleModal("roles");
     },
-    async assignRandomRoles() {
-      if (
-        !this.canUseRandom ||
-        !this.selectedRoles ||
-        this.selectedRoles > this.nonTravelers ||
-        !this.confirmBulkChange()
-      )
-        return;
-      const shuffledRoleIds = this.roleGroups
-        .flatMap(({ roles }) =>
-          roles.flatMap((role) =>
-            Array(this.randomRoleCount(role.id)).fill(role.id),
-          ),
-        )
-        .map((roleId) => [Math.random(), roleId])
-        .sort((first, second) => first[0] - second[0])
-        .map(([, roleId]) => roleId);
-      const assignments = this.targetPlayerIndexes
-        .slice(0, shuffledRoleIds.length)
-        .map((playerIndex, index) => ({
-          playerIndex,
-          roleId: shuffledRoleIds[index],
-        }));
-      await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
-      this.toggleModal("roles");
-    },
     close() {
-      this.resetEntryDraft();
+      this.resetModalDraft();
       this.toggleModal("roles");
     },
     ...mapMutations(["toggleModal"]),
   },
   mounted() {
-    this.resetEntryDraft();
-    this.resetRandomDraft();
+    this.resetModalDraft();
   },
   watch: {
     "modals.roles"(isOpen) {
       if (!isOpen) return;
-      if (!this.canUseRandom && this.activeMode === "random") {
-        this.activeMode = "entry";
+      this.resetModalDraft();
+    },
+    canUseRandom(canUse) {
+      if (!canUse && this.isPickingPool) {
+        this.isPickingPool = false;
       }
-      this.resetEntryDraft();
-      this.resetRandomDraft();
     },
     roles() {
       if (!this.modals.roles) return;
-      this.resetEntryDraft();
-      this.resetRandomDraft();
+      this.resetModalDraft();
     },
   },
 };
@@ -646,47 +666,44 @@ export default {
   }
 }
 
-.mode-switch {
+.header-action {
   display: inline-flex;
   flex: 0 0 auto;
-  padding: 3px;
-  border: 1px solid rgba(255, 225, 139, 0.35);
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 15px;
+  border: 1px solid rgba(255, 225, 139, 0.45);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.32);
+  background: rgba(0, 0, 0, 0.35);
+  color: #ffe9a7;
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    color 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 
-  button {
-    min-height: 34px;
-    padding: 0 14px;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: rgba(255, 255, 255, 0.66);
-    cursor: pointer;
-    font-family: inherit;
-    transition:
-      color 160ms ease,
-      background 160ms ease,
-      box-shadow 160ms ease;
+  svg {
+    margin-right: 6px;
+  }
 
-    svg {
-      margin-right: 5px;
-    }
+  &:hover:not(:disabled) {
+    border-color: #ffe18b;
+    background: linear-gradient(180deg, #ffe9a7, #d9a83d);
+    box-shadow: 0 2px 10px rgba(218, 169, 62, 0.35);
+    color: #211406;
+  }
 
-    &.active {
-      background: linear-gradient(180deg, #ffe9a7, #d9a83d);
-      box-shadow: 0 2px 10px rgba(218, 169, 62, 0.35);
-      color: #211406;
-    }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+  }
 
-    &:disabled {
-      cursor: not-allowed;
-      opacity: 0.35;
-    }
-
-    &:focus-visible {
-      outline: 2px solid #fff3c4;
-      outline-offset: 2px;
-    }
+  &:focus-visible {
+    outline: 2px solid #fff3c4;
+    outline-offset: 2px;
   }
 }
 
@@ -1031,15 +1048,19 @@ export default {
     padding-right: 62px;
   }
 
-  .mode-switch,
+  .header-action,
   .role-config-actions .button-group {
     display: flex;
     width: 100%;
   }
 
-  .mode-switch button,
+  .role-config-actions .button-group {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
   .role-config-actions button.button {
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   .roles ul.tokens {
@@ -1082,7 +1103,7 @@ export default {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mode-switch button,
+  .header-action,
   .seat-ribbon button,
   .roles ul.tokens > li:not(.count) {
     transition: none;

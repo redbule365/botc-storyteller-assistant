@@ -9,6 +9,7 @@ import {
   reminderHasEffect,
 } from "./engine/rules";
 import { triggerBluffsFullscreen } from "./cue/storage";
+import { hasDemonBluffs } from "@/teensyville";
 import "./styles/player-highlights.scss";
 
 const STATUS_EFFECT_META = {
@@ -346,7 +347,15 @@ export default {
       return true;
     },
 
-    onShowBluffsFullscreen({ bluffs }) {
+    onShowBluffsFullscreen({ store, bluffs }) {
+      if (
+        !hasDemonBluffs({
+          players: store?.state?.players?.players,
+          edition: store?.state?.edition,
+        })
+      ) {
+        return true;
+      }
       return triggerBluffsFullscreen({ bluffs });
     },
 

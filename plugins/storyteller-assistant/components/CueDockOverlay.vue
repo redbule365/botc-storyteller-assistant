@@ -83,7 +83,7 @@ export default {
     };
   },
   computed: {
-    ...mapState(["grimoire", "roles", "session"]),
+    ...mapState(["grimoire", "roles", "session", "edition"]),
     ...mapState("players", ["players", "bluffs"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
     ...mapGetters("storyteller", [
@@ -133,6 +133,7 @@ export default {
         selection: this.currentSelection,
         libraryCards: this.cueCards,
         wokeTonightPlayerIndexes: this.wokeTonightPlayerIndexes,
+        edition: this.edition,
       });
     },
     cueStepLabel() {

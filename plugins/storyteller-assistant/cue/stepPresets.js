@@ -395,6 +395,7 @@ export const buildStepPresetCards = ({
   selection = null,
   libraryCards = [],
   wokeTonightPlayerIndexes = [],
+  edition = null,
 }) => {
   if (!step || !step.roleId) return [];
 
@@ -1282,6 +1283,7 @@ export const buildStepPresetCards = ({
         players,
         night: step.id?.startsWith("firstNight") ? 1 : 2,
         nonTravelers,
+        edition,
       });
       const lunaticRole = getRoleFromMap(roles, "lunatic");
       cards.push(

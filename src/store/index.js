@@ -282,9 +282,12 @@ const store = new Vuex.Store({
     toggleNight: toggle("isNight"),
     toggleGrimoire: toggle("isPublic"),
     toggleImageOptIn: toggle("isImageOptIn"),
-    toggleModal({ modals }, name) {
+    toggleModal({ modals, grimoire }, name) {
       if (name) {
         modals[name] = !modals[name];
+        if (modals[name]) {
+          grimoire.isMenuOpen = false;
+        }
       }
       for (let modal in modals) {
         if (modal === name) continue;

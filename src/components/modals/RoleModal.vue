@@ -1,5 +1,8 @@
 <template>
-  <Modal v-if="modals.role && availableRoles.length" @close="close">
+  <Modal
+    v-if="modals.role && availableRoles.length && (!isBluffMode || allowBluffs)"
+    @close="close"
+  >
     <h3 v-if="isBluffMode">
       为{{ session.isSpectator ? "其他角色" : "恶魔伪装" }}选择角色（{{
         selectedBluffIds.length
@@ -105,6 +108,7 @@
 import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal";
 import Token from "../Token";
+import { hasDemonBluffs } from "../../teensyville";
 
 export default {
   components: { Token, Modal },
@@ -125,6 +129,12 @@ export default {
   computed: {
     isBluffMode() {
       return this.playerIndex < 0;
+    },
+    allowBluffs() {
+      return hasDemonBluffs({
+        players: this.players,
+        edition: this.edition,
+      });
     },
     isDrunkGainedMode() {
       return (
@@ -174,7 +184,7 @@ export default {
       }
       return availableRoles;
     },
-    ...mapState(["modals", "roles", "session"]),
+    ...mapState(["modals", "roles", "session", "edition"]),
     ...mapState("players", ["players", "bluffs"]),
     ...mapState(["otherTravelers"]),
   },

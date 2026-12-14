@@ -677,6 +677,8 @@
                           :icon="
                             selectedItem.team === 'demon'
                               ? 'skull'
+                              : selectedItem.codeId === 'teensyville-info'
+                              ? 'book-open'
                               : selectedItem.kind === 'system'
                               ? 'user-friends'
                               : 'theater-masks'

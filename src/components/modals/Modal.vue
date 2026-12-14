@@ -72,8 +72,52 @@ export default {
 
   .vote-history &,
   .night-reference &,
-  .characters & {
+  .characters &,
+  .editions & {
     overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  &,
+  > .slot {
+    &::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+      margin: 8px 0;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      transition: background 150ms ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.42);
+      }
+
+      &:active {
+        background: rgba(255, 255, 255, 0.55);
+      }
+    }
+
+    &::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    &::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+    }
   }
 
   .characters & {

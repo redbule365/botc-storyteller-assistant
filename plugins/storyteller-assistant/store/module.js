@@ -4,6 +4,11 @@ import {
   resolveNightRole,
 } from "../engine/roles";
 import {
+  countNonTravelers,
+  hasEvilRecognition,
+  isTeensyvilleGame,
+} from "@/teensyville";
+import {
   getEvilTwinPlayerIndex,
   getPlayerSourceRoleId,
   hasRoleReminder,
@@ -1033,10 +1038,28 @@ const buildNightSteps = (state, rootState) => {
     state.phase === "firstNight" ? "firstNightReminder" : "otherNightReminder";
   const steps = [];
 
-  const nonTravelerCount = rootState.players.players.filter(
-    (player) => player.role?.team !== "traveler",
-  ).length;
-  if (state.phase === "firstNight" && nonTravelerCount > 6) {
+  const nonTravelerCount = countNonTravelers(rootState.players.players);
+  const teensyContext = {
+    players: rootState.players.players,
+    nonTravelers: nonTravelerCount,
+    edition: rootState.edition,
+  };
+  if (state.phase === "firstNight" && isTeensyvilleGame(teensyContext)) {
+    const teensyInfoCopy = resolveSystemStepCopy(
+      state.copyOverrides,
+      "teensyville-info",
+    );
+    steps.push({
+      id: "firstNight-teensyville-info",
+      order: 0.5,
+      roleId: "teensyville-info",
+      roleName: teensyInfoCopy.roleName,
+      team: "system",
+      playerIndexes: [],
+      reminder: teensyInfoCopy.reminder,
+    });
+  }
+  if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
     const minionInfoCopy = resolveSystemStepCopy(
       state.copyOverrides,
       "minion-info",
@@ -1202,6 +1225,7 @@ const buildNightSteps = (state, rootState) => {
         players: rootState.players.players,
         night: state.night,
         nonTravelers: nonTravelerCount,
+        edition: rootState.edition,
       }).needsNightAttackChoice
     ) {
       return;
@@ -2115,6 +2139,7 @@ const getters = {
     (getters.nightSteps || []).forEach((step) => {
       if (!completedSet.has(step.id)) return;
       if (
+        step.roleId === "teensyville-info" ||
         step.roleId === "minion-info" ||
         step.roleId === "demon-info" ||
         step.roleId === "leviathan"

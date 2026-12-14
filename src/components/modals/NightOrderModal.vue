@@ -111,6 +111,7 @@
 <script>
 import Modal from "./Modal";
 import { mapMutations, mapState } from "vuex";
+import { hasEvilRecognition, isTeensyvilleGame } from "../../teensyville";
 
 export default {
   components: {
@@ -129,8 +130,23 @@ export default {
             "检查所有玩家是否闭上眼睛。部分旅行者和传奇角色会在这时行动。",
         },
       ];
+      const teensyContext = {
+        players: this.players,
+        edition: this.edition,
+      };
+      if (isTeensyvilleGame(teensyContext)) {
+        rolesFirstNight.push({
+          name: "汀模式首夜提示",
+          firstNight: 0.5,
+          team: "fabled",
+          players: [],
+          iconName: "book-open",
+          firstNightReminder:
+            "本局为汀西维尔模式：恶魔与爪牙不互认，恶魔无伪装角色。无需唤醒邪恶阵营，直接进入首夜角色唤醒。",
+        });
+      }
       // add minion / demon infos to night order sheet
-      if (this.players.length > 6) {
+      if (hasEvilRecognition(teensyContext)) {
         rolesFirstNight.push(
           {
             id: "evil",

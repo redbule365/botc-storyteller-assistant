@@ -37,9 +37,167 @@
       </button>
     </div>
 
+    <!-- Landscape Right-Side Instant Events Dock -->
+    <aside
+      v-if="
+        storyteller.enabled &&
+        !session.isSpectator &&
+        !isVoting &&
+        hasRightDockInstantEvents
+      "
+      class="instant-events-dock"
+      :class="[
+        `phase-${storyteller.phase}`,
+        hubThemeClass,
+        { 'is-collapsed': storyteller.collapsed },
+      ]"
+      aria-label="即时事件"
+    >
+      <div class="instant-events-dock-head">
+        <span class="instant-events-dock-title">即时事件</span>
+      </div>
+      <div class="instant-events-dock-list">
+        <button
+          v-if="showRightDockArbitraryDeath"
+          type="button"
+          class="hub-top-arbitrary-btn"
+          :class="{
+            active: !storyteller.collapsed && isArbitraryDeathPanelActive,
+            'needs-attention':
+              (storyteller.collapsed || !isArbitraryDeathPanelActive) &&
+              !arbitraryDeathWindowInfo.handled,
+            'is-handled':
+              !storyteller.collapsed &&
+              !isArbitraryDeathPanelActive &&
+              arbitraryDeathWindowInfo.handled,
+          }"
+          :title="
+            !storyteller.collapsed && isArbitraryDeathPanelActive
+              ? currentStep
+                ? '再次点击返回步骤'
+                : '再次点击返回复核'
+              : arbitraryDeathWindowInfo.handled
+              ? '生死无常（本夜已处理）'
+              : '生死无常（本夜尚未处理）'
+          "
+          :aria-label="
+            !storyteller.collapsed && isArbitraryDeathPanelActive
+              ? currentStep
+                ? '生死无常（再次点击返回步骤）'
+                : '生死无常（再次点击返回复核）'
+              : arbitraryDeathWindowInfo.handled
+              ? '生死无常（本夜已处理）'
+              : '生死无常（本夜尚未处理）'
+          "
+          :aria-pressed="!storyteller.collapsed && isArbitraryDeathPanelActive"
+          @click="toggleArbitraryDeathPanel"
+        >
+          <font-awesome-icon icon="skull" />
+          <span>生死无常</span>
+          <span
+            v-if="
+              (storyteller.collapsed || !isArbitraryDeathPanelActive) &&
+              !arbitraryDeathWindowInfo.handled
+            "
+            class="arbitrary-alert-dot"
+            aria-hidden="true"
+          ></span>
+        </button>
+
+        <button
+          v-if="showRightDockSweetheart"
+          type="button"
+          class="hub-top-arbitrary-btn is-sweetheart"
+          :class="{
+            active: !storyteller.collapsed && isSweetheartPanelActive,
+            'needs-attention':
+              (storyteller.collapsed || !isSweetheartPanelActive) &&
+              !sweetheartDeathWindowInfo.handled,
+            'is-handled':
+              !storyteller.collapsed &&
+              !isSweetheartPanelActive &&
+              sweetheartDeathWindowInfo.handled,
+          }"
+          :title="
+            !storyteller.collapsed && isSweetheartPanelActive
+              ? isNight
+                ? currentStep
+                  ? '再次点击返回步骤'
+                  : '再次点击返回复核'
+                : '再次点击返回白天'
+              : sweetheartDeathWindowInfo.handled
+              ? '心上人死亡（已处理）'
+              : '心上人死亡（待指派醉酒）'
+          "
+          :aria-label="
+            !storyteller.collapsed && isSweetheartPanelActive
+              ? isNight
+                ? '心上人（再次点击返回夜晚）'
+                : '心上人（再次点击返回白天）'
+              : sweetheartDeathWindowInfo.handled
+              ? '心上人死亡（已处理）'
+              : '心上人死亡（待指派醉酒）'
+          "
+          :aria-pressed="!storyteller.collapsed && isSweetheartPanelActive"
+          @click="toggleSweetheartPanel"
+        >
+          <font-awesome-icon icon="beer" />
+          <span>心上人</span>
+          <span
+            v-if="
+              (storyteller.collapsed || !isSweetheartPanelActive) &&
+              !sweetheartDeathWindowInfo.handled
+            "
+            class="arbitrary-alert-dot"
+            aria-hidden="true"
+          ></span>
+        </button>
+
+        <button
+          v-if="showRightDockMadness"
+          type="button"
+          class="hub-top-arbitrary-btn is-madness"
+          :class="{
+            active: !storyteller.collapsed && isMadnessPanelActive,
+            'is-standby':
+              (storyteller.collapsed || !isMadnessPanelActive) &&
+              !madnessWindowInfo.handled,
+            'is-handled':
+              !storyteller.collapsed &&
+              !isMadnessPanelActive &&
+              madnessWindowInfo.handled,
+          }"
+          :title="
+            !storyteller.collapsed && isMadnessPanelActive
+              ? '再次点击返回白天'
+              : madnessWindowInfo.handled
+              ? '疯狂处决（今日已触发）'
+              : '疯狂处决（打破疯狂时点击）'
+          "
+          :aria-label="
+            !storyteller.collapsed && isMadnessPanelActive
+              ? '疯狂处决（再次点击返回白天）'
+              : madnessWindowInfo.handled
+              ? '疯狂处决（今日已触发）'
+              : '疯狂处决（打破疯狂时点击）'
+          "
+          :aria-pressed="!storyteller.collapsed && isMadnessPanelActive"
+          @click="toggleMadnessPanel"
+        >
+          <font-awesome-icon icon="theater-masks" />
+          <span>疯狂处决</span>
+        </button>
+      </div>
+    </aside>
+
     <!-- Centered Grimoire Hub (yields automatically during daytime voting) -->
     <section
-      v-else-if="storyteller.enabled && !session.isSpectator && !isVoting"
+      v-if="
+        storyteller.enabled &&
+        !session.isSpectator &&
+        !isVoting &&
+        !storyteller.collapsed
+      "
       class="grimoire-hub"
       :class="[
         `phase-${storyteller.phase}`,
@@ -323,7 +481,7 @@
               </li>
 
               <li
-                v-if="players.length >= 7"
+                v-if="showDemonBluffs"
                 class="soft-item"
                 :class="{ done: validBluffsCount === 3 }"
               >
@@ -1276,7 +1434,11 @@
                 <div v-else class="system-sigil">
                   <font-awesome-icon
                     :icon="
-                      currentStep.team === 'demon' ? 'skull' : 'user-friends'
+                      currentStep.team === 'demon'
+                        ? 'skull'
+                        : currentStep.roleId === 'teensyville-info'
+                        ? 'book-open'
+                        : 'user-friends'
                     "
                   />
                 </div>
@@ -2704,6 +2866,7 @@ import { hasGoblinClaimed } from "../engine/roles/goblin";
 import { isPlayerPoisoned } from "../engine/rules";
 import { resolveUiCopy } from "../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../editions";
+import { hasDemonBluffs } from "@/teensyville";
 
 const NOMINATION_HINT_SEEN_KEY = "storyteller_nomination_hint_seen";
 
@@ -2871,12 +3034,57 @@ export default {
     isNight() {
       return ["firstNight", "otherNight"].includes(this.storyteller.phase);
     },
-    hasTopInstantEvents() {
-      if (this.isMidgameEvilTwinTask) return false;
+    showArbitraryDeathEvent() {
       return Boolean(
-        (this.isNight && this.arbitraryDeathWindowInfo.active) ||
-          this.sweetheartDeathWindowInfo.active ||
-          (this.storyteller.phase === "day" && this.madnessWindowInfo.active),
+        this.isNight &&
+          this.arbitraryDeathWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    showSweetheartEvent() {
+      return Boolean(
+        this.sweetheartDeathWindowInfo.active && !this.isMidgameEvilTwinTask,
+      );
+    },
+    showMadnessEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.madnessWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    hasTopInstantEvents() {
+      return Boolean(
+        this.showArbitraryDeathEvent ||
+          this.showSweetheartEvent ||
+          this.showMadnessEvent,
+      );
+    },
+    showRightDockArbitraryDeath() {
+      return Boolean(
+        this.showArbitraryDeathEvent &&
+          (!this.storyteller.collapsed ||
+            !this.arbitraryDeathWindowInfo.handled),
+      );
+    },
+    showRightDockSweetheart() {
+      return Boolean(
+        this.showSweetheartEvent &&
+          (!this.storyteller.collapsed ||
+            !this.sweetheartDeathWindowInfo.handled),
+      );
+    },
+    showRightDockMadness() {
+      return Boolean(
+        this.showMadnessEvent &&
+          (!this.storyteller.collapsed || !this.madnessWindowInfo.handled),
+      );
+    },
+    hasRightDockInstantEvents() {
+      return Boolean(
+        this.showRightDockArbitraryDeath ||
+          this.showRightDockSweetheart ||
+          this.showRightDockMadness,
       );
     },
     isMidgameEvilTwinTask() {
@@ -3153,6 +3361,12 @@ export default {
     validBluffsCount() {
       return (this.bluffs || []).filter((role) => role && role.id).length;
     },
+    showDemonBluffs() {
+      return hasDemonBluffs({
+        players: this.players,
+        edition: this.edition,
+      });
+    },
     maxPlayers() {
       return Number(this.edition?.maxPlayers) || 20;
     },
@@ -3376,11 +3590,12 @@ export default {
           players: this.players,
           night: this.storyteller.night || 1,
           nonTravelers,
+          edition: this.edition,
         });
         return {
           kind: "lunatic",
           headline: evalInfo.isTeensyville
-            ? "疯子（5–6人局）：无需展示假爪牙与伪装"
+            ? "疯子（汀西维尔/6人及以下）：无需展示假爪牙与伪装"
             : "疯子（7人+局）：向疯子展示假爪牙与3个善良伪装",
           detail: evalInfo.demonLabel
             ? `请唤醒真恶魔（${evalInfo.demonLabel}），告知其疯子是 ${evalInfo.lunaticLabel}`
@@ -4206,6 +4421,13 @@ export default {
       });
     },
     toggleArbitraryDeathPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isArbitraryDeathPanelActive) {
+          this.openArbitraryDeathPanel();
+        }
+        return;
+      }
       if (this.isArbitraryDeathPanelActive) {
         this.closeArbitraryDeathPanel();
       } else {
@@ -4231,6 +4453,13 @@ export default {
       this.$store.dispatch("storyteller/undoAllArbitraryDeaths");
     },
     toggleSweetheartPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isSweetheartPanelActive) {
+          this.$store.dispatch("storyteller/openSweetheartPanel");
+        }
+        return;
+      }
       if (this.isSweetheartPanelActive) {
         this.$store.dispatch("storyteller/closeSweetheartPanel");
       } else {
@@ -4250,6 +4479,13 @@ export default {
       this.$store.dispatch("storyteller/undoSweetheartHandling");
     },
     toggleMadnessPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isMadnessPanelActive) {
+          this.$store.dispatch("storyteller/openMadnessPanel");
+        }
+        return;
+      }
       if (this.isMadnessPanelActive) {
         this.$store.dispatch("storyteller/closeMadnessPanel");
       } else {
@@ -5129,6 +5365,117 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+}
+
+/* Landscape Right-Side Instant Events Dock (hidden on portrait / near-square) */
+.instant-events-dock {
+  display: none;
+  position: fixed;
+  top: 50%;
+  right: clamp(8px, 1.4vw, 18px);
+  transform: translateY(-50%);
+  z-index: 46;
+  min-width: 104px;
+  max-width: 148px;
+  padding: 9px 10px 10px;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 14px;
+  border: 1px solid rgba($gold, 0.34);
+  background: linear-gradient(
+    160deg,
+    rgba(20, 15, 28, 0.84),
+    rgba(10, 8, 15, 0.9)
+  );
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 218, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.52);
+  color: $ink;
+  isolation: isolate;
+
+  button {
+    font-family: inherit;
+  }
+}
+
+.instant-events-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba($gold, 0.22);
+}
+
+.instant-events-dock-title {
+  font-size: 62%;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba($gold-bright, 0.88);
+  white-space: nowrap;
+}
+
+.instant-events-dock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  .hub-top-arbitrary-btn {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 66%;
+    gap: 6px;
+
+    &.active {
+      justify-content: flex-start;
+      padding: 6px 10px;
+      border-color: $gold-bright;
+      background: linear-gradient(
+        135deg,
+        rgba($demon, 0.72),
+        rgba(46, 14, 20, 0.92)
+      );
+      color: #fff8e7;
+      box-shadow:
+        0 0 0 1px rgba($gold-bright, 0.48),
+        0 0 14px rgba($gold, 0.32);
+
+      &.is-sweetheart {
+        background: linear-gradient(
+          135deg,
+          rgba($outsider, 0.68),
+          rgba(16, 32, 50, 0.92)
+        );
+      }
+
+      &.is-madness {
+        background: linear-gradient(
+          135deg,
+          rgba(148, 56, 192, 0.68),
+          rgba(34, 14, 48, 0.92)
+        );
+      }
+
+      &:hover {
+        border-color: #fff3d1;
+        box-shadow:
+          0 0 0 1px rgba($gold-bright, 0.65),
+          0 0 16px rgba($gold, 0.44);
+      }
+    }
+  }
+}
+
+@media (min-aspect-ratio: 6/5) {
+  .hub-top-instant-events {
+    display: none;
+  }
+
+  .instant-events-dock {
+    display: flex;
+  }
 }
 
 .hub-top-arbitrary-btn {
@@ -7217,6 +7564,25 @@ select {
     padding: 8px 14px 10px;
   }
 
+  .instant-events-dock {
+    padding: 7px 8px 8px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+
+  .instant-events-dock-list {
+    gap: 5px;
+
+    .hub-top-arbitrary-btn {
+      padding: 5px 8px;
+      font-size: 64%;
+
+      &.active {
+        padding: 5px 8px;
+      }
+    }
+  }
+
   .role-medallion {
     width: 44px;
     height: 44px;
@@ -7405,6 +7771,8 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .grimoire-hub,
   .grimoire-hub *,
+  .instant-events-dock,
+  .instant-events-dock *,
   .assistant-capsule {
     transition: none !important;
   }

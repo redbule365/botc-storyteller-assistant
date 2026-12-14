@@ -264,7 +264,9 @@ export default {
 }
 
 .edition-picker {
-  width: min(980px, 90vw);
+  width: 980px;
+  max-width: 100%;
+  margin: 0 auto;
   padding: 14px 16px 8px;
   h3 {
     font-family: inherit;
@@ -424,7 +426,7 @@ ul.editions .edition {
 
 @media (max-width: 780px) {
   ul.editions {
-    grid-template-columns: repeat(2, minmax(130px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
   .edition-cover {

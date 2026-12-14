@@ -69,7 +69,7 @@
 
     <div
       class="bluffs"
-      v-if="players.length"
+      v-if="showBluffs"
       ref="bluffs"
       :class="{ closed: !isBluffsOpen }"
     >
@@ -215,6 +215,7 @@ import Player from "./Player";
 import Token from "./Token";
 import ReminderModal from "./modals/ReminderModal";
 import RoleModal from "./modals/RoleModal";
+import { hasDemonBluffs } from "../teensyville";
 
 export default {
   components: {
@@ -225,8 +226,14 @@ export default {
   },
   computed: {
     ...mapGetters({ nightOrder: "players/nightOrder" }),
-    ...mapState(["grimoire", "roles", "session"]),
+    ...mapState(["grimoire", "roles", "session", "edition"]),
     ...mapState("players", ["players", "bluffs", "fabled"]),
+    showBluffs() {
+      return hasDemonBluffs({
+        players: this.players,
+        edition: this.edition,
+      });
+    },
     validBluffs() {
       return (this.bluffs || []).filter((role) => role && role.id);
     },
@@ -277,6 +284,16 @@ export default {
         this.openMenuIndex = -1;
       }
     },
+    showBluffs(visible) {
+      if (!visible) {
+        if (this.isBluffsFullscreen) {
+          this.closeBluffsFullscreen();
+        }
+        if (this.$store.state.modals.role && this.selectedPlayer < 0) {
+          this.$store.commit("toggleModal", "role");
+        }
+      }
+    },
   },
   beforeDestroy() {
     this.unbindBluffsFullscreenKeys();
@@ -292,7 +309,7 @@ export default {
       this.isBluffsOpen = !this.isBluffsOpen;
     },
     openBluffsFullscreen() {
-      if (this.session.isSpectator) return;
+      if (this.session.isSpectator || !this.showBluffs) return;
       const handled =
         this.$plugins &&
         this.$plugins.handleShowBluffsFullscreen(this.$store, this.bluffs);
@@ -370,6 +387,7 @@ export default {
       this.$store.commit("toggleModal", "reminder");
     },
     openRoleModal(playerIndex) {
+      if (playerIndex < 0 && !this.showBluffs) return;
       const player = this.players[playerIndex];
       if (this.session.isSpectator && player && player.role.team === "traveler")
         return;

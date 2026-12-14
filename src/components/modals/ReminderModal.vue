@@ -54,6 +54,7 @@
 <script>
 import Modal from "./Modal";
 import { mapMutations, mapState } from "vuex";
+import { hasDemonBluffs } from "../../teensyville";
 
 /**
  * Helper function that maps a reminder name with a role-based object that provides necessary visual data.
@@ -76,6 +77,10 @@ export default {
     availableReminders() {
       let reminders = [];
       const { players, bluffs } = this.$store.state.players;
+      const allowBluffs = hasDemonBluffs({
+        players,
+        edition: this.$store.state.edition,
+      });
       this.$store.state.roles.forEach((role) => {
         // add reminders from player roles and gained abilities
         if (
@@ -88,7 +93,7 @@ export default {
           reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
         }
         // add reminders from bluff/other roles
-        else if (bluffs.some((bluff) => bluff.id === role.id)) {
+        else if (allowBluffs && bluffs.some((bluff) => bluff.id === role.id)) {
           reminders = [...reminders, ...role.reminders.map(mapReminder(role))];
         }
         // add global reminders
