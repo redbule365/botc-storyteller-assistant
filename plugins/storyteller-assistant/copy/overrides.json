@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-14T07:24:46.703Z",
+  "updatedAt": "2026-12-15T17:27:05.950Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -53,6 +53,13 @@
     },
     "flowergirl": {
       "otherNightReminder": "点头或摇头来示意今天白天是否有恶魔投过票。"
+    },
+    "chambermaid": {
+      "firstNightReminder": "让侍女选择除自己外的两名存活玩家",
+      "otherNightReminder": "让侍女选择除自己外的两名存活玩家"
+    },
+    "imp": {
+      "otherNightReminder": "让小恶魔选择一名玩家，标记其死亡。"
     }
   },
   "system": {
