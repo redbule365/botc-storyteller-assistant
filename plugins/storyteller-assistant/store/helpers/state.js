@@ -1,0 +1,86 @@
+import { loadCopyOverrides } from "../../copy/storage";
+import { emptySelection } from "./nightSteps";
+
+export const pendingDemonKillTimers = new Set();
+
+export const clearPendingDemonKillTimers = () => {
+  pendingDemonKillTimers.forEach((timerId) => clearTimeout(timerId));
+  pendingDemonKillTimers.clear();
+};
+
+export const initialState = () => ({
+  enabled: true,
+  collapsed: false,
+  roleEditLocked: false,
+  phase: "setup",
+  day: 0,
+  night: 0,
+  stepIndex: 0,
+  completedStepIds: [],
+  skippedStepIds: [],
+  events: [],
+  startedAt: "",
+  winner: "",
+  resultReason: "",
+  setup: {
+    evilTwinPlayerIndex: -1,
+    initialRoleIds: [],
+    initialAlignments: [],
+    tbIntroConfigs: {},
+  },
+  selection: emptySelection(),
+  manualStep: null,
+  nightDeadPlayerIndexes: [],
+  lastNightDeathIndexes: [],
+  dayExecutions: [],
+  dayNominations: [],
+  nominationMode: false,
+  nominationDrag: null,
+  roleStates: {},
+  specialWinCandidates: [],
+  stepTransactions: {},
+  stepHistoryIds: [],
+  undoStack: [],
+  nightCursorOrder: 0,
+  endUndo: null,
+  arbitraryDeathsTonight: false,
+  arbitraryDeathScenario: "",
+  arbitraryDeathRecommendation: "",
+  arbitraryDeathPanelOpen: false,
+  arbitraryDeathSelection: [],
+  arbitraryDeathPanelKilledKeys: [],
+  arbitraryDeathNoDeathConfirmed: false,
+  sweetheartPanelOpen: false,
+  sweetheartSelection: -1,
+  sweetheartHandledRecords: {},
+  madnessPanelOpen: false,
+  madnessSelectionKey: "",
+  reviewStep: null,
+  isApplyingTransaction: false,
+  roleChangeAnimationKeys: [],
+  statusChangeAnimations: {},
+  demonKillAnimations: {},
+  pendingEvilTwinTask: null,
+  selectingRedHerring: false,
+  tbIntroDraft: null,
+  amnesiacNote: "",
+  copyOverrides: loadCopyOverrides(),
+});
+
+export const makeEvent = (type, text, details = {}) => ({
+  id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  type,
+  text,
+  details,
+  timestamp: new Date().toISOString(),
+});
+
+export const cloneState = (value) => JSON.parse(JSON.stringify(value));
+
+export const getPhaseInstanceKey = (state) => {
+  if (state.phase === "day") return `day:${state.day}`;
+  if (state.phase === "firstNight" || state.phase === "otherNight") {
+    return `night:${state.night}`;
+  }
+  return state.phase || "setup";
+};

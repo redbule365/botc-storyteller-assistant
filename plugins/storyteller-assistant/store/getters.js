@@ -1,0 +1,1009 @@
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  getPlayerHealthStatus,
+  hasRetainedAbility,
+  isPlayerAbilityActive,
+  isPlayerTheDrunk,
+  reminderHasEffect,
+} from "../engine/rules";
+import { TB_INTRO_META } from "../engine/roles/tbInfo";
+import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
+import {
+  getImpMayorBounceCandidates,
+  getImpStarpassCandidates,
+  isImpSelfTarget,
+  isImpTargetActiveMayor,
+} from "../engine/roles/imp";
+import {
+  LEVIATHAN_GOOD_EXECUTION_LIMIT,
+  LEVIATHAN_MAX_DAYS,
+  countLeviathanGoodExecutions,
+  findActiveLeviathan,
+  getLeviathanDayFromPlayers,
+} from "../engine/roles/leviathan";
+import { resolveUiCopy } from "../copy/storage";
+import {
+  getPlayerKey,
+  findPlayerIndexByKey,
+  resolveExecutionPlayerIndex,
+} from "./helpers/reminders";
+import {
+  resolveTbIntroSeatRoleId,
+  resolveSavedTbIntroConfig,
+} from "./helpers/tbIntro";
+import {
+  getAlignmentForEvilTwin,
+  resolveEvilTwinSourceIndex,
+  resolveEvilTwinTwinIndex,
+  getEvilTwinCandidateIndexes,
+} from "./helpers/evilTwin";
+import {
+  getSageLockedKillerIndex,
+  normalizeSageSelectionIndexes,
+  isKillingDemonStep,
+  isArbitraryDemonKillStep,
+  needsVigormortisPoisonSelection,
+  emptySelection,
+  buildNightSteps,
+} from "./helpers/nightSteps";
+import { getPhaseInstanceKey } from "./helpers/state";
+
+export default {
+  nightSteps: (state, getters, rootState) => buildNightSteps(state, rootState),
+  remainingNightSteps: (state, getters) =>
+    getters.nightSteps.filter(
+      (step) =>
+        step.order >= state.nightCursorOrder &&
+        !state.completedStepIds.includes(step.id) &&
+        !state.skippedStepIds.includes(step.id),
+    ),
+  currentStep: (state, getters) =>
+    state.reviewStep || getters.remainingNightSteps[0] || null,
+  activeActionStep: (state, getters) => getters.currentStep || state.manualStep,
+  currentSelection: (state, getters, rootState) => {
+    const step = getters.activeActionStep;
+    let base =
+      step && state.selection.stepId === step.id
+        ? state.selection
+        : emptySelection();
+    if (
+      step &&
+      state.phase === "firstNight" &&
+      step.action?.selectionMode === "tbIntro" &&
+      state.selection.stepId !== step.id
+    ) {
+      const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      const actor =
+        actorIndex >= 0 ? rootState.players.players[actorIndex] : null;
+      if (actor) {
+        const playerKey = getPlayerKey(actor, actorIndex);
+        const saved = state.setup?.tbIntroConfigs?.[playerKey];
+        const resolved = resolveSavedTbIntroConfig(saved, {
+          players: rootState.players.players,
+          actorIndex,
+          roleId: step.roleId,
+        });
+        if (resolved && resolved.valid) {
+          base = {
+            ...emptySelection(),
+            stepId: step.id,
+            playerIndexes: resolved.playerIndexes,
+            characterId: resolved.characterId,
+            librarianZeroOutsiders: Boolean(resolved.zeroOutsiders),
+          };
+        }
+      }
+    }
+    if (step?.action?.selectionMode === "sage") {
+      const normalizedIndexes = normalizeSageSelectionIndexes(
+        step,
+        base.playerIndexes,
+        rootState.players.players,
+      );
+      return {
+        ...base,
+        stepId: step.id,
+        playerIndexes: normalizedIndexes,
+      };
+    }
+    return base;
+  },
+  tbIntroSetupItems: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const configs = state.setup?.tbIntroConfigs || {};
+    const draft = state.tbIntroDraft;
+    const items = [];
+    players.forEach((player, playerIndex) => {
+      const roleId = resolveTbIntroSeatRoleId(player);
+      if (!roleId) return;
+      const meta = TB_INTRO_META[roleId];
+      if (!meta) return;
+      const playerKey = getPlayerKey(player, playerIndex);
+      const roleObj = roles?.get(roleId);
+      const resolved = resolveSavedTbIntroConfig(configs[playerKey], {
+        players,
+        actorIndex: playerIndex,
+        roleId,
+      });
+      items.push({
+        playerIndex,
+        playerKey,
+        roleId,
+        roleName: roleObj?.name || roleId,
+        teamTarget: meta.teamTarget,
+        teamLabel: meta.teamLabel,
+        allowZeroOutsiders: Boolean(meta.allowZeroOutsiders),
+        isDrunkDisguise: isPlayerTheDrunk(player, roles),
+        config: resolved,
+        configured: Boolean(resolved?.valid),
+        isActive: Boolean(
+          draft && draft.playerKey === playerKey && draft.roleId === roleId,
+        ),
+      });
+    });
+    return items;
+  },
+  isTbIntroConfigured: (state, getters) =>
+    getters.tbIntroSetupItems.every((item) => item.configured),
+  activeEvilTwinTask: (state, getters, rootState) => {
+    const task = state.pendingEvilTwinTask;
+    if (!task) return null;
+    const players = rootState.players.players;
+    const sourcePlayerIndex = resolveEvilTwinSourceIndex(
+      players,
+      task.sourcePlayerIndex,
+      task.sourcePlayerKey,
+    );
+    if (sourcePlayerIndex < 0) return null;
+    const sourcePlayer = players[sourcePlayerIndex];
+    const sourceAlignment = getAlignmentForEvilTwin(sourcePlayer, state.phase);
+    const targetAlignment =
+      sourceAlignment === "evil"
+        ? "good"
+        : sourceAlignment === "good"
+        ? "evil"
+        : "";
+    const twinPlayerIndex =
+      task.stage === "reconfigure"
+        ? -1
+        : resolveEvilTwinTwinIndex(players, task);
+    const twinPlayer = twinPlayerIndex >= 0 ? players[twinPlayerIndex] : null;
+    const previousTwinPlayerIndex = task.previousTwinPlayerKey
+      ? findPlayerIndexByKey(players, task.previousTwinPlayerKey)
+      : Number.isInteger(task.previousTwinPlayerIndex) &&
+        task.previousTwinPlayerIndex >= 0 &&
+        task.previousTwinPlayerIndex < players.length
+      ? task.previousTwinPlayerIndex
+      : -1;
+    const candidateIndexes =
+      task.stage === "reconfigure"
+        ? getEvilTwinCandidateIndexes(players, sourcePlayerIndex, state.phase)
+        : [];
+    const lastStepId = state.stepHistoryIds[state.stepHistoryIds.length - 1];
+    const canUndoTrigger = Boolean(
+      (state.undoStack && state.undoStack.length > 0) ||
+        (["firstNight", "otherNight"].includes(state.phase) &&
+          task.triggerStepId &&
+          lastStepId === task.triggerStepId &&
+          state.stepTransactions[task.triggerStepId]),
+    );
+    return {
+      ...task,
+      sourcePlayerIndex,
+      sourcePlayer,
+      sourceAlignment,
+      targetAlignment,
+      twinPlayerIndex,
+      twinPlayer,
+      previousTwinPlayerIndex,
+      candidateIndexes,
+      canUndoTrigger,
+    };
+  },
+  isArbitraryDeathPanelActive: (state, getters) =>
+    Boolean(
+      state.phase === "otherNight" &&
+        state.arbitraryDeathsTonight &&
+        state.arbitraryDeathPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isSweetheartPanelActive: (state, getters) =>
+    Boolean(
+      getters.sweetheartDeathWindowInfo.active &&
+        state.sweetheartPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isMadnessPanelActive: (state, getters) =>
+    Boolean(
+      getters.madnessWindowInfo.active &&
+        state.madnessPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  selectedTargetPlayerIndexes: (state, getters, rootState) => {
+    if (state.phase === "setup" && state.tbIntroDraft) {
+      return state.tbIntroDraft.playerIndexes || [];
+    }
+    const task = getters.activeEvilTwinTask;
+    if (task) {
+      return task.stage !== "reconfigure" && task.twinPlayerIndex >= 0
+        ? [task.twinPlayerIndex]
+        : [];
+    }
+    if (getters.isArbitraryDeathPanelActive) {
+      const players = rootState.players.players;
+      return (state.arbitraryDeathSelection || []).filter((idx) => {
+        const player = players[idx];
+        return Boolean(player && !player.isDead);
+      });
+    }
+    if (getters.isSweetheartPanelActive) {
+      const info = getters.sweetheartDeathWindowInfo;
+      if (info.handled) {
+        return info.record && info.record.targetPlayerIndex >= 0
+          ? [info.record.targetPlayerIndex]
+          : [];
+      }
+      return info.pendingTargetIndex >= 0 ? [info.pendingTargetIndex] : [];
+    }
+    if (getters.isMadnessPanelActive) {
+      const info = getters.madnessWindowInfo;
+      const selected = info.candidates.find(
+        (item) => item.key === info.selectedKey,
+      );
+      return selected && selected.playerIndex >= 0
+        ? [selected.playerIndex]
+        : [];
+    }
+    return getters.currentSelection.playerIndexes;
+  },
+  canSelectPlayer: (state, getters, rootState) => (playerIndex) => {
+    if (state.phase === "setup" && state.tbIntroDraft) {
+      if (state.tbIntroDraft.zeroOutsiders) return false;
+      const candidate = rootState.players.players[playerIndex];
+      return Boolean(
+        candidate && playerIndex !== state.tbIntroDraft.playerIndex,
+      );
+    }
+    if (state.phase === "setup" && state.selectingRedHerring) {
+      const candidate = rootState.players.players[playerIndex];
+      return Boolean(
+        candidate &&
+          candidate.role?.team !== "traveler" &&
+          getPlayerAlignment(candidate) === "good",
+      );
+    }
+    const task = getters.activeEvilTwinTask;
+    if (task) {
+      if (task.stage !== "reconfigure") return false;
+      return task.candidateIndexes.includes(playerIndex);
+    }
+    const player = rootState.players.players[playerIndex];
+    if (getters.isArbitraryDeathPanelActive) {
+      if (getters.arbitraryDeathWindowInfo.killedPlayers.length > 0) {
+        return false;
+      }
+      return Boolean(player && !player.isDead);
+    }
+    if (getters.isSweetheartPanelActive) {
+      if (getters.sweetheartDeathWindowInfo.handled) {
+        return false;
+      }
+      return Boolean(player);
+    }
+    if (getters.isMadnessPanelActive) {
+      return false;
+    }
+    const step = getters.activeActionStep;
+    const action = step && step.action;
+    if (!action || !action.players || !player) return false;
+    if (action.confirmBeforeUse && !getters.currentSelection.abilityConfirmed)
+      return false;
+    if (action.aliveOnly && player.isDead) return false;
+    if (action.excludeTravelers && player.role.team === "traveler")
+      return false;
+    if (
+      action.excludeSelf &&
+      (step.actorIndexes || step.playerIndexes || []).includes(playerIndex)
+    )
+      return false;
+    if (
+      action.excludeOtherDemons &&
+      player.role.team === "demon" &&
+      !(step.actorIndexes || []).includes(playerIndex)
+    )
+      return false;
+    if (action.selectionMode === "sage") {
+      const lockedKiller = getSageLockedKillerIndex(
+        step,
+        rootState.players.players,
+      );
+      if (lockedKiller >= 0 && playerIndex === lockedKiller) {
+        return false;
+      }
+      if (step.informationPolicy === "false" && player.role.team === "demon") {
+        return false;
+      }
+      return true;
+    }
+    if (action.selectionMode === "vigormortis") {
+      const selection = getters.currentSelection;
+      const selected = selection.playerIndexes;
+      if (
+        !needsVigormortisPoisonSelection(
+          state,
+          step,
+          rootState.players.players,
+          rootState.roles,
+          selection,
+        )
+      ) {
+        return true;
+      }
+      if (selected[0] === playerIndex) return true;
+      return getVigormortisPoisonCandidates(
+        rootState.players.players,
+        selected[0],
+      ).includes(playerIndex);
+    }
+    if (
+      action.allowZeroOutsiders &&
+      getters.currentSelection.librarianZeroOutsiders
+    ) {
+      return false;
+    }
+    return true;
+  },
+  isCurrentArbitraryDemonKillStep: (state, getters, rootState) =>
+    isArbitraryDemonKillStep(state, getters.currentStep, rootState.roles),
+  vigormortisPoisonStepActive: (state, getters, rootState) =>
+    needsVigormortisPoisonSelection(
+      state,
+      getters.currentStep,
+      rootState.players.players,
+      rootState.roles,
+      getters.currentSelection,
+    ),
+  arbitraryDeathWindowInfo: (state, getters, rootState) => {
+    if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) {
+      return {
+        active: false,
+        panelOpen: false,
+        remainingDemons: [],
+        scenario: "",
+        recommendation: "",
+        pendingIndexes: [],
+        killedPlayers: [],
+        noDeathConfirmed: false,
+        handled: false,
+      };
+    }
+    const players = rootState.players.players;
+    const remainingDemons = getters.remainingNightSteps
+      .filter((step) => isKillingDemonStep(step, rootState.roles))
+      .map((step) => ({
+        stepId: step.id,
+        roleId: step.roleId,
+        roleName: step.roleName,
+        playerIndex: step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1,
+      }));
+    const pendingIndexes = (state.arbitraryDeathSelection || []).filter(
+      (idx) => {
+        const player = players[idx];
+        return Boolean(player && !player.isDead);
+      },
+    );
+    const killedPlayers = (state.arbitraryDeathPanelKilledKeys || [])
+      .map((playerKey) => {
+        const playerIndex = findPlayerIndexByKey(players, playerKey);
+        const player = playerIndex >= 0 ? players[playerIndex] : null;
+        if (!player || !player.isDead) return null;
+        return {
+          playerIndex,
+          playerKey,
+          name: player.name,
+          roleName: player.role?.name || "",
+          team: player.role?.team || "",
+        };
+      })
+      .filter(Boolean);
+    const noDeathConfirmed = Boolean(state.arbitraryDeathNoDeathConfirmed);
+    return {
+      active: true,
+      panelOpen: Boolean(
+        state.arbitraryDeathPanelOpen && !getters.activeEvilTwinTask,
+      ),
+      remainingDemons,
+      scenario: state.arbitraryDeathScenario || "",
+      recommendation: state.arbitraryDeathRecommendation || "",
+      pendingIndexes,
+      killedPlayers,
+      noDeathConfirmed,
+      handled: killedPlayers.length > 0 || noDeathConfirmed,
+    };
+  },
+  sweetheartDeathWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      sweetheartIndex: -1,
+      sweetheartKey: "",
+      sweetheartLabel: "",
+      healthStatus: "healthy",
+      pendingTargetIndex: -1,
+      record: null,
+    };
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
+      return empty;
+    }
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const currentPhaseKey = getPhaseInstanceKey(state);
+    const records = state.sweetheartHandledRecords || {};
+
+    let pendingItem = null;
+    let handledItem = null;
+
+    players.forEach((player, index) => {
+      if (!player || !player.isDead) return;
+      const isSweetheart =
+        player.role?.id === "sweetheart" ||
+        player.gainedRole?.id === "sweetheart";
+      if (!isSweetheart) return;
+      const playerKey = getPlayerKey(player, index);
+      const runtime = state.roleStates?.[playerKey] || {};
+      const record = records[playerKey] || null;
+      if (!runtime.deathHandled) {
+        if (!pendingItem) {
+          pendingItem = {
+            player,
+            playerIndex: index,
+            playerKey,
+            handled: false,
+            record: null,
+          };
+        }
+      } else if (record && record.phaseKey === currentPhaseKey) {
+        if (!handledItem) {
+          handledItem = {
+            player,
+            playerIndex: index,
+            playerKey,
+            handled: true,
+            record,
+          };
+        }
+      }
+    });
+
+    const activeItem = pendingItem || handledItem;
+    if (!activeItem) return empty;
+
+    const pendingTargetIndex =
+      !activeItem.handled &&
+      Number.isInteger(state.sweetheartSelection) &&
+      state.sweetheartSelection >= 0 &&
+      Boolean(players[state.sweetheartSelection])
+        ? state.sweetheartSelection
+        : -1;
+
+    let resolvedRecord = null;
+    if (activeItem.record) {
+      const resolvedTargetIdx =
+        activeItem.record.mode === "drunk"
+          ? resolveExecutionPlayerIndex(players, {
+              playerKey: activeItem.record.targetPlayerKey,
+              playerIndex: activeItem.record.targetPlayerIndex,
+            })
+          : -1;
+      const resolvedTarget =
+        resolvedTargetIdx >= 0 ? players[resolvedTargetIdx] : null;
+      resolvedRecord = {
+        ...activeItem.record,
+        targetPlayerIndex: resolvedTargetIdx,
+        targetLabel: resolvedTarget
+          ? formatPlayerLabel(resolvedTarget, resolvedTargetIdx)
+          : "",
+      };
+    }
+
+    return {
+      active: true,
+      panelOpen: Boolean(
+        state.sweetheartPanelOpen && !getters.activeEvilTwinTask,
+      ),
+      handled: Boolean(activeItem.handled),
+      sweetheartIndex: activeItem.playerIndex,
+      sweetheartKey: activeItem.playerKey,
+      sweetheartLabel: formatPlayerLabel(
+        activeItem.player,
+        activeItem.playerIndex,
+      ),
+      healthStatus: getPlayerHealthStatus(activeItem.player, roles),
+      pendingTargetIndex,
+      record: resolvedRecord,
+    };
+  },
+  madnessWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      candidates: [],
+      selectedKey: "",
+      executedEntries: [],
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const cerenovusRole = roles?.get("cerenovus");
+    const cerenovusMadName = cerenovusRole?.reminders?.[0];
+
+    const cerenovusSources = players.filter(
+      (player) =>
+        player &&
+        (player.role?.id === "cerenovus" ||
+          player.gainedRole?.id === "cerenovus"),
+    );
+    const activeCerenovusSource =
+      cerenovusSources.find(
+        (player) => !player.isDead || hasRetainedAbility(player, roles),
+      ) ||
+      cerenovusSources[0] ||
+      null;
+    let cerenovusSourceWarning = "";
+    if (!activeCerenovusSource) {
+      cerenovusSourceWarning = "洗脑师当前不在场，建议确认是否仍生效";
+    } else if (
+      activeCerenovusSource.isDead &&
+      !hasRetainedAbility(activeCerenovusSource, roles)
+    ) {
+      cerenovusSourceWarning = "洗脑师已死亡，能力通常已失效";
+    } else {
+      const status = getPlayerHealthStatus(activeCerenovusSource, roles);
+      if (status !== "healthy") {
+        cerenovusSourceWarning =
+          status === "both"
+            ? "洗脑师当前同时中毒且醉酒，能力失效"
+            : status === "poisoned"
+            ? "洗脑师当前中毒，能力失效"
+            : "洗脑师当前醉酒，能力失效";
+      }
+    }
+
+    const candidates = [];
+
+    players.forEach((player, index) => {
+      if (!player) return;
+      const madReminder = (player.reminders || []).find(
+        (reminder) =>
+          reminder &&
+          reminder.role === "cerenovus" &&
+          (reminderHasEffect(reminder, "mad", roles) ||
+            (cerenovusMadName && reminder.name === cerenovusMadName)),
+      );
+      if (madReminder) {
+        const madRoleId = madReminder.storytellerCharacterId || "";
+        const madRoleName = madRoleId ? roles?.get(madRoleId)?.name || "" : "";
+        candidates.push({
+          key: `cerenovus:${index}`,
+          source: "cerenovus",
+          sourceName: "洗脑师",
+          sourceLabel: "洗脑师疯狂",
+          playerIndex: index,
+          playerKey: getPlayerKey(player, index),
+          playerLabel: formatPlayerLabel(player, index),
+          isDead: Boolean(player.isDead),
+          madRoleId,
+          madRoleName,
+          detailText: madRoleName
+            ? `需对「${madRoleName}」保持疯狂`
+            : "需对洗脑师指定角色保持疯狂",
+          sourceWarning: cerenovusSourceWarning,
+        });
+      }
+    });
+
+    players.forEach((player, index) => {
+      if (!player) return;
+      const isMutant =
+        player.role?.id === "mutant" || player.gainedRole?.id === "mutant";
+      if (!isMutant) return;
+      if (player.isDead && !hasRetainedAbility(player, roles)) return;
+      const status = getPlayerHealthStatus(player, roles);
+      const sourceWarning =
+        status === "both"
+          ? "畸形秀演员当前同时中毒且醉酒，能力失效"
+          : status === "poisoned"
+          ? "畸形秀演员当前中毒，能力失效"
+          : status === "drunk"
+          ? "畸形秀演员当前醉酒，能力失效"
+          : "";
+      candidates.push({
+        key: `mutant:${index}`,
+        source: "mutant",
+        sourceName: "畸形秀演员",
+        sourceLabel: "畸形秀演员疯狂",
+        playerIndex: index,
+        playerKey: getPlayerKey(player, index),
+        playerLabel: formatPlayerLabel(player, index),
+        isDead: Boolean(player.isDead),
+        madRoleId: "",
+        madRoleName: "",
+        detailText: "不可对自己是外来者保持疯狂",
+        sourceWarning,
+      });
+    });
+
+    const executedEntries = getters.dayExecutionEntries.filter(
+      (entry) => entry.source === "cerenovus" || entry.source === "mutant",
+    );
+    const active = candidates.length > 0 || executedEntries.length > 0;
+    if (!active) return empty;
+
+    const validSelected = candidates.some(
+      (item) => item.key === state.madnessSelectionKey,
+    )
+      ? state.madnessSelectionKey
+      : candidates.length === 1
+      ? candidates[0].key
+      : "";
+
+    return {
+      active: true,
+      panelOpen: Boolean(state.madnessPanelOpen && !getters.activeEvilTwinTask),
+      handled: executedEntries.length > 0,
+      candidates,
+      selectedKey: validSelected,
+      executedEntries,
+    };
+  },
+  isActionComplete: (state, getters, rootState) => {
+    const step = getters.activeActionStep;
+    const action = step && step.action;
+    if (!action) return true;
+    const selection = getters.currentSelection;
+    if (action.allowZeroOutsiders && selection.librarianZeroOutsiders) {
+      return true;
+    }
+    if (action.multiSelect) {
+      const minPlayers = action.minPlayers ?? 0;
+      return (
+        (!action.confirmBeforeUse || selection.abilityConfirmed) &&
+        selection.playerIndexes.length >= minPlayers
+      );
+    }
+    const requiredPlayers =
+      action.selectionMode === "vigormortis"
+        ? needsVigormortisPoisonSelection(
+            state,
+            step,
+            rootState.players.players,
+            rootState.roles,
+            selection,
+          )
+          ? 2
+          : 1
+        : action.players || 0;
+    const hasRequiredCharacters = (() => {
+      if (!action.characters) return true;
+      if (
+        Array.isArray(action.characterSlots) &&
+        action.characterSlots.length
+      ) {
+        const slots = selection.characterSlots || {};
+        return action.characterSlots.every((slot) => Boolean(slots[slot.key]));
+      }
+      return Boolean(selection.characterId);
+    })();
+    const sageValid = (() => {
+      if (action.selectionMode !== "sage") return true;
+      const lockedKiller = getSageLockedKillerIndex(
+        step,
+        rootState.players.players,
+      );
+      if (
+        lockedKiller >= 0 &&
+        !selection.playerIndexes.includes(lockedKiller)
+      ) {
+        return false;
+      }
+      if (
+        step.informationPolicy === "false" &&
+        selection.playerIndexes.some(
+          (idx) => rootState.players.players[idx]?.role?.team === "demon",
+        )
+      ) {
+        return false;
+      }
+      return true;
+    })();
+    const impValid = (() => {
+      if (action.selectionMode !== "imp") return true;
+      if (!selection.playerIndexes.length) return false;
+      if (!step.abilityActive) return true;
+      const targetIndex = selection.playerIndexes[0];
+      const target = rootState.players.players[targetIndex];
+      if (isImpSelfTarget(step, targetIndex)) {
+        const candidates = getImpStarpassCandidates(
+          rootState.players.players,
+          step.sourcePlayerIndex ?? step.actorIndexes?.[0],
+          rootState.roles,
+        );
+        if (!candidates.length) return true;
+        return candidates.includes(selection.impSecondaryIndex);
+      }
+      if (isImpTargetActiveMayor(target, rootState.roles)) {
+        const mode = selection.impDecision || "bounce";
+        if (mode === "bounce") {
+          const bounceCandidates = getImpMayorBounceCandidates(
+            rootState.players.players,
+            targetIndex,
+          );
+          if (!bounceCandidates.length) return true;
+          return bounceCandidates.includes(selection.impSecondaryIndex);
+        }
+      }
+      return true;
+    })();
+    return (
+      (!action.confirmBeforeUse || selection.abilityConfirmed) &&
+      selection.playerIndexes.length === requiredPlayers &&
+      hasRequiredCharacters &&
+      sageValid &&
+      impValid
+    );
+  },
+  highlightedPlayerIndexes: (state, getters) => {
+    const task = getters.activeEvilTwinTask;
+    if (task) {
+      return task.sourcePlayerIndex >= 0 ? [task.sourcePlayerIndex] : [];
+    }
+    if (getters.isArbitraryDeathPanelActive) {
+      return [];
+    }
+    if (getters.isSweetheartPanelActive) {
+      const idx = getters.sweetheartDeathWindowInfo.sweetheartIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isMadnessPanelActive) {
+      return [];
+    }
+    return getters.activeActionStep && !getters.activeActionStep.skipDead
+      ? getters.activeActionStep.playerIndexes
+      : [];
+  },
+  referenceHighlight: (state, getters, rootState) => {
+    if (
+      state.pendingEvilTwinTask ||
+      getters.isArbitraryDeathPanelActive ||
+      getters.isSweetheartPanelActive ||
+      getters.isMadnessPanelActive
+    ) {
+      return { team: "", playerIndexes: [] };
+    }
+    const step = getters.activeActionStep;
+    if (!step || step.skipDead) {
+      return { team: "", playerIndexes: [] };
+    }
+    if (step.roleId === "minion-info") {
+      return {
+        team: "demon",
+        playerIndexes: rootState.players.players
+          .map((player, index) => (player.role?.team === "demon" ? index : -1))
+          .filter((index) => index >= 0),
+      };
+    }
+    if (step.roleId === "demon-info") {
+      return {
+        team: "minion",
+        playerIndexes: rootState.players.players
+          .map((player, index) => (player.role?.team === "minion" ? index : -1))
+          .filter((index) => index >= 0),
+      };
+    }
+    if (getters.vigormortisPoisonStepActive) {
+      const selectedMinionIndex = getters.currentSelection.playerIndexes[0];
+      return {
+        team: "vigormortis-poison",
+        playerIndexes: getVigormortisPoisonCandidates(
+          rootState.players.players,
+          selectedMinionIndex,
+        ),
+        lockedDim: true,
+      };
+    }
+    return { team: "", playerIndexes: [] };
+  },
+  progress: (state, getters) => {
+    const total =
+      state.stepHistoryIds.length + getters.remainingNightSteps.length;
+    return {
+      current: total ? Math.min(state.stepHistoryIds.length + 1, total) : 0,
+      total,
+    };
+  },
+  potentialEnd: (state, getters, rootState) => {
+    const players = rootState.players.players;
+    if (!players.length || state.phase === "setup" || state.phase === "ended")
+      return "";
+    const alive = players.filter((player) => !player.isDead);
+    const demons = players.filter((player) => player.role?.team === "demon");
+    const allDemonsDead =
+      demons.length > 0 && demons.every((player) => player.isDead);
+    const hasEvilTwin = players.some(
+      (player) => player.role?.id === "eviltwin",
+    );
+    if (allDemonsDead) {
+      return hasEvilTwin
+        ? resolveUiCopy(state.copyOverrides, "potentialEndDemonDeadTwin")
+        : resolveUiCopy(state.copyOverrides, "potentialEndDemonDead");
+    }
+    if (alive.length <= 2) {
+      return resolveUiCopy(state.copyOverrides, "potentialEndTwoAlive");
+    }
+    if (getters.leviathanStatus.active) {
+      if (
+        getters.leviathanStatus.goodExecutions >= LEVIATHAN_GOOD_EXECUTION_LIMIT
+      ) {
+        return "利维坦在场且已处决 1 名善良玩家，再处决善良玩家将导致邪恶直接获胜！";
+      }
+      if (state.phase === "day" && state.day >= LEVIATHAN_MAX_DAYS) {
+        return "利维坦第 5 天！今日未处决利维坦将在入夜时判定邪恶获胜。";
+      }
+    }
+    return "";
+  },
+  wokeTonightPlayerIndexes: (state, getters) => {
+    const completedSet = new Set(state.completedStepIds || []);
+    const woke = new Set();
+    (getters.nightSteps || []).forEach((step) => {
+      if (!completedSet.has(step.id)) return;
+      if (
+        step.roleId === "teensyville-info" ||
+        step.roleId === "minion-info" ||
+        step.roleId === "demon-info" ||
+        step.roleId === "leviathan"
+      ) {
+        return;
+      }
+      (step.actorIndexes || []).forEach((idx) => {
+        if (Number.isInteger(idx) && idx >= 0) woke.add(idx);
+      });
+    });
+    return Array.from(woke);
+  },
+  leviathanStatus: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const inPlay = players.some((p) => p.role?.id === "leviathan");
+    const active = Boolean(findActiveLeviathan(players, roles));
+    const currentDay =
+      getLeviathanDayFromPlayers(players, roles) || state.day || 0;
+    const goodExecutions = countLeviathanGoodExecutions(players, roles);
+    return {
+      inPlay,
+      active,
+      currentDay,
+      goodExecutions,
+      maxDays: LEVIATHAN_MAX_DAYS,
+      goodLimit: LEVIATHAN_GOOD_EXECUTION_LIMIT,
+    };
+  },
+  isActiveVortox: (state, getters, rootState) =>
+    rootState.players.players.some(
+      (player) =>
+        player.role?.id === "vortox" &&
+        isPlayerAbilityActive(player, rootState.roles),
+    ),
+  dayExecutionEntries: (state, getters, rootState) => {
+    const players = rootState.players.players;
+    return (state.dayExecutions || [])
+      .map((entry) => {
+        const resolvedIndex = resolveExecutionPlayerIndex(players, entry);
+        return {
+          ...entry,
+          resolvedIndex,
+          player: resolvedIndex >= 0 ? players[resolvedIndex] : null,
+        };
+      })
+      .filter((entry) => entry.resolvedIndex >= 0 && entry.player);
+  },
+  canExecuteAgain: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const executedTodayIndexes = new Set(
+      getters.dayExecutionEntries.map((entry) => entry.resolvedIndex),
+    );
+    return players.some((player, index) => {
+      const roleIds = [player.role?.id, player.gainedRole?.id].filter(Boolean);
+      return roleIds.some((roleId) => {
+        if (roleId === "atheist") return true;
+        if (roleId === "butcher") return !player.isDead;
+        if (roleId === "cerenovus") {
+          return !player.isDead || hasRetainedAbility(player, roles);
+        }
+        if (roleId === "mutant") {
+          return !player.isDead || executedTodayIndexes.has(index);
+        }
+        return false;
+      });
+    });
+  },
+  isExecutingDay: (state) =>
+    Boolean(state.phase === "day" && state.manualStep?.kind === "execution"),
+  isNominatingDay: (state, getters, rootState) =>
+    Boolean(
+      state.phase === "day" &&
+        state.nominationMode &&
+        !state.manualStep &&
+        !rootState.session?.nomination,
+    ),
+  dayNominationEntries: (state, getters, rootState) => {
+    const players = rootState.players.players || [];
+    const markedPlayer = rootState.session?.markedPlayer;
+    return (state.dayNominations || [])
+      .map((entry) => {
+        const resolvedNominatorIndex = resolveExecutionPlayerIndex(players, {
+          playerKey: entry.nominatorKey,
+          playerIndex: entry.nominatorIndex,
+        });
+        const resolvedNomineeIndex = resolveExecutionPlayerIndex(players, {
+          playerKey: entry.nomineeKey,
+          playerIndex: entry.nomineeIndex,
+        });
+        return {
+          ...entry,
+          resolvedNominatorIndex,
+          resolvedNomineeIndex,
+          nominator:
+            resolvedNominatorIndex >= 0
+              ? players[resolvedNominatorIndex]
+              : null,
+          nominee:
+            resolvedNomineeIndex >= 0 ? players[resolvedNomineeIndex] : null,
+          isMarked:
+            resolvedNomineeIndex >= 0 && markedPlayer === resolvedNomineeIndex,
+        };
+      })
+      .filter(
+        (entry) =>
+          entry.resolvedNominatorIndex >= 0 &&
+          entry.resolvedNomineeIndex >= 0 &&
+          entry.nominator &&
+          entry.nominee,
+      );
+  },
+  dayNominatorIndexes: (state, getters) => [
+    ...new Set(
+      getters.dayNominationEntries.map((entry) => entry.resolvedNominatorIndex),
+    ),
+  ],
+  dayNomineeIndexes: (state, getters) => [
+    ...new Set(
+      getters.dayNominationEntries.map((entry) => entry.resolvedNomineeIndex),
+    ),
+  ],
+  markedExecutionCandidate: (state, getters, rootState) => {
+    const idx = rootState.session?.markedPlayer;
+    if (!Number.isInteger(idx) || idx < 0) return null;
+    const player = rootState.players.players[idx];
+    if (!player || player.role?.team === "traveler") return null;
+    return { index: idx, player };
+  },
+  canUndo: (state) =>
+    Boolean(
+      (Array.isArray(state.undoStack) && state.undoStack.length > 0) ||
+        (state.phase === "ended" && state.endUndo?.players),
+    ),
+  nextUndoEntry: (state) => {
+    const stack = Array.isArray(state.undoStack) ? state.undoStack : [];
+    for (let i = stack.length - 1; i >= 0; i -= 1) {
+      if (!stack[i]?.automatic) return stack[i];
+    }
+    return stack[stack.length - 1] || null;
+  },
+  nextUndoLabel: (state, getters) => getters.nextUndoEntry?.label || "",
+};

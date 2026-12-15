@@ -1,0 +1,413 @@
+import { getRoleBehavior } from "../../engine/roles";
+import { formatPlayerLabel, snapshotPlayers } from "../../engine/rules";
+import {
+  getPlayerKey,
+  findPlayerIndexByKey,
+  clearStorytellerReminder,
+} from "../helpers/reminders";
+import { cloneState, getPhaseInstanceKey } from "../helpers/state";
+import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
+
+export default {
+  openArbitraryDeathPanel({ state, commit }) {
+    if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
+    commit("setArbitraryDeathPanelOpen", true);
+  },
+  closeArbitraryDeathPanel({ commit }) {
+    commit("setArbitraryDeathPanelOpen", false);
+  },
+  openSweetheartPanel({ getters, commit }) {
+    if (!getters.sweetheartDeathWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setSweetheartPanelOpen", true);
+  },
+  closeSweetheartPanel({ commit }) {
+    commit("setSweetheartPanelOpen", false);
+  },
+  clearSweetheartSelection({ commit }) {
+    commit("setSweetheartSelection", -1);
+  },
+  confirmSweetheartDrunk({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.sweetheartDeathWindowInfo;
+    if (!info.active || info.handled || info.pendingTargetIndex < 0) return;
+    const players = rootState.players.players;
+    const targetIndex = info.pendingTargetIndex;
+    const target = players[targetIndex];
+    if (!target) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const sweetheartRole = rootState.roles.get("sweetheart");
+    const reminderName = sweetheartRole?.reminders?.[0] || "醉酒";
+    const definition = getRoleBehavior("sweetheart").reminders?.[0] || {
+      lifecycle: "continuous",
+      effect: "drunk",
+    };
+    const reminderKey = `sweetheart-drunk-${info.sweetheartKey}`;
+    const targetKey = getPlayerKey(target, targetIndex);
+    const targetLabel = formatPlayerLabel(target, targetIndex);
+
+    commit("setApplyingTransaction", true);
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: targetIndex,
+        reminder: {
+          role: "sweetheart",
+          imageAlt: "sweetheart",
+          name: reminderName,
+          storytellerKey: reminderKey,
+          storytellerNight: state.night,
+          ...definition,
+        },
+      },
+      { root: true },
+    );
+    commit("markDeathHandled", {
+      playerKey: info.sweetheartKey,
+      roleId: "sweetheart",
+    });
+    commit("setSweetheartHandledRecord", {
+      playerKey: info.sweetheartKey,
+      record: {
+        phaseKey: getPhaseInstanceKey(state),
+        mode: "drunk",
+        targetPlayerKey: targetKey,
+        targetPlayerIndex: targetIndex,
+        reminderKey,
+      },
+    });
+    commit("setSweetheartSelection", -1);
+    commit("addEvent", {
+      type: "status",
+      text: `心上人死亡裁定：${targetLabel} 变为醉酒`,
+      details: {
+        sweetheartIndex: info.sweetheartIndex,
+        targetIndex,
+      },
+    });
+    commit("setSweetheartPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmSweetheartDrunk",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "sweetheart-death",
+        label: `心上人醉酒：${targetLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  confirmSweetheartNoDrunk({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.sweetheartDeathWindowInfo;
+    if (!info.active || info.handled) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
+
+    commit("setApplyingTransaction", true);
+    commit("markDeathHandled", {
+      playerKey: info.sweetheartKey,
+      roleId: "sweetheart",
+    });
+    commit("setSweetheartHandledRecord", {
+      playerKey: info.sweetheartKey,
+      record: {
+        phaseKey: getPhaseInstanceKey(state),
+        mode: "skipped",
+        targetPlayerKey: "",
+        targetPlayerIndex: -1,
+        reminderKey: "",
+      },
+    });
+    commit("setSweetheartSelection", -1);
+    commit("addEvent", {
+      type: "status",
+      text: "心上人死亡裁定：本局不触发醉酒",
+      details: { sweetheartIndex: info.sweetheartIndex },
+    });
+    commit("setSweetheartPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmSweetheartNoDrunk",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "sweetheart-death",
+        label: "心上人死亡：不触发醉酒",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  undoSweetheartHandling({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.sweetheartDeathWindowInfo;
+    if (!info.active || !info.handled) return;
+
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "sweetheart-death") {
+      dispatch("undoLastAction");
+      commit("setSweetheartPanelOpen", true);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
+
+    commit("setApplyingTransaction", true);
+    if (info.record?.mode === "drunk" && info.record?.reminderKey) {
+      clearStorytellerReminder(commit, { key: info.record.reminderKey });
+    }
+    commit("clearDeathHandled", info.sweetheartKey);
+    commit("clearSweetheartHandledRecord", info.sweetheartKey);
+    commit("setSweetheartSelection", -1);
+    commit("addEvent", {
+      type: "status",
+      text: "撤销心上人死亡裁定",
+      details: { sweetheartIndex: info.sweetheartIndex },
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoSweetheartHandling",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "sweetheart-death-undo",
+        label: "撤销心上人死亡裁定",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  openMadnessPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.madnessWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setMadnessPanelOpen", true);
+  },
+  closeMadnessPanel({ commit }) {
+    commit("setMadnessPanelOpen", false);
+  },
+  selectMadnessCandidate({ commit }, key) {
+    commit("setMadnessSelectionKey", key || "");
+  },
+  confirmMadnessExecution({ state, getters, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.madnessWindowInfo;
+    if (!info.active || !info.selectedKey) return false;
+    const candidate = info.candidates.find(
+      (item) => item.key === info.selectedKey,
+    );
+    if (!candidate) return false;
+    return dispatch("executeDayTarget", {
+      targetIndex: candidate.playerIndex,
+      source: candidate.source,
+      sourceLabel: candidate.sourceLabel,
+      closeMadnessPanel: true,
+    });
+  },
+  clearArbitraryDeathSelection({ commit }) {
+    commit("setArbitraryDeathSelection", []);
+  },
+  confirmArbitraryNoDeath({ state, rootState, commit }) {
+    if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
+    if (
+      (state.arbitraryDeathPanelKilledKeys || []).length > 0 ||
+      state.arbitraryDeathNoDeathConfirmed
+    ) {
+      commit("setArbitraryDeathPanelOpen", false);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setArbitraryDeathSelection", []);
+    commit("setArbitraryDeathNoDeathConfirmed", true);
+    commit("addEvent", {
+      type: "status",
+      text: "生死无常裁定：本夜不额外判死",
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "arbitrary-death",
+        label: "生死无常裁定：本夜不额外判死",
+        before: beforeUndo,
+      }),
+    );
+    commit("setArbitraryDeathPanelOpen", false);
+  },
+  confirmArbitraryDeathPanel({ state, rootState, commit, dispatch }) {
+    if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
+    const players = rootState.players.players;
+    const targetIndexes = (state.arbitraryDeathSelection || []).filter(
+      (idx) => {
+        const target = players[idx];
+        return Boolean(target && !target.isDead);
+      },
+    );
+    if (!targetIndexes.length) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const deadNames = [];
+
+    commit("setApplyingTransaction", true);
+    targetIndexes.forEach((targetIndex) => {
+      const target = rootState.players.players[targetIndex];
+      if (!target || target.isDead) return;
+      deadNames.push(formatPlayerLabel(target, targetIndex));
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: true },
+        { root: true },
+      );
+      commit(
+        "addArbitraryDeathPanelKilledKey",
+        getPlayerKey(target, targetIndex),
+      );
+    });
+    commit("setArbitraryDeathSelection", []);
+    commit("setArbitraryDeathNoDeathConfirmed", false);
+    if (deadNames.length) {
+      commit("addEvent", {
+        type: "death",
+        text: `生死无常裁定：${deadNames.join("、")}死亡`,
+        details: { playerIndexes: targetIndexes },
+      });
+    }
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmArbitraryDeathPanel",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    if (state.pendingEvilTwinTask) {
+      commit("setArbitraryDeathPanelOpen", false);
+    }
+    if (deadNames.length) {
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "arbitrary-death",
+          label: `生死无常裁定：${deadNames.join("、")}死亡`,
+          before: beforeUndo,
+        }),
+      );
+    }
+    commit("setApplyingTransaction", false);
+  },
+  undoArbitraryDeathPlayer({ state, rootState, commit, dispatch }, playerKey) {
+    if (!playerKey) return;
+    const players = rootState.players.players;
+    const playerIndex = findPlayerIndexByKey(players, playerKey);
+    const target = playerIndex >= 0 ? players[playerIndex] : null;
+    if (!target || !target.isDead) {
+      commit("removeArbitraryDeathPanelKilledKey", playerKey);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    commit("setApplyingTransaction", true);
+    commit("removeArbitraryDeathPanelKilledKey", playerKey);
+    commit(
+      "players/update",
+      { player: target, property: "isDead", value: false },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "status",
+      text: `生死无常裁定撤销：${formatPlayerLabel(
+        target,
+        playerIndex,
+      )}恢复存活`,
+      details: { playerIndex, playerKey },
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "players/update",
+      mutationPayload: { player: target, property: "isDead", value: false },
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "arbitrary-death",
+        label: `撤销生死无常死亡：${formatPlayerLabel(target, playerIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  undoAllArbitraryDeaths({ state, rootState, commit, dispatch }) {
+    const killedKeys = [...(state.arbitraryDeathPanelKilledKeys || [])];
+    if (!killedKeys.length) return;
+    const players = rootState.players.players;
+    const targets = [];
+    killedKeys.forEach((playerKey) => {
+      const playerIndex = findPlayerIndexByKey(players, playerKey);
+      const target = playerIndex >= 0 ? players[playerIndex] : null;
+      if (target && target.isDead) {
+        targets.push({ playerKey, playerIndex, target });
+      }
+    });
+    if (!targets.length) {
+      commit("clearArbitraryDeathPanelKilledKeys");
+      commit("setArbitraryDeathSelection", []);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const revivedNames = [];
+    const revivedIndexes = [];
+
+    commit("setApplyingTransaction", true);
+    commit("clearArbitraryDeathPanelKilledKeys");
+    commit("setArbitraryDeathSelection", []);
+    targets.forEach(({ playerIndex, target }) => {
+      revivedNames.push(formatPlayerLabel(target, playerIndex));
+      revivedIndexes.push(playerIndex);
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: false },
+        { root: true },
+      );
+      commit(
+        "clearDeathHandled",
+        target?.storytellerId || target?.id || String(playerIndex),
+      );
+    });
+    commit("addEvent", {
+      type: "status",
+      text: `生死无常裁定撤销：${revivedNames.join("、")}恢复存活`,
+      details: { playerIndexes: revivedIndexes, playerKeys: killedKeys },
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoAllArbitraryDeaths",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "arbitrary-death",
+        label: `撤销生死无常死亡：${revivedNames.join("、")}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+};

@@ -10,7 +10,7 @@
 - `plugins/storyteller-assistant/`：说书人助手插件（`components/`、`store/`、`engine/roles/`、`engine/rules/`、`copy/`、`cue/`、`styles/player-highlights.scss`）
 - **超大文件分段（改前先定位）**：
   - `plugins/storyteller-assistant/components/StorytellerAssistant.vue`（~7850行）：`<template>` L1-2821 / `<script>` L2822-5088 / `<style>` L5089+
-  - `plugins/storyteller-assistant/store/module.js`（~5530行）：helpers已拆至 `store/helpers/` / `state` L100-250 / `getters` L251-1209 / `mutations` L1210-2164 / `actions` L2165+
+  - `plugins/storyteller-assistant/store/`：已拆分为 `module.js`（入口）、`getters.js`、`mutations.js`、`actions/`（`setupActions` / `nightActions` / `dayActions` / `instantEventActions`）与 `helpers/`（含 `undo.js`）
 
 ## 3. UI 与文案基线
 - **视觉**：哥特暗黑基调 + 鎏金/暖金高亮；已选/hover 优先金色层次，普通 hover 不用红字；未选项保持清晰可读不过暗。

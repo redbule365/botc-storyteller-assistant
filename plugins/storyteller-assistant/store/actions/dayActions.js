@@ -1,0 +1,1097 @@
+import { getEvilTwinPlayerIndex } from "../../engine/grimoire";
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  isRoleAbilityActive,
+  isPlayerAbilityActive,
+  isPlayerSoberAndHealthy,
+  snapshotPlayers,
+} from "../../engine/rules";
+import {
+  checkSaintExecutionLoss,
+  evaluateSlayerShot,
+  evaluateVirginNomination,
+  findAvailableVirginSeat,
+} from "../../engine/roles/tbDay";
+import {
+  evaluateGoblinExecution,
+  hasGoblinClaimed,
+} from "../../engine/roles/goblin";
+import {
+  countLeviathanGoodExecutions,
+  evaluateLeviathanExecution,
+} from "../../engine/roles/leviathan";
+import {
+  clearRoleReminder,
+  getPlayerKey,
+  resolveExecutionPlayerIndex,
+  applyUndertakerExecutedReminder,
+  applyCannibalExecutionEffect,
+  expireRoleReminders,
+} from "../helpers/reminders";
+import { cloneState } from "../helpers/state";
+import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
+
+export default {
+  beginDayExecution({ state, getters, commit }) {
+    if (state.phase !== "day") return;
+    const preselected = getters.markedExecutionCandidate?.index ?? -1;
+    commit("beginDayExecutionStep", preselected);
+  },
+  cancelDayExecution({ state, commit }) {
+    if (state.manualStep?.kind !== "execution") return;
+    commit("finishManualRole");
+  },
+  beginDayVirgin({ state, commit }, virginIndex) {
+    if (
+      state.phase !== "day" ||
+      !Number.isInteger(virginIndex) ||
+      virginIndex < 0
+    )
+      return;
+    commit("beginDayVirginStep", virginIndex);
+  },
+  confirmDayVirgin(
+    { state, rootState, getters, commit, dispatch },
+    { registerSpyAsTownsfolk = false } = {},
+  ) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "virgin") return;
+    const virginIndex = state.manualStep.actorIndexes?.[0];
+    const nominatorIndex = getters.currentSelection.playerIndexes[0];
+    const players = rootState.players.players;
+    const virgin = players[virginIndex];
+    const nominator = players[nominatorIndex];
+    if (!virgin || !nominator) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const evaluation = evaluateVirginNomination({
+      virgin,
+      nominator,
+      roles: rootState.roles,
+      registerSpyAsTownsfolk,
+    });
+    const virginRole = rootState.roles.get("virgin");
+    const usedReminderName = virginRole?.reminders?.[0] || "失去能力";
+
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: virginIndex,
+      playerKey: getPlayerKey(virgin, virginIndex),
+      roleId: "virgin",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: virginIndex,
+        reminder: {
+          role: "virgin",
+          imageAlt: "virgin",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${virginIndex}-virgin`,
+        },
+      },
+      { root: true },
+    );
+
+    if (evaluation.triggersExecution) {
+      const wasAlreadyDead = Boolean(nominator.isDead);
+      const saintLoss = checkSaintExecutionLoss({
+        target: nominator,
+        wasAlreadyDead,
+        roles: rootState.roles,
+      });
+      commit("addDayExecution", {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        playerIndex: nominatorIndex,
+        playerKey: getPlayerKey(nominator, nominatorIndex),
+        wasAlreadyDead,
+      });
+      if (!wasAlreadyDead) {
+        commit(
+          "players/update",
+          { player: nominator, property: "isDead", value: true },
+          { root: true },
+        );
+        applyUndertakerExecutedReminder(commit, {
+          targetIndex: nominatorIndex,
+          target: nominator,
+          roles: rootState.roles,
+        });
+        applyCannibalExecutionEffect(commit, {
+          players,
+          targetIndex: nominatorIndex,
+          target: nominator,
+          roles: rootState.roles,
+        });
+      }
+      if (saintLoss) {
+        commit("addSpecialWinCandidate", saintLoss);
+      }
+      const virginLeviathanEval = evaluateLeviathanExecution({
+        players,
+        executee: nominator,
+        goodExecutionsBefore: countLeviathanGoodExecutions(
+          players,
+          rootState.roles,
+        ),
+        roles: rootState.roles,
+      });
+      if (virginLeviathanEval.active && virginLeviathanEval.isGoodExecutee) {
+        const leviathanRole = rootState.roles.get("leviathan");
+        const execReminderName = leviathanRole?.reminders?.[5] || "善良被处决";
+        commit(
+          "players/setManagedReminder",
+          {
+            playerIndex: nominatorIndex,
+            reminder: {
+              role: "leviathan",
+              imageAlt: "leviathan",
+              name: execReminderName,
+              lifecycle: "continuous",
+              effect: "leviathanGoodExecuted",
+              storytellerKey: `leviathan-good-exec-${nominatorIndex}-${state.day}`,
+            },
+          },
+          { root: true },
+        );
+        if (virginLeviathanEval.evilWins) {
+          commit("addSpecialWinCandidate", {
+            roleId: "leviathan",
+            team: "evil",
+            condition: "twoGoodExecuted",
+            reason: virginLeviathanEval.reason,
+          });
+        } else if (virginLeviathanEval.warning) {
+          commit("addEvent", {
+            type: "warning",
+            text: virginLeviathanEval.warning,
+          });
+        }
+      }
+      commit("addEvent", {
+        type: "execution",
+        text: `${formatPlayerLabel(
+          nominator,
+          nominatorIndex,
+        )}提名贞洁者触发能力，立刻被处决`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "day",
+        text: `${formatPlayerLabel(nominator, nominatorIndex)}提名贞洁者：${
+          evaluation.reason
+        }（贞洁者失去能力）`,
+      });
+    }
+
+    commit("finishManualRole");
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmDayVirgin",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "virgin",
+        label: `贞洁者能力（提名者：${formatPlayerLabel(
+          nominator,
+          nominatorIndex,
+        )}）`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  beginDaySlayer({ state, commit }, slayerIndex) {
+    if (
+      state.phase !== "day" ||
+      !Number.isInteger(slayerIndex) ||
+      slayerIndex < 0
+    )
+      return;
+    commit("beginDaySlayerStep", slayerIndex);
+  },
+  confirmDaySlayer(
+    { state, rootState, getters, commit, dispatch },
+    { registerRecluseAsDemon = false } = {},
+  ) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "slayer") return;
+    const slayerIndex = state.manualStep.actorIndexes?.[0];
+    const targetIndex = getters.currentSelection.playerIndexes[0];
+    const players = rootState.players.players;
+    const slayer = players[slayerIndex];
+    const target = players[targetIndex];
+    if (!slayer || !target) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const evaluation = evaluateSlayerShot({
+      slayer,
+      target,
+      roles: rootState.roles,
+      registerRecluseAsDemon,
+    });
+    const slayerRole = rootState.roles.get("slayer");
+    const usedReminderName = slayerRole?.reminders?.[0] || "失去能力";
+
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: slayerIndex,
+      playerKey: getPlayerKey(slayer, slayerIndex),
+      roleId: "slayer",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: slayerIndex,
+        reminder: {
+          role: "slayer",
+          imageAlt: "slayer",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${slayerIndex}-slayer`,
+        },
+      },
+      { root: true },
+    );
+
+    if (evaluation.killsTarget) {
+      if (!target.isDead) {
+        commit(
+          "players/update",
+          { player: target, property: "isDead", value: true },
+          { root: true },
+        );
+      }
+      commit("addEvent", {
+        type: "death",
+        text: `猎手开枪射杀 ${formatPlayerLabel(target, targetIndex)}（${
+          evaluation.reason
+        }）`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "day",
+        text: `猎手向 ${formatPlayerLabel(target, targetIndex)} 开枪：${
+          evaluation.reason
+        }`,
+      });
+    }
+
+    commit("finishManualRole");
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmDaySlayer",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "slayer",
+        label: `猎手开枪：${formatPlayerLabel(target, targetIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  executeDayTarget(
+    { state, rootState, commit, dispatch },
+    {
+      targetIndex,
+      source = "normal",
+      sourceLabel = "",
+      closeManualRole = false,
+      closeMadnessPanel = false,
+    },
+  ) {
+    if (state.phase !== "day") return false;
+    const players = rootState.players.players;
+    const target = players[targetIndex];
+    if (!target) return false;
+    if (source === "normal" && target.role?.team === "traveler") return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const wasAlreadyDead = Boolean(target.isDead);
+    const executionEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      playerIndex: targetIndex,
+      playerKey: getPlayerKey(target, targetIndex),
+      wasAlreadyDead,
+      ...(source !== "normal" ? { source, sourceLabel } : {}),
+    };
+
+    const saintLoss = checkSaintExecutionLoss({
+      target,
+      wasAlreadyDead,
+      roles: rootState.roles,
+    });
+    const goblinEval = evaluateGoblinExecution({
+      goblin: target,
+      roles: rootState.roles,
+    });
+
+    commit("setApplyingTransaction", true);
+    commit("addDayExecution", executionEntry);
+    if (!wasAlreadyDead) {
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: true },
+        { root: true },
+      );
+      applyUndertakerExecutedReminder(commit, {
+        targetIndex,
+        target,
+        roles: rootState.roles,
+      });
+      applyCannibalExecutionEffect(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+      });
+    }
+    if (saintLoss) {
+      commit("addSpecialWinCandidate", saintLoss);
+    }
+    if (goblinEval.wins) {
+      commit("addSpecialWinCandidate", {
+        roleId: "goblin",
+        team: "evil",
+        condition: "goblinExecutedAfterClaim",
+        reason: goblinEval.reason,
+      });
+    }
+    const leviathanEval = evaluateLeviathanExecution({
+      players,
+      executee: target,
+      goodExecutionsBefore: countLeviathanGoodExecutions(
+        players,
+        rootState.roles,
+      ),
+      roles: rootState.roles,
+    });
+    if (leviathanEval.active && leviathanEval.isGoodExecutee) {
+      const leviathanRole = rootState.roles.get("leviathan");
+      const execReminderName = leviathanRole?.reminders?.[5] || "善良被处决";
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: targetIndex,
+          reminder: {
+            role: "leviathan",
+            imageAlt: "leviathan",
+            name: execReminderName,
+            lifecycle: "continuous",
+            effect: "leviathanGoodExecuted",
+            storytellerKey: `leviathan-good-exec-${targetIndex}-${state.day}`,
+          },
+        },
+        { root: true },
+      );
+      if (leviathanEval.evilWins) {
+        commit("addSpecialWinCandidate", {
+          roleId: "leviathan",
+          team: "evil",
+          condition: "twoGoodExecuted",
+          reason: leviathanEval.reason,
+        });
+      } else if (leviathanEval.warning) {
+        commit("addEvent", {
+          type: "warning",
+          text: leviathanEval.warning,
+        });
+      }
+    }
+    if (rootState.session.markedPlayer === targetIndex) {
+      commit("session/setMarkedPlayer", -1, { root: true });
+    }
+    const playerLabel = formatPlayerLabel(target, targetIndex);
+    commit("addEvent", {
+      type: "execution",
+      text: sourceLabel
+        ? wasAlreadyDead
+          ? `${playerLabel} 因${sourceLabel}被处决（原本已死亡）`
+          : `${playerLabel} 因${sourceLabel}被处决`
+        : wasAlreadyDead
+        ? `${playerLabel} 被处决（原本已死亡）`
+        : `${playerLabel} 被处决`,
+      details: {
+        playerIndex: targetIndex,
+        wasAlreadyDead,
+        source,
+        sourceLabel,
+      },
+    });
+
+    const evilTwin = players.find(
+      (candidate) =>
+        candidate.role?.id === "eviltwin" &&
+        isPlayerAbilityActive(candidate, rootState.roles),
+    );
+    const goodTwinIndex = getEvilTwinPlayerIndex(players);
+    if (
+      evilTwin &&
+      targetIndex === goodTwinIndex &&
+      getPlayerAlignment(target) !== getPlayerAlignment(evilTwin)
+    ) {
+      commit("addSpecialWinCandidate", {
+        roleId: "eviltwin",
+        team: getPlayerAlignment(evilTwin),
+        condition: "goodTwinExecuted",
+        reason: "镜像双子的对立阵营双子被处决",
+      });
+    }
+
+    if (closeManualRole) {
+      commit("finishManualRole");
+    }
+    if (closeMadnessPanel) {
+      commit("setMadnessPanelOpen", false);
+    }
+
+    dispatch("reconcileGameState", {
+      mutationType:
+        source === "normal"
+          ? "storyteller/confirmDayExecution"
+          : "storyteller/confirmMadnessExecution",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "execution",
+        label: sourceLabel
+          ? `${sourceLabel}处决 ${playerLabel}`
+          : `处决 ${playerLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  confirmDayExecution({ state, getters, dispatch }) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
+    const targetIndex = getters.currentSelection.playerIndexes[0];
+    return dispatch("executeDayTarget", {
+      targetIndex,
+      source: "normal",
+      closeManualRole: true,
+    });
+  },
+  undoLastDayExecution({ state, rootState, commit, dispatch }) {
+    if (state.phase !== "day" || !state.dayExecutions?.length) return;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "execution" || topUndo?.kind === "virgin") {
+      dispatch("undoLastAction");
+      return;
+    }
+    const players = rootState.players.players;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const last = state.dayExecutions[state.dayExecutions.length - 1];
+    const targetIndex = resolveExecutionPlayerIndex(players, last);
+    const target = targetIndex >= 0 ? players[targetIndex] : null;
+
+    commit("setApplyingTransaction", true);
+    commit("popDayExecution");
+    const stillExecutedEarlier = (state.dayExecutions || []).some(
+      (entry) => resolveExecutionPlayerIndex(players, entry) === targetIndex,
+    );
+    if (!last.wasAlreadyDead && !stillExecutedEarlier && target) {
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: false },
+        { root: true },
+      );
+      commit("clearDeathHandled", getPlayerKey(target, targetIndex));
+    }
+    commit("addEvent", {
+      type: "execution",
+      text: `撤销处决：${formatPlayerLabel(
+        target,
+        targetIndex >= 0 ? targetIndex : last.playerIndex,
+      )}`,
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoLastDayExecution",
+      previousPlayers,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "execution",
+        label: `撤销处决 ${formatPlayerLabel(
+          target,
+          targetIndex >= 0 ? targetIndex : last.playerIndex,
+        )}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  completeManualRole({ state, rootState, commit, dispatch }) {
+    const step = state.manualStep;
+    if (!step) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const actorIndex = step.actorIndexes?.[0];
+    const actor = rootState.players.players[actorIndex];
+    const playerKey =
+      actor?.storytellerId || actor?.id || String(actorIndex ?? "");
+    commit("setApplyingTransaction", true);
+    if (step.roleId === "klutz") {
+      const target =
+        rootState.players.players[state.selection.playerIndexes[0]];
+      const abilityWorks = isPlayerSoberAndHealthy(actor, rootState.roles);
+      if (abilityWorks && getPlayerAlignment(target) === "evil") {
+        const actorAlignment = getPlayerAlignment(actor);
+        commit("addSpecialWinCandidate", {
+          roleId: "klutz",
+          team: actorAlignment === "good" ? "evil" : "good",
+          condition: "selectedEvilPlayer",
+          reason: "呆瓜死亡后选择了邪恶玩家，其所属阵营落败",
+        });
+      }
+      commit("markDeathHandled", { playerKey, roleId: "klutz" });
+    }
+    commit("finishManualRole");
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/completeManualRole",
+      previousPlayers: snapshotPlayers(rootState.players.players),
+      previousSpecialWinCandidates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "manual-role",
+        label: `${step.roleName}选择`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  beginDay({ state, rootState, commit, dispatch }) {
+    const beforeUndo = captureUndoSnapshot(state, rootState, { isNight: true });
+    const previouslyDead = new Set(state.nightDeadPlayerIndexes || []);
+    const newDeathIndexes = rootState.players.players
+      .map((player, index) =>
+        player.isDead && !previouslyDead.has(index) ? index : -1,
+      )
+      .filter((index) => index >= 0);
+    commit("setApplyingTransaction", true);
+    commit("beginDay", newDeathIndexes);
+    commit("expireSuspendedContinuousEffects", {
+      timing: "dawn",
+      night: state.night,
+    });
+    expireRoleReminders(commit, {
+      timing: "dawn",
+      night: state.night,
+      roles: rootState.roles,
+    });
+    const undertakerRole = rootState.roles.get("undertaker");
+    if (undertakerRole?.reminders?.[0]) {
+      clearRoleReminder(commit, {
+        role: "undertaker",
+        name: undertakerRole.reminders[0],
+      });
+    }
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/beginDay",
+      previousPlayers: snapshotPlayers(rootState.players.players),
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "phase",
+        label: `进入第 ${state.day} 天白天`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  recordNomination({ state, rootState, commit }, nomination) {
+    if (!Array.isArray(nomination) || nomination.length < 2) return;
+    const [nominatorIndex, nomineeIndex] = nomination;
+    const nominator = rootState.players.players[nominatorIndex];
+    const nominee = rootState.players.players[nomineeIndex];
+    if (!nominator || !nominee) return;
+    commit("addEvent", {
+      type: "nomination",
+      text: `${formatPlayerLabel(
+        nominator,
+        nominatorIndex,
+      )} 提名 ${formatPlayerLabel(nominee, nomineeIndex)}`,
+      details: { nomination },
+    });
+    const witch = rootState.roles.get("witch");
+    const cursedName = witch?.reminders?.[0];
+    const isCursed = (nominator.reminders || []).some(
+      (reminder) => reminder.role === "witch" && reminder.name === cursedName,
+    );
+    const living = rootState.players.players.filter(
+      (player) => !player.isDead,
+    ).length;
+    if (
+      state.phase === "day" &&
+      !nominator.isDead &&
+      living > 3 &&
+      isCursed &&
+      isRoleAbilityActive(rootState.players.players, "witch", rootState.roles)
+    ) {
+      commit("addEvent", {
+        type: "death",
+        text: `${formatPlayerLabel(
+          nominator,
+          nominatorIndex,
+        )}因女巫诅咒提名而死亡`,
+      });
+      commit(
+        "players/update",
+        { player: nominator, property: "isDead", value: true },
+        { root: true },
+      );
+    }
+  },
+  toggleNominationMode({ state, commit }, value) {
+    if (state.phase !== "day" || state.manualStep) {
+      commit("setNominationMode", false);
+      return false;
+    }
+    const next = typeof value === "boolean" ? value : !state.nominationMode;
+    commit("setNominationMode", next);
+    return next;
+  },
+  submitDayNomination(
+    { state, rootState, getters, commit },
+    { nominatorIndex, nomineeIndex } = {},
+  ) {
+    if (state.phase !== "day") return null;
+    const players = rootState.players.players || [];
+    const nominator = players[nominatorIndex];
+    const nominee = players[nomineeIndex];
+    if (!nominator || !nominee) return null;
+
+    const warnings = [];
+    const isTravelerNominee = nominee.role?.team === "traveler";
+    if (nominator.isDead && !isTravelerNominee) {
+      warnings.push("已死亡玩家发起提名");
+    }
+    if (getters.dayNominatorIndexes.includes(nominatorIndex)) {
+      warnings.push("今日已发起过提名");
+    }
+    if (getters.dayNomineeIndexes.includes(nomineeIndex)) {
+      warnings.push("今日已被提名过");
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const entryId = `day-nom-${state.day}-${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 6)}`;
+    const nominatorLabel = formatPlayerLabel(nominator, nominatorIndex);
+    const nomineeLabel = formatPlayerLabel(nominee, nomineeIndex);
+    const isSelf = nominatorIndex === nomineeIndex;
+
+    const witch = rootState.roles.get("witch");
+    const cursedName = witch?.reminders?.[0];
+    const isCursed = (nominator.reminders || []).some(
+      (reminder) => reminder.role === "witch" && reminder.name === cursedName,
+    );
+    const living = players.filter((player) => !player.isDead).length;
+    const witchKilled = Boolean(
+      !nominator.isDead &&
+        living > 3 &&
+        isCursed &&
+        isRoleAbilityActive(players, "witch", rootState.roles),
+    );
+
+    const entry = {
+      id: entryId,
+      day: state.day,
+      nominatorIndex,
+      nominatorKey: getPlayerKey(nominator, nominatorIndex),
+      nomineeIndex,
+      nomineeKey: getPlayerKey(nominee, nomineeIndex),
+      isSelf,
+      warnings,
+      witchKilled,
+      timestamp: new Date().toISOString(),
+    };
+
+    commit("setApplyingTransaction", true);
+    try {
+      commit("addDayNomination", entry);
+      commit("addEvent", {
+        type: "nomination",
+        text: isSelf
+          ? `${nominatorLabel} 自我提名`
+          : `${nominatorLabel} 提名 ${nomineeLabel}`,
+        details: {
+          nomination: [nominatorIndex, nomineeIndex],
+          entryId,
+          warnings,
+          source: "drag",
+        },
+      });
+
+      if (witchKilled) {
+        commit("addEvent", {
+          type: "death",
+          text: `${nominatorLabel}因女巫诅咒提名而死亡`,
+        });
+        commit(
+          "players/update",
+          { player: nominator, property: "isDead", value: true },
+          { root: true },
+        );
+      }
+
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "nomination",
+          label: isSelf
+            ? `提名：${nominatorLabel}（自提）`
+            : `提名：${nominatorLabel} → ${nomineeLabel}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", false);
+    }
+
+    const availableVirgin = findAvailableVirginSeat(
+      players,
+      rootState.roles,
+      state.roleStates,
+    );
+    const triggeredVirgin = Boolean(
+      availableVirgin && availableVirgin.index === nomineeIndex,
+    );
+    if (triggeredVirgin) {
+      commit("beginDayVirginStep", {
+        virginIndex: nomineeIndex,
+        preselectedNominatorIndex: nominatorIndex,
+      });
+    }
+
+    return {
+      entry,
+      warnings,
+      witchKilled,
+      triggeredVirgin,
+    };
+  },
+  removeDayNomination(
+    { state, rootState, getters, commit, dispatch },
+    entryId,
+  ) {
+    if (state.phase !== "day" || !entryId) return false;
+    const entries = getters.dayNominationEntries;
+    const target = entries.find((item) => item.id === entryId);
+    if (!target) return false;
+
+    const isLatest =
+      entries.length > 0 && entries[entries.length - 1].id === entryId;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (isLatest && topUndo?.kind === "nomination") {
+      dispatch("undoLastAction");
+      return true;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const nominatorLabel = formatPlayerLabel(
+      target.nominator,
+      target.resolvedNominatorIndex,
+    );
+    const nomineeLabel = formatPlayerLabel(
+      target.nominee,
+      target.resolvedNomineeIndex,
+    );
+    commit("setApplyingTransaction", true);
+    try {
+      commit("removeDayNominationById", entryId);
+      commit("addEvent", {
+        type: "status",
+        text: target.isSelf
+          ? `撤销提名：${nominatorLabel}（自提）`
+          : `撤销提名：${nominatorLabel} → ${nomineeLabel}`,
+        details: { entryId },
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "nomination-remove",
+          label: target.isSelf
+            ? `撤销提名：${nominatorLabel}（自提）`
+            : `撤销提名：${nominatorLabel} → ${nomineeLabel}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", false);
+    }
+    return true;
+  },
+  toggleMarkNomineeForExecution({ rootState, commit }, playerIndex) {
+    if (!Number.isInteger(playerIndex) || playerIndex < 0) return;
+    const player = rootState.players.players[playerIndex];
+    if (!player || player.role?.team === "traveler") return;
+    const next =
+      rootState.session?.markedPlayer === playerIndex ? -1 : playerIndex;
+    commit("session/setMarkedPlayer", next, { root: true });
+  },
+  setWidowKnowsPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players || [];
+    const target = players[playerIndex];
+    if (!target) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const widowRole = rootState.roles.get("widow");
+    const reminderName = widowRole?.remindersGlobal?.[0] || "被知晓";
+    commit("setApplyingTransaction", true);
+    clearRoleReminder(commit, { role: "widow", name: reminderName });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex,
+        reminder: {
+          role: "widow",
+          imageAlt: "widow",
+          name: reminderName,
+          lifecycle: "event",
+          effect: "widowKnows",
+          storytellerKey: `widow-knows-${getPlayerKey(target, playerIndex)}`,
+        },
+      },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "night",
+      text: `寡妇知情：已通知 ${formatPlayerLabel(
+        target,
+        playerIndex,
+      )} 寡妇在场`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "widow-knows",
+        label: `寡妇知情：${formatPlayerLabel(target, playerIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  toggleGoblinClaim({ state, rootState, commit }, goblinIndex) {
+    const players = rootState.players.players || [];
+    const goblin = players[goblinIndex];
+    if (!goblin || goblin.role?.id !== "goblin") return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const goblinRole = rootState.roles.get("goblin");
+    const reminderName = goblinRole?.reminders?.[0] || "已公开声明";
+    const alreadyClaimed = hasGoblinClaimed(goblin, rootState.roles);
+    commit("setApplyingTransaction", true);
+    clearRoleReminder(commit, { role: "goblin", name: reminderName });
+    if (!alreadyClaimed) {
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: goblinIndex,
+          reminder: {
+            role: "goblin",
+            imageAlt: "goblin",
+            name: reminderName,
+            lifecycle: "duration",
+            effect: "goblinClaimed",
+            expires: "nextDusk",
+            storytellerNight: state.night,
+            storytellerKey: `goblin-claimed-${getPlayerKey(
+              goblin,
+              goblinIndex,
+            )}`,
+          },
+        },
+        { root: true },
+      );
+      commit("addEvent", {
+        type: "day",
+        text: `哥布林（${formatPlayerLabel(
+          goblin,
+          goblinIndex,
+        )}）被提名后公开宣称自己是哥布林`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "status",
+        text: `已取消哥布林（${formatPlayerLabel(
+          goblin,
+          goblinIndex,
+        )}）的宣称标记`,
+      });
+    }
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "goblin-claim",
+        label: alreadyClaimed ? "取消哥布林宣称" : "标记哥布林已宣称",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  useFishermanAbility({ state, rootState, commit }, fishermanIndex) {
+    const players = rootState.players.players || [];
+    const player = players[fishermanIndex];
+    if (!player) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const role = rootState.roles.get("fisherman");
+    const usedReminderName = role?.reminders?.[0] || "失去能力";
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: fishermanIndex,
+      playerKey: getPlayerKey(player, fishermanIndex),
+      roleId: "fisherman",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: fishermanIndex,
+        reminder: {
+          role: "fisherman",
+          imageAlt: "fisherman",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${fishermanIndex}-fisherman`,
+        },
+      },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "day",
+      text: `渔夫（${formatPlayerLabel(
+        player,
+        fishermanIndex,
+      )}）使用了每局一次的建议能力`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "fisherman",
+        label: `渔夫使用能力：${formatPlayerLabel(player, fishermanIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  useArtistAbility({ state, rootState, commit }, artistIndex) {
+    const players = rootState.players.players || [];
+    const player = players[artistIndex];
+    if (!player) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const role = rootState.roles.get("artist");
+    const usedReminderName = role?.reminders?.[0] || "失去能力";
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: artistIndex,
+      playerKey: getPlayerKey(player, artistIndex),
+      roleId: "artist",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: artistIndex,
+        reminder: {
+          role: "artist",
+          imageAlt: "artist",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${artistIndex}-artist`,
+        },
+      },
+      { root: true },
+    );
+    commit("addEvent", {
+      type: "day",
+      text: `艺术家（${formatPlayerLabel(
+        player,
+        artistIndex,
+      )}）使用了每局一次的是非提问能力`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "artist",
+        label: `艺术家使用能力：${formatPlayerLabel(player, artistIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  recordAmnesiacGuess(
+    { state, rootState, commit },
+    { playerIndex, ratingLabel },
+  ) {
+    const players = rootState.players.players || [];
+    const player = players[playerIndex];
+    if (!player || !ratingLabel) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    commit("addEvent", {
+      type: "day",
+      text: `失忆者（${formatPlayerLabel(
+        player,
+        playerIndex,
+      )}）猜测能力：${ratingLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "amnesiac-guess",
+        label: `失忆者猜测：${ratingLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  updateAmnesiacNote({ commit }, note) {
+    commit("setAmnesiacNote", note);
+  },
+};

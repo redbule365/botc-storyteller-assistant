@@ -1,0 +1,969 @@
+import { getRoleBehavior } from "../engine/roles";
+import {
+  loadCopyOverrides,
+  normalizeCopyOverrides,
+} from "../copy/storage";
+import { SUSPENDED_EFFECTS_KEY } from "./helpers/reminders";
+import { normalizeEvilTwinTask } from "./helpers/evilTwin";
+import { emptySelection } from "./helpers/nightSteps";
+import {
+  clearPendingDemonKillTimers,
+  initialState,
+  makeEvent,
+  cloneState,
+} from "./helpers/state";
+
+export default {
+  restore(state, saved = {}) {
+    const restored = { ...saved };
+    delete restored.history;
+    delete restored.copyOverrides;
+    delete restored.pendingEvilTwinConfiguration;
+    delete restored.daySignals;
+    delete state.history;
+    delete state.daySignals;
+    const copyOverrides = state.copyOverrides || loadCopyOverrides();
+    Object.assign(state, initialState(), restored, {
+      copyOverrides,
+      roleEditLocked:
+        typeof saved.roleEditLocked === "boolean"
+          ? saved.roleEditLocked
+          : Boolean(saved.phase && saved.phase !== "setup"),
+      events: Array.isArray(saved.events) ? saved.events : [],
+      setup: {
+        ...initialState().setup,
+        ...(saved.setup || {}),
+        tbIntroConfigs:
+          saved.setup?.tbIntroConfigs &&
+          typeof saved.setup.tbIntroConfigs === "object"
+            ? { ...saved.setup.tbIntroConfigs }
+            : {},
+      },
+      selection: {
+        ...emptySelection(),
+        ...(saved.selection || {}),
+        characterSlots:
+          saved.selection?.characterSlots &&
+          typeof saved.selection.characterSlots === "object"
+            ? { ...saved.selection.characterSlots }
+            : {},
+      },
+      manualStep: saved.manualStep || null,
+      dayExecutions: Array.isArray(saved.dayExecutions)
+        ? saved.dayExecutions
+        : [],
+      dayNominations: Array.isArray(saved.dayNominations)
+        ? saved.dayNominations
+        : [],
+      nominationMode: false,
+      nominationDrag: null,
+      undoStack: Array.isArray(saved.undoStack) ? saved.undoStack : [],
+      roleStates:
+        saved.roleStates && typeof saved.roleStates === "object"
+          ? saved.roleStates
+          : {},
+      pendingEvilTwinTask: normalizeEvilTwinTask(
+        saved.pendingEvilTwinTask,
+        saved.pendingEvilTwinConfiguration,
+      ),
+      arbitraryDeathScenario:
+        typeof saved.arbitraryDeathScenario === "string"
+          ? saved.arbitraryDeathScenario
+          : "",
+      arbitraryDeathPanelOpen: false,
+      arbitraryDeathSelection: [],
+      arbitraryDeathPanelKilledKeys: Array.isArray(
+        saved.arbitraryDeathPanelKilledKeys,
+      )
+        ? saved.arbitraryDeathPanelKilledKeys
+        : [],
+      arbitraryDeathNoDeathConfirmed: Boolean(
+        saved.arbitraryDeathNoDeathConfirmed,
+      ),
+      sweetheartPanelOpen: false,
+      sweetheartSelection: -1,
+      sweetheartHandledRecords:
+        saved.sweetheartHandledRecords &&
+        typeof saved.sweetheartHandledRecords === "object"
+          ? saved.sweetheartHandledRecords
+          : {},
+      madnessPanelOpen: false,
+      madnessSelectionKey: "",
+      roleChangeAnimationKeys: [],
+      statusChangeAnimations: {},
+      demonKillAnimations: {},
+      amnesiacNote:
+        typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
+    });
+  },
+  setAmnesiacNote(state, note) {
+    state.amnesiacNote = typeof note === "string" ? note : "";
+  },
+  setCopyOverrides(state, overrides) {
+    state.copyOverrides = normalizeCopyOverrides(overrides);
+  },
+  toggle(state, value) {
+    state.enabled = typeof value === "boolean" ? value : !state.enabled;
+    if (state.enabled) {
+      state.collapsed = false;
+    }
+  },
+  setCollapsed(state, value) {
+    state.collapsed = typeof value === "boolean" ? value : !state.collapsed;
+  },
+  setRoleEditLocked(state, value) {
+    state.roleEditLocked =
+      typeof value === "boolean" ? value : !state.roleEditLocked;
+  },
+  setEvilTwinPlayer(state, playerIndex) {
+    state.setup.evilTwinPlayerIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
+  },
+  setEvilTwinTask(state, payload) {
+    state.pendingEvilTwinTask = normalizeEvilTwinTask(payload);
+    state.selection = emptySelection();
+  },
+  finishEvilTwinTask(state) {
+    state.pendingEvilTwinTask = null;
+    state.selection = emptySelection();
+  },
+  setSelectingRedHerring(state, value) {
+    state.selectingRedHerring = Boolean(value);
+  },
+  setTbIntroDraft(state, draft) {
+    state.tbIntroDraft = draft ? cloneState(draft) : null;
+  },
+  setTbIntroConfig(state, { playerKey, config }) {
+    if (!playerKey) return;
+    if (!state.setup.tbIntroConfigs) {
+      state.setup.tbIntroConfigs = {};
+    }
+    state.setup.tbIntroConfigs = {
+      ...state.setup.tbIntroConfigs,
+      [playerKey]: cloneState(config),
+    };
+  },
+  removeTbIntroConfig(state, playerKey) {
+    if (!playerKey || !state.setup?.tbIntroConfigs) return;
+    const next = { ...state.setup.tbIntroConfigs };
+    delete next[playerKey];
+    state.setup.tbIntroConfigs = next;
+  },
+  setScarletWomanNotifyPending(state, { playerKey, pending }) {
+    if (!playerKey) return;
+    const current = state.roleStates[playerKey] || {};
+    state.roleStates = {
+      ...state.roleStates,
+      [playerKey]: {
+        ...current,
+        scarletWomanNotifyPending: Boolean(pending),
+      },
+    };
+  },
+  addSpecialWinCandidate(state, candidate) {
+    if (!candidate || !candidate.team) return;
+    state.specialWinCandidates.push(candidate);
+  },
+  clearSpecialWinCandidates(state) {
+    state.specialWinCandidates = [];
+  },
+  restoreSpecialWinCandidates(state, candidates) {
+    state.specialWinCandidates = Array.isArray(candidates) ? candidates : [];
+  },
+  setEndUndo(state, payload) {
+    state.endUndo = payload || null;
+  },
+  setApplyingTransaction(state, value) {
+    state.isApplyingTransaction = Boolean(value);
+  },
+  startRoleChangeAnimation(state, playerKeys) {
+    state.roleChangeAnimationKeys = [
+      ...new Set([...state.roleChangeAnimationKeys, ...(playerKeys || [])]),
+    ];
+  },
+  finishRoleChangeAnimation(state, playerKeys) {
+    const finished = new Set(playerKeys || []);
+    state.roleChangeAnimationKeys = state.roleChangeAnimationKeys.filter(
+      (playerKey) => !finished.has(playerKey),
+    );
+  },
+  setStatusChangeAnimations(state, entries = {}) {
+    state.statusChangeAnimations = {
+      ...state.statusChangeAnimations,
+      ...entries,
+    };
+  },
+  clearStatusChangeAnimations(state, entries) {
+    if (!entries) {
+      state.statusChangeAnimations = {};
+      return;
+    }
+    const next = { ...state.statusChangeAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.statusChangeAnimations = next;
+    }
+  },
+  setDemonKillAnimations(state, entries = {}) {
+    state.demonKillAnimations = {
+      ...state.demonKillAnimations,
+      ...entries,
+    };
+  },
+  advanceDemonKillAnimations(state, { entries = {}, stage = "shroud" } = {}) {
+    const next = { ...state.demonKillAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (next[playerKey] && next[playerKey].seq === seq) {
+        next[playerKey] = { ...next[playerKey], stage };
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.demonKillAnimations = next;
+    }
+  },
+  clearDemonKillAnimations(state, entries) {
+    if (!entries) {
+      clearPendingDemonKillTimers();
+      state.demonKillAnimations = {};
+      return;
+    }
+    const next = { ...state.demonKillAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.demonKillAnimations = next;
+    }
+  },
+  saveStepTransaction(
+    state,
+    { step, before, after, beforeStepState, afterStepState, selection, result },
+  ) {
+    state.stepTransactions = {
+      ...state.stepTransactions,
+      [step.id]: {
+        step,
+        before,
+        after,
+        beforeStepState,
+        afterStepState,
+        selection,
+        result,
+      },
+    };
+  },
+  restoreStepTransaction(state, { snapshot, step }) {
+    if (!snapshot || !step) return;
+    clearPendingDemonKillTimers();
+    const transactions = state.stepTransactions;
+    const undoStack = state.undoStack;
+    Object.assign(state, cloneState(snapshot), {
+      stepTransactions: transactions,
+      undoStack,
+      reviewStep: step,
+      isApplyingTransaction: false,
+      arbitraryDeathPanelOpen: false,
+      arbitraryDeathSelection: [],
+      sweetheartPanelOpen: false,
+      sweetheartSelection: -1,
+      madnessPanelOpen: false,
+      madnessSelectionKey: "",
+      roleChangeAnimationKeys: [],
+      statusChangeAnimations: {},
+      demonKillAnimations: {},
+    });
+  },
+  pushUndoEntry(state, entry) {
+    if (!entry || !entry.before) return;
+    state.undoStack = [...(state.undoStack || []), entry];
+  },
+  popUndoEntry(state) {
+    if (!Array.isArray(state.undoStack) || !state.undoStack.length) return;
+    state.undoStack = state.undoStack.slice(0, -1);
+  },
+  clearUndoStack(state) {
+    state.undoStack = [];
+  },
+  restoreUndoSnapshot(state, { snapshot, reviewStep = null }) {
+    if (!snapshot) return;
+    clearPendingDemonKillTimers();
+    const undoStack = state.undoStack;
+    const transactions = state.stepTransactions;
+    const nextRoleEditLocked =
+      snapshot.phase === "setup" ? false : state.roleEditLocked;
+    Object.assign(state, cloneState(snapshot), {
+      undoStack,
+      stepTransactions: transactions,
+      roleEditLocked: nextRoleEditLocked,
+      reviewStep: reviewStep || snapshot.reviewStep || null,
+      isApplyingTransaction: true,
+      arbitraryDeathPanelOpen: false,
+      arbitraryDeathSelection: [],
+      sweetheartPanelOpen: false,
+      sweetheartSelection: -1,
+      madnessPanelOpen: false,
+      madnessSelectionKey: "",
+      roleChangeAnimationKeys: [],
+      statusChangeAnimations: {},
+      demonKillAnimations: {},
+    });
+  },
+  restoreRoleStates(state, roleStates) {
+    state.roleStates = roleStates ? JSON.parse(JSON.stringify(roleStates)) : {};
+  },
+  setSuspendedContinuousEffects(state, effects) {
+    const next = { ...state.roleStates };
+    if (effects && Object.keys(effects).length) {
+      next[SUSPENDED_EFFECTS_KEY] = effects;
+    } else {
+      delete next[SUSPENDED_EFFECTS_KEY];
+    }
+    state.roleStates = next;
+  },
+  expireSuspendedContinuousEffects(state, { timing, night }) {
+    const suspended = state.roleStates[SUSPENDED_EFFECTS_KEY];
+    if (!suspended) return;
+    const next = {};
+    Object.entries(suspended).forEach(([roleId, entries]) => {
+      const current = entries.filter(({ reminder }) => {
+        if (!reminder.storytellerNight) return true;
+        if (
+          timing === "dawn" &&
+          reminder.expires === "nextDawn" &&
+          reminder.storytellerNight <= night
+        )
+          return false;
+        if (
+          timing === "dawn" &&
+          reminder.expires === "secondDawn" &&
+          reminder.storytellerNight < night
+        )
+          return false;
+        if (
+          timing === "night" &&
+          reminder.expires === "nextDusk" &&
+          reminder.storytellerNight < night
+        )
+          return false;
+        return true;
+      });
+      if (current.length) next[roleId] = current;
+    });
+    const roleStates = { ...state.roleStates };
+    if (Object.keys(next).length) roleStates[SUSPENDED_EFFECTS_KEY] = next;
+    else delete roleStates[SUSPENDED_EFFECTS_KEY];
+    state.roleStates = roleStates;
+  },
+  clearPlayerRoleState(state, playerKey) {
+    if (!playerKey || !state.roleStates[playerKey]) return;
+    const next = { ...state.roleStates };
+    delete next[playerKey];
+    state.roleStates = next;
+  },
+  markDeathHandled(state, { playerKey, roleId }) {
+    const current = state.roleStates[playerKey] || {};
+    state.roleStates = {
+      ...state.roleStates,
+      [playerKey]: {
+        ...current,
+        deathHandled: true,
+        deathHandledRoleId: roleId,
+      },
+    };
+  },
+  clearDeathHandled(state, playerKey) {
+    const current = state.roleStates[playerKey];
+    if (!current?.deathHandled) return;
+    state.roleStates = {
+      ...state.roleStates,
+      [playerKey]: {
+        ...current,
+        deathHandled: false,
+        deathHandledRoleId: "",
+      },
+    };
+  },
+  setArbitraryDeathsTonight(
+    state,
+    { active, scenario = "", recommendation = "" },
+  ) {
+    state.arbitraryDeathsTonight = Boolean(active);
+    state.arbitraryDeathScenario = active ? scenario : "";
+    state.arbitraryDeathRecommendation = active ? recommendation : "";
+    if (!active) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.arbitraryDeathPanelKilledKeys = [];
+      state.arbitraryDeathNoDeathConfirmed = false;
+    }
+  },
+  setArbitraryDeathPanelOpen(state, open) {
+    const nextOpen = Boolean(
+      open && state.phase === "otherNight" && state.arbitraryDeathsTonight,
+    );
+    state.arbitraryDeathPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+    } else {
+      state.arbitraryDeathSelection = [];
+    }
+  },
+  setSweetheartPanelOpen(state, open) {
+    const nextOpen = Boolean(open);
+    state.sweetheartPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+    } else {
+      state.sweetheartSelection = -1;
+    }
+  },
+  setSweetheartSelection(state, playerIndex) {
+    state.sweetheartSelection =
+      Number.isInteger(playerIndex) && playerIndex >= 0 ? playerIndex : -1;
+  },
+  setSweetheartHandledRecord(state, { playerKey, record }) {
+    if (!playerKey || !record) return;
+    state.sweetheartHandledRecords = {
+      ...(state.sweetheartHandledRecords || {}),
+      [playerKey]: record,
+    };
+  },
+  clearSweetheartHandledRecord(state, playerKey) {
+    if (!playerKey || !state.sweetheartHandledRecords) return;
+    const next = { ...state.sweetheartHandledRecords };
+    delete next[playerKey];
+    state.sweetheartHandledRecords = next;
+  },
+  setMadnessPanelOpen(state, open) {
+    const nextOpen = Boolean(open && state.phase === "day");
+    state.madnessPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+    } else {
+      state.madnessSelectionKey = "";
+    }
+  },
+  setMadnessSelectionKey(state, key) {
+    state.madnessSelectionKey = typeof key === "string" ? key : "";
+  },
+  setArbitraryDeathSelection(state, playerIndexes) {
+    state.arbitraryDeathSelection = Array.isArray(playerIndexes)
+      ? [...playerIndexes]
+      : [];
+  },
+  addArbitraryDeathPanelKilledKey(state, playerKey) {
+    if (
+      playerKey &&
+      !(state.arbitraryDeathPanelKilledKeys || []).includes(playerKey)
+    ) {
+      state.arbitraryDeathPanelKilledKeys = [
+        ...(state.arbitraryDeathPanelKilledKeys || []),
+        playerKey,
+      ];
+    }
+  },
+  removeArbitraryDeathPanelKilledKey(state, playerKey) {
+    state.arbitraryDeathPanelKilledKeys = (
+      state.arbitraryDeathPanelKilledKeys || []
+    ).filter((key) => key !== playerKey);
+  },
+  clearArbitraryDeathPanelKilledKeys(state) {
+    state.arbitraryDeathPanelKilledKeys = [];
+  },
+  setArbitraryDeathNoDeathConfirmed(state, confirmed) {
+    state.arbitraryDeathNoDeathConfirmed = Boolean(confirmed);
+  },
+  resumeFromEnd(state, { phase }) {
+    if (state.phase !== "ended") return;
+    state.phase = phase || "day";
+    state.winner = "";
+    state.resultReason = "";
+    state.endUndo = null;
+    const lastResultIndex = state.events
+      .map((event) => event.type)
+      .lastIndexOf("result");
+    if (lastResultIndex >= 0) state.events.splice(lastResultIndex, 1);
+  },
+  setSelectionPlayers(state, { stepId, playerIndexes }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.playerIndexes = playerIndexes;
+  },
+  setSelectionCharacter(state, { stepId, characterId }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.characterId = characterId;
+  },
+  setSelectionCharacterSlot(state, { stepId, slotKey, characterId }) {
+    if (!slotKey) return;
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.characterSlots = {
+      ...(state.selection.characterSlots || {}),
+      [slotKey]: characterId || "",
+    };
+  },
+  setSelectionCharacterSlots(state, { stepId, characterSlots }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.characterSlots =
+      characterSlots && typeof characterSlots === "object"
+        ? { ...characterSlots }
+        : {};
+  },
+  setSelectionDemonKillDecision(state, { stepId, decision }) {
+    const normalized = decision === "allow" ? "allow" : "block";
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.demonKillDecision = normalized;
+    if (normalized === "block" && state.selection.playerIndexes.length > 1) {
+      state.selection.playerIndexes = state.selection.playerIndexes.slice(0, 1);
+    }
+  },
+  setSelectionImpDecision(state, { stepId, decision }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.impDecision = decision || "";
+  },
+  setSelectionImpSecondaryIndex(state, { stepId, playerIndex }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.impSecondaryIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
+  },
+  setSelectionLibrarianZeroOutsiders(state, { stepId, enabled }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.librarianZeroOutsiders = Boolean(enabled);
+    if (enabled) {
+      state.selection.playerIndexes = [];
+      state.selection.characterId = "";
+    }
+  },
+  confirmSelectionAbility(state, stepId) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.abilityConfirmed = true;
+  },
+  cancelSelectionAbility(state, stepId) {
+    state.selection = { ...emptySelection(), stepId };
+  },
+  clearSelection(state) {
+    state.selection = emptySelection();
+  },
+  useRoleAbility(
+    state,
+    {
+      playerIndex,
+      playerKey = "",
+      roleId,
+      characterId = "",
+      night = 0,
+      scope = "base",
+    },
+  ) {
+    const key = playerKey || String(playerIndex);
+    const current = state.roleStates[key] || {};
+    state.roleStates = {
+      ...state.roleStates,
+      [key]:
+        scope === "gained"
+          ? {
+              ...current,
+              gainedAbilityUsed: true,
+              gainedAbilityUsedNight: night,
+            }
+          : {
+              ...current,
+              roleId,
+              used: true,
+              usedNight: night,
+              selectedCharacterId:
+                characterId || current.selectedCharacterId || "",
+            },
+    };
+  },
+  triggerManualRole(state, { role, playerIndex }) {
+    const action = getRoleBehavior(role.id).action;
+    if (!action) return;
+    state.manualStep = {
+      id: `manual-${role.id}-${playerIndex}`,
+      kind: "role",
+      roleId: role.id,
+      roleName: role.name,
+      team: role.team,
+      playerIndexes: [playerIndex],
+      actorIndexes: [playerIndex],
+      reminder: role.ability,
+      action,
+    };
+    state.selection = { ...emptySelection(), stepId: state.manualStep.id };
+  },
+  beginDayExecutionStep(state, preselectedPlayerIndex = -1) {
+    const stepId = `day-execution-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.manualStep = {
+      id: stepId,
+      kind: "execution",
+      roleId: "execution",
+      roleName: "执行处决",
+      team: "demon",
+      playerIndexes: [],
+      actorIndexes: [],
+      reminder: "",
+      action: { players: 1, excludeTravelers: true },
+    };
+    state.selection = {
+      ...emptySelection(),
+      stepId,
+      playerIndexes:
+        Number.isInteger(preselectedPlayerIndex) && preselectedPlayerIndex >= 0
+          ? [preselectedPlayerIndex]
+          : [],
+    };
+  },
+  beginDayVirginStep(state, payload) {
+    const virginIndex =
+      typeof payload === "number" ? payload : payload?.virginIndex;
+    const preselectedNominatorIndex =
+      typeof payload === "object" && payload !== null
+        ? payload.preselectedNominatorIndex
+        : -1;
+    const stepId = `day-virgin-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.manualStep = {
+      id: stepId,
+      kind: "virgin",
+      roleId: "virgin",
+      roleName: "贞洁者能力",
+      team: "townsfolk",
+      playerIndexes: [virginIndex],
+      actorIndexes: [virginIndex],
+      reminder: "选择提名贞洁者的玩家",
+      action: { players: 1 },
+    };
+    state.selection = {
+      ...emptySelection(),
+      stepId,
+      playerIndexes:
+        Number.isInteger(preselectedNominatorIndex) &&
+        preselectedNominatorIndex >= 0
+          ? [preselectedNominatorIndex]
+          : [],
+    };
+  },
+  beginDaySlayerStep(state, slayerIndex) {
+    const stepId = `day-slayer-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.manualStep = {
+      id: stepId,
+      kind: "slayer",
+      roleId: "slayer",
+      roleName: "猎手开枪",
+      team: "townsfolk",
+      playerIndexes: [slayerIndex],
+      actorIndexes: [slayerIndex],
+      reminder: "选择猎手公开射杀的目标玩家",
+      action: { players: 1, aliveOnly: true },
+    };
+    state.selection = { ...emptySelection(), stepId };
+  },
+  setNominationMode(state, active) {
+    state.nominationMode = Boolean(active);
+    if (!state.nominationMode) {
+      state.nominationDrag = null;
+    }
+  },
+  setNominationDrag(state, payload) {
+    state.nominationDrag = payload ? { ...payload } : null;
+  },
+  addDayNomination(state, entry) {
+    if (!entry) return;
+    state.dayNominations = [...(state.dayNominations || []), entry];
+  },
+  removeDayNominationById(state, entryId) {
+    if (!entryId) return;
+    state.dayNominations = (state.dayNominations || []).filter(
+      (entry) => entry.id !== entryId,
+    );
+  },
+  restoreDayNominations(state, nominations) {
+    state.dayNominations = Array.isArray(nominations)
+      ? cloneState(nominations)
+      : [];
+  },
+  addDayExecution(state, entry) {
+    if (!entry) return;
+    state.dayExecutions = [...(state.dayExecutions || []), entry];
+  },
+  popDayExecution(state) {
+    if (!state.dayExecutions?.length) return;
+    state.dayExecutions = state.dayExecutions.slice(0, -1);
+  },
+  restoreDayExecutions(state, executions) {
+    state.dayExecutions = Array.isArray(executions)
+      ? cloneState(executions)
+      : [];
+  },
+  finishManualRole(state) {
+    state.manualStep = null;
+    state.selection = emptySelection();
+  },
+  start(state, initialSetup = []) {
+    const initialRoleIds = Array.isArray(initialSetup)
+      ? initialSetup
+      : initialSetup.roleIds || [];
+    const initialAlignments = Array.isArray(initialSetup)
+      ? []
+      : initialSetup.alignments || [];
+    state.enabled = true;
+    state.collapsed = false;
+    state.roleEditLocked = true;
+    state.phase = "firstNight";
+    state.day = 0;
+    state.night = 1;
+    state.stepIndex = 0;
+    state.completedStepIds = [];
+    state.skippedStepIds = [];
+    state.selection = emptySelection();
+    state.manualStep = null;
+    state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
+    state.nightDeadPlayerIndexes = [];
+    state.lastNightDeathIndexes = [];
+    state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.roleStates = {};
+    state.stepTransactions = {};
+    state.stepHistoryIds = [];
+    state.undoStack = [];
+    state.nightCursorOrder = 0;
+    state.reviewStep = null;
+    state.arbitraryDeathsTonight = false;
+    state.arbitraryDeathScenario = "";
+    state.arbitraryDeathRecommendation = "";
+    state.arbitraryDeathPanelOpen = false;
+    state.arbitraryDeathSelection = [];
+    state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.sweetheartHandledRecords = {};
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
+    state.setup.initialRoleIds = Array.isArray(initialRoleIds)
+      ? initialRoleIds
+      : [];
+    state.setup.initialAlignments = Array.isArray(initialAlignments)
+      ? initialAlignments
+      : [];
+    state.events = [makeEvent("game", "对局开始")];
+    state.startedAt = new Date().toISOString();
+    state.winner = "";
+    state.resultReason = "";
+  },
+  setPhase(state, phase) {
+    state.phase = phase;
+    state.stepIndex = 0;
+    state.completedStepIds = [];
+    state.skippedStepIds = [];
+    state.selection = emptySelection();
+    state.manualStep = null;
+    state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
+    state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.reviewStep = null;
+    state.nightCursorOrder = 0;
+    state.stepHistoryIds = [];
+    state.stepTransactions = {};
+    state.arbitraryDeathsTonight = false;
+    state.arbitraryDeathScenario = "";
+    state.arbitraryDeathRecommendation = "";
+    state.arbitraryDeathPanelOpen = false;
+    state.arbitraryDeathSelection = [];
+    state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
+  },
+  beginDay(state, newDeathIndexes = []) {
+    state.phase = "day";
+    state.day += 1;
+    state.stepIndex = 0;
+    state.selection = emptySelection();
+    state.manualStep = null;
+    state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
+    state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.reviewStep = null;
+    state.nightCursorOrder = 0;
+    state.stepHistoryIds = [];
+    state.stepTransactions = {};
+    state.lastNightDeathIndexes = Array.isArray(newDeathIndexes)
+      ? [...newDeathIndexes]
+      : [];
+    state.arbitraryDeathsTonight = false;
+    state.arbitraryDeathScenario = "";
+    state.arbitraryDeathRecommendation = "";
+    state.arbitraryDeathPanelOpen = false;
+    state.arbitraryDeathSelection = [];
+    state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
+    state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
+  },
+  beginNight(state, deadPlayerIndexes = []) {
+    state.phase = "otherNight";
+    state.night += 1;
+    state.stepIndex = 0;
+    state.completedStepIds = [];
+    state.skippedStepIds = [];
+    state.selection = emptySelection();
+    state.manualStep = null;
+    state.pendingEvilTwinTask = null;
+    state.selectingRedHerring = false;
+    state.tbIntroDraft = null;
+    state.nightDeadPlayerIndexes = deadPlayerIndexes;
+    state.lastNightDeathIndexes = [];
+    state.dayExecutions = [];
+    state.dayNominations = [];
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.reviewStep = null;
+    state.nightCursorOrder = 0;
+    state.stepHistoryIds = [];
+    state.stepTransactions = {};
+    state.arbitraryDeathsTonight = false;
+    state.arbitraryDeathScenario = "";
+    state.arbitraryDeathRecommendation = "";
+    state.arbitraryDeathPanelOpen = false;
+    state.arbitraryDeathSelection = [];
+    state.arbitraryDeathPanelKilledKeys = [];
+    state.arbitraryDeathNoDeathConfirmed = false;
+    state.sweetheartPanelOpen = false;
+    state.sweetheartSelection = -1;
+    state.madnessPanelOpen = false;
+    state.madnessSelectionKey = "";
+    state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
+  },
+  completeStep(state, step) {
+    const stepId = typeof step === "string" ? step : step?.id;
+    if (stepId && !state.completedStepIds.includes(stepId)) {
+      state.completedStepIds.push(stepId);
+    }
+    if (stepId && !state.stepHistoryIds.includes(stepId)) {
+      state.stepHistoryIds.push(stepId);
+    }
+    if (step?.order !== undefined) {
+      state.nightCursorOrder = Math.max(
+        state.nightCursorOrder,
+        step.order + 0.0001,
+      );
+    }
+    state.stepIndex = state.stepHistoryIds.length;
+    state.reviewStep = null;
+    state.selection = emptySelection();
+  },
+  skipStep(state, step) {
+    const stepId = typeof step === "string" ? step : step?.id;
+    if (stepId && !state.skippedStepIds.includes(stepId)) {
+      state.skippedStepIds.push(stepId);
+    }
+    if (stepId && !state.stepHistoryIds.includes(stepId)) {
+      state.stepHistoryIds.push(stepId);
+    }
+    if (step?.order !== undefined) {
+      state.nightCursorOrder = Math.max(
+        state.nightCursorOrder,
+        step.order + 0.0001,
+      );
+    }
+    state.stepIndex = state.stepHistoryIds.length;
+    state.reviewStep = null;
+    state.selection = emptySelection();
+  },
+  addEvent(state, { type = "note", text, details = {} }) {
+    if (text) state.events.push(makeEvent(type, text, details));
+  },
+  removeEvent(state, eventId) {
+    state.events = state.events.filter((event) => event.id !== eventId);
+  },
+  finish(state, { winner, reason, players, edition }) {
+    state.phase = "ended";
+    state.winner = winner;
+    state.resultReason = reason;
+    state.pendingEvilTwinTask = null;
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.events = [
+      ...state.events,
+      makeEvent("result", `${winner}阵营获胜：${reason}`, {
+        edition,
+        players,
+      }),
+    ];
+  },
+  restart(state) {
+    const enabled = state.enabled;
+    const copyOverrides = state.copyOverrides || loadCopyOverrides();
+    clearPendingDemonKillTimers();
+    Object.assign(state, initialState(), { enabled, copyOverrides });
+  },
+};
