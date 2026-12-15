@@ -1,3 +1,5 @@
+import { getEditionMaxPlayers } from "../../teensyville";
+
 const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
 const EVIL_TEAMS = new Set(["minion", "demon"]);
 
@@ -103,7 +105,12 @@ const actions = {
         return player;
       });
     } else {
-      players = state.players.map(({ name, id, pronouns }) => ({
+      const maxPlayers = getEditionMaxPlayers(rootState.edition);
+      const retainedPlayers =
+        state.players.length > maxPlayers
+          ? state.players.slice(0, maxPlayers)
+          : state.players;
+      players = retainedPlayers.map(({ name, id, pronouns }) => ({
         ...NEWPLAYER,
         name,
         id,

@@ -244,3 +244,35 @@ test("3. Switching to a custom edition clears roles and resets assistant even fr
   assert.equal(store.state.storyteller.phase, "setup");
   assert.equal(store.state.storyteller.collapsed, false);
 });
+
+test("4. Switching from Ravenswood Bluff (>6 players) to Teensyville trims player seats to 6", async () => {
+  const store = createTestStore("tb");
+  for (let i = 1; i <= 9; i += 1) {
+    store.commit("players/add", `玩家${i}`);
+  }
+  assert.equal(store.state.players.players.length, 9);
+
+  await store.dispatch("switchEdition", { id: "ngj" });
+  assert.equal(store.state.edition.id, "ngj");
+  assert.equal(store.state.players.players.length, 6);
+  assert.deepEqual(
+    store.state.players.players.map((player) => player.name),
+    ["玩家1", "玩家2", "玩家3", "玩家4", "玩家5", "玩家6"],
+  );
+
+  // Also works when switching to a custom Teensyville script without explicit maxPlayers
+  await store.dispatch("switchEdition", { id: "tb" });
+  store.commit("players/add", "玩家7");
+  store.commit("players/add", "玩家8");
+  assert.equal(store.state.players.players.length, 8);
+
+  await store.dispatch("switchEdition", {
+    id: "custom",
+    name: "On Thin Ice (Teensyville)",
+  });
+  assert.equal(store.state.players.players.length, 6);
+  assert.deepEqual(
+    store.state.players.players.map((player) => player.name),
+    ["玩家1", "玩家2", "玩家3", "玩家4", "玩家5", "玩家6"],
+  );
+});

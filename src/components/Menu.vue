@@ -268,13 +268,14 @@
 <script>
 import { mapActions, mapMutations, mapState } from "vuex";
 import { toggleWakeLock, wakeLockState } from "../wakeLock";
+import { getEditionMaxPlayers } from "../teensyville";
 
 export default {
   computed: {
     ...mapState(["grimoire", "session", "edition"]),
     ...mapState("players", ["players"]),
     maxPlayers() {
-      return Number(this.edition?.maxPlayers) || 20;
+      return getEditionMaxPlayers(this.edition);
     },
     grimoirePluginMenuItems() {
       return this.$plugins

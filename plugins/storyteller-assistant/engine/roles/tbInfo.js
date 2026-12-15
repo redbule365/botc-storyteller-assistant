@@ -31,7 +31,7 @@ const getPlayerDisplayRoleInfo = (player, roles) => {
     return {
       realRoleId: "drunk",
       realRoleName: disguiseName
-        ? `${drunkName}（伪装为${disguiseName}）`
+        ? `${drunkName}（以为自己是${disguiseName}）`
         : drunkName,
       shortRoleName: drunkName,
       role: drunkRole || player.role,
@@ -579,7 +579,7 @@ export const computeTbInfoHelper = ({
       if (selected.length < 2) {
         return {
           roleId: "fortuneteller",
-          headline: `请点选 2 名玩家（当前干扰项：${rhLabel}）`,
+          headline: `请点选 2 名玩家（当前宿敌：${rhLabel}）`,
           baseAnswer: null,
           redHerringIndex: calc.redHerringIndex,
           interferences: allInterferences,
@@ -587,13 +587,13 @@ export const computeTbInfoHelper = ({
       }
       const reasons = [];
       if (calc.hitDemon) reasons.push("命中恶魔");
-      if (calc.hitRedHerring) reasons.push("命中干扰项");
+      if (calc.hitRedHerring) reasons.push("命中宿敌");
       return {
         roleId: "fortuneteller",
         headline: calc.baseAnswer
           ? `基准判定：是（${reasons.join(" + ")}）`
-          : "基准判定：否（无恶魔且无干扰项）",
-        detail: `干扰项：${rhLabel}`,
+          : "基准判定：否（无恶魔且无宿敌）",
+        detail: `宿敌：${rhLabel}`,
         baseAnswer: calc.baseAnswer,
         redHerringIndex: calc.redHerringIndex,
         interferences: allInterferences,

@@ -1265,7 +1265,7 @@ const buildNightSteps = (state, rootState) => {
       sourceRoleId,
       roleName: isGainedAbility
         ? sourceRoleId === "drunk"
-          ? `${sourceRole.name}（伪装${role.name}）`
+          ? `${sourceRole.name}（以为是${role.name}）`
           : `${sourceRole.name}（${role.name}能力）`
         : role.name,
       team: role.team,
@@ -3639,7 +3639,7 @@ const actions = {
     const playerKey = draft.playerKey || getPlayerKey(actor, draft.playerIndex);
     const roleName = roles?.get(draft.roleId)?.name || draft.roleId;
     const actorPrefix = draft.isDrunkDisguise
-      ? `酒鬼（伪装${roleName}）`
+      ? `酒鬼（以为是${roleName}）`
       : roleName;
     commit("setApplyingTransaction", true);
     try {
@@ -3711,7 +3711,7 @@ const actions = {
       return;
     }
     const ftRole = rootState.roles.get("fortuneteller");
-    const reminderName = ftRole?.reminders?.[0] || "干扰项";
+    const reminderName = ftRole?.reminders?.[0] || "宿敌";
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
@@ -3735,13 +3735,13 @@ const actions = {
       commit("setSelectingRedHerring", false);
       commit("addEvent", {
         type: "setup",
-        text: `占卜师干扰项：${formatPlayerLabel(target, playerIndex)}`,
+        text: `占卜师宿敌：${formatPlayerLabel(target, playerIndex)}`,
       });
       commit(
         "pushUndoEntry",
         createUndoEntry({
           kind: "setup-red-herring",
-          label: `指定干扰项：${formatPlayerLabel(target, playerIndex)}`,
+          label: `指定宿敌：${formatPlayerLabel(target, playerIndex)}`,
           before: beforeUndo,
         }),
       );

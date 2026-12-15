@@ -429,7 +429,6 @@
                   />
                 </span>
                 <span class="check-title">入座玩家</span>
-                <span class="check-meta">{{ players.length }} 人</span>
                 <div class="seat-stepper">
                   <button
                     type="button"
@@ -441,6 +440,7 @@
                   >
                     <font-awesome-icon icon="minus-circle" />
                   </button>
+                  <span class="check-meta">{{ players.length }} 人</span>
                   <button
                     type="button"
                     class="mini-action icon-only"
@@ -517,18 +517,24 @@
                     "
                   />
                 </span>
-                <span class="check-title">对立双子</span>
-                <span class="check-meta">
-                  <template v-if="isEvilTwinConfigured">
-                    {{ formatPlayerLabel(effectiveEvilTwinPlayerIndex) }}
-                  </template>
-                  <template v-else-if="isSelectingEvilTwinInSetup">
+                <span class="check-title">镜像双子</span>
+                <span
+                  v-if="
+                    isSelectingEvilTwinInSetup ||
+                    isEvilTwinConfigured ||
+                    !evilTwinCandidates.length
+                  "
+                  class="check-meta"
+                >
+                  <template v-if="isSelectingEvilTwinInSetup">
                     请点圆桌{{ evilTwinSetupTargetAlignmentLabel }}玩家
                   </template>
-                  <template v-else-if="!evilTwinCandidates.length">
+                  <template v-else-if="isEvilTwinConfigured">
+                    {{ formatPlayerLabel(effectiveEvilTwinPlayerIndex) }}
+                  </template>
+                  <template v-else>
                     无{{ evilTwinSetupTargetAlignmentLabel }}玩家
                   </template>
-                  <template v-else>待指定</template>
                 </span>
                 <button
                   v-if="evilTwinCandidates.length"
@@ -538,7 +544,7 @@
                   @click="beginEvilTwinConfiguration"
                 >
                   <font-awesome-icon icon="hand-point-right" />
-                  <span>{{ isEvilTwinConfigured ? "改选" : "点选" }}</span>
+                  <span>对立双子</span>
                 </button>
               </li>
 
@@ -558,11 +564,10 @@
                     "
                   />
                 </span>
-                <span class="check-title">酒鬼伪装</span>
+                <span class="check-title">酒鬼</span>
                 <span class="check-meta">
                   <template v-if="hasUnconfiguredDrunk">
-                    {{ formatPlayerLabel(unconfiguredDrunkSeatIndex) }} ·
-                    待选镇民
+                    {{ formatPlayerLabel(unconfiguredDrunkSeatIndex) }}
                   </template>
                   <template v-else>
                     {{ formatPlayerLabel(configuredDrunkSeatIndex) }}（{{
@@ -578,7 +583,7 @@
                   @click="openDrunkDisguiseChoice"
                 >
                   <font-awesome-icon icon="theater-masks" />
-                  <span>{{ hasUnconfiguredDrunk ? "选伪装" : "改选" }}</span>
+                  <span>认知覆盖</span>
                 </button>
               </li>
 
@@ -598,18 +603,17 @@
                   />
                 </span>
                 <span class="check-title">
-                  {{ item.roleName }}信息
+                  {{ item.roleName }}
                   <span v-if="item.isDrunkDisguise" class="drunk-tag">
                     酒鬼假信息
                   </span>
                 </span>
                 <span class="check-meta">
-                  <template v-if="item.isActive">正在配置…</template>
-                  <template v-else-if="item.configured">
+                  <template v-if="item.configured">
                     {{ formatTbIntroConfigSummary(item) }}
                   </template>
                   <template v-else>
-                    {{ formatPlayerLabel(item.playerIndex) }} · 待配置
+                    {{ formatPlayerLabel(item.playerIndex) }}
                   </template>
                 </span>
                 <button
@@ -619,9 +623,7 @@
                   @click="toggleTbIntroConfiguration(item)"
                 >
                   <font-awesome-icon icon="hand-point-right" />
-                  <span>{{
-                    item.isActive ? "收起" : item.configured ? "改选" : "配置"
-                  }}</span>
+                  <span>{{ item.isActive ? "收起" : "信息" }}</span>
                 </button>
               </li>
 
@@ -641,15 +643,19 @@
                     "
                   />
                 </span>
-                <span class="check-title">占卜师干扰项</span>
-                <span class="check-meta">
+                <span class="check-title">占卜师</span>
+                <span
+                  v-if="
+                    storyteller.selectingRedHerring || isRedHerringConfigured
+                  "
+                  class="check-meta"
+                >
                   <template v-if="storyteller.selectingRedHerring">
                     请点圆桌善良玩家
                   </template>
-                  <template v-else-if="isRedHerringConfigured">
+                  <template v-else>
                     {{ formatPlayerLabel(redHerringPlayerIndex) }}
                   </template>
-                  <template v-else>待指定</template>
                 </span>
                 <button
                   type="button"
@@ -659,11 +665,7 @@
                 >
                   <font-awesome-icon icon="hand-point-right" />
                   <span>{{
-                    storyteller.selectingRedHerring
-                      ? "取消"
-                      : isRedHerringConfigured
-                      ? "改选"
-                      : "点选"
+                    storyteller.selectingRedHerring ? "取消" : "宿敌"
                   }}</span>
                 </button>
               </li>
@@ -2866,7 +2868,7 @@ import { hasGoblinClaimed } from "../engine/roles/goblin";
 import { isPlayerPoisoned } from "../engine/rules";
 import { resolveUiCopy } from "../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../editions";
-import { hasDemonBluffs } from "@/teensyville";
+import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
 
 const NOMINATION_HINT_SEEN_KEY = "storyteller_nomination_hint_seen";
 
@@ -3368,7 +3370,7 @@ export default {
       });
     },
     maxPlayers() {
-      return Number(this.edition?.maxPlayers) || 20;
+      return getEditionMaxPlayers(this.edition);
     },
     canStart() {
       return (
@@ -3739,7 +3741,7 @@ export default {
       if (this.assignedCount !== this.players.length)
         return this.copyText("setupUnassignedHint");
       if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
-      if (this.hasUnconfiguredDrunk) return "请为酒鬼选择伪装镇民";
+      if (this.hasUnconfiguredDrunk) return "请为酒鬼配置认知覆盖";
       if (!this.isTbIntroConfigured) {
         const missing = this.tbIntroSetupItems.find((item) => !item.configured);
         if (missing) {
@@ -3748,7 +3750,7 @@ export default {
             : `请先配置${missing.roleName}信息`;
         }
       }
-      if (!this.isRedHerringConfigured) return "请指定占卜师的干扰项";
+      if (!this.isRedHerringConfigured) return "请指定占卜师的宿敌";
       return "";
     },
     actionStep() {
@@ -6241,6 +6243,42 @@ $ink-muted: rgba(246, 239, 224, 0.72);
       .check-icon {
         color: #7ee8b2;
       }
+
+      &:not(.active) {
+        .mini-action:not(.active) {
+          border-color: rgba(#6ee7b7, 0.28);
+          background: rgba(#0a3d2b, 0.42);
+          color: rgba(#a7f3d0, 0.82);
+
+          &:hover:not(:disabled) {
+            border-color: rgba(#6ee7b7, 0.65);
+            background: rgba(#10b981, 0.28);
+            color: #fff;
+          }
+        }
+
+        .seat-stepper {
+          border-color: rgba(#6ee7b7, 0.28);
+          background: rgba(#0a3d2b, 0.42);
+
+          .mini-action.icon-only {
+            border: none;
+            background: transparent;
+            color: rgba(#a7f3d0, 0.78);
+
+            &:hover:not(:disabled),
+            &.active {
+              border: none;
+              background: rgba(#6ee7b7, 0.24);
+              color: #fff;
+            }
+          }
+
+          .check-meta {
+            color: rgba(#d1fae5, 0.9);
+          }
+        }
+      }
     }
 
     &.soft-item:not(.done) {
@@ -6280,10 +6318,39 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   }
 
   .seat-stepper {
+    margin-left: auto;
+    min-height: 28px;
+    padding: 0 3px;
+    border-radius: 999px;
+    border: 1px solid rgba($gold, 0.45);
+    background: rgba($gold, 0.16);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 2px;
     flex-shrink: 0;
+
+    .mini-action.icon-only {
+      width: 24px;
+      height: 24px;
+      min-height: 24px;
+      border: none;
+      background: transparent;
+
+      &:hover:not(:disabled),
+      &.active {
+        border: none;
+        background: rgba($gold, 0.28);
+        color: #fff;
+      }
+    }
+
+    .check-meta {
+      margin-left: 0;
+      min-width: 2.6em;
+      text-align: center;
+      color: #fff6e4;
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   .drunk-tag {

@@ -1,6 +1,7 @@
 import editionJSON from "./editions.json";
 
 export const TEENSYVILLE_MAX_PLAYERS = 6;
+export const DEFAULT_MAX_PLAYERS = 20;
 
 const TEENSYVILLE_EDITION_IDS = new Set(
   editionJSON
@@ -37,6 +38,17 @@ export const isTeensyvilleEdition = (editionOrId) => {
     return true;
   }
   return false;
+};
+
+export const getEditionMaxPlayers = (edition) => {
+  const maxPlayers = Number(edition?.maxPlayers);
+  if (Number.isFinite(maxPlayers) && maxPlayers > 0) {
+    return maxPlayers;
+  }
+  if (isTeensyvilleEdition(edition)) {
+    return TEENSYVILLE_MAX_PLAYERS;
+  }
+  return DEFAULT_MAX_PLAYERS;
 };
 
 export const isTeensyvilleGame = ({

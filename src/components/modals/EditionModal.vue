@@ -37,10 +37,7 @@
     </div>
     <div v-else-if="!isCustom" class="edition-picker">
       <h3>选择剧本：</h3>
-      <ul
-        class="editions"
-        :class="{ 'has-selection': Boolean(currentEdition && currentEdition.id) }"
-      >
+      <ul class="editions">
         <li
           v-for="edition in editions"
           class="edition"
@@ -194,9 +191,7 @@ export default {
   methods: {
     isCurrentEdition(edition) {
       return Boolean(
-        edition &&
-          this.currentEdition &&
-          this.currentEdition.id === edition.id,
+        edition && this.currentEdition && this.currentEdition.id === edition.id,
       );
     },
     closeModal() {
@@ -323,14 +318,6 @@ ul.editions {
   margin: 0 auto;
   padding: 0 4px;
   align-items: start;
-
-  &.has-selection .edition:not(.active) {
-    opacity: 0.62;
-
-    &:hover {
-      opacity: 0.96;
-    }
-  }
 }
 
 ul.editions .edition {
@@ -343,14 +330,31 @@ ul.editions .edition {
   cursor: pointer;
   transition:
     transform 220ms ease,
-    opacity 220ms ease,
     background 260ms ease,
     box-shadow 260ms ease;
 
-  &:hover {
+  &:not(.active):hover {
     transform: translateY(-2px);
+    background: radial-gradient(
+      ellipse 95% 75% at 50% 34%,
+      rgba(236, 192, 98, 0.12) 0%,
+      rgba(196, 146, 56, 0.04) 56%,
+      rgba(20, 16, 10, 0) 100%
+    );
+    box-shadow: 0 10px 24px -14px rgba(232, 184, 86, 0.22);
+
+    .edition-cover {
+      transform: scale(1.03);
+      filter: drop-shadow(0 0 10px rgba(246, 206, 114, 0.26));
+    }
+
     .edition-name {
-      color: #ff3b3b;
+      color: #f3d999;
+      text-shadow: 0 0 10px rgba(245, 200, 100, 0.28);
+    }
+
+    .edition-meta {
+      color: #bfb59b;
     }
   }
 
@@ -362,6 +366,10 @@ ul.editions .edition {
       rgba(20, 16, 10, 0) 100%
     );
     box-shadow: 0 12px 28px -12px rgba(232, 184, 86, 0.28);
+
+    &:hover {
+      transform: translateY(-2px);
+    }
 
     .edition-cover {
       transform: scale(1.06);
@@ -419,15 +427,20 @@ ul.editions .edition {
   border: none;
   background: transparent;
   font-family: inherit;
-  color: #ffffff;
+  color: #dcdcdc;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.3px;
   cursor: pointer;
-  transition: color 150ms ease;
+  transition:
+    color 150ms ease,
+    text-shadow 180ms ease;
   &:hover {
-    color: #ff1e1e;
+    color: #f7d788;
+    text-shadow: 0 0 10px rgba(245, 200, 100, 0.35);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }
 
@@ -452,9 +465,11 @@ ul.editions .edition {
     text-shadow 220ms ease;
 
   &:hover {
-    color: #ff1e1e;
-    border-color: rgba(255, 30, 30, 0.5);
-    background: rgba(255, 255, 255, 0.08);
+    color: #f7d788;
+    border-color: rgba(247, 215, 136, 0.42);
+    background: rgba(236, 192, 98, 0.1);
+    text-shadow: 0 0 10px rgba(245, 200, 100, 0.3);
+    box-shadow: 0 6px 18px -10px rgba(232, 184, 86, 0.28);
   }
 
   &.active {
@@ -576,8 +591,15 @@ ul.editions .edition {
     width: 50%;
     text-align: left;
     margin: 10px auto;
-    li:hover {
-      color: red;
+    li {
+      color: #dcdcdc;
+      transition:
+        color 150ms ease,
+        text-shadow 180ms ease;
+      &:hover {
+        color: #f7d788;
+        text-shadow: 0 0 10px rgba(245, 200, 100, 0.32);
+      }
     }
   }
 }
