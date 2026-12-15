@@ -16,7 +16,18 @@
       </div>
       <p class="intro-desc">{{ introEdition.description }}</p>
       <div class="button-group">
-        <div class="button townsfolk" @click="selectEdition(introEdition)">
+        <div
+          v-if="isCurrentEdition(introEdition)"
+          class="button current-edition"
+          @click="closeModal"
+        >
+          当前已选剧本
+        </div>
+        <div
+          v-else
+          class="button townsfolk"
+          @click="selectEdition(introEdition)"
+        >
           选择此剧本
         </div>
         <div class="button" @click="introEdition = null">
@@ -26,13 +37,16 @@
     </div>
     <div v-else-if="!isCustom" class="edition-picker">
       <h3>选择剧本：</h3>
-      <ul class="editions">
+      <ul
+        class="editions"
+        :class="{ 'has-selection': Boolean(currentEdition && currentEdition.id) }"
+      >
         <li
           v-for="edition in editions"
           class="edition"
           :class="[
             'edition-' + edition.id,
-            { active: currentEdition && currentEdition.id === edition.id },
+            { active: isCurrentEdition(edition) },
           ]"
           :key="edition.id"
           @click="selectEdition(edition)"
@@ -57,14 +71,18 @@
           </button>
         </li>
       </ul>
-      <div class="custom-entry" @click="isCustom = true">
+      <div
+        class="custom-entry"
+        :class="{ active: isCustomActive }"
+        @click="isCustom = true"
+      >
         <span
           class="custom-icon"
           :style="{
             backgroundImage: `url(${require('../../assets/editions/custom.png')})`,
           }"
         ></span>
-        <span>自定义剧本 / 角色</span>
+        <span>{{ customEntryLabel }}</span>
       </div>
     </div>
     <div class="custom" v-else>
@@ -161,8 +179,26 @@ export default {
   computed: {
     ...mapState(["modals"]),
     ...mapState({ currentEdition: "edition" }),
+    isCustomActive() {
+      return Boolean(
+        this.currentEdition && this.currentEdition.id === "custom",
+      );
+    },
+    customEntryLabel() {
+      if (this.isCustomActive && this.currentEdition.name) {
+        return `自定义剧本：${this.currentEdition.name}`;
+      }
+      return "自定义剧本 / 角色";
+    },
   },
   methods: {
+    isCurrentEdition(edition) {
+      return Boolean(
+        edition &&
+          this.currentEdition &&
+          this.currentEdition.id === edition.id,
+      );
+    },
     closeModal() {
       this.introEdition = null;
       this.isCustom = false;
@@ -282,11 +318,19 @@ export default {
 ul.editions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 20px 24px;
+  gap: 20px 18px;
   list-style: none;
   margin: 0 auto;
   padding: 0 4px;
   align-items: start;
+
+  &.has-selection .edition:not(.active) {
+    opacity: 0.62;
+
+    &:hover {
+      opacity: 0.96;
+    }
+  }
 }
 
 ul.editions .edition {
@@ -294,19 +338,45 @@ ul.editions .edition {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 4px 4px 8px;
+  padding: 14px 8px 12px;
+  border-radius: 12px;
   cursor: pointer;
-  transition: transform 160ms ease;
+  transition:
+    transform 220ms ease,
+    opacity 220ms ease,
+    background 260ms ease,
+    box-shadow 260ms ease;
 
   &:hover {
     transform: translateY(-2px);
     .edition-name {
-      color: #ff1e1e;
+      color: #ff3b3b;
     }
   }
 
-  &.active .edition-name {
-    color: #ff1e1e;
+  &.active {
+    background: radial-gradient(
+      ellipse 95% 75% at 50% 34%,
+      rgba(236, 192, 98, 0.2) 0%,
+      rgba(196, 146, 56, 0.08) 54%,
+      rgba(20, 16, 10, 0) 100%
+    );
+    box-shadow: 0 12px 28px -12px rgba(232, 184, 86, 0.28);
+
+    .edition-cover {
+      transform: scale(1.06);
+      filter: drop-shadow(0 0 14px rgba(246, 206, 114, 0.45));
+    }
+
+    .edition-name,
+    &:hover .edition-name {
+      color: #f7d788;
+      text-shadow: 0 0 14px rgba(245, 200, 100, 0.4);
+    }
+
+    .edition-meta {
+      color: #c8bc9e;
+    }
   }
 }
 
@@ -317,6 +387,9 @@ ul.editions .edition {
   background-size: contain;
   background-repeat: no-repeat;
   margin-bottom: 8px;
+  transition:
+    transform 240ms ease,
+    filter 240ms ease;
 }
 
 .edition-name {
@@ -326,7 +399,9 @@ ul.editions .edition {
   letter-spacing: 0.5px;
   color: #ececec;
   margin-bottom: 10px;
-  transition: color 150ms ease;
+  transition:
+    color 180ms ease,
+    text-shadow 220ms ease;
 }
 
 .edition-meta {
@@ -335,6 +410,7 @@ ul.editions .edition {
   line-height: 1.65;
   letter-spacing: 0.3px;
   color: #9c9c9c;
+  transition: color 180ms ease;
 }
 
 .edition-intro-btn {
@@ -349,6 +425,7 @@ ul.editions .edition {
   line-height: 1.4;
   letter-spacing: 0.3px;
   cursor: pointer;
+  transition: color 150ms ease;
   &:hover {
     color: #ff1e1e;
   }
@@ -368,14 +445,44 @@ ul.editions .edition {
   font-size: 13px;
   cursor: pointer;
   transition:
-    border-color 150ms ease,
-    color 150ms ease,
-    background-color 150ms ease;
+    border-color 180ms ease,
+    color 180ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease,
+    text-shadow 220ms ease;
 
   &:hover {
     color: #ff1e1e;
     border-color: rgba(255, 30, 30, 0.5);
     background: rgba(255, 255, 255, 0.08);
+  }
+
+  &.active {
+    border-color: transparent;
+    background: radial-gradient(
+      ellipse 95% 130% at 50% 50%,
+      rgba(236, 192, 98, 0.22) 0%,
+      rgba(196, 146, 56, 0.08) 65%,
+      rgba(20, 16, 10, 0) 100%
+    );
+    box-shadow: 0 8px 22px -10px rgba(232, 184, 86, 0.36);
+    color: #f7d788;
+    text-shadow: 0 0 12px rgba(245, 200, 100, 0.38);
+
+    .custom-icon {
+      filter: drop-shadow(0 0 8px rgba(246, 206, 114, 0.48));
+    }
+
+    &:hover {
+      color: #fde3a4;
+      border-color: transparent;
+      background: radial-gradient(
+        ellipse 95% 130% at 50% 50%,
+        rgba(236, 192, 98, 0.28) 0%,
+        rgba(196, 146, 56, 0.12) 65%,
+        rgba(20, 16, 10, 0) 100%
+      );
+    }
   }
 }
 
@@ -385,6 +492,7 @@ ul.editions .edition {
   background-position: center;
   background-size: contain;
   background-repeat: no-repeat;
+  transition: filter 220ms ease;
 }
 
 .edition-intro {
@@ -421,6 +529,27 @@ ul.editions .edition {
     color: #e4e4e4;
     white-space: pre-line;
     margin: 0 0 18px;
+  }
+
+  .button.current-edition {
+    background: linear-gradient(
+      180deg,
+      rgba(236, 192, 98, 0.24) 0%,
+      rgba(176, 130, 48, 0.14) 100%
+    );
+    border-color: rgba(247, 215, 136, 0.36);
+    color: #f7d788;
+    text-shadow: 0 0 10px rgba(245, 200, 100, 0.35);
+    box-shadow: 0 6px 20px -8px rgba(232, 184, 86, 0.32);
+
+    &:hover {
+      color: #fde3a4;
+      background: linear-gradient(
+        180deg,
+        rgba(236, 192, 98, 0.32) 0%,
+        rgba(176, 130, 48, 0.18) 100%
+      );
+    }
   }
 }
 
