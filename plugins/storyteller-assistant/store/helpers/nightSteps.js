@@ -1,0 +1,429 @@
+import {
+  getRoleBehavior,
+  isRoleAbilitySpent,
+  resolveNightRole,
+} from "../../engine/roles";
+import {
+  countNonTravelers,
+  hasEvilRecognition,
+  isTeensyvilleGame,
+} from "@/teensyville";
+import {
+  getEvilTwinPlayerIndex,
+  getPlayerSourceRoleId,
+  hasRoleReminder,
+} from "../../engine/grimoire";
+import {
+  getInformationPolicy,
+  getPlayerHealthStatus,
+  hasRetainedAbility,
+  isPlayerAbilityActive,
+  isPlayerSoberAndHealthy,
+  reminderHasEffect,
+} from "../../engine/rules";
+import { findSageKillerIndex } from "../../engine/roles/sage";
+import { getVigormortisPoisonCandidates } from "../../engine/roles/vigormortis";
+import { evaluateLunaticNight } from "../../engine/roles/lunatic";
+import {
+  resolveRoleReminder,
+  resolveSystemStepCopy,
+} from "../../copy/storage";
+
+export const NON_NIGHT_KILLING_DEMONS = new Set(["leviathan", "riot"]);
+
+export const getSageLockedKillerIndex = (step, players = []) => {
+  if (
+    step?.action?.selectionMode !== "sage" ||
+    step.informationPolicy !== "true"
+  ) {
+    return -1;
+  }
+  const idx = step.killerIndex;
+  if (typeof idx !== "number" || idx < 0 || idx >= players.length) return -1;
+  if (idx === step.sourcePlayerIndex) return -1;
+  const killer = players[idx];
+  if (!killer || killer.role?.team === "traveler") return -1;
+  return idx;
+};
+
+export const normalizeSageSelectionIndexes = (
+  step,
+  rawIndexes = [],
+  players = [],
+) => {
+  const validIndexes = (rawIndexes || []).filter((idx) => {
+    const player = players[idx];
+    if (!player) return false;
+    if (idx === step.sourcePlayerIndex) return false;
+    if (player.role?.team === "traveler") return false;
+    if (step.informationPolicy === "false" && player.role?.team === "demon") {
+      return false;
+    }
+    return true;
+  });
+  const unique = Array.from(new Set(validIndexes));
+  const lockedKiller = getSageLockedKillerIndex(step, players);
+  if (lockedKiller >= 0) {
+    const decoy = unique.find((idx) => idx !== lockedKiller);
+    return decoy !== undefined ? [lockedKiller, decoy] : [lockedKiller];
+  }
+  return unique.slice(0, 2);
+};
+
+export const isNightKillingDemonRole = (role) =>
+  Boolean(
+    role &&
+      role.team === "demon" &&
+      Number(role.otherNight) > 0 &&
+      !NON_NIGHT_KILLING_DEMONS.has(role.id),
+  );
+
+export const isKillingDemonStep = (step, roles) =>
+  Boolean(
+    step &&
+      step.team === "demon" &&
+      !step.skipDead &&
+      isNightKillingDemonRole(
+        roles?.get(step.roleId) || {
+          id: step.roleId,
+          team: step.team,
+          otherNight: step.order,
+        },
+      ),
+  );
+
+export const isArbitraryDemonKillStep = (state, step, roles) =>
+  Boolean(
+    state.phase === "otherNight" &&
+      state.arbitraryDeathsTonight &&
+      step &&
+      step.abilityActive &&
+      isKillingDemonStep(step, roles),
+  );
+
+export const needsVigormortisPoisonSelection = (
+  state,
+  step,
+  players,
+  roles,
+  selection,
+) => {
+  if (!step || step.action?.selectionMode !== "vigormortis") return false;
+  if (!step.abilityActive) return false;
+  if (
+    isArbitraryDemonKillStep(state, step, roles) &&
+    selection?.demonKillDecision !== "allow"
+  ) {
+    return false;
+  }
+  const firstIndex = selection?.playerIndexes?.[0];
+  if (firstIndex === undefined) return false;
+  const killed = players[firstIndex];
+  if (killed?.role?.team !== "minion") return false;
+  return getVigormortisPoisonCandidates(players, firstIndex).length > 0;
+};
+
+export const emptySelection = () => ({
+  stepId: "",
+  playerIndexes: [],
+  characterId: "",
+  characterSlots: {},
+  abilityConfirmed: false,
+  demonKillDecision: "block",
+  impDecision: "",
+  impSecondaryIndex: -1,
+  librarianZeroOutsiders: false,
+});
+
+export const buildNightSteps = (state, rootState) => {
+  if (!["firstNight", "otherNight"].includes(state.phase)) return [];
+  const orderKey = state.phase === "firstNight" ? "firstNight" : "otherNight";
+  const reminderKey =
+    state.phase === "firstNight" ? "firstNightReminder" : "otherNightReminder";
+  const steps = [];
+
+  const nonTravelerCount = countNonTravelers(rootState.players.players);
+  const teensyContext = {
+    players: rootState.players.players,
+    nonTravelers: nonTravelerCount,
+    edition: rootState.edition,
+  };
+  if (state.phase === "firstNight" && isTeensyvilleGame(teensyContext)) {
+    const teensyInfoCopy = resolveSystemStepCopy(
+      state.copyOverrides,
+      "teensyville-info",
+    );
+    steps.push({
+      id: "firstNight-teensyville-info",
+      order: 0.5,
+      roleId: "teensyville-info",
+      roleName: teensyInfoCopy.roleName,
+      team: "system",
+      playerIndexes: [],
+      reminder: teensyInfoCopy.reminder,
+    });
+  }
+  if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
+    const minionInfoCopy = resolveSystemStepCopy(
+      state.copyOverrides,
+      "minion-info",
+    );
+    const demonInfoCopy = resolveSystemStepCopy(
+      state.copyOverrides,
+      "demon-info",
+    );
+    steps.push(
+      {
+        id: "firstNight-minion-info",
+        order: 5,
+        roleId: "minion-info",
+        roleName: minionInfoCopy.roleName,
+        team: "minion",
+        playerIndexes: rootState.players.players
+          .map((player, index) => (player.role.team === "minion" ? index : -1))
+          .filter((index) => index >= 0),
+        reminder: minionInfoCopy.reminder,
+      },
+      {
+        id: "firstNight-demon-info",
+        order: 8,
+        roleId: "demon-info",
+        roleName: demonInfoCopy.roleName,
+        team: "demon",
+        playerIndexes: rootState.players.players
+          .map((player, index) => (player.role.team === "demon" ? index : -1))
+          .filter((index) => index >= 0),
+        reminder: demonInfoCopy.reminder,
+      },
+    );
+  }
+
+  rootState.players.players.forEach((player, index) => {
+    const baseRole = player.role || {};
+    const sourceRoleId = getPlayerSourceRoleId(player, rootState.roles);
+    const sourceRole = rootState.roles.get(sourceRoleId) || baseRole;
+    const playerKey = player.storytellerId || player.id || String(index);
+    const runtime =
+      state.roleStates[playerKey] || state.roleStates[index] || {};
+    const role = resolveNightRole({
+      baseRole: sourceRole,
+      player,
+      runtime,
+      roles: rootState.roles,
+      night: state.night,
+      players: rootState.players.players,
+    });
+    if (
+      state.phase === "otherNight" &&
+      runtime.scarletWomanNotifyPending &&
+      !player.isDead
+    ) {
+      const swRole = rootState.roles.get("scarletwoman");
+      steps.push({
+        id: `otherNight-${state.night}-scarletwoman-notify-${playerKey}`,
+        order: Number(swRole?.otherNight) || 19,
+        roleId: "scarletwoman",
+        sourceRoleId: "scarletwoman",
+        roleName: `${swRole?.name || "红唇女郎"}（接班恶魔）`,
+        team: "demon",
+        playerIndexes: [index],
+        playerNames: [player.name],
+        isDead: false,
+        skipDead: false,
+        ability: swRole?.ability || "",
+        reminder: resolveRoleReminder(
+          state.copyOverrides,
+          "scarletwoman",
+          "otherNight",
+          swRole?.otherNightReminder || "",
+        ),
+        actorIndexes: [index],
+        sourcePlayerIndex: index,
+        killerIndex: -1,
+        action: null,
+        oncePerGame: false,
+        abilityStateScope: "base",
+        usedReminderName: "",
+        informationPolicy: "",
+        healthStatus: getPlayerHealthStatus(player, rootState.roles),
+        abilityActive: true,
+        deathTrigger: "",
+        isScarletWomanNotify: true,
+      });
+    }
+    if (!role[orderKey]) return;
+    const sourceBehavior = getRoleBehavior(sourceRoleId);
+    const effectiveBehavior = getRoleBehavior(role.id);
+    if (effectiveBehavior.instantDeathEvent || sourceBehavior.instantDeathEvent)
+      return;
+    const deathTrigger =
+      effectiveBehavior.deathTrigger || sourceBehavior.deathTrigger || "";
+    const worksWhenDead = Boolean(
+      effectiveBehavior.worksWhenDead || sourceBehavior.worksWhenDead,
+    );
+    if (
+      isRoleAbilitySpent({
+        sourceRoleId,
+        effectiveRoleId: role.id,
+        runtime,
+        night: state.night,
+        hasUsedReminder:
+          sourceRole.reminders &&
+          getRoleBehavior(sourceRoleId).usedReminderIndex !== undefined
+            ? hasRoleReminder(
+                player,
+                sourceRoleId,
+                sourceRole.reminders[
+                  getRoleBehavior(sourceRoleId).usedReminderIndex
+                ],
+              )
+            : false,
+      })
+    )
+      return;
+    const killedByDemonTonight = (player.reminders || []).some(
+      (reminder) =>
+        reminder.storytellerNight === state.night &&
+        reminderHasEffect(reminder, "killedByDemon", rootState.roles),
+    );
+    const diedTonight =
+      killedByDemonTonight ||
+      (player.isDead && !(state.nightDeadPlayerIndexes || []).includes(index));
+    if (deathTrigger === "demonKill" && !killedByDemonTonight) return;
+    if (deathTrigger === "nightDeath" && !diedTonight) return;
+    if (deathTrigger && runtime.deathHandled) return;
+    if (deathTrigger && !player.isDead) return;
+    if (
+      player.isDead &&
+      !deathTrigger &&
+      !hasRetainedAbility(player, rootState.roles)
+    )
+      return;
+    const configuredTwinIndex = getEvilTwinPlayerIndex(
+      rootState.players.players,
+    );
+    const actorIndexes =
+      role.id === "barber"
+        ? rootState.players.players
+            .map((candidate, candidateIndex) =>
+              candidate.role.team === "demon" && !candidate.isDead
+                ? candidateIndex
+                : -1,
+            )
+            .filter((candidateIndex) => candidateIndex >= 0)
+        : [index];
+    const playerIndexes = [...actorIndexes];
+    if (
+      state.phase === "firstNight" &&
+      role.id === "eviltwin" &&
+      configuredTwinIndex >= 0 &&
+      configuredTwinIndex < rootState.players.players.length &&
+      configuredTwinIndex !== index
+    ) {
+      playerIndexes.push(configuredTwinIndex);
+    }
+    if (
+      state.phase === "otherNight" &&
+      role.id === "lunatic" &&
+      !evaluateLunaticNight({
+        players: rootState.players.players,
+        night: state.night,
+        nonTravelers: nonTravelerCount,
+        edition: rootState.edition,
+      }).needsNightAttackChoice
+    ) {
+      return;
+    }
+    if (
+      effectiveBehavior.shouldWake &&
+      !effectiveBehavior.shouldWake({
+        player,
+        playerIndex: index,
+        players: rootState.players.players,
+        roles: rootState.roles,
+        night: state.night,
+      })
+    )
+      return;
+    const isGainedAbility = Boolean(role.id && role.id !== sourceRoleId);
+    const informationPolicy = effectiveBehavior.information
+      ? getInformationPolicy({
+          actor: player,
+          players: rootState.players.players,
+          roles: rootState.roles,
+        })
+      : "";
+    const killerIndex =
+      role.id === "sage"
+        ? findSageKillerIndex({
+            player,
+            players: rootState.players.players,
+            roles: rootState.roles,
+            night: state.night,
+          })
+        : -1;
+    steps.push({
+      id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}`,
+      order: role[orderKey],
+      roleId: role.id,
+      sourceRoleId,
+      roleName: isGainedAbility
+        ? sourceRoleId === "drunk"
+          ? `${sourceRole.name}（以为是${role.name}）`
+          : `${sourceRole.name}（${role.name}能力）`
+        : role.name,
+      team: role.team,
+      playerIndexes,
+      playerNames: [player.name],
+      isDead: player.isDead,
+      skipDead:
+        player.isDead &&
+        !deathTrigger &&
+        !hasRetainedAbility(player, rootState.roles),
+      ability: role.ability,
+      reminder: resolveRoleReminder(
+        state.copyOverrides,
+        role.id,
+        state.phase,
+        role[reminderKey] || "",
+      ),
+      actorIndexes,
+      sourcePlayerIndex: index,
+      killerIndex,
+      action: effectiveBehavior.action,
+      oncePerGame: isGainedAbility
+        ? Boolean(effectiveBehavior.oncePerGame)
+        : Boolean(sourceBehavior.oncePerGame),
+      abilityStateScope: isGainedAbility ? "gained" : "base",
+      usedReminderName:
+        !isGainedAbility && sourceBehavior.usedReminderIndex !== undefined
+          ? sourceRole.reminders[sourceBehavior.usedReminderIndex]
+          : "",
+      informationPolicy,
+      healthStatus: getPlayerHealthStatus(player, rootState.roles),
+      abilityActive:
+        worksWhenDead && player.isDead
+          ? isPlayerSoberAndHealthy(player, rootState.roles)
+          : isPlayerAbilityActive(player, rootState.roles),
+      deathTrigger,
+    });
+  });
+
+  rootState.players.fabled.forEach((role) => {
+    if (!role[orderKey]) return;
+    steps.push({
+      id: `${state.phase}-${state.night}-${role.id}-fabled`,
+      order: role[orderKey],
+      roleId: role.id,
+      roleName: role.name,
+      team: role.team,
+      playerIndexes: [],
+      ability: role.ability,
+      reminder: role[reminderKey] || "",
+    });
+  });
+
+  steps.sort((a, b) => a.order - b.order);
+
+  return steps;
+};

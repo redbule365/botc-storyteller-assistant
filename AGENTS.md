@@ -1,0 +1,28 @@
+# Project Rules (BOTC Storyteller Assistant)
+
+## 1. 协作与省额度约定
+- **单轮打包确认**：中小型需求若有歧义，先定位代码，**一次性**列出所有待确认项（每项附默认推荐），等用户确认后再改；除非用户显式调用 `/grill-me`，禁止逐题多轮追问。
+- **最小改动**：严禁顺手重构无关代码或修改需求外文件。
+- **按需读大文件**：遇到超大文件先按关键词/区块定位，**禁止整文件通读**。
+
+## 2. 目录与大文件坐标
+- `src/`：魔典主应用（`TownSquare.vue`、`Player.vue`、`components/modals/`、`store/`、`teensyville.js`）
+- `plugins/storyteller-assistant/`：说书人助手插件（`components/`、`store/`、`engine/roles/`、`engine/rules/`、`copy/`、`cue/`、`styles/player-highlights.scss`）
+- **超大文件分段（改前先定位）**：
+  - `plugins/storyteller-assistant/components/StorytellerAssistant.vue`（~7850行）：`<template>` L1-2821 / `<script>` L2822-5088 / `<style>` L5089+
+  - `plugins/storyteller-assistant/store/module.js`（~5530行）：helpers已拆至 `store/helpers/` / `state` L100-250 / `getters` L251-1209 / `mutations` L1210-2164 / `actions` L2165+
+
+## 3. UI 与文案基线
+- **视觉**：哥特暗黑基调 + 鎏金/暖金高亮；已选/hover 优先金色层次，普通 hover 不用红字；未选项保持清晰可读不过暗。
+- **文案**：极简直接，禁止堆砌说明性文本；按钮与标签去冗余词（如直接显示角色名，不加“选伪装”“（更换）”等后缀）。
+- **布局**：控件与按钮归位自然、居中对齐，不丢角落；兼顾横竖屏及魔典中心热区防误触。
+
+## 4. 血染钟楼业务不变量
+- **汀西维尔（Teensyville）与 `<=6` 人局**：人数上限 `<=6`（从大剧本切回时须正确收敛）；无恶魔伪装；无恶魔爪牙互认。
+- **状态与动效**：避免多个焦点动效同时叠加干扰阅读；切本/重开时同步清理残留提醒标记与夜间状态。
+
+## 5. 验证策略（省命令步数）
+- **纯 CSS / 纯文案微调**：**不跑** `npm run build`，由用户本地预览验收。
+- **逻辑 / Store / 引擎改动**：只跑对应定向单测 `node --import ./tests/register.mjs --test tests/<file>.test.mjs`：
+  - `tb-engine` | `teensyville` | `switch-edition` | `day-nomination` | `instant-events` | `demon-kill-animation`
+- 仅在跨模块大改、打包配置变更或用户要求时，跑全量 `npm test` / `npm run build`。
