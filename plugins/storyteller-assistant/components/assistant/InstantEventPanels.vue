@@ -1,0 +1,734 @@
+<template>
+  <!-- EVIL TWIN IMMEDIATE INTERRUPTION FLOW (Night & Day) -->
+  <div
+    v-if="isMidgameEvilTwinTask"
+    class="phase-content eviltwin-interrupt"
+  >
+    <div class="step-hero">
+      <div class="role-medallion" :class="[evilTwinMedallionTone]">
+        <Token
+          v-if="evilTwinRole"
+          :role="evilTwinRole"
+          :alignment="evilTwinTaskAlignment"
+        />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="user-friends" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">{{ evilTwinTaskTitle }}</h2>
+          <span :class="['team-pill', evilTwinMedallionTone]">即时处理</span>
+        </div>
+        <div class="actor-seat">
+          镜像双子：{{
+            formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)
+          }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 1: Reconfigure new opposing twin -->
+    <template v-if="activeEvilTwinTask.stage === 'reconfigure'">
+      <div class="alert-pill warning compact">
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>{{ evilTwinReconfigureReasonText }}</span>
+      </div>
+
+      <div
+        v-if="activeEvilTwinTask.candidateIndexes.length"
+        class="interactive-strip"
+      >
+        <font-awesome-icon icon="hand-point-right" />
+        <span>
+          请点击圆桌中的一名{{
+            evilTwinTaskTargetAlignmentLabel
+          }}玩家作为新对立双子（存活/死亡皆可选）
+        </span>
+      </div>
+      <div v-else class="alert-pill danger compact">
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>
+          当前场上没有可选的{{ evilTwinTaskTargetAlignmentLabel }}玩家
+        </span>
+      </div>
+
+      <div
+        v-if="
+          activeEvilTwinTask.canUndoTrigger ||
+          !activeEvilTwinTask.candidateIndexes.length
+        "
+        class="hub-actions"
+      >
+        <button
+          v-if="activeEvilTwinTask.canUndoTrigger"
+          type="button"
+          class="hub-btn secondary"
+          :class="{ grow: activeEvilTwinTask.candidateIndexes.length }"
+          :title="undoTooltip"
+          @click="$emit('undo-evil-twin-trigger')"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销上一步</span>
+        </button>
+        <button
+          v-if="!activeEvilTwinTask.candidateIndexes.length"
+          type="button"
+          class="hub-btn primary grow"
+          @click="completeEvilTwinTask"
+        >
+          <font-awesome-icon icon="check" />
+          <span>确认继续</span>
+        </button>
+      </div>
+    </template>
+
+    <!-- Stage 2: Introduce new opposing twin pair -->
+    <template v-else-if="activeEvilTwinTask.stage === 'introduce'">
+      <div class="interactive-zone eviltwin-summary">
+        <div class="eviltwin-detail-row">
+          <span class="eviltwin-detail-label">新对立双子</span>
+          <span class="target-chip">
+            {{ formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex) }} ·
+            {{ activeEvilTwinTask.newRoleName || "未分配角色" }}
+          </span>
+        </div>
+      </div>
+
+      <p class="step-reminder">{{ evilTwinIntroduceReminder }}</p>
+
+      <div class="hub-actions night-bar">
+        <button
+          v-if="isNight && stepCueSummary"
+          type="button"
+          class="hub-btn cue icon-compact"
+          :title="`防窥全屏亮牌：${stepCueSummary.tooltip}`"
+          aria-label="防窥全屏亮牌"
+          @click="$emit('launch-step-cue')"
+        >
+          <font-awesome-icon icon="clone" />
+        </button>
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            v-if="activeEvilTwinTask.canUndoTrigger"
+            type="button"
+            class="hub-btn secondary icon-compact"
+            :title="undoTooltip"
+            aria-label="撤销上一步"
+            @click="$emit('undo-evil-twin-trigger')"
+          >
+            <font-awesome-icon icon="undo" />
+          </button>
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="reselectEvilTwinPlayer"
+          >
+            <font-awesome-icon icon="exchange-alt" />
+            <span>改选</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            @click="completeEvilTwinTask"
+          >
+            <font-awesome-icon icon="check" />
+            <span>已告知</span>
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <!-- Stage 3: Notify Evil Twin of opposing twin's character change -->
+    <template v-else-if="activeEvilTwinTask.stage === 'notifyRoleChange'">
+      <div class="interactive-zone eviltwin-summary">
+        <div class="eviltwin-detail-row">
+          <span class="eviltwin-detail-label">对立双子</span>
+          <span class="target-chip">
+            {{ formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex) }}
+          </span>
+        </div>
+        <div class="eviltwin-detail-row">
+          <span class="eviltwin-detail-label">角色变更</span>
+          <strong class="eviltwin-role-diff">
+            {{ activeEvilTwinTask.previousRoleName || "原角色" }} →
+            {{ activeEvilTwinTask.newRoleName || "新角色" }}
+          </strong>
+        </div>
+      </div>
+
+      <p class="step-reminder">{{ evilTwinRoleChangeReminder }}</p>
+
+      <div class="hub-actions night-bar">
+        <button
+          v-if="isNight && stepCueSummary"
+          type="button"
+          class="hub-btn cue icon-compact"
+          :title="`防窥全屏亮牌：${stepCueSummary.tooltip}`"
+          aria-label="防窥全屏亮牌"
+          @click="$emit('launch-step-cue')"
+        >
+          <font-awesome-icon icon="clone" />
+        </button>
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            v-if="activeEvilTwinTask.canUndoTrigger"
+            type="button"
+            class="hub-btn secondary"
+            :title="undoTooltip"
+            @click="$emit('undo-evil-twin-trigger')"
+          >
+            <font-awesome-icon icon="undo" />
+            <span>撤销上一步</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            @click="completeEvilTwinTask"
+          >
+            <font-awesome-icon icon="check" />
+            <span>已告知</span>
+          </button>
+        </div>
+      </div>
+    </template>
+  </div>
+
+  <!-- INSTANT EVENT: SWEETHEART DEATH -->
+  <div
+    v-else-if="isSweetheartPanelActive"
+    class="phase-content instant-event"
+  >
+    <div class="step-hero">
+      <div class="role-medallion outsider">
+        <div class="system-sigil">
+          <font-awesome-icon icon="beer" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">心上人死亡</h2>
+          <span class="team-pill outsider">即时裁定</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ sweetheartDeathWindowInfo.sweetheartLabel }} 已死亡
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="sweetheartDeathWindowInfo.healthStatus !== 'healthy'"
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          sweetheartDeathWindowInfo.healthStatus === "both"
+            ? "心上人死亡时同时中毒且醉酒，能力通常失效，可直接选择「不触发醉酒」"
+            : sweetheartDeathWindowInfo.healthStatus === "poisoned"
+            ? "心上人死亡时处于中毒状态，能力通常失效，可直接选择「不触发醉酒」"
+            : "心上人死亡时处于醉酒状态，能力通常失效，可直接选择「不触发醉酒」"
+        }}
+      </span>
+    </div>
+
+    <div
+      v-if="!sweetheartDeathWindowInfo.handled"
+      class="interactive-zone"
+    >
+      <div class="inline-prompt">
+        <font-awesome-icon icon="hand-point-right" />
+        <span>点选圆桌中一名玩家，使其永久醉酒</span>
+      </div>
+      <div class="target-row has-action">
+        <div class="target-row-main">
+          <div
+            v-if="sweetheartDeathWindowInfo.pendingTargetIndex >= 0"
+            class="target-chips"
+          >
+            <span class="target-chip">
+              {{
+                formatPlayerLabel(sweetheartDeathWindowInfo.pendingTargetIndex)
+              }}
+            </span>
+          </div>
+          <span v-else class="target-empty">
+            {{ copyText("selectTargetEmptyHint") }}
+          </span>
+        </div>
+        <button
+          v-if="sweetheartDeathWindowInfo.pendingTargetIndex >= 0"
+          type="button"
+          class="hub-btn secondary target-undo-btn"
+          title="清空选择"
+          aria-label="清空选择"
+          @click="clearSweetheartSelection"
+        >
+          <font-awesome-icon icon="times" />
+        </button>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>
+          {{
+            sweetheartDeathWindowInfo.record &&
+            sweetheartDeathWindowInfo.record.mode === "drunk"
+              ? "已指派心上人醉酒"
+              : "已标记不触发醉酒"
+          }}
+        </span>
+        <button
+          type="button"
+          class="arbitrary-undo-btn"
+          title="撤销心上人死亡裁定并重选"
+          aria-label="撤销心上人死亡裁定并重选"
+          @click="undoSweetheartHandling"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销</span>
+        </button>
+      </div>
+      <div
+        v-if="
+          sweetheartDeathWindowInfo.record &&
+          sweetheartDeathWindowInfo.record.mode === 'drunk' &&
+          sweetheartDeathWindowInfo.record.targetLabel
+        "
+        class="arbitrary-killed-list"
+      >
+        <span class="arbitrary-killed-chip is-sweetheart">
+          <span class="arbitrary-killed-name">
+            {{ sweetheartDeathWindowInfo.record.targetLabel }}（永久醉酒）
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <div
+      v-if="!sweetheartDeathWindowInfo.handled"
+      class="hub-actions night-bar"
+    >
+      <div class="night-bar-right eviltwin-actions">
+        <button
+          type="button"
+          class="hub-btn secondary"
+          @click="confirmSweetheartNoDrunk"
+        >
+          <font-awesome-icon icon="times" />
+          <span>不触发醉酒</span>
+        </button>
+        <button
+          type="button"
+          class="hub-btn primary grow"
+          :disabled="sweetheartDeathWindowInfo.pendingTargetIndex < 0"
+          @click="confirmSweetheartDrunk"
+        >
+          <font-awesome-icon icon="check" />
+          <span>
+            {{
+              sweetheartDeathWindowInfo.pendingTargetIndex >= 0
+                ? "确认指派醉酒"
+                : "请先点选座位"
+            }}
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: MADNESS EXECUTION (CERENOVUS + MUTANT) -->
+  <div
+    v-else-if="isMadnessPanelActive"
+    class="phase-content instant-event"
+  >
+    <div class="step-hero">
+      <div class="role-medallion minion">
+        <div class="system-sigil">
+          <font-awesome-icon icon="theater-masks" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">疯狂处决</h2>
+          <span class="team-pill minion">即时裁定</span>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-if="madnessWindowInfo.candidates.length"
+      class="interactive-zone madness-zone"
+    >
+      <div class="inline-prompt">
+        <font-awesome-icon icon="theater-masks" />
+        <span>选择打破疯狂的玩家执行即时处决</span>
+      </div>
+      <div class="madness-candidate-list">
+        <button
+          v-for="item in madnessWindowInfo.candidates"
+          :key="item.key"
+          type="button"
+          class="madness-candidate-card"
+          :class="{
+            selected: madnessWindowInfo.selectedKey === item.key,
+            'has-warning': Boolean(item.sourceWarning),
+          }"
+          @click="selectMadnessCandidate(item.key)"
+        >
+          <div class="madness-candidate-top">
+            <span class="madness-source-tag" :class="`is-${item.source}`">
+              {{ item.sourceName }}
+            </span>
+            <strong class="madness-player-name">
+              {{ item.playerLabel }}
+            </strong>
+            <span v-if="item.isDead" class="madness-dead-tag">
+              已死亡·补记
+            </span>
+          </div>
+          <div class="madness-candidate-detail">
+            {{ item.detailText }}
+          </div>
+          <div v-if="item.sourceWarning" class="madness-candidate-warn">
+            <font-awesome-icon icon="exclamation-triangle" />
+            <span>{{ item.sourceWarning }}</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div
+      v-if="madnessWindowInfo.executedEntries.length"
+      class="arbitrary-killed-section"
+    >
+      <div class="arbitrary-killed-head">
+        <span>
+          今日已因疯狂处决（{{ madnessWindowInfo.executedEntries.length }}人）
+        </span>
+        <button
+          type="button"
+          class="arbitrary-undo-btn"
+          title="撤销最近一次处决记录"
+          aria-label="撤销最近一次处决记录"
+          @click="$emit('undo-last-day-execution')"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销</span>
+        </button>
+      </div>
+      <div class="arbitrary-killed-list">
+        <span
+          v-for="entry in madnessWindowInfo.executedEntries"
+          :key="entry.id"
+          class="arbitrary-killed-chip"
+        >
+          <span class="arbitrary-killed-name">
+            {{ formatPlayerLabel(entry.resolvedIndex) }}（{{
+              entry.sourceLabel || "疯狂"
+            }}）
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <div
+      v-if="madnessWindowInfo.candidates.length"
+      class="hub-actions night-bar"
+    >
+      <div class="night-bar-right eviltwin-actions">
+        <button
+          type="button"
+          class="hub-btn secondary"
+          @click="closeMadnessPanel"
+        >
+          <span>取消</span>
+        </button>
+        <button
+          type="button"
+          class="hub-btn danger grow"
+          :disabled="!madnessWindowInfo.selectedKey"
+          @click="confirmMadnessExecution"
+        >
+          <font-awesome-icon icon="skull" />
+          <span>
+            {{
+              madnessWindowInfo.selectedKey
+                ? "确认打破疯狂并处决"
+                : "请先选择玩家"
+            }}
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import { mapGetters, mapState } from "vuex";
+import Token from "@/components/Token";
+import { formatPlayerLabel } from "../../engine/rules";
+import { resolveUiCopy } from "../../copy/storage";
+
+export default {
+  name: "InstantEventPanels",
+  components: {
+    Token,
+  },
+  props: {
+    isMidgameEvilTwinTask: {
+      type: Boolean,
+      default: false,
+    },
+    evilTwinTaskAlignment: {
+      type: String,
+      default: "",
+    },
+    evilTwinMedallionTone: {
+      type: String,
+      default: "",
+    },
+    evilTwinTaskTitle: {
+      type: String,
+      default: "",
+    },
+    isNight: {
+      type: Boolean,
+      default: false,
+    },
+    stepCueSummary: {
+      type: Object,
+      default: null,
+    },
+    undoTooltip: {
+      type: String,
+      default: "",
+    },
+  },
+  computed: {
+    ...mapState(["roles"]),
+    ...mapState("players", ["players"]),
+    ...mapState("storyteller", { storyteller: (state) => state }),
+    ...mapGetters("storyteller", [
+      "activeEvilTwinTask",
+      "isSweetheartPanelActive",
+      "sweetheartDeathWindowInfo",
+      "isMadnessPanelActive",
+      "madnessWindowInfo",
+    ]),
+    evilTwinRole() {
+      return this.roles.get("eviltwin") || null;
+    },
+    evilTwinTaskTargetAlignmentLabel() {
+      return this.activeEvilTwinTask?.targetAlignment === "evil"
+        ? "邪恶"
+        : "善良";
+    },
+    evilTwinReconfigureReasonText() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      if (task.reason === "alignmentConflict") {
+        const prevLabel =
+          task.previousTwinPlayerIndex >= 0
+            ? `原对立双子（${this.formatPlayerLabel(
+                task.previousTwinPlayerIndex,
+              )}）`
+            : "原对立双子";
+        return `阵营冲突 · ${prevLabel}与镜像双子同阵营，需立即重选`;
+      }
+      if (task.reason === "recovered") {
+        return "镜像双子恢复清醒健康 · 当前无有效对立双子，需立即重选";
+      }
+      return "镜像双子新入场 · 需立即为其配置一名对立双子";
+    },
+    evilTwinIntroduceReminder() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      const twinLabel = this.formatPlayerLabel(task.twinPlayerIndex);
+      const roleName = task.newRoleName || "其当前角色";
+      if (this.isNight) {
+        return `立即唤醒镜像双子与新对立双子（${twinLabel}），让双方进行眼神接触，并分别展示对方的角色标记（${roleName} / 镜像双子）。`;
+      }
+      return `请私下告知镜像双子与新对立双子（${twinLabel}）彼此互为对立双子，并分别告知对方的角色（${roleName} / 镜像双子）。`;
+    },
+    evilTwinRoleChangeReminder() {
+      const task = this.activeEvilTwinTask;
+      if (!task) return "";
+      const twinLabel = this.formatPlayerLabel(task.twinPlayerIndex);
+      const newRole = task.newRoleName || "新角色";
+      if (this.isNight) {
+        return `立即唤醒镜像双子，告知其对立双子（${twinLabel}）的角色已变为「${newRole}」。`;
+      }
+      return `请私下告知镜像双子，其对立双子（${twinLabel}）的角色已变为「${newRole}」。`;
+    },
+  },
+  methods: {
+    copyText(key) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    },
+    formatPlayerLabel(index) {
+      return formatPlayerLabel(this.players, index);
+    },
+    reselectEvilTwinPlayer() {
+      this.$store.dispatch("storyteller/reselectEvilTwinPlayer");
+    },
+    completeEvilTwinTask() {
+      this.$store.dispatch("storyteller/completeEvilTwinTask");
+    },
+    clearSweetheartSelection() {
+      this.$store.dispatch("storyteller/clearSweetheartSelection");
+    },
+    confirmSweetheartDrunk() {
+      this.$store.dispatch("storyteller/confirmSweetheartDrunk");
+    },
+    confirmSweetheartNoDrunk() {
+      this.$store.dispatch("storyteller/confirmSweetheartNoDrunk");
+    },
+    undoSweetheartHandling() {
+      this.$store.dispatch("storyteller/undoSweetheartHandling");
+    },
+    closeMadnessPanel() {
+      this.$store.dispatch("storyteller/closeMadnessPanel");
+    },
+    selectMadnessCandidate(key) {
+      this.$store.dispatch("storyteller/selectMadnessCandidate", key);
+    },
+    confirmMadnessExecution() {
+      this.$store.dispatch("storyteller/confirmMadnessExecution");
+    },
+  },
+};
+</script>
+
+<style scoped lang="scss">
+@import "../../styles/assistant-shared.scss";
+
+.instant-sub-meta {
+  margin: 2px 0 0;
+  font-size: 72%;
+  color: $ink-muted;
+}
+
+.madness-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.madness-candidate-card {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba($gold, 0.24);
+  background: rgba(16, 12, 24, 0.62);
+  color: $ink;
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+
+  &:hover {
+    border-color: rgba($gold-bright, 0.52);
+    background: rgba(28, 20, 40, 0.76);
+  }
+
+  &.selected {
+    border-color: rgba(#ff8a8a, 0.85);
+    background: linear-gradient(
+      135deg,
+      rgba($demon, 0.28),
+      rgba(26, 12, 20, 0.82)
+    );
+    box-shadow: 0 0 0 1px rgba(#ff8a8a, 0.32);
+  }
+}
+
+.madness-candidate-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.madness-source-tag {
+  font-size: 66%;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+
+  &.is-cerenovus {
+    background: rgba(155, 62, 196, 0.34);
+    border: 1px solid rgba(#d78bff, 0.52);
+    color: #f3dcff;
+  }
+
+  &.is-mutant {
+    background: rgba($outsider, 0.28);
+    border: 1px solid rgba($outsider, 0.55);
+    color: #d8f0ff;
+  }
+}
+
+.madness-player-name {
+  font-size: 84%;
+  color: #fff4e0;
+}
+
+.madness-dead-tag {
+  font-size: 64%;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: $ink-muted;
+}
+
+.madness-candidate-detail {
+  margin-top: 4px;
+  font-size: 74%;
+  color: $ink-muted;
+}
+
+.madness-candidate-warn {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 70%;
+  color: #ffd188;
+}
+
+.arbitrary-killed-chip.is-sweetheart {
+  border-color: rgba($outsider, 0.5);
+  background: rgba($outsider, 0.16);
+  color: #dff2ff;
+}
+
+.eviltwin-summary {
+  gap: 6px;
+}
+
+.eviltwin-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.eviltwin-detail-label {
+  font-size: 62%;
+  font-weight: 700;
+  color: $gold-bright;
+  white-space: nowrap;
+}
+
+.eviltwin-role-diff {
+  font-size: 72%;
+  color: #fff6df;
+  text-align: right;
+}
+</style>

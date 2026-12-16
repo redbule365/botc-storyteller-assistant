@@ -7,9 +7,9 @@
 
 ## 2. 目录与大文件坐标
 - `src/`：魔典主应用（`TownSquare.vue`、`Player.vue`、`components/modals/`、`store/`、`teensyville.js`）
-- `plugins/storyteller-assistant/`：说书人助手插件（`components/`、`store/`、`engine/roles/`、`engine/rules/`、`copy/`、`cue/`、`styles/player-highlights.scss`）
+- `plugins/storyteller-assistant/`：说书人助手插件（`components/`、`components/assistant/{SetupPhasePanel,NightPhasePanel,DayPhasePanel,InstantEventsDock,InstantEventPanels,NominationOverlay}.vue`、`store/`、`engine/roles/`、`engine/rules/`、`copy/`、`cue/`、`styles/assistant-shared.scss`、`styles/player-highlights.scss`）
 - **超大文件分段（改前先定位）**：
-  - `plugins/storyteller-assistant/components/StorytellerAssistant.vue`（~7850行）：`<template>` L1-2821 / `<script>` L2822-5088 / `<style>` L5089+
+  - `plugins/storyteller-assistant/components/StorytellerAssistant.vue`（~1985行）：`<template>` L1-363 / `<script>` L365-1370 / `<style>` L1372+
   - `plugins/storyteller-assistant/store/`：已拆分为 `module.js`（入口）、`getters.js`、`mutations.js`、`actions/`（`setupActions` / `nightActions` / `dayActions` / `instantEventActions`）与 `helpers/`（含 `undo.js`）
 
 ## 3. UI 与文案基线

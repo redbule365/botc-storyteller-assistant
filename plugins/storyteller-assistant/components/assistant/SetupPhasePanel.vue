@@ -1,0 +1,953 @@
+<template>
+  <div class="phase-content setup">
+    <template v-if="!isSupportedEdition">
+      <div class="alert-pill warning">
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>{{ copyText("unsupportedEditionTitle") }}</span>
+      </div>
+      <div class="hub-actions">
+        <button
+          v-for="item in supportedEditions"
+          :key="item.id"
+          type="button"
+          class="hub-btn primary grow"
+          @click="selectEdition(item.id)"
+        >
+          <font-awesome-icon icon="exchange-alt" />
+          <span>切换《{{ item.name }}》</span>
+        </button>
+      </div>
+    </template>
+
+    <template v-else>
+      <ul class="setup-checklist">
+        <li
+          :class="{
+            done: players.length >= 5 && players.length <= maxPlayers,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="
+                players.length >= 5 && players.length <= maxPlayers
+                  ? 'check-square'
+                  : 'square'
+              "
+            />
+          </span>
+          <span class="check-title">入座玩家</span>
+          <div class="seat-stepper">
+            <button
+              type="button"
+              class="mini-action icon-only"
+              :disabled="players.length === 0"
+              title="减少一位玩家"
+              aria-label="减少一位玩家"
+              @click="$emit('remove-player')"
+            >
+              <font-awesome-icon icon="minus-circle" />
+            </button>
+            <span class="check-meta">{{ players.length }} 人</span>
+            <button
+              type="button"
+              class="mini-action icon-only"
+              :disabled="players.length >= maxPlayers"
+              title="增加一位玩家"
+              aria-label="增加一位玩家"
+              @click="$emit('add-player')"
+            >
+              <font-awesome-icon icon="plus-circle" />
+            </button>
+          </div>
+        </li>
+
+        <li
+          :class="{
+            done: players.length >= 5 && assignedCount === players.length,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="
+                players.length >= 5 && assignedCount === players.length
+                  ? 'check-square'
+                  : 'square'
+              "
+            />
+          </span>
+          <span class="check-title">分配角色</span>
+          <button
+            v-if="players.length >= 5"
+            type="button"
+            class="mini-action"
+            @click="openRolesModal"
+          >
+            <font-awesome-icon icon="theater-masks" />
+            <span>发牌</span>
+          </button>
+        </li>
+
+        <li
+          v-if="showDemonBluffs"
+          class="soft-item"
+          :class="{ done: validBluffsCount === 3 }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="validBluffsCount === 3 ? 'check-square' : 'square'"
+            />
+          </span>
+          <span class="check-title">恶魔伪装</span>
+          <button
+            type="button"
+            class="mini-action"
+            @click="$emit('open-bluffs')"
+          >
+            <font-awesome-icon icon="dragon" />
+            <span>{{ validBluffsCount === 3 ? "改选" : "选伪装" }}</span>
+          </button>
+        </li>
+
+        <li
+          v-if="hasEvilTwin"
+          :class="{
+            done: isEvilTwinConfigured,
+            active: isSelectingEvilTwinInSetup,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="
+                isEvilTwinConfigured ? 'check-square' : 'exclamation-triangle'
+              "
+            />
+          </span>
+          <span class="check-title">镜像双子</span>
+          <span
+            v-if="
+              isSelectingEvilTwinInSetup ||
+              isEvilTwinConfigured ||
+              !evilTwinCandidates.length
+            "
+            class="check-meta"
+          >
+            <template v-if="isSelectingEvilTwinInSetup">
+              请点圆桌{{ evilTwinSetupTargetAlignmentLabel }}玩家
+            </template>
+            <template v-else-if="isEvilTwinConfigured">
+              {{ formatPlayerLabel(effectiveEvilTwinPlayerIndex) }}
+            </template>
+            <template v-else>
+              无{{ evilTwinSetupTargetAlignmentLabel }}玩家
+            </template>
+          </span>
+          <button
+            v-if="evilTwinCandidates.length"
+            type="button"
+            class="mini-action"
+            :class="{ active: isSelectingEvilTwinInSetup }"
+            @click="beginEvilTwinConfiguration"
+          >
+            <font-awesome-icon icon="hand-point-right" />
+            <span>对立双子</span>
+          </button>
+        </li>
+
+        <li
+          v-if="hasDrunkSetupItem"
+          :class="{
+            done: !hasUnconfiguredDrunk,
+            active: hasUnconfiguredDrunk,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="
+                !hasUnconfiguredDrunk ? 'check-square' : 'exclamation-triangle'
+              "
+            />
+          </span>
+          <span class="check-title">酒鬼</span>
+          <span class="check-meta">
+            <template v-if="hasUnconfiguredDrunk">
+              {{ formatPlayerLabel(unconfiguredDrunkSeatIndex) }}
+            </template>
+            <template v-else>
+              {{ formatPlayerLabel(configuredDrunkSeatIndex) }}（{{
+                configuredDrunkRoleName
+              }}）
+            </template>
+          </span>
+          <button
+            v-if="canEditDrunkDisguise"
+            type="button"
+            class="mini-action"
+            :class="{ active: hasUnconfiguredDrunk }"
+            @click="requestDrunkDisguiseChoice"
+          >
+            <font-awesome-icon icon="theater-masks" />
+            <span>认知覆盖</span>
+          </button>
+        </li>
+
+        <li
+          v-for="item in tbIntroSetupItems"
+          :key="`${item.playerKey}-${item.roleId}`"
+          :class="{
+            done: item.configured,
+            active: item.isActive,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="item.configured ? 'check-square' : 'exclamation-triangle'"
+            />
+          </span>
+          <span class="check-title">
+            {{ item.roleName }}
+            <span v-if="item.isDrunkDisguise" class="drunk-tag">
+              酒鬼假信息
+            </span>
+          </span>
+          <span class="check-meta">
+            <template v-if="item.configured">
+              {{ formatTbIntroConfigSummary(item) }}
+            </template>
+            <template v-else>
+              {{ formatPlayerLabel(item.playerIndex) }}
+            </template>
+          </span>
+          <button
+            type="button"
+            class="mini-action"
+            :class="{ active: item.isActive }"
+            @click="toggleTbIntroConfiguration(item)"
+          >
+            <font-awesome-icon icon="hand-point-right" />
+            <span>{{ item.isActive ? "收起" : "信息" }}</span>
+          </button>
+        </li>
+
+        <li
+          v-if="hasFortuneTeller"
+          :class="{
+            done: isRedHerringConfigured,
+            active: storyteller.selectingRedHerring,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="
+                isRedHerringConfigured ? 'check-square' : 'exclamation-triangle'
+              "
+            />
+          </span>
+          <span class="check-title">占卜师</span>
+          <span
+            v-if="storyteller.selectingRedHerring || isRedHerringConfigured"
+            class="check-meta"
+          >
+            <template v-if="storyteller.selectingRedHerring">
+              请点圆桌善良玩家
+            </template>
+            <template v-else>
+              {{ formatPlayerLabel(redHerringPlayerIndex) }}
+            </template>
+          </span>
+          <button
+            type="button"
+            class="mini-action"
+            :class="{ active: storyteller.selectingRedHerring }"
+            @click="toggleRedHerringConfiguration"
+          >
+            <font-awesome-icon icon="hand-point-right" />
+            <span>{{ storyteller.selectingRedHerring ? "取消" : "宿敌" }}</span>
+          </button>
+        </li>
+      </ul>
+
+      <div v-if="activeTbIntroDraft" class="setup-intro-drawer">
+        <div class="setup-intro-header">
+          <strong>
+            {{ activeTbIntroDraftTitle }}
+            <span v-if="activeTbIntroDraft.isDrunkDisguise" class="drunk-tag">
+              酒鬼假信息
+            </span>
+          </strong>
+          <span class="setup-intro-seat">
+            {{ formatPlayerLabel(activeTbIntroDraft.playerIndex) }}
+          </span>
+        </div>
+
+        <div v-if="tbIntroDraftHelper" class="setup-intro-helper">
+          <div class="setup-intro-headline">
+            {{ tbIntroDraftHelper.headline }}
+          </div>
+          <div
+            v-for="(hint, idx) in tbIntroDraftHelper.interferences"
+            :key="idx"
+            class="setup-intro-hint"
+          >
+            · {{ hint }}
+          </div>
+        </div>
+
+        <div
+          v-if="activeTbIntroDraft.roleId === 'librarian'"
+          class="tb-zero-outsiders-row"
+        >
+          <button
+            type="button"
+            class="hub-btn full"
+            :class="activeTbIntroDraft.zeroOutsiders ? 'primary' : 'secondary'"
+            @click="toggleTbIntroDraftZeroOutsiders"
+          >
+            <font-awesome-icon
+              :icon="
+                activeTbIntroDraft.zeroOutsiders ? 'check-square' : 'square'
+              "
+            />
+            <span>无外来者在场（展示 0）</span>
+          </button>
+        </div>
+
+        <template v-if="!activeTbIntroDraft.zeroOutsiders">
+          <div class="target-row">
+            <div class="target-row-main">
+              <span
+                class="target-counter"
+                :class="{
+                  ready: activeTbIntroDraft.playerIndexes.length === 2,
+                }"
+              >
+                <font-awesome-icon icon="hand-point-right" />
+                目标 {{ activeTbIntroDraft.playerIndexes.length }}/2
+              </span>
+              <div
+                v-if="activeTbIntroDraft.playerIndexes.length"
+                class="target-chips"
+              >
+                <span
+                  v-for="idx in activeTbIntroDraft.playerIndexes"
+                  :key="idx"
+                  class="target-chip"
+                >
+                  {{ formatPlayerLabel(idx) }}
+                </span>
+              </div>
+              <span v-else class="target-empty">请点选圆桌 2 名玩家</span>
+            </div>
+          </div>
+
+          <div class="hub-actions compact">
+            <button
+              type="button"
+              class="hub-btn grow"
+              :class="activeTbIntroDraftRoleName ? 'primary' : 'secondary'"
+              @click="$emit('open-tb-intro-choice')"
+            >
+              <font-awesome-icon icon="theater-masks" />
+              <span>
+                {{
+                  activeTbIntroDraftRoleName
+                    ? `角色：${activeTbIntroDraftRoleName}`
+                    : `选择${activeTbIntroDraftTeamLabel}角色`
+                }}
+              </span>
+            </button>
+          </div>
+
+          <div v-if="tbIntroDraftMismatchHint" class="setup-intro-soft-warning">
+            <font-awesome-icon icon="info-circle" />
+            <span>{{ tbIntroDraftMismatchHint }}</span>
+          </div>
+        </template>
+
+        <div class="hub-actions compact">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="cancelTbIntroConfiguration"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            :disabled="!canConfirmTbIntroDraft"
+            @click="confirmTbIntroConfiguration"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认并贴标记</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hub-actions">
+        <button
+          type="button"
+          class="hub-btn primary grow"
+          :disabled="!canStart"
+          @click="startGame"
+        >
+          <font-awesome-icon icon="play" />
+          <span>{{ canStart ? "开始首夜" : startHint }}</span>
+        </button>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script>
+import { mapGetters, mapState } from "vuex";
+import {
+  getEvilTwinPlayerIndex,
+  getRedHerringPlayerIndex,
+} from "../../engine/grimoire";
+import {
+  canRegisterAsEvil,
+  canRegisterAsGood,
+  formatPlayerLabel,
+  getPlayerAlignment,
+  getPlayerRealRoleId,
+  isPlayerTheDrunk,
+} from "../../engine/rules";
+import { TB_INTRO_META, computeTbInfoHelper } from "../../engine/roles/tbInfo";
+import { resolveUiCopy } from "../../copy/storage";
+import { SUPPORTED_EDITIONS, isSupportedEdition } from "../../editions";
+import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
+
+export default {
+  name: "SetupPhasePanel",
+  computed: {
+    ...mapState(["edition", "roles"]),
+    ...mapState("players", ["players", "bluffs"]),
+    ...mapState("storyteller", { storyteller: (state) => state }),
+    ...mapGetters("storyteller", [
+      "activeEvilTwinTask",
+      "tbIntroSetupItems",
+      "isTbIntroConfigured",
+    ]),
+    isSupportedEdition() {
+      return isSupportedEdition(this.edition);
+    },
+    supportedEditions() {
+      return SUPPORTED_EDITIONS;
+    },
+    isSelectingEvilTwinInSetup() {
+      return Boolean(
+        this.storyteller.phase === "setup" &&
+          this.activeEvilTwinTask?.stage === "reconfigure",
+      );
+    },
+    assignedCount() {
+      return this.players.filter((player) => player.role && player.role.id)
+        .length;
+    },
+    validBluffsCount() {
+      return (this.bluffs || []).filter((role) => role && role.id).length;
+    },
+    showDemonBluffs() {
+      return hasDemonBluffs({
+        players: this.players,
+        edition: this.edition,
+      });
+    },
+    maxPlayers() {
+      return getEditionMaxPlayers(this.edition);
+    },
+    canStart() {
+      return (
+        this.players.length >= 5 &&
+        this.players.length <= this.maxPlayers &&
+        this.assignedCount === this.players.length &&
+        this.isEvilTwinConfigured &&
+        !this.hasUnconfiguredDrunk &&
+        this.isTbIntroConfigured &&
+        this.isRedHerringConfigured
+      );
+    },
+    unconfiguredDrunkSeatIndex() {
+      return this.players.findIndex(
+        (player) => player.role?.id === "drunk" && !player.gainedRole?.id,
+      );
+    },
+    hasUnconfiguredDrunk() {
+      return this.unconfiguredDrunkSeatIndex >= 0;
+    },
+    configuredDrunkSeatIndex() {
+      return this.players.findIndex(
+        (player) =>
+          (player.role?.id === "drunk" && Boolean(player.gainedRole?.id)) ||
+          (player.role?.id !== "drunk" && isPlayerTheDrunk(player, this.roles)),
+      );
+    },
+    configuredDrunkRoleName() {
+      const idx = this.configuredDrunkSeatIndex;
+      if (idx < 0) return "";
+      const player = this.players[idx];
+      if (!player) return "";
+      return player.role?.id === "drunk"
+        ? player.gainedRole?.name || ""
+        : player.role?.name || "";
+    },
+    canEditDrunkDisguise() {
+      if (this.hasUnconfiguredDrunk) return true;
+      const idx = this.configuredDrunkSeatIndex;
+      return idx >= 0 && this.players[idx]?.role?.id === "drunk";
+    },
+    hasDrunkSetupItem() {
+      return this.hasUnconfiguredDrunk || this.configuredDrunkSeatIndex >= 0;
+    },
+    activeTbIntroDraft() {
+      if (this.storyteller.phase !== "setup") return null;
+      return this.storyteller.tbIntroDraft || null;
+    },
+    activeTbIntroDraftTitle() {
+      const draft = this.activeTbIntroDraft;
+      if (!draft) return "";
+      const roleName = this.roles.get(draft.roleId)?.name || draft.roleId;
+      return `${roleName}信息配置`;
+    },
+    activeTbIntroDraftTeamLabel() {
+      const draft = this.activeTbIntroDraft;
+      if (!draft) return "";
+      return TB_INTRO_META[draft.roleId]?.teamLabel || "";
+    },
+    activeTbIntroDraftRoleName() {
+      const draft = this.activeTbIntroDraft;
+      if (!draft || !draft.characterId) return "";
+      return this.roles.get(draft.characterId)?.name || "";
+    },
+    canConfirmTbIntroDraft() {
+      const draft = this.activeTbIntroDraft;
+      if (!draft) return false;
+      if (draft.roleId === "librarian" && draft.zeroOutsiders) return true;
+      return (
+        Array.isArray(draft.playerIndexes) &&
+        draft.playerIndexes.length === 2 &&
+        Boolean(draft.characterId)
+      );
+    },
+    tbIntroDraftHelper() {
+      const draft = this.activeTbIntroDraft;
+      if (!draft) return null;
+      return computeTbInfoHelper({
+        step: {
+          roleId: draft.roleId,
+          sourcePlayerIndex: draft.playerIndex,
+          actorIndexes: [draft.playerIndex],
+        },
+        players: this.players,
+        roles: this.roles,
+      });
+    },
+    tbIntroDraftMismatchHint() {
+      const draft = this.activeTbIntroDraft;
+      if (
+        !draft ||
+        draft.isDrunkDisguise ||
+        draft.zeroOutsiders ||
+        !draft.characterId ||
+        (draft.playerIndexes || []).length !== 2
+      ) {
+        return "";
+      }
+      const meta = TB_INTRO_META[draft.roleId];
+      if (!meta) return "";
+      const hasMatch = draft.playerIndexes.some((idx) => {
+        const p = this.players[idx];
+        if (!p) return false;
+        if (getPlayerRealRoleId(p, this.roles) === draft.characterId) {
+          return true;
+        }
+        if (
+          (meta.teamTarget === "townsfolk" || meta.teamTarget === "outsider") &&
+          canRegisterAsGood(p, this.roles)
+        ) {
+          return true;
+        }
+        if (meta.teamTarget === "minion" && canRegisterAsEvil(p, this.roles)) {
+          return true;
+        }
+        return false;
+      });
+      if (hasMatch) return "";
+      const targetName = this.roles.get(draft.characterId)?.name || "";
+      return `提示：所选两名玩家真实身份均非「${targetName}」（如确需误导或预留假信息，仍可直接确认）`;
+    },
+    hasFortuneTeller() {
+      return this.players.some(
+        (player) =>
+          player.role?.id === "fortuneteller" &&
+          !isPlayerTheDrunk(player, this.roles),
+      );
+    },
+    redHerringPlayerIndex() {
+      return getRedHerringPlayerIndex(this.players, this.roles);
+    },
+    isRedHerringConfigured() {
+      if (!this.hasFortuneTeller) return true;
+      const idx = this.redHerringPlayerIndex;
+      return (
+        idx >= 0 &&
+        idx < this.players.length &&
+        getPlayerAlignment(this.players[idx]) === "good"
+      );
+    },
+    hasEvilTwin() {
+      return this.players.some((player) => player.role.id === "eviltwin");
+    },
+    evilTwinSetupTargetAlignmentLabel() {
+      const evilTwin = this.players.find(
+        (player) => player.role.id === "eviltwin",
+      );
+      if (!evilTwin) return "善良";
+      return getPlayerAlignment(evilTwin) === "good" ? "邪恶" : "善良";
+    },
+    evilTwinCandidates() {
+      const evilTwin = this.players.find(
+        (player) => player.role.id === "eviltwin",
+      );
+      if (!evilTwin) return [];
+      const evilTwinAlignment = getPlayerAlignment(evilTwin);
+      if (!["good", "evil"].includes(evilTwinAlignment)) return [];
+      return this.players
+        .map((player, index) => ({ player, index }))
+        .filter(({ player }) => {
+          if (player === evilTwin || player.role?.team === "traveler") {
+            return false;
+          }
+          const alignment = getPlayerAlignment(player);
+          return (
+            ["good", "evil"].includes(alignment) &&
+            alignment !== evilTwinAlignment
+          );
+        });
+    },
+    effectiveEvilTwinPlayerIndex() {
+      return getEvilTwinPlayerIndex(this.players);
+    },
+    isEvilTwinConfigured() {
+      if (!this.hasEvilTwin) return true;
+      return this.evilTwinCandidates.some(
+        ({ index }) => index === this.effectiveEvilTwinPlayerIndex,
+      );
+    },
+    startHint() {
+      if (this.players.length < 5) return this.copyText("setupMinPlayersHint");
+      if (this.players.length > this.maxPlayers) {
+        return `当前剧本最多支持 ${this.maxPlayers} 名玩家`;
+      }
+      if (this.assignedCount !== this.players.length)
+        return this.copyText("setupUnassignedHint");
+      if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
+      if (this.hasUnconfiguredDrunk) return "请为酒鬼配置认知覆盖";
+      if (!this.isTbIntroConfigured) {
+        const missing = this.tbIntroSetupItems.find((item) => !item.configured);
+        if (missing) {
+          return missing.isDrunkDisguise
+            ? `请先配置酒鬼（${missing.roleName}）假信息`
+            : `请先配置${missing.roleName}信息`;
+        }
+      }
+      if (!this.isRedHerringConfigured) return "请指定占卜师的宿敌";
+      return "";
+    },
+  },
+  methods: {
+    copyText(key) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    },
+    openRolesModal() {
+      this.$store.commit("toggleModal", "roles");
+    },
+    formatPlayerLabel(index) {
+      return formatPlayerLabel(this.players, index);
+    },
+    selectEdition(editionId) {
+      this.$store.dispatch("switchEdition", { id: editionId });
+    },
+    beginEvilTwinConfiguration() {
+      this.$store.dispatch("storyteller/cancelTbIntroConfiguration");
+      this.$store.dispatch("storyteller/beginEvilTwinConfiguration", {
+        reason: "setup",
+      });
+    },
+    requestDrunkDisguiseChoice() {
+      const seatIdx = this.hasUnconfiguredDrunk
+        ? this.unconfiguredDrunkSeatIndex
+        : this.configuredDrunkSeatIndex;
+      this.$emit("open-drunk-disguise", seatIdx);
+    },
+    toggleTbIntroConfiguration(item) {
+      if (!item) return;
+      if (item.isActive) {
+        this.$store.dispatch("storyteller/cancelTbIntroConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginTbIntroConfiguration", {
+          playerIndex: item.playerIndex,
+        });
+      }
+    },
+    cancelTbIntroConfiguration() {
+      this.$store.dispatch("storyteller/cancelTbIntroConfiguration");
+    },
+    toggleTbIntroDraftZeroOutsiders() {
+      this.$store.dispatch("storyteller/toggleTbIntroDraftZeroOutsiders");
+    },
+    confirmTbIntroConfiguration() {
+      this.$store.dispatch("storyteller/confirmTbIntroConfiguration");
+    },
+    formatTbIntroConfigSummary(item) {
+      if (!item?.config) return "";
+      if (item.config.zeroOutsiders) return "无外来者 (0)";
+      const seats = (item.config.playerIndexes || [])
+        .map((idx) => this.formatPlayerLabel(idx))
+        .join("、");
+      const roleName =
+        this.roles.get(item.config.characterId)?.name ||
+        item.config.characterId ||
+        "";
+      return roleName ? `${seats} · ${roleName}` : seats;
+    },
+    toggleRedHerringConfiguration() {
+      if (this.storyteller.selectingRedHerring) {
+        this.$store.dispatch("storyteller/cancelRedHerringConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginRedHerringConfiguration");
+      }
+    },
+    startGame() {
+      if (!this.canStart) return;
+      this.$store.dispatch("storyteller/startGame", {
+        evilTwinPlayerIndex: this.effectiveEvilTwinPlayerIndex,
+      });
+    },
+  },
+};
+</script>
+
+<style scoped lang="scss">
+@import "../../styles/assistant-shared.scss";
+
+/* =========================================================
+   SETUP: Interactive Beginner Checklist
+   ========================================================= */
+.setup-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba($gold, 0.16);
+    transition:
+      border-color 160ms ease,
+      background-color 160ms ease;
+
+    &.done {
+      border-color: rgba(#6ee7b7, 0.3);
+      background: rgba(#0a3d2b, 0.24);
+
+      .check-icon {
+        color: #7ee8b2;
+      }
+
+      &:not(.active) {
+        .mini-action:not(.active) {
+          border-color: rgba(#6ee7b7, 0.28);
+          background: rgba(#0a3d2b, 0.42);
+          color: rgba(#a7f3d0, 0.82);
+
+          &:hover:not(:disabled) {
+            border-color: rgba(#6ee7b7, 0.65);
+            background: rgba(#10b981, 0.28);
+            color: #fff;
+          }
+        }
+
+        .seat-stepper {
+          border-color: rgba(#6ee7b7, 0.28);
+          background: rgba(#0a3d2b, 0.42);
+
+          .mini-action.icon-only {
+            border: none;
+            background: transparent;
+            color: rgba(#a7f3d0, 0.78);
+
+            &:hover:not(:disabled),
+            &.active {
+              border: none;
+              background: rgba(#6ee7b7, 0.24);
+              color: #fff;
+            }
+          }
+
+          .check-meta {
+            color: rgba(#d1fae5, 0.9);
+          }
+        }
+      }
+    }
+
+    &.soft-item:not(.done) {
+      opacity: 0.85;
+    }
+
+    &.active {
+      border-color: rgba($gold-bright, 0.72);
+      background: rgba($gold, 0.16);
+    }
+  }
+
+  .check-icon {
+    font-size: 72%;
+    color: $gold;
+    flex-shrink: 0;
+  }
+
+  .check-title {
+    font-size: 74%;
+    font-weight: 700;
+    color: #fff6e4;
+    white-space: nowrap;
+  }
+
+  .check-meta {
+    margin-left: auto;
+    font-size: 64%;
+    color: $ink-muted;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .check-title + .mini-action {
+    margin-left: auto;
+  }
+
+  .seat-stepper {
+    margin-left: auto;
+    min-height: 28px;
+    padding: 0 3px;
+    border-radius: 999px;
+    border: 1px solid rgba($gold, 0.45);
+    background: rgba($gold, 0.16);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+
+    .mini-action.icon-only {
+      width: 24px;
+      height: 24px;
+      min-height: 24px;
+      border: none;
+      background: transparent;
+
+      &:hover:not(:disabled),
+      &.active {
+        border: none;
+        background: rgba($gold, 0.28);
+        color: #fff;
+      }
+    }
+
+    .check-meta {
+      margin-left: 0;
+      min-width: 2.6em;
+      text-align: center;
+      color: #fff6e4;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .drunk-tag {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: rgba(#a855f7, 0.25);
+    border: 1px solid rgba(#c084fc, 0.45);
+    color: #e9d5ff;
+    font-size: 80%;
+    font-weight: 600;
+    vertical-align: middle;
+  }
+}
+
+.setup-intro-drawer {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba($gold-bright, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .setup-intro-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 76%;
+    color: #fff6e4;
+
+    .drunk-tag {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: rgba(#a855f7, 0.25);
+      border: 1px solid rgba(#c084fc, 0.45);
+      color: #e9d5ff;
+      font-size: 82%;
+      font-weight: 600;
+    }
+
+    .setup-intro-seat {
+      font-size: 88%;
+      color: $gold-bright;
+    }
+  }
+
+  .setup-intro-helper {
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba($gold, 0.09);
+    border: 1px solid rgba($gold, 0.2);
+    font-size: 66%;
+    color: #f3e8d2;
+    line-height: 1.45;
+
+    .setup-intro-headline {
+      font-weight: 600;
+    }
+
+    .setup-intro-hint {
+      margin-top: 2px;
+      color: #fcd34d;
+    }
+  }
+
+  .setup-intro-soft-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(#f59e0b, 0.14);
+    border: 1px solid rgba(#fbbf24, 0.35);
+    color: #fde68a;
+    font-size: 64%;
+    line-height: 1.4;
+  }
+}
+</style>

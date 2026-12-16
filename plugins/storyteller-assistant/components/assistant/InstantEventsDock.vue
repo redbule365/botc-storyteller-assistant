@@ -1,0 +1,557 @@
+<template>
+  <!-- Landscape Right-Side Instant Events Dock -->
+  <aside
+    v-if="
+      storyteller.enabled &&
+      !session.isSpectator &&
+      !isVoting &&
+      hasRightDockInstantEvents
+    "
+    class="instant-events-dock"
+    :class="[
+      `phase-${storyteller.phase}`,
+      hubThemeClass,
+      { 'is-collapsed': storyteller.collapsed },
+    ]"
+    aria-label="即时事件"
+  >
+    <div class="instant-events-dock-head">
+      <span class="instant-events-dock-title">即时事件</span>
+    </div>
+    <div class="instant-events-dock-list">
+      <button
+        v-if="showRightDockArbitraryDeath"
+        type="button"
+        class="hub-top-arbitrary-btn"
+        :class="{
+          active: !storyteller.collapsed && isArbitraryDeathPanelActive,
+          'needs-attention':
+            (storyteller.collapsed || !isArbitraryDeathPanelActive) &&
+            !arbitraryDeathWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isArbitraryDeathPanelActive &&
+            arbitraryDeathWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isArbitraryDeathPanelActive
+            ? currentStep
+              ? '再次点击返回步骤'
+              : '再次点击返回复核'
+            : arbitraryDeathWindowInfo.handled
+            ? '生死无常（本夜已处理）'
+            : '生死无常（本夜尚未处理）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isArbitraryDeathPanelActive
+            ? currentStep
+              ? '生死无常（再次点击返回步骤）'
+              : '生死无常（再次点击返回复核）'
+            : arbitraryDeathWindowInfo.handled
+            ? '生死无常（本夜已处理）'
+            : '生死无常（本夜尚未处理）'
+        "
+        :aria-pressed="!storyteller.collapsed && isArbitraryDeathPanelActive"
+        @click="$emit('toggle-arbitrary-death')"
+      >
+        <font-awesome-icon icon="skull" />
+        <span>生死无常</span>
+        <span
+          v-if="
+            (storyteller.collapsed || !isArbitraryDeathPanelActive) &&
+            !arbitraryDeathWindowInfo.handled
+          "
+          class="arbitrary-alert-dot"
+          aria-hidden="true"
+        ></span>
+      </button>
+
+      <button
+        v-if="showRightDockSweetheart"
+        type="button"
+        class="hub-top-arbitrary-btn is-sweetheart"
+        :class="{
+          active: !storyteller.collapsed && isSweetheartPanelActive,
+          'needs-attention':
+            (storyteller.collapsed || !isSweetheartPanelActive) &&
+            !sweetheartDeathWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isSweetheartPanelActive &&
+            sweetheartDeathWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isSweetheartPanelActive
+            ? isNight
+              ? currentStep
+                ? '再次点击返回步骤'
+                : '再次点击返回复核'
+              : '再次点击返回白天'
+            : sweetheartDeathWindowInfo.handled
+            ? '心上人死亡（已处理）'
+            : '心上人死亡（待指派醉酒）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isSweetheartPanelActive
+            ? isNight
+              ? '心上人（再次点击返回夜晚）'
+              : '心上人（再次点击返回白天）'
+            : sweetheartDeathWindowInfo.handled
+            ? '心上人死亡（已处理）'
+            : '心上人死亡（待指派醉酒）'
+        "
+        :aria-pressed="!storyteller.collapsed && isSweetheartPanelActive"
+        @click="$emit('toggle-sweetheart')"
+      >
+        <font-awesome-icon icon="beer" />
+        <span>心上人</span>
+        <span
+          v-if="
+            (storyteller.collapsed || !isSweetheartPanelActive) &&
+            !sweetheartDeathWindowInfo.handled
+          "
+          class="arbitrary-alert-dot"
+          aria-hidden="true"
+        ></span>
+      </button>
+
+      <button
+        v-if="showRightDockMadness"
+        type="button"
+        class="hub-top-arbitrary-btn is-madness"
+        :class="{
+          active: !storyteller.collapsed && isMadnessPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isMadnessPanelActive) &&
+            !madnessWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isMadnessPanelActive &&
+            madnessWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isMadnessPanelActive
+            ? '再次点击返回白天'
+            : madnessWindowInfo.handled
+            ? '疯狂处决（今日已触发）'
+            : '疯狂处决（打破疯狂时点击）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isMadnessPanelActive
+            ? '疯狂处决（再次点击返回白天）'
+            : madnessWindowInfo.handled
+            ? '疯狂处决（今日已触发）'
+            : '疯狂处决（打破疯狂时点击）'
+        "
+        :aria-pressed="!storyteller.collapsed && isMadnessPanelActive"
+        @click="$emit('toggle-madness')"
+      >
+        <font-awesome-icon icon="theater-masks" />
+        <span>疯狂处决</span>
+      </button>
+    </div>
+  </aside>
+</template>
+
+<script>
+import { mapGetters, mapState } from "vuex";
+
+export default {
+  name: "InstantEventsDock",
+  props: {
+    hubThemeClass: {
+      type: String,
+      default: "",
+    },
+    isVoting: {
+      type: Boolean,
+      default: false,
+    },
+    isNight: {
+      type: Boolean,
+      default: false,
+    },
+    showArbitraryDeathEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showSweetheartEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showMadnessEvent: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  computed: {
+    ...mapState(["session"]),
+    ...mapState("storyteller", { storyteller: (state) => state }),
+    ...mapGetters("storyteller", [
+      "currentStep",
+      "isArbitraryDeathPanelActive",
+      "arbitraryDeathWindowInfo",
+      "isSweetheartPanelActive",
+      "sweetheartDeathWindowInfo",
+      "isMadnessPanelActive",
+      "madnessWindowInfo",
+    ]),
+    showRightDockArbitraryDeath() {
+      return Boolean(
+        this.showArbitraryDeathEvent &&
+          (!this.storyteller.collapsed ||
+            !this.arbitraryDeathWindowInfo.handled),
+      );
+    },
+    showRightDockSweetheart() {
+      return Boolean(
+        this.showSweetheartEvent &&
+          (!this.storyteller.collapsed ||
+            !this.sweetheartDeathWindowInfo.handled),
+      );
+    },
+    showRightDockMadness() {
+      return Boolean(
+        this.showMadnessEvent &&
+          (!this.storyteller.collapsed || !this.madnessWindowInfo.handled),
+      );
+    },
+    hasRightDockInstantEvents() {
+      return Boolean(
+        this.showRightDockArbitraryDeath ||
+          this.showRightDockSweetheart ||
+          this.showRightDockMadness,
+      );
+    },
+  },
+};
+</script>
+
+<style scoped lang="scss">
+@import "@/vars.scss";
+
+$gold: #d8b26e;
+$gold-bright: #f5dfb0;
+$ink: #f6efe0;
+$ink-muted: rgba(246, 239, 224, 0.72);
+
+/* Landscape Right-Side Instant Events Dock (hidden on portrait / near-square) */
+.instant-events-dock {
+  display: none;
+  position: fixed;
+  top: 50%;
+  right: clamp(8px, 1.4vw, 18px);
+  transform: translateY(-50%);
+  z-index: 46;
+  min-width: 104px;
+  max-width: 148px;
+  padding: 9px 10px 10px;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 14px;
+  border: 1px solid rgba($gold, 0.34);
+  background: linear-gradient(
+    160deg,
+    rgba(20, 15, 28, 0.84),
+    rgba(10, 8, 15, 0.9)
+  );
+  backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 218, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.52);
+  color: $ink;
+  isolation: isolate;
+
+  button {
+    font-family: inherit;
+  }
+}
+
+.instant-events-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba($gold, 0.22);
+}
+
+.instant-events-dock-title {
+  font-size: 62%;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba($gold-bright, 0.88);
+  white-space: nowrap;
+}
+
+.instant-events-dock-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  .hub-top-arbitrary-btn {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 66%;
+    gap: 6px;
+
+    &.active {
+      justify-content: flex-start;
+      padding: 6px 10px;
+      border-color: $gold-bright;
+      background: linear-gradient(
+        135deg,
+        rgba($demon, 0.72),
+        rgba(46, 14, 20, 0.92)
+      );
+      color: #fff8e7;
+      box-shadow:
+        0 0 0 1px rgba($gold-bright, 0.48),
+        0 0 14px rgba($gold, 0.32);
+
+      &.is-sweetheart {
+        background: linear-gradient(
+          135deg,
+          rgba($outsider, 0.68),
+          rgba(16, 32, 50, 0.92)
+        );
+      }
+
+      &.is-madness {
+        background: linear-gradient(
+          135deg,
+          rgba(148, 56, 192, 0.68),
+          rgba(34, 14, 48, 0.92)
+        );
+      }
+
+      &:hover {
+        border-color: #fff3d1;
+        box-shadow:
+          0 0 0 1px rgba($gold-bright, 0.65),
+          0 0 16px rgba($gold, 0.44);
+      }
+    }
+  }
+}
+
+.hub-top-arbitrary-btn {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(#ff7878, 0.68);
+  background: linear-gradient(
+    135deg,
+    rgba($demon, 0.52),
+    rgba(32, 10, 14, 0.82)
+  );
+  color: #ffe8e8;
+  font-size: 62%;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  text-shadow: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    opacity 180ms ease,
+    box-shadow 180ms ease,
+    transform 120ms ease;
+
+  &:hover {
+    border-color: rgba(#ff9a9a, 0.92);
+    background: linear-gradient(
+      135deg,
+      rgba($demon, 0.68),
+      rgba(40, 12, 16, 0.88)
+    );
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &.is-sweetheart {
+    border-color: rgba($outsider, 0.72);
+    background: linear-gradient(
+      135deg,
+      rgba($outsider, 0.44),
+      rgba(14, 24, 38, 0.84)
+    );
+    color: #e6f4ff;
+
+    &:hover {
+      border-color: rgba(#7bc8ff, 0.92);
+      background: linear-gradient(
+        135deg,
+        rgba($outsider, 0.62),
+        rgba(18, 32, 48, 0.9)
+      );
+    }
+
+    &.needs-attention {
+      border-color: rgba(#7bc8ff, 0.95);
+      background: linear-gradient(
+        135deg,
+        rgba($outsider, 0.68),
+        rgba(16, 30, 48, 0.92)
+      );
+      color: #f2f9ff;
+    }
+  }
+
+  &.is-madness.is-standby {
+    border-color: rgba(#d78bff, 0.52);
+    background: linear-gradient(
+      135deg,
+      rgba(130, 46, 170, 0.42),
+      rgba(26, 12, 38, 0.84)
+    );
+    color: #f4e4ff;
+
+    &:hover {
+      border-color: rgba(#e6b3ff, 0.85);
+      background: linear-gradient(
+        135deg,
+        rgba(150, 56, 194, 0.58),
+        rgba(34, 14, 48, 0.9)
+      );
+    }
+  }
+
+  &.needs-attention {
+    border-color: rgba(#ff9191, 0.92);
+    background: linear-gradient(
+      135deg,
+      rgba($demon, 0.72),
+      rgba(48, 12, 18, 0.9)
+    );
+    color: #fff2f2;
+    animation: arbitrary-btn-pulse 1.9s ease-in-out infinite;
+  }
+
+  &.is-handled {
+    border-color: rgba($gold, 0.26);
+    background: rgba(0, 0, 0, 0.36);
+    color: $ink-muted;
+    opacity: 0.78;
+    box-shadow: none;
+
+    &:hover {
+      opacity: 1;
+      border-color: rgba($gold, 0.52);
+      background: rgba(0, 0, 0, 0.48);
+      color: #f3e4c6;
+    }
+  }
+
+  &.active {
+    justify-content: center;
+    padding: 4px 8px;
+    border-color: rgba($gold, 0.56);
+    background: rgba(0, 0, 0, 0.5);
+    color: #f6e7c8;
+
+    &:hover {
+      border-color: rgba($gold-bright, 0.85);
+      background: rgba($gold, 0.2);
+    }
+  }
+}
+
+.arbitrary-alert-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #ff4d4f;
+  border: 1.5px solid #180d1e;
+  pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 99px;
+    background: #ff6b6b;
+    animation: arbitrary-dot-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes arbitrary-btn-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(255, 92, 92, 0.55),
+      0 2px 10px rgba(180, 20, 30, 0.55);
+    border-color: rgba(255, 130, 130, 0.9);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(255, 92, 92, 0),
+      0 0 14px rgba(255, 86, 86, 0.72);
+    border-color: rgba(255, 185, 185, 1);
+  }
+}
+
+@keyframes arbitrary-dot-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  75%,
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@media (min-aspect-ratio: 6/5) {
+  .instant-events-dock {
+    display: flex;
+  }
+}
+
+@media (max-height: 620px) {
+  .instant-events-dock {
+    padding: 7px 8px 8px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+
+  .instant-events-dock-list {
+    gap: 5px;
+
+    .hub-top-arbitrary-btn {
+      padding: 5px 8px;
+      font-size: 64%;
+
+      &.active {
+        padding: 5px 8px;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-top-arbitrary-btn.needs-attention,
+  .arbitrary-alert-dot::before {
+    animation: none;
+  }
+
+  .instant-events-dock,
+  .instant-events-dock * {
+    transition: none !important;
+  }
+}
+</style>
