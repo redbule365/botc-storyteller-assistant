@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-13T15:51:13.074Z",
+  "updatedAt": "2026-12-16T10:36:34.520Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -109,7 +109,7 @@
     {
       "id": "clockmaker_num",
       "title": "钟表匠数字",
-      "content": "数字是\n<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
       "icon": "⏱️",
       "fontSize": 64,
       "boundRoles": [
@@ -122,7 +122,7 @@
     {
       "id": "oracle_num",
       "title": "神谕者数字",
-      "content": "死亡玩家中的邪恶数量\n<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
       "icon": "🔮",
       "fontSize": 54,
       "boundRoles": [
@@ -135,7 +135,7 @@
     {
       "id": "mathematician_num",
       "title": "数学家数字",
-      "content": "能力异常人数\n<span style=\"color: #d8b26e\">0</span>",
+      "content": "<span style=\"color: #d8b26e\">0</span>",
       "icon": "🔢",
       "fontSize": 60,
       "boundRoles": [
@@ -324,6 +324,19 @@
       "icon": "📢",
       "fontSize": 48,
       "boundRoles": [],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "custom_1797416417302_hdyc",
+      "title": "重选",
+      "content": "需要重新选择目标",
+      "icon": "📋",
+      "fontSize": 48,
+      "boundRoles": [
+        "chambermaid"
+      ],
       "showTokens": false,
       "tokenRoles": [],
       "isDefault": false

@@ -249,8 +249,10 @@ test("2. Teensyville 5-6 players shows teensyville-info first and skips minion/d
     selection: { stepId: cmStep.id, playerIndexes: [0, 3] },
     wokeTonightPlayerIndexes: woke,
   });
-  assert.equal(presets.length, 3);
-  assert.ok(presets.find((c) => c.id === "preset_chambermaid_1")?.defaultActive);
+  assert.equal(presets.length, 1);
+  assert.equal(presets[0].id, "preset_chambermaid_num");
+  assert.ok(presets[0].content.includes(">1<"));
+  assert.equal(presets[0].defaultActive, true);
 });
 
 test("3. LUF Balloonist tracks seen character types and places Seen reminders", () => {

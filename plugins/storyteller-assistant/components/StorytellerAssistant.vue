@@ -12,6 +12,7 @@
         storyteller.enabled &&
         !session.isSpectator &&
         !isVoting &&
+        !activePhaseTransition &&
         storyteller.collapsed
       "
       class="assistant-capsule"
@@ -38,6 +39,7 @@
     </div>
 
     <InstantEventsDock
+      v-show="!activePhaseTransition"
       :hub-theme-class="hubThemeClass"
       :is-voting="isVoting"
       :is-night="isNight"
@@ -61,7 +63,11 @@
       :class="[
         `phase-${storyteller.phase}`,
         hubThemeClass,
-        { 'character-choice-open': showCharacterChoice },
+        {
+          'character-choice-open': showCharacterChoice,
+          'is-phase-transitioning': Boolean(activePhaseTransition),
+          'is-phase-revealing': isHubRevealing,
+        },
       ]"
       aria-label="线下说书助手"
     >
@@ -359,6 +365,11 @@
       :show-nomination-hint="showNominationHint"
       :nomination-drag-session="nominationDragSession"
     />
+
+    <PhaseTransitionOverlay
+      :transition="activePhaseTransition"
+      @skip="skipPhaseTransition"
+    />
   </div>
 </template>
 
@@ -371,6 +382,7 @@ import InstantEventPanels from "./assistant/InstantEventPanels";
 import InstantEventsDock from "./assistant/InstantEventsDock";
 import NightPhasePanel from "./assistant/NightPhasePanel";
 import NominationOverlay from "./assistant/NominationOverlay";
+import PhaseTransitionOverlay from "./assistant/PhaseTransitionOverlay";
 import SetupPhasePanel from "./assistant/SetupPhasePanel";
 import {
   formatPlayerLabel,
@@ -408,6 +420,7 @@ export default {
     InstantEventsDock,
     NightPhasePanel,
     NominationOverlay,
+    PhaseTransitionOverlay,
     SetupPhasePanel,
   },
   data() {
@@ -422,6 +435,12 @@ export default {
       blankPointerDown: null,
       showNominationHint: false,
       nominationHintTimer: null,
+      activePhaseTransition: null,
+      isHubRevealing: false,
+      phaseTransitionSeq: 0,
+      phaseTransitionTimer: null,
+      hubRevealTimer: null,
+      unsubscribePhaseTransition: null,
       nominationDragSession: {
         active: false,
         pointerId: null,
@@ -840,6 +859,11 @@ export default {
       this.closeCharacterChoice();
     },
     handleDocumentKeydown(event) {
+      if (event.key === "Escape" && this.activePhaseTransition) {
+        this.skipPhaseTransition();
+        event.preventDefault();
+        return;
+      }
       if (
         event.key === "Escape" &&
         !this.session.isSpectator &&
@@ -1286,12 +1310,97 @@ export default {
       this.resetLocalUiState();
     },
     resetLocalUiState() {
+      this.clearPhaseTransition();
       this.abilitySkipStepId = "";
       this.$refs.dayPhasePanel?.resetLocalUiState?.();
       this.closeCharacterChoice();
       this.dismissNominationHint();
       this.cleanupNominationDrag();
       this.resetAssistantScroll();
+    },
+    startPhaseTransition(kind) {
+      if (!this.storyteller.enabled || this.session.isSpectator) return;
+      this.clearPhaseTransition();
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const isFirstNight = kind === "firstNight";
+      const duration = reducedMotion ? 520 : isFirstNight ? 1400 : 850;
+      let kicker = "";
+      let title = "";
+      let subtitle = "";
+      if (isFirstNight) {
+        kicker = this.edition?.name || "";
+        title = "首夜降临";
+        subtitle = "请所有玩家闭眼";
+      } else if (kind === "otherNight") {
+        kicker =
+          this.storyteller.night > 1 ? `第 ${this.storyteller.night} 夜` : "夜晚";
+        title = "夜幕降临";
+      } else if (kind === "day") {
+        kicker =
+          this.storyteller.day > 0 ? `第 ${this.storyteller.day} 天` : "白天";
+        title = "天亮了";
+      } else {
+        return;
+      }
+      this.phaseTransitionSeq += 1;
+      const seq = this.phaseTransitionSeq;
+      this.activePhaseTransition = {
+        id: `${kind}-${seq}`,
+        kind,
+        duration,
+        kicker,
+        title,
+        subtitle,
+      };
+      this.phaseTransitionTimer = setTimeout(() => {
+        if (this.phaseTransitionSeq === seq) {
+          this.finishPhaseTransition();
+        }
+      }, duration);
+      this.$nextTick(() => {
+        if (
+          this.phaseTransitionSeq === seq &&
+          (this.storyteller.phase === "ended" ||
+            !this.storyteller.enabled ||
+            this.session.isSpectator)
+        ) {
+          this.clearPhaseTransition();
+        }
+      });
+    },
+    finishPhaseTransition() {
+      if (this.phaseTransitionTimer) {
+        clearTimeout(this.phaseTransitionTimer);
+        this.phaseTransitionTimer = null;
+      }
+      this.activePhaseTransition = null;
+      this.isHubRevealing = true;
+      if (this.hubRevealTimer) {
+        clearTimeout(this.hubRevealTimer);
+      }
+      this.hubRevealTimer = setTimeout(() => {
+        this.isHubRevealing = false;
+        this.hubRevealTimer = null;
+      }, 380);
+    },
+    skipPhaseTransition() {
+      if (!this.activePhaseTransition) return;
+      this.finishPhaseTransition();
+    },
+    clearPhaseTransition() {
+      if (this.phaseTransitionTimer) {
+        clearTimeout(this.phaseTransitionTimer);
+        this.phaseTransitionTimer = null;
+      }
+      if (this.hubRevealTimer) {
+        clearTimeout(this.hubRevealTimer);
+        this.hubRevealTimer = null;
+      }
+      this.activePhaseTransition = null;
+      this.isHubRevealing = false;
     },
     undoGameEnd() {
       this.abilitySkipStepId = "";
@@ -1334,6 +1443,25 @@ export default {
     },
   },
   mounted() {
+    if (this.$store && typeof this.$store.subscribe === "function") {
+      this.unsubscribePhaseTransition = this.$store.subscribe((mutation) => {
+        if (mutation.type === "storyteller/start") {
+          this.startPhaseTransition("firstNight");
+        } else if (mutation.type === "storyteller/beginNight") {
+          this.startPhaseTransition("otherNight");
+        } else if (mutation.type === "storyteller/beginDay") {
+          this.startPhaseTransition("day");
+        } else if (
+          mutation.type === "storyteller/finish" ||
+          mutation.type === "storyteller/restore" ||
+          mutation.type === "storyteller/restoreUndoSnapshot" ||
+          mutation.type === "storyteller/restoreStepTransaction" ||
+          mutation.type === "storyteller/reset"
+        ) {
+          this.clearPhaseTransition();
+        }
+      });
+    }
     if (typeof document !== "undefined") {
       document.addEventListener("pointerdown", this.handleDocumentPointerDown, {
         capture: true,
@@ -1349,6 +1477,11 @@ export default {
     }
   },
   beforeDestroy() {
+    this.clearPhaseTransition();
+    if (typeof this.unsubscribePhaseTransition === "function") {
+      this.unsubscribePhaseTransition();
+      this.unsubscribePhaseTransition = null;
+    }
     this.dismissNominationHint();
     this.cleanupNominationDrag();
     if (typeof document !== "undefined") {
@@ -1482,6 +1615,19 @@ export default {
   color: $ink;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
   isolation: isolate;
+  transition:
+    opacity 200ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &.is-phase-transitioning {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+    pointer-events: none;
+  }
+
+  &.is-phase-revealing {
+    animation: hub-phase-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 
   button,
   input,
@@ -1975,11 +2121,23 @@ export default {
   }
 }
 
+@keyframes hub-phase-reveal {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .grimoire-hub,
   .grimoire-hub *,
   .assistant-capsule {
     transition: none !important;
+    animation: none !important;
   }
 }
 </style>

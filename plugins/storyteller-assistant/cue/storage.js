@@ -263,7 +263,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "clockmaker_num",
     title: "钟表匠数字",
-    content: '数字是\n<span style="color: #d8b26e">0</span>',
+    content: '<span style="color: #d8b26e">0</span>',
     icon: "⏱️",
     fontSize: 64,
     boundRoles: ["clockmaker"],
@@ -273,7 +273,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "oracle_num",
     title: "神谕者数字",
-    content: '死亡玩家中的邪恶数量\n<span style="color: #d8b26e">0</span>',
+    content: '<span style="color: #d8b26e">0</span>',
     icon: "🔮",
     fontSize: 54,
     boundRoles: ["oracle"],
@@ -283,7 +283,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "mathematician_num",
     title: "数学家数字",
-    content: '能力异常人数\n<span style="color: #d8b26e">0</span>',
+    content: '<span style="color: #d8b26e">0</span>',
     icon: "🔢",
     fontSize: 60,
     boundRoles: ["mathematician"],
@@ -293,7 +293,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "juggler_num",
     title: "杂耍艺人数字",
-    content: '猜中数量\n<span style="color: #d8b26e">0</span>',
+    content: '<span style="color: #d8b26e">0</span>',
     icon: "🔢",
     fontSize: 60,
     boundRoles: ["juggler"],

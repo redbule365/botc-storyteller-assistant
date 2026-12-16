@@ -889,7 +889,7 @@ export const buildStepPresetCards = ({
         makePresetCard({
           id: "clockmaker_num",
           title: "钟表匠数字",
-          content: `数字是\n<span style="color: #d8b26e">0</span>`,
+          content: `<span style="color: #d8b26e">0</span>`,
           icon: "⏱️",
           fontSize: 64,
           storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",
@@ -903,7 +903,7 @@ export const buildStepPresetCards = ({
         makePresetCard({
           id: "oracle_num",
           title: "神谕者数字",
-          content: `死亡玩家中的邪恶数量\n<span style="color: #d8b26e">0</span>`,
+          content: `<span style="color: #d8b26e">0</span>`,
           icon: "🔮",
           fontSize: 54,
           storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",
@@ -914,12 +914,11 @@ export const buildStepPresetCards = ({
 
     case "mathematician":
     case "juggler": {
-      const label = step.roleId === "juggler" ? "猜中数量" : "能力异常人数";
       cards.push(
         makePresetCard({
           id: `${step.roleId}_num`,
           title: `${step.roleName}数字`,
-          content: `${label}\n<span style="color: #d8b26e">0</span>`,
+          content: `<span style="color: #d8b26e">0</span>`,
           icon: "🔢",
           fontSize: 60,
           storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",
@@ -991,7 +990,7 @@ export const buildStepPresetCards = ({
           makePresetCard({
             id: "librarian_zero",
             title: "场无外来者",
-            content: `本局没有外来者在场\n<span style="color: #d8b26e">0</span>`,
+            content: `<span style="color: #d8b26e">0</span>`,
             icon: roleIcon,
             fontSize: 54,
             storytellerNote: note || "向图书管理员展示本局没有外来者在场",
@@ -1025,44 +1024,37 @@ export const buildStepPresetCards = ({
 
     case "chef": {
       const info = computeTbInfoHelper({ step, players, roles, selection });
-      const refNum = info?.referenceNumber ?? 0;
-      const options = Array.from(
-        new Set([refNum, 0, 1, 2, 3].filter((n) => n >= 0)),
+      const refNum = Math.max(0, info?.referenceNumber ?? 0);
+      cards.push(
+        makePresetCard({
+          id: "chef_num",
+          title: `数字 ${refNum}（参考）`,
+          content: `<span style="color: #d8b26e">${refNum}</span>`,
+          icon: "👨‍🍳",
+          fontSize: 58,
+          storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
+          defaultActive: true,
+        }),
       );
-      options.forEach((num) => {
-        cards.push(
-          makePresetCard({
-            id: `chef_num_${num}`,
-            title: num === refNum ? `数字 ${num}（参考）` : `数字 ${num}`,
-            content: `邻座邪恶玩家对数\n<span style="color: #d8b26e">${num}</span>`,
-            icon: "👨‍🍳",
-            fontSize: 58,
-            storytellerNote: [info?.headline, note].filter(Boolean).join("；"),
-            defaultActive: num === refNum,
-          }),
-        );
-      });
       break;
     }
 
     case "empath": {
       const info = computeTbInfoHelper({ step, players, roles, selection });
-      const refNum = info?.referenceNumber ?? 0;
-      [0, 1, 2].forEach((num) => {
-        cards.push(
-          makePresetCard({
-            id: `empath_num_${num}`,
-            title: num === refNum ? `数字 ${num}（参考）` : `数字 ${num}`,
-            content: `存活邻座中的邪恶人数\n<span style="color: #d8b26e">${num}</span>`,
-            icon: "💗",
-            fontSize: 56,
-            storytellerNote: [info?.headline, info?.detail, note]
-              .filter(Boolean)
-              .join("；"),
-            defaultActive: num === refNum,
-          }),
-        );
-      });
+      const refNum = Math.max(0, info?.referenceNumber ?? 0);
+      cards.push(
+        makePresetCard({
+          id: "empath_num",
+          title: `数字 ${refNum}（参考）`,
+          content: `<span style="color: #d8b26e">${refNum}</span>`,
+          icon: "💗",
+          fontSize: 56,
+          storytellerNote: [info?.headline, info?.detail, note]
+            .filter(Boolean)
+            .join("；"),
+          defaultActive: true,
+        }),
+      );
       break;
     }
 
@@ -1206,24 +1198,21 @@ export const buildStepPresetCards = ({
             .map((t) => `${t.label}（${t.woke ? "已唤醒" : "未唤醒"}）`)
             .join("、")
         : "请先在魔典点选两名存活玩家";
-      [0, 1, 2].forEach((num) => {
-        const isRecommended = info.targets.length === 2 && info.count === num;
-        cards.push(
-          makePresetCard({
-            id: `chambermaid_${num}`,
-            title: isRecommended
-              ? `唤醒人数：${num}（参考）`
-              : `唤醒人数：${num}`,
-            content: `今晚因自身能力被唤醒的人数：\n<span style="color: #d8b26e">${num}</span>`,
-            icon: "🧹",
-            fontSize: 54,
-            storytellerNote: [detail, ...info.notes, note]
-              .filter(Boolean)
-              .join("；"),
-            defaultActive: isRecommended,
-          }),
-        );
-      });
+      const hasTwoTargets = info.targets.length === 2;
+      const num = hasTwoTargets ? info.count : 0;
+      cards.push(
+        makePresetCard({
+          id: "chambermaid_num",
+          title: hasTwoTargets ? `唤醒人数：${num}（参考）` : "唤醒人数：0",
+          content: `<span style="color: #d8b26e">${num}</span>`,
+          icon: "🧹",
+          fontSize: 54,
+          storytellerNote: [detail, ...info.notes, note]
+            .filter(Boolean)
+            .join("；"),
+          defaultActive: true,
+        }),
+      );
       break;
     }
 

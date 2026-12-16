@@ -60,6 +60,14 @@
             <div class="custom-card-buttons">
               <button
                 type="button"
+                class="add-card-btn"
+                title="新建亮牌卡片"
+                @click="openCreateModal"
+              >
+                + 新建
+              </button>
+              <button
+                type="button"
                 @click="openExportModal"
                 title="导出卡片 JSON"
               >
@@ -82,21 +90,13 @@
             </div>
           </div>
 
-          <div class="custom-card-input">
-            <input
-              ref="newCardInput"
-              :value="newCardContent"
-              type="text"
-              placeholder="输入新卡片内容，回车快速添加（留空点添加可新建完整卡片）…"
-              @input="newCardContent = $event.target.value"
-              @keydown.enter="handleQuickAddEnter"
-            />
-            <button type="button" @click="addCustomCard">添加</button>
-          </div>
-
           <div class="role-filter-row">
-            <label for="cue-edition-filter">剧本：</label>
-            <select id="cue-edition-filter" v-model="editionFilter">
+            <select
+              id="cue-edition-filter"
+              v-model="editionFilter"
+              class="edition-filter-select"
+              aria-label="按剧本筛选"
+            >
               <option value="all">全部剧本</option>
               <option
                 v-for="ed in supportedEditions"
@@ -106,11 +106,12 @@
                 {{ ed.name }}
               </option>
             </select>
-          </div>
-
-          <div class="role-filter-row">
-            <label for="cue-role-filter">按绑定角色筛选：</label>
-            <select id="cue-role-filter" v-model="roleFilter">
+            <select
+              id="cue-role-filter"
+              v-model="roleFilter"
+              class="role-filter-select"
+              aria-label="按绑定角色筛选"
+            >
               <option value="all">
                 全部卡片（{{ filteredByEditionCount }}）
               </option>
@@ -586,9 +587,44 @@
             </button>
           </div>
 
+          <div class="picker-filter-bar">
+            <select
+              v-model="rolePickerEdition"
+              class="picker-edition-select"
+              aria-label="按剧本筛选绑定角色"
+            >
+              <option value="all">全部剧本</option>
+              <option value="system">系统夜晚步骤</option>
+              <option
+                v-for="ed in supportedEditions"
+                :key="ed.id"
+                :value="ed.id"
+              >
+                {{ ed.name }}
+              </option>
+            </select>
+            <div class="picker-search-wrap">
+              <input
+                v-model.trim="rolePickerQuery"
+                type="text"
+                class="picker-search-input"
+                placeholder="筛选角色 / 夜晚步骤…"
+              />
+              <button
+                v-if="rolePickerQuery"
+                type="button"
+                class="picker-search-clear"
+                title="清空筛选"
+                @click="rolePickerQuery = ''"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
           <div class="role-binding-picker">
             <div
-              v-for="group in bindableRoleGroups"
+              v-for="group in filteredBindableRoleGroups"
               :key="group.label"
               class="role-bind-group"
             >
@@ -607,6 +643,12 @@
                   {{ role.name }}
                 </button>
               </div>
+            </div>
+            <div
+              v-if="!filteredBindableRoleGroups.length"
+              class="picker-empty-hint"
+            >
+              没有匹配的角色或步骤
             </div>
           </div>
 
@@ -634,9 +676,43 @@
             </button>
           </div>
 
+          <div class="picker-filter-bar">
+            <select
+              v-model="tokenPickerEdition"
+              class="picker-edition-select"
+              aria-label="按剧本筛选附带圆牌角色"
+            >
+              <option value="all">全部剧本</option>
+              <option
+                v-for="ed in supportedEditions"
+                :key="ed.id"
+                :value="ed.id"
+              >
+                {{ ed.name }}
+              </option>
+            </select>
+            <div class="picker-search-wrap">
+              <input
+                v-model.trim="tokenPickerQuery"
+                type="text"
+                class="picker-search-input"
+                placeholder="筛选圆牌角色…"
+              />
+              <button
+                v-if="tokenPickerQuery"
+                type="button"
+                class="picker-search-clear"
+                title="清空筛选"
+                @click="tokenPickerQuery = ''"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+
           <div class="role-binding-picker token-role-picker">
             <div
-              v-for="group in tokenRoleGroups"
+              v-for="group in filteredTokenRoleGroups"
               :key="group.label"
               class="role-bind-group"
             >
@@ -655,6 +731,12 @@
                   {{ role.name }}
                 </button>
               </div>
+            </div>
+            <div
+              v-if="!filteredTokenRoleGroups.length"
+              class="picker-empty-hint"
+            >
+              没有匹配的角色
             </div>
           </div>
         </div>
@@ -837,7 +919,6 @@ export default {
       projectFilePath: "",
       isSavingToProject: false,
       selectedCardId: initialConfig.cards[0]?.id || "",
-      newCardContent: "",
       editionFilter: "all",
       roleFilter: "all",
       supportedEditions: SUPPORTED_EDITIONS,
@@ -860,6 +941,10 @@ export default {
       dynamicVariables: CUE_DYNAMIC_VARIABLES,
       bindableRoleGroups: groups,
       tokenRoleGroups: buildTokenRoleGroups(groups),
+      rolePickerEdition: "all",
+      rolePickerQuery: "",
+      tokenPickerEdition: "all",
+      tokenPickerQuery: "",
       collapsedGroups: {},
     };
   },
@@ -878,6 +963,20 @@ export default {
         });
       });
       return map;
+    },
+    filteredBindableRoleGroups() {
+      return this.filterRoleGroups(
+        this.bindableRoleGroups,
+        this.rolePickerEdition,
+        this.rolePickerQuery,
+      );
+    },
+    filteredTokenRoleGroups() {
+      return this.filterRoleGroups(
+        this.tokenRoleGroups,
+        this.tokenPickerEdition,
+        this.tokenPickerQuery,
+      );
     },
     visibleBindableRoleGroups() {
       if (this.editionFilter === "all") return this.bindableRoleGroups;
@@ -1138,14 +1237,6 @@ export default {
         }
       });
     },
-    handleQuickAddEnter(event) {
-      if (event.isComposing || event.keyCode === 229) return;
-      event.preventDefault();
-      const inputEl = this.$refs.newCardInput;
-      const raw = inputEl ? inputEl.value : this.newCardContent;
-      if (!String(raw || "").trim()) return;
-      this.addCustomCard();
-    },
     openCreateModal() {
       const boundRoles =
         this.roleFilter !== "all" && this.roleFilter !== "global"
@@ -1153,6 +1244,7 @@ export default {
           : [];
       this.isCreatingCard = true;
       this.editingCard = { id: "" };
+      this.resetPickerFilters();
       this.editForm = {
         title: "",
         icon: "📋",
@@ -1162,35 +1254,6 @@ export default {
         showTokens: false,
         tokenRoles: [],
       };
-    },
-    addCustomCard() {
-      const inputEl = this.$refs.newCardInput;
-      const raw = inputEl ? inputEl.value : this.newCardContent;
-      const content = String(raw || "").trim();
-      if (!content) {
-        this.openCreateModal();
-        return;
-      }
-      const boundRoles =
-        this.roleFilter !== "all" && this.roleFilter !== "global"
-          ? [this.roleFilter]
-          : [];
-      const created = normalizeCueCard({
-        id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        title: content.slice(0, 12) + (content.length > 12 ? "…" : ""),
-        content,
-        icon: "📋",
-        fontSize: 48,
-        boundRoles,
-        showTokens: false,
-        tokenRoles: [],
-      });
-      this.commitCards([...this.cards, created]);
-      this.selectedCardId = created.id;
-      this.newCardContent = "";
-      if (inputEl) inputEl.value = "";
-      this.scrollCardIntoView(created.id);
-      this.notify("已添加新亮牌卡片");
     },
     canMoveUp(groupCards, cardId) {
       if (!Array.isArray(groupCards)) return false;
@@ -1254,6 +1317,7 @@ export default {
     openEditModal(card) {
       this.isCreatingCard = false;
       this.editingCard = card;
+      this.resetPickerFilters();
       this.editForm = {
         title: card.title || "",
         icon: card.icon || "📋",
@@ -1267,6 +1331,61 @@ export default {
     closeEditModal() {
       this.editingCard = null;
       this.isCreatingCard = false;
+    },
+    resetPickerFilters() {
+      this.rolePickerEdition = "all";
+      this.rolePickerQuery = "";
+      this.tokenPickerEdition = "all";
+      this.tokenPickerQuery = "";
+    },
+    filterRoleGroups(groups, edition, query) {
+      const normalizedQuery = String(query || "")
+        .trim()
+        .toLowerCase();
+      const matchesQuery = (role) => {
+        if (!normalizedQuery) return true;
+        const name = String(role.name || "").toLowerCase();
+        const id = String(role.id || "").toLowerCase();
+        return name.includes(normalizedQuery) || id.includes(normalizedQuery);
+      };
+
+      const result = [];
+      const seenIds = new Set();
+      const teamBuckets = {};
+      TEAM_ORDER.forEach((team) => {
+        teamBuckets[team] = [];
+      });
+
+      groups.forEach((group) => {
+        if (edition !== "all" && group.edition !== edition) return;
+
+        if (group.edition === "system") {
+          const items = group.items.filter(matchesQuery);
+          if (items.length) {
+            result.push({ label: group.label, items });
+          }
+          return;
+        }
+
+        group.items.forEach((role) => {
+          if (seenIds.has(role.id) || !matchesQuery(role)) return;
+          seenIds.add(role.id);
+          const team = role.team || "other";
+          if (!teamBuckets[team]) teamBuckets[team] = [];
+          teamBuckets[team].push(role);
+        });
+      });
+
+      Object.keys(teamBuckets).forEach((team) => {
+        if (teamBuckets[team].length) {
+          result.push({
+            label: TEAM_LABELS[team] || team,
+            items: teamBuckets[team],
+          });
+        }
+      });
+
+      return result;
     },
     toggleRoleBinding(roleId) {
       const idx = this.editForm.boundRoles.indexOf(roleId);
@@ -1663,55 +1782,12 @@ export default {
   display: none;
 }
 
-.custom-card-input {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-
-  input {
-    flex: 1;
-    padding: 9px 10px;
-    background: #faf6f0;
-    border: 2px solid #7a6b8e;
-    color: #6b4423;
-    border-radius: 6px;
-    font: inherit;
-    font-size: 13px;
-
-    &:focus {
-      outline: none;
-      border-color: #5a4a7a;
-      box-shadow: 0 0 8px rgba(90, 74, 122, 0.25);
-    }
-  }
-
-  button {
-    padding: 9px 16px;
-    background: linear-gradient(180deg, #7a6b8e, #6a5b7e);
-    border: 2px solid #5a4a7a;
-    color: #efe6d3;
-    border-radius: 6px;
-    cursor: pointer;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-  }
-}
-
 .role-filter-row {
   display: flex;
   align-items: center;
   gap: 8px;
 
-  label {
-    font-size: 12px;
-    font-weight: 700;
-    color: #5a4a7a;
-    white-space: nowrap;
-  }
-
   select {
-    flex: 1;
     min-width: 0;
     padding: 6px 8px;
     background: #faf6f0;
@@ -1721,6 +1797,21 @@ export default {
     font: inherit;
     font-size: 12px;
     font-weight: 600;
+
+    &:focus {
+      outline: none;
+      border-color: #5a4a7a;
+      box-shadow: 0 0 8px rgba(90, 74, 122, 0.22);
+    }
+  }
+
+  .edition-filter-select {
+    flex: 0 0 auto;
+    max-width: 128px;
+  }
+
+  .role-filter-select {
+    flex: 1 1 0;
   }
 }
 
@@ -1871,7 +1962,28 @@ export default {
   gap: 8px;
   flex: 1 1 auto;
   overflow-y: auto;
-  padding-right: 4px;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(122, 107, 142, 0.5) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: rgba(122, 107, 142, 0.08);
+    border-radius: 999px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(122, 107, 142, 0.45);
+    border-radius: 999px;
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: rgba(90, 74, 122, 0.72);
+    }
+  }
 }
 
 .card-btn {
@@ -2409,6 +2521,73 @@ button.bind-chip-link {
   &:hover {
     background: rgba(122, 107, 142, 0.14);
   }
+}
+
+.picker-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.picker-edition-select {
+  flex: 0 0 auto;
+  max-width: 165px;
+  padding: 6px 8px;
+  background: #faf6f0;
+  border: 2px solid #7a6b8e;
+  border-radius: 6px;
+  color: #6b4423;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+    border-color: #5a4a7a;
+    box-shadow: 0 0 8px rgba(90, 74, 122, 0.22);
+  }
+}
+
+.picker-search-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+
+  .picker-search-input {
+    padding: 6px 26px 6px 10px;
+    font-size: 12px;
+  }
+}
+
+.picker-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(122, 107, 142, 0.16);
+  color: #5a4a7a;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(122, 107, 142, 0.3);
+  }
+}
+
+.picker-empty-hint {
+  padding: 14px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: #8b7355;
 }
 
 .role-binding-picker {

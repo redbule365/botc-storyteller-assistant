@@ -199,8 +199,10 @@ export default {
       const isTarget = selectedTargets.includes(index);
       const isRefDemon =
         !deferStepHighlight &&
-        referenceHighlight.team === "demon" &&
-        referenceHighlight.playerIndexes.includes(index);
+        ((referenceHighlight.team === "demon" &&
+          referenceHighlight.playerIndexes.includes(index)) ||
+          (referenceHighlight.team === "empath-neighbors" &&
+            (referenceHighlight.evilPlayerIndexes || []).includes(index)));
       const isRefMinion =
         !deferStepHighlight &&
         referenceHighlight.team === "minion" &&
@@ -208,6 +210,10 @@ export default {
       const isVigormortisCandidate =
         !deferStepHighlight &&
         referenceHighlight.team === "vigormortis-poison" &&
+        referenceHighlight.playerIndexes.includes(index);
+      const isRefEmpathNeighbor =
+        !deferStepHighlight &&
+        referenceHighlight.team === "empath-neighbors" &&
         referenceHighlight.playerIndexes.includes(index);
       const isDimmed =
         !deferStepHighlight &&
@@ -217,7 +223,8 @@ export default {
         !isTarget &&
         !isRefDemon &&
         !isRefMinion &&
-        !isVigormortisCandidate;
+        !isVigormortisCandidate &&
+        !isRefEmpathNeighbor;
       const isDimmedLocked = isDimmed && Boolean(referenceHighlight.lockedDim);
       return {
         "storyteller-current": isCurrent,

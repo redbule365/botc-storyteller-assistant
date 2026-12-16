@@ -451,9 +451,11 @@ export const computeTbInfoHelper = ({
   const actor = actorIndex >= 0 ? players[actorIndex] : null;
   const interferences = [];
 
-  if (actor && isPlayerTheDrunk(actor, roles)) {
-    interferences.push("该玩家真实身份为酒鬼（常驻醉酒），信息可真可假");
-  } else if (actor && !isPlayerSoberAndHealthy(actor, roles)) {
+  if (
+    actor &&
+    !isPlayerTheDrunk(actor, roles) &&
+    !isPlayerSoberAndHealthy(actor, roles)
+  ) {
     interferences.push("该玩家当前处于中毒/醉酒状态，信息可真可假");
   }
 

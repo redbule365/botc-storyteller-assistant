@@ -38,6 +38,30 @@
           <span>下一张</span>
           <font-awesome-icon icon="forward" />
         </button>
+        <div v-if="isNumericCard" class="hud-number-stepper">
+          <button
+            class="hud-btn hud-step-btn"
+            type="button"
+            :disabled="currentNumericValue <= 0"
+            @click="adjustNumber(-1)"
+            title="数字减 1"
+            aria-label="数字减 1"
+          >
+            −
+          </button>
+          <span class="hud-counter hud-number-value">
+            {{ currentNumericValue }}
+          </span>
+          <button
+            class="hud-btn hud-step-btn"
+            type="button"
+            @click="adjustNumber(1)"
+            title="数字加 1"
+            aria-label="数字加 1"
+          >
+            +
+          </button>
+        </div>
       </div>
 
       <div class="hud-group">
@@ -145,7 +169,7 @@
 
 <script>
 import Token from "@/components/Token";
-import { parseCueRichLines } from "../cue/storage";
+import { getCuePlainPreview, parseCueRichLines } from "../cue/storage";
 
 export default {
   name: "CueFullscreen",
@@ -174,20 +198,78 @@ export default {
       touchStartX: 0,
       touchStartY: 0,
       lastSwipeAt: 0,
+      numberOverrides: {},
     };
+  },
+  watch: {
+    cards() {
+      this.numberOverrides = {};
+    },
   },
   computed: {
     activeCard() {
       return this.cards[this.activeIndex] || this.cards[0] || null;
     },
-    parsedLines() {
-      if (!this.activeCard) return [];
-      return parseCueRichLines(this.activeCard.content, this.theme);
+    activeCardKey() {
+      if (!this.activeCard) return "";
+      return this.activeCard.id || String(this.activeIndex);
     },
     cardRoles() {
       return (this.activeCard?.roles || []).filter((role) => role && role.id);
     },
+    baseNumericValue() {
+      if (!this.activeCard || this.cardRoles.length) return null;
+      const plain = getCuePlainPreview(this.activeCard.content);
+      return /^\d+$/.test(plain) ? Number(plain) : null;
+    },
+    isNumericCard() {
+      return this.baseNumericValue !== null;
+    },
+    currentNumericValue() {
+      if (!this.isNumericCard) return null;
+      if (
+        Object.prototype.hasOwnProperty.call(
+          this.numberOverrides,
+          this.activeCardKey,
+        )
+      ) {
+        return this.numberOverrides[this.activeCardKey];
+      }
+      return this.baseNumericValue;
+    },
+    effectiveCardContent() {
+      if (!this.activeCard) return "";
+      if (
+        this.isNumericCard &&
+        Object.prototype.hasOwnProperty.call(
+          this.numberOverrides,
+          this.activeCardKey,
+        )
+      ) {
+        const nextStr = String(this.currentNumericValue);
+        return String(this.activeCard.content || "")
+          .split(/(<[^>]+>)/g)
+          .map((part) =>
+            part.startsWith("<") && part.endsWith(">")
+              ? part
+              : part.replace(/\d+/, nextStr),
+          )
+          .join("");
+      }
+      return this.activeCard.content;
+    },
+    parsedLines() {
+      if (!this.activeCard) return [];
+      return parseCueRichLines(this.effectiveCardContent, this.theme);
+    },
     textStyle() {
+      if (this.isNumericCard) {
+        return {
+          fontSize: "clamp(120px, 34vmin, 300px)",
+          lineHeight: "1.05",
+          letterSpacing: "0",
+        };
+      }
       const base = Number(this.activeCard?.fontSize) || 52;
       const scale = this.cardRoles.length ? 1.55 : 2.15;
       const targetPx = Math.min(Math.round(base * scale), 148);
@@ -217,6 +299,11 @@ export default {
       if (this.activeIndex < this.cards.length - 1) {
         this.$emit("change-index", this.activeIndex + 1);
       }
+    },
+    adjustNumber(delta) {
+      if (!this.isNumericCard || !this.activeCardKey) return;
+      const next = Math.max(0, (this.currentNumericValue ?? 0) + delta);
+      this.$set(this.numberOverrides, this.activeCardKey, next);
     },
     handleStageTap(event) {
       if (Date.now() - this.lastSwipeAt < 350) {
@@ -268,6 +355,24 @@ export default {
         event.preventDefault();
         event.stopImmediatePropagation();
         this.prevCard();
+        return;
+      }
+      if (
+        this.isNumericCard &&
+        (event.key === "ArrowUp" || event.key === "+" || event.key === "=")
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.adjustNumber(1);
+        return;
+      }
+      if (
+        this.isNumericCard &&
+        (event.key === "ArrowDown" || event.key === "-")
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.adjustNumber(-1);
         return;
       }
       // Block Townsquare global single-letter shortcuts while shield is open
@@ -372,6 +477,26 @@ $gold-bright: #f3dca8;
   .theme-parchment & {
     color: #5a4a7a;
   }
+}
+
+.hud-number-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-step-btn {
+  min-width: 40px;
+  padding: 6px 12px;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hud-number-value {
+  min-width: 24px;
+  text-align: center;
 }
 
 .hud-btn {

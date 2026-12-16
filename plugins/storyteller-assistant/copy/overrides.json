@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T17:27:05.950Z",
+  "updatedAt": "2026-12-16T08:30:10.708Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -60,6 +60,10 @@
     },
     "imp": {
       "otherNightReminder": "让小恶魔选择一名玩家，标记其死亡。"
+    },
+    "empath": {
+      "firstNightReminder": "告知其邻近的存活玩家有几人为邪恶。",
+      "otherNightReminder": "告知其邻近的存活玩家有几人为邪恶。"
     }
   },
   "system": {

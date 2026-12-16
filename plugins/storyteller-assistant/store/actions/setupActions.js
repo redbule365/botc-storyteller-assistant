@@ -426,7 +426,7 @@ export default {
     const playerKey = draft.playerKey || getPlayerKey(actor, draft.playerIndex);
     const roleName = roles?.get(draft.roleId)?.name || draft.roleId;
     const actorPrefix = draft.isDrunkDisguise
-      ? `酒鬼（以为是${roleName}）`
+      ? `${roleName}（酒鬼）`
       : roleName;
     commit("setApplyingTransaction", true);
     try {

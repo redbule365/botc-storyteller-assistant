@@ -206,7 +206,10 @@
         <span>{{ copyText("vortoxAlert") }}</span>
       </div>
       <div
-        v-else-if="currentStep.informationPolicy === 'arbitrary'"
+        v-else-if="
+          currentStep.informationPolicy === 'arbitrary' &&
+          currentStep.sourceRoleId !== 'drunk'
+        "
         class="alert-pill warning compact"
       >
         <font-awesome-icon icon="exclamation-triangle" />

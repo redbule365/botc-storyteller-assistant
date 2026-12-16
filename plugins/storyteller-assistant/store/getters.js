@@ -7,7 +7,10 @@ import {
   isPlayerTheDrunk,
   reminderHasEffect,
 } from "../engine/rules";
-import { TB_INTRO_META } from "../engine/roles/tbInfo";
+import {
+  TB_INTRO_META,
+  findAliveNeighbors,
+} from "../engine/roles/tbInfo";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
   getImpMayorBounceCandidates,
@@ -802,6 +805,29 @@ export default {
         playerIndexes: rootState.players.players
           .map((player, index) => (player.role?.team === "minion" ? index : -1))
           .filter((index) => index >= 0),
+      };
+    }
+    if (step.roleId === "empath") {
+      const players = rootState.players.players;
+      const actorIndexes = step.actorIndexes?.length
+        ? step.actorIndexes
+        : step.playerIndexes || [];
+      const neighborSet = new Set();
+      actorIndexes.forEach((actorIdx) => {
+        findAliveNeighbors(players, actorIdx).forEach((idx) => {
+          if (!actorIndexes.includes(idx)) {
+            neighborSet.add(idx);
+          }
+        });
+      });
+      const playerIndexes = Array.from(neighborSet);
+      const evilPlayerIndexes = playerIndexes.filter(
+        (idx) => getPlayerAlignment(players[idx]) === "evil",
+      );
+      return {
+        team: "empath-neighbors",
+        playerIndexes,
+        evilPlayerIndexes,
       };
     }
     if (getters.vigormortisPoisonStepActive) {
