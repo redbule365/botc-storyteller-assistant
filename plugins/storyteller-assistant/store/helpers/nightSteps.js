@@ -24,10 +24,7 @@ import {
 import { findSageKillerIndex } from "../../engine/roles/sage";
 import { getVigormortisPoisonCandidates } from "../../engine/roles/vigormortis";
 import { evaluateLunaticNight } from "../../engine/roles/lunatic";
-import {
-  resolveRoleReminder,
-  resolveSystemStepCopy,
-} from "../../copy/storage";
+import { resolveRoleReminder, resolveSystemStepCopy } from "../../copy/storage";
 
 export const NON_NIGHT_KILLING_DEMONS = new Set(["leviathan", "riot"]);
 

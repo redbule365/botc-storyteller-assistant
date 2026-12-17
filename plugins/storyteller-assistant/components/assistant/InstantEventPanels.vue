@@ -1,9 +1,6 @@
 <template>
   <!-- EVIL TWIN IMMEDIATE INTERRUPTION FLOW (Night & Day) -->
-  <div
-    v-if="isMidgameEvilTwinTask"
-    class="phase-content eviltwin-interrupt"
-  >
+  <div v-if="isMidgameEvilTwinTask" class="phase-content eviltwin-interrupt">
     <div class="step-hero">
       <div class="role-medallion" :class="[evilTwinMedallionTone]">
         <Token
@@ -195,10 +192,7 @@
   </div>
 
   <!-- INSTANT EVENT: SWEETHEART DEATH -->
-  <div
-    v-else-if="isSweetheartPanelActive"
-    class="phase-content instant-event"
-  >
+  <div v-else-if="isSweetheartPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion outsider">
         <div class="system-sigil">
@@ -232,10 +226,7 @@
       </span>
     </div>
 
-    <div
-      v-if="!sweetheartDeathWindowInfo.handled"
-      class="interactive-zone"
-    >
+    <div v-if="!sweetheartDeathWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
         <span>点选圆桌中一名玩家，使其永久醉酒</span>
@@ -339,10 +330,7 @@
   </div>
 
   <!-- INSTANT EVENT: MADNESS EXECUTION (CERENOVUS + MUTANT) -->
-  <div
-    v-else-if="isMadnessPanelActive"
-    class="phase-content instant-event"
-  >
+  <div v-else-if="isMadnessPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion minion">
         <div class="system-sigil">
@@ -467,10 +455,7 @@
   </div>
 
   <!-- INSTANT EVENT: ARTIST -->
-  <div
-    v-else-if="isArtistPanelActive"
-    class="phase-content instant-event"
-  >
+  <div v-else-if="isArtistPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion townsfolk">
         <div class="system-sigil">

@@ -7,10 +7,7 @@ import {
   isPlayerTheDrunk,
   reminderHasEffect,
 } from "../engine/rules";
-import {
-  TB_INTRO_META,
-  findAliveNeighbors,
-} from "../engine/roles/tbInfo";
+import { TB_INTRO_META, findAliveNeighbors } from "../engine/roles/tbInfo";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
   getImpMayorBounceCandidates,

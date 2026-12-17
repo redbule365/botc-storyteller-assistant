@@ -402,9 +402,7 @@
               </div>
             </div>
             <div
-              v-if="
-                (item.warnings && item.warnings.length) || item.witchKilled
-              "
+              v-if="(item.warnings && item.warnings.length) || item.witchKilled"
               class="nomination-tags"
             >
               <span
@@ -1334,7 +1332,9 @@ export default {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
 
   &:hover {
     color: $gold-bright;

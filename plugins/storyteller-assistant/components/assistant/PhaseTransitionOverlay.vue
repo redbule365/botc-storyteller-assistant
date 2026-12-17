@@ -257,7 +257,12 @@ export default {
   width: 0;
   max-width: min(220px, 52vw);
   margin: 10px 0 8px;
-  background: linear-gradient(90deg, transparent, $gold-bright 50%, transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    $gold-bright 50%,
+    transparent
+  );
   opacity: 0;
   animation: phase-hairline-expand var(--transition-duration, 1400ms)
     cubic-bezier(0.22, 1, 0.36, 1) forwards;

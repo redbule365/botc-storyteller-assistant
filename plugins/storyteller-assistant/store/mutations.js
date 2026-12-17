@@ -1,8 +1,5 @@
 import { getRoleBehavior } from "../engine/roles";
-import {
-  loadCopyOverrides,
-  normalizeCopyOverrides,
-} from "../copy/storage";
+import { loadCopyOverrides, normalizeCopyOverrides } from "../copy/storage";
 import { SUSPENDED_EFFECTS_KEY } from "./helpers/reminders";
 import { normalizeEvilTwinTask } from "./helpers/evilTwin";
 import { emptySelection } from "./helpers/nightSteps";

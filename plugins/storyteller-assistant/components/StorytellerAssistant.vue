@@ -423,10 +423,7 @@ import NightPhasePanel from "./assistant/NightPhasePanel";
 import NominationOverlay from "./assistant/NominationOverlay";
 import PhaseTransitionOverlay from "./assistant/PhaseTransitionOverlay";
 import SetupPhasePanel from "./assistant/SetupPhasePanel";
-import {
-  formatPlayerLabel,
-  getPlayerAlignment,
-} from "../engine/rules";
+import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 import { TB_INTRO_META } from "../engine/roles/tbInfo";
 import { resolveUiCopy } from "../copy/storage";
 
@@ -695,8 +692,7 @@ export default {
       const isPhil = this.currentStep?.roleId === "philosopher";
       const hasConfirm = Boolean(this.currentStep?.action?.confirmBeforeUse);
       return Boolean(
-        (isPhil || hasConfirm) &&
-          this.abilitySkipStepId === this.currentStepId,
+        (isPhil || hasConfirm) && this.abilitySkipStepId === this.currentStepId,
       );
     },
     canCompleteCurrent() {
@@ -724,7 +720,9 @@ export default {
         const roleName = draft
           ? this.roles.get(draft.roleId)?.name || draft.roleId
           : "";
-        const teamLabel = draft ? TB_INTRO_META[draft.roleId]?.teamLabel || "" : "";
+        const teamLabel = draft
+          ? TB_INTRO_META[draft.roleId]?.teamLabel || ""
+          : "";
         return `${roleName}选择${teamLabel}角色`;
       }
       if (this.characterChoiceMode === "philosopher") {
@@ -1356,10 +1354,13 @@ export default {
       }
 
       this.cleanupNominationDrag();
-      const res = await this.$store.dispatch("storyteller/submitDayNomination", {
-        nominatorIndex: fromIndex,
-        nomineeIndex,
-      });
+      const res = await this.$store.dispatch(
+        "storyteller/submitDayNomination",
+        {
+          nominatorIndex: fromIndex,
+          nomineeIndex,
+        },
+      );
       if (res?.blocked) {
         this.showNominationBlockedNotice(res.reason);
       }
@@ -1471,7 +1472,9 @@ export default {
         subtitle = "请所有玩家闭眼";
       } else if (kind === "otherNight") {
         kicker =
-          this.storyteller.night > 1 ? `第 ${this.storyteller.night} 夜` : "夜晚";
+          this.storyteller.night > 1
+            ? `第 ${this.storyteller.night} 夜`
+            : "夜晚";
         title = "夜幕降临";
       } else if (kind === "day") {
         kicker =

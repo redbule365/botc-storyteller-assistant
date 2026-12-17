@@ -320,10 +320,7 @@
               :aria-pressed="isAbilitySkipSelected"
               @click="$emit('select-philosopher-skip')"
             >
-              <font-awesome-icon
-                v-if="isAbilitySkipSelected"
-                icon="check"
-              />
+              <font-awesome-icon v-if="isAbilitySkipSelected" icon="check" />
               <span>本夜不用</span>
             </button>
             <button
@@ -358,10 +355,7 @@
                 :aria-pressed="isAbilitySkipSelected"
                 @click="$emit('select-current-ability-skip')"
               >
-                <font-awesome-icon
-                  v-if="isAbilitySkipSelected"
-                  icon="check"
-                />
+                <font-awesome-icon v-if="isAbilitySkipSelected" icon="check" />
                 <span>{{ confirmSkipLabel }}</span>
               </button>
               <button
@@ -581,9 +575,7 @@
                   </button>
                 </div>
                 <div
-                  v-if="
-                    (currentSelection.impDecision || 'bounce') === 'bounce'
-                  "
+                  v-if="(currentSelection.impDecision || 'bounce') === 'bounce'"
                   class="tb-choice-chips"
                 >
                   <button

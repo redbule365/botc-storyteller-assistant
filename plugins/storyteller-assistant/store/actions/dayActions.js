@@ -327,7 +327,8 @@ export default {
       closeMadnessPanel = false,
     },
   ) {
-    if (!["firstNight", "otherNight", "day"].includes(state.phase)) return false;
+    if (!["firstNight", "otherNight", "day"].includes(state.phase))
+      return false;
     const players = rootState.players.players;
     const target = players[targetIndex];
     if (!target) return false;

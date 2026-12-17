@@ -5,7 +5,10 @@ import {
   getPlayerRealTeam,
   isPlayerTheDrunk,
 } from "../../engine/rules";
-import { TB_INTRO_META, buildTbIntroReminders } from "../../engine/roles/tbInfo";
+import {
+  TB_INTRO_META,
+  buildTbIntroReminders,
+} from "../../engine/roles/tbInfo";
 import {
   clearRoleReminder,
   clearRemindersByKeyPrefix,

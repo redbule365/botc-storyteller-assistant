@@ -106,11 +106,7 @@
             <font-awesome-icon icon="dragon" />
             <span>{{ validBluffsCount === 3 ? "改选" : "选伪装" }}</span>
           </button>
-          <button
-            type="button"
-            class="mini-action"
-            @click="randomizeBluffs"
-          >
+          <button type="button" class="mini-action" @click="randomizeBluffs">
             <font-awesome-icon icon="random" />
             <span>随机</span>
           </button>

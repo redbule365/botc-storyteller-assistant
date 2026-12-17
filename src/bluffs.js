@@ -20,8 +20,7 @@ export function getAvailableBluffRoles({
 
   for (const role of roleList) {
     if (!role || !role.id) continue;
-    const isGoodTeam =
-      role.team === "townsfolk" || role.team === "outsider";
+    const isGoodTeam = role.team === "townsfolk" || role.team === "outsider";
     if (!isGoodTeam) continue;
     if (!isRoleAssignedInPlay(players, role.id) || selectedSet.has(role.id)) {
       available.push(role);
@@ -34,11 +33,7 @@ export function getAvailableBluffRoles({
 /**
  * 从可用善良角色中随机抽取指定数量的恶魔伪装角色。
  */
-export function pickRandomBluffRoles({
-  roles,
-  players = [],
-  count = 3,
-} = {}) {
+export function pickRandomBluffRoles({ roles, players = [], count = 3 } = {}) {
   const pool = getAvailableBluffRoles({ roles, players }).slice();
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
