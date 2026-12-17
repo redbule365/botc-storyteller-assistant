@@ -96,7 +96,7 @@ export const DEFAULT_UI_ITEMS = [
     group: "setup",
     label: "未接入剧本标题",
     description: "当魔典当前剧本尚未接入说书助手时显示的告警标题。",
-    defaultText: "当前支持暗流涌动、梦殒春宵、无上愉悦与窃窃私语",
+    defaultText: "当前支持暗流涌动、黯月初升、梦殒春宵、无上愉悦与窃窃私语",
   },
   {
     key: "unsupportedEditionDesc",
@@ -104,7 +104,7 @@ export const DEFAULT_UI_ITEMS = [
     label: "未接入剧本说明",
     description: "提示说书人先切换至已支持剧本再配置角色的说明文案。",
     defaultText:
-      "请先切换至《暗流涌动》《梦殒春宵》《无上愉悦》或《窃窃私语》剧本。",
+      "请先切换至《暗流涌动》《黯月初升》《梦殒春宵》《无上愉悦》或《窃窃私语》剧本。",
   },
   {
     key: "setupNote",
@@ -242,6 +242,20 @@ export const DEFAULT_UI_ITEMS = [
     label: "理发师技能确认标题",
     description: "理发师死亡后唤醒恶魔询问是否交换两名玩家角色的交互卡片标题。",
     defaultText: "恶魔是否今晚理发？",
+  },
+  {
+    key: "gossipPrompt",
+    group: "night",
+    label: "造谣者夜间裁定标题",
+    description: "夜晚结算造谣者白日公开声明真假时的确认标题。",
+    defaultText: "造谣者白日声明是否为真？",
+  },
+  {
+    key: "tinkerPrompt",
+    group: "night",
+    label: "修补匠夜间裁定标题",
+    description: "夜晚决定是否让修补匠死亡时的确认标题。",
+    defaultText: "今晚是否令修补匠死亡？",
   },
   {
     key: "selectTargetEmptyHint",

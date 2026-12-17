@@ -1,10 +1,14 @@
 import {
+  formatPlayerLabel,
+  getPlayerRealTeam,
   getReminderDefinition,
+  isPlayerAbilityActive,
   isSourceBoundReminder,
   reminderHasEffect,
 } from "../../engine/rules";
 import { evaluateCannibalExecution } from "../../engine/roles/cannibal";
 import { LEVIATHAN_MAX_DAYS } from "../../engine/roles/leviathan";
+import { COURTIER_DRUNK_INDEX_BY_DAYS } from "../../engine/roles/bmrTownsfolk";
 
 export const SUSPENDED_EFFECTS_KEY = "__suspendedContinuousEffects";
 
@@ -284,4 +288,268 @@ export const expireRoleReminders = (commit, { timing, night, roles }) => {
     },
     { root: true },
   );
+};
+
+export const tickCourtierDrunkReminders = (commit, { roles, night }) => {
+  const courtierRole = roles?.get?.("courtier");
+  const names = courtierRole?.reminders || [
+    "醉酒1",
+    "醉酒2",
+    "醉酒3",
+    "失去能力",
+  ];
+  const resolveDays = (reminder) => {
+    if (Number.isInteger(reminder.courtierDays)) return reminder.courtierDays;
+    if (reminder.name === names[2]) return 3;
+    if (reminder.name === names[1]) return 2;
+    if (reminder.name === names[0]) return 1;
+    return 0;
+  };
+  commit(
+    "players/filterAllReminders",
+    (reminder) => {
+      if (reminder.role !== "courtier") return true;
+      const days = resolveDays(reminder);
+      if (days <= 0) return true;
+      // Don't tick reminders placed tonight
+      if (reminder.storytellerNight && reminder.storytellerNight >= night) {
+        return true;
+      }
+      return days > 1;
+    },
+    { root: true },
+  );
+  commit(
+    "players/mapAllReminders",
+    (reminder) => {
+      if (reminder.role !== "courtier") return reminder;
+      const days = resolveDays(reminder);
+      if (days <= 1) return reminder;
+      if (reminder.storytellerNight && reminder.storytellerNight >= night) {
+        return reminder;
+      }
+      const nextDays = days - 1;
+      const nextIdx = COURTIER_DRUNK_INDEX_BY_DAYS[nextDays];
+      return {
+        ...reminder,
+        courtierDays: nextDays,
+        name: names[nextIdx] || `醉酒${nextDays}`,
+      };
+    },
+    { root: true },
+  );
+};
+
+export const applyMinstrelDrunkEffect = (
+  commit,
+  { players = [], roles, night = 1 },
+) => {
+  const activeMinstrels = players
+    .map((player, index) => ({ player, index }))
+    .filter(
+      ({ player }) =>
+        player.role?.id === "minstrel" && isPlayerAbilityActive(player, roles),
+    );
+  if (!activeMinstrels.length) return false;
+  const minstrelRole = roles?.get?.("minstrel");
+  const reminderName = minstrelRole?.reminders?.[0] || "全员醉酒";
+  const minstrelIndexSet = new Set(activeMinstrels.map((item) => item.index));
+
+  clearRoleReminder(commit, { role: "minstrel", name: reminderName });
+  players.forEach((player, index) => {
+    if (!player || player.role?.team === "traveler") return;
+    if (minstrelIndexSet.has(index)) return;
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: index,
+        reminder: {
+          role: "minstrel",
+          imageAlt: "minstrel",
+          name: reminderName,
+          lifecycle: "duration",
+          effect: "drunk",
+          sourceBound: true,
+          expires: "nextDusk",
+          storytellerNight: (Number(night) || 1) + 1,
+          storytellerKey: `minstrel-drunk-${getPlayerKey(player, index)}`,
+        },
+      },
+      { root: true },
+    );
+  });
+  commit("addEvent", {
+    type: "status",
+    text: "吟游诗人能力触发：除吟游诗人与旅行者外，全员醉酒直到明天黄昏",
+  });
+  return true;
+};
+
+export const markDayDeathReminders = (
+  commit,
+  { players = [], targetIndex, target, roles, night = 1 },
+) => {
+  if (!target) return;
+  const nextNight = (Number(night) || 1) + 1;
+
+  // Zombuul: track that someone died today
+  const zombuulRole = roles?.get?.("zombuul");
+  const zombuulDiedName = zombuulRole?.reminders?.[1] || "死于今日";
+  players.forEach((player, idx) => {
+    if (player.role?.id !== "zombuul") return;
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: idx,
+        reminder: {
+          role: "zombuul",
+          imageAlt: "zombuul",
+          name: zombuulDiedName,
+          lifecycle: "duration",
+          effect: "zombuulDiedToday",
+          expires: "nextDawn",
+          storytellerNight: nextNight,
+          storytellerKey: `zombuul-died-today-${getPlayerKey(player, idx)}`,
+        },
+      },
+      { root: true },
+    );
+  });
+
+  // Godfather: track if an Outsider died today
+  const hasGodfather = players.some((p) => p.role?.id === "godfather");
+  if (hasGodfather && getPlayerRealTeam(target, roles) === "outsider") {
+    const gfRole = roles?.get?.("godfather");
+    const gfDiedName = gfRole?.reminders?.[0] || "死于今日";
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: targetIndex,
+        reminder: {
+          role: "godfather",
+          imageAlt: "godfather",
+          name: gfDiedName,
+          lifecycle: "duration",
+          effect: "outsiderDiedToday",
+          expires: "nextDawn",
+          storytellerNight: nextNight,
+          storytellerKey: `godfather-outsider-died-${getPlayerKey(
+            target,
+            targetIndex,
+          )}`,
+        },
+      },
+      { root: true },
+    );
+  }
+};
+
+export const applyFoolUsedReminder = (
+  commit,
+  { playerIndex, player, roles, night = 1 },
+) => {
+  if (!player || playerIndex < 0) return;
+  const foolRole = roles?.get?.("fool");
+  const usedName = foolRole?.reminders?.[0] || "失去能力";
+  const playerKey = getPlayerKey(player, playerIndex);
+  commit("useRoleAbility", {
+    playerIndex,
+    playerKey,
+    roleId: "fool",
+    night,
+    scope: "base",
+  });
+  commit(
+    "players/setManagedReminder",
+    {
+      playerIndex,
+      reminder: {
+        role: "fool",
+        imageAlt: "fool",
+        name: usedName,
+        lifecycle: "usage",
+        effect: "abilityUsed",
+        storytellerKey: `ability-used-${playerKey}-fool`,
+      },
+    },
+    { root: true },
+  );
+};
+
+export const applyZombuulFakeDeath = (commit, { playerIndex, player }) => {
+  if (!player || playerIndex < 0) return;
+  const playerKey = getPlayerKey(player, playerIndex);
+  if (!player.isDead) {
+    commit(
+      "players/update",
+      { player, property: "isDead", value: true },
+      { root: true },
+    );
+  }
+  commit("patchRoleState", {
+    playerKey,
+    patch: { zombuulUsedFakeLife: true },
+  });
+  commit(
+    "players/setManagedReminder",
+    {
+      playerIndex,
+      reminder: {
+        role: "zombuul",
+        imageAlt: "zombuul",
+        name: "假死存活",
+        lifecycle: "identity",
+        effect: "zombuulFakeDead",
+        storytellerKey: `zombuul-fake-dead-${playerKey}`,
+      },
+    },
+    { root: true },
+  );
+};
+
+export const clearZombuulFakeDeath = (commit, { playerIndex, player }) => {
+  if (!player || playerIndex < 0) return;
+  const playerKey = getPlayerKey(player, playerIndex);
+  clearStorytellerReminder(commit, { key: `zombuul-fake-dead-${playerKey}` });
+  commit(
+    "players/filterAllReminders",
+    (reminder) =>
+      !(reminder.role === "zombuul" && reminder.effect === "zombuulFakeDead"),
+    { root: true },
+  );
+};
+
+export const applyResurrection = (commit, { playerIndex, player, roles }) => {
+  if (!player || playerIndex < 0) return;
+  const playerKey = getPlayerKey(player, playerIndex);
+  if (player.isDead) {
+    commit(
+      "players/update",
+      { player, property: "isDead", value: false },
+      { root: true },
+    );
+  }
+  if (player.isVoteless) {
+    commit(
+      "players/update",
+      { player, property: "isVoteless", value: false },
+      { root: true },
+    );
+  }
+  // Remove any abilityUsed reminders on the resurrected player so they regain a fresh ability
+  const remainingReminders = (player.reminders || []).filter(
+    (reminder) => !reminderHasEffect(reminder, "abilityUsed", roles),
+  );
+  if (remainingReminders.length !== (player.reminders || []).length) {
+    commit(
+      "players/update",
+      { player, property: "reminders", value: remainingReminders },
+      { root: true },
+    );
+  }
+  commit("clearPlayerRoleState", playerKey);
+  commit("addEvent", {
+    type: "status",
+    text: `${formatPlayerLabel(player, playerIndex)} 复活并恢复新鲜能力`,
+  });
 };

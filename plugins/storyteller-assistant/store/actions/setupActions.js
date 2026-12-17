@@ -331,6 +331,45 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
+  configureLunaticDemon(
+    { state, rootState, commit },
+    { playerIndex, demonRoleId },
+  ) {
+    const players = rootState.players.players;
+    const player = players[playerIndex];
+    const demonRole = rootState.roles.get(demonRoleId);
+    if (!player || !demonRole || demonRole.team !== "demon") return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      commit(
+        "players/setGainedRole",
+        {
+          playerIndex,
+          role: demonRole,
+        },
+        { root: true },
+      );
+      commit("addEvent", {
+        type: "setup",
+        text: `疯子认知恶魔配置：${formatPlayerLabel(
+          player,
+          playerIndex,
+        )} 认为自己是「${demonRole.name}」`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-lunatic",
+          label: `配置疯子认知恶魔：${demonRole.name}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
   beginTbIntroConfiguration({ state, rootState, commit }, { playerIndex }) {
     const players = rootState.players.players || [];
     const player = players[playerIndex];

@@ -102,6 +102,29 @@ export const getPlayerRealRoleId = (player, roles) => {
 export const isPlayerProtectedByMonk = (player, roles) =>
   playerHasEffect(player, "monkProtected", roles);
 
+export const isPlayerProtectedByInnkeeper = (player, roles) =>
+  playerHasEffect(player, "innkeeperProtected", roles);
+
+export const isPlayerProtectedByTeaLady = (player, roles) =>
+  playerHasEffect(player, "tealadyProtected", roles);
+
+export const isPlayerSurvivesExecution = (player, roles) =>
+  playerHasEffect(player, "survivesExecution", roles);
+
+export const isPlayerExorcised = (player, roles) =>
+  playerHasEffect(player, "exorcised", roles);
+
+export const isZombuulFakeDead = (player, roles) =>
+  Boolean(
+    player &&
+      player.role?.id === "zombuul" &&
+      player.isDead &&
+      playerHasEffect(player, "zombuulFakeDead", roles),
+  );
+
+export const isPlayerActuallyAlive = (player, roles) =>
+  Boolean(player && (!player.isDead || isZombuulFakeDead(player, roles)));
+
 export const isPlayerDrunk = (player, roles) =>
   isPlayerTheDrunk(player, roles) || playerHasEffect(player, "drunk", roles);
 
@@ -135,7 +158,12 @@ export const hasRetainedAbility = (player, roles) =>
 
 export const isPlayerAbilityActive = (player, roles) => {
   if (!player || !player.role?.id) return false;
-  if (player.isDead && !hasRetainedAbility(player, roles)) return false;
+  if (
+    player.isDead &&
+    !isZombuulFakeDead(player, roles) &&
+    !hasRetainedAbility(player, roles)
+  )
+    return false;
   return isPlayerSoberAndHealthy(player, roles);
 };
 

@@ -211,6 +211,30 @@
         </li>
 
         <li
+          v-if="hasLunaticSetupItem"
+          class="soft-item"
+          :class="{ done: Boolean(lunaticPerceivedDemonName) }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="lunaticPerceivedDemonName ? 'check-square' : 'square'"
+            />
+          </span>
+          <span class="check-title">疯子</span>
+          <span class="check-meta">
+            {{ formatPlayerLabel(lunaticSeatIndex) }}
+          </span>
+          <button
+            type="button"
+            class="mini-action"
+            @click="requestLunaticDemonChoice"
+          >
+            <font-awesome-icon icon="skull" />
+            <span>{{ lunaticPerceivedDemonName || "认知恶魔" }}</span>
+          </button>
+        </li>
+
+        <li
           v-for="item in tbIntroSetupItems"
           :key="`${item.playerKey}-${item.roleId}`"
           :class="{
@@ -528,6 +552,22 @@ export default {
     hasDrunkSetupItem() {
       return this.hasUnconfiguredDrunk || this.configuredDrunkSeatIndex >= 0;
     },
+    lunaticSeatIndex() {
+      return this.players.findIndex((player) => player.role?.id === "lunatic");
+    },
+    hasLunaticSetupItem() {
+      return this.lunaticSeatIndex >= 0;
+    },
+    lunaticPerceivedDemonName() {
+      const idx = this.lunaticSeatIndex;
+      if (idx < 0) return "";
+      const player = this.players[idx];
+      if (player?.gainedRole?.team === "demon") {
+        return player.gainedRole.name || "";
+      }
+      const inPlayDemon = this.players.find((p) => p.role?.team === "demon");
+      return inPlayDemon?.role?.name || "";
+    },
     activeTbIntroDraft() {
       if (this.storyteller.phase !== "setup") return null;
       return this.storyteller.tbIntroDraft || null;
@@ -721,6 +761,10 @@ export default {
         : this.configuredDrunkSeatIndex;
       this.$emit("open-drunk-disguise", seatIdx);
     },
+    requestLunaticDemonChoice() {
+      if (this.lunaticSeatIndex < 0) return;
+      this.$emit("open-lunatic-demon", this.lunaticSeatIndex);
+    },
     toggleTbIntroConfiguration(item) {
       if (!item) return;
       if (item.isActive) {
@@ -761,9 +805,14 @@ export default {
     },
     startGame() {
       if (!this.canStart) return;
-      this.$store.dispatch("storyteller/startGame", {
+      const payload = {
         evilTwinPlayerIndex: this.effectiveEvilTwinPlayerIndex,
-      });
+      };
+      if (this.$listeners && this.$listeners["start-game"]) {
+        this.$emit("start-game", payload);
+        return;
+      }
+      this.$store.dispatch("storyteller/startGame", payload);
     },
   },
 };

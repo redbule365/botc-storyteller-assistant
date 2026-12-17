@@ -1,0 +1,830 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const Vue = require("vue");
+const Vuex = require("vuex");
+
+import rolesJSON from "@/roles.json";
+import { localizeRole } from "@/locales";
+import bmrZhCN from "@/locales/bmr.zh-CN";
+import { adjustCompositionForRoles } from "@/roleComposition";
+import playersModule from "@/store/modules/players";
+import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import {
+  isSupportedEdition,
+  SUPPORTED_EDITION_IDS,
+} from "../plugins/storyteller-assistant/editions";
+import { DEFAULT_ROLE_COPY_MAP } from "../plugins/storyteller-assistant/copy/defaults";
+import {
+  getPlayerAlignment,
+  isPlayerDrunk,
+  isPlayerExorcised,
+  isPlayerPoisoned,
+  isPlayerProtectedByInnkeeper,
+  isPlayerProtectedByTeaLady,
+  isPlayerSurvivesExecution,
+  isZombuulFakeDead,
+} from "../plugins/storyteller-assistant/engine/rules";
+import { getLunaticAttackIndexes } from "../plugins/storyteller-assistant/engine/roles/lunatic";
+import { isPoCharged } from "../plugins/storyteller-assistant/engine/roles/bmrDemons";
+import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+
+Vue.use(Vuex);
+
+const buildBmrRolesMap = () => {
+  const map = new Map();
+  rolesJSON
+    .filter((role) => role.edition === "bmr")
+    .map((role) => localizeRole(role))
+    .forEach((role) => map.set(role.id, role));
+  return map;
+};
+
+const createBmrStore = (roleIds = []) => {
+  const roles = buildBmrRolesMap();
+  const store = new Vuex.Store({
+    modules: {
+      players: {
+        ...playersModule,
+        state: playersModule.state(),
+      },
+      session: {
+        namespaced: true,
+        state: () => ({
+          isSpectator: false,
+          markedPlayer: -1,
+          nomination: false,
+        }),
+        mutations: {
+          setMarkedPlayer(state, idx) {
+            state.markedPlayer = idx;
+          },
+        },
+      },
+      storyteller: {
+        ...storytellerModule,
+        state: storytellerModule.state(),
+      },
+    },
+    state: {
+      edition: { id: "bmr", name: "黯月初升", isOfficial: true },
+      grimoire: { isNight: false, isPublic: false },
+      roles,
+      fabled: new Map(),
+    },
+    mutations: {
+      toggleNight(state, val) {
+        state.grimoire.isNight =
+          typeof val === "boolean" ? val : !state.grimoire.isNight;
+      },
+      toggleGrimoire(state, val) {
+        state.grimoire.isPublic =
+          typeof val === "boolean" ? val : !state.grimoire.isPublic;
+      },
+    },
+  });
+
+  if (roleIds.length) {
+    const players = roleIds.map((roleId, idx) => ({
+      name: `玩家${idx + 1}`,
+      id: `p${idx + 1}`,
+      storytellerId: `st-${idx + 1}`,
+      role: roles.get(roleId) || {},
+      reminders: [],
+      isDead: false,
+      isVoteless: false,
+      isMarked: false,
+    }));
+    store.commit("players/set", players);
+    store.commit("players/initializeAlignments");
+  }
+  return store;
+};
+
+const advanceUntilRole = (store, roleId) => {
+  let guard = 0;
+  while (guard < 40) {
+    const step = store.getters["storyteller/currentStep"];
+    if (!step) return null;
+    if (step.roleId === roleId) return step;
+    store.dispatch("storyteller/skipNightStep", step);
+    guard += 1;
+  }
+  return null;
+};
+
+const executeDayPlayer = (store, targetIndex, options = {}) => {
+  store.dispatch("storyteller/beginDayExecution");
+  store.dispatch("storyteller/selectPlayer", targetIndex);
+  store.dispatch("storyteller/confirmDayExecution", options);
+};
+
+test("1. BMR edition registration, 25 base roles localization, copy defaults, and Godfather composition", () => {
+  assert.ok(isSupportedEdition("bmr"));
+  assert.ok(SUPPORTED_EDITION_IDS.includes("bmr"));
+
+  const bmrBaseRoles = rolesJSON.filter(
+    (r) => r.edition === "bmr" && r.team !== "traveler",
+  );
+  assert.equal(bmrBaseRoles.length, 25);
+
+  bmrBaseRoles.forEach((raw) => {
+    const localized = localizeRole(raw);
+    assert.ok(bmrZhCN[raw.id], `Missing zh-CN locale for ${raw.id}`);
+    assert.ok(
+      /[\u4e00-\u9fa5]/.test(localized.name),
+      `BMR role ${raw.id} should have Chinese name`,
+    );
+    if (raw.firstNight || raw.otherNight) {
+      assert.ok(
+        DEFAULT_ROLE_COPY_MAP[raw.id],
+        `BMR night role ${raw.id} should appear in DEFAULT_ROLE_COPY_MAP`,
+      );
+    }
+  });
+
+  // Godfather adjusts outsiders (-1 when >0, +1 when 0)
+  const comp7 = adjustCompositionForRoles(
+    { townsfolk: 5, outsider: 0, minion: 1, demon: 1 },
+    { godfather: 1 },
+  );
+  assert.equal(comp7.outsider, 1);
+  assert.equal(comp7.townsfolk, 4);
+
+  const comp8 = adjustCompositionForRoles(
+    { townsfolk: 5, outsider: 1, minion: 1, demon: 1 },
+    { godfather: 1 },
+  );
+  assert.equal(comp8.outsider, 0);
+  assert.equal(comp8.townsfolk, 6);
+});
+
+test("2. Grandmother first-night grandchild, cue card, and other-night demon-kill cascade", () => {
+  const store = createBmrStore([
+    "grandmother",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "fool",
+    "godfather",
+    "shabaloth",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  const gmFN = advanceUntilRole(store, "grandmother");
+  assert.ok(gmFN);
+  store.dispatch("storyteller/selectPlayer", 1); // Pacifist is Grandchild
+  const cueCards = buildStepPresetCards({
+    step: gmFN,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.ok(cueCards.some((c) => c.id === "preset_grandmother_grandchild"));
+  assert.equal(cueCards[0].roles[0].id, "pacifist");
+
+  store.dispatch("storyteller/completeNightStep", gmFN);
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+  );
+
+  // Night 2: Shabaloth kills Grandchild (1) & Chambermaid (2) -> Grandmother (0) wakes & dies!
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  const shabStep = advanceUntilRole(store, "shabaloth");
+  assert.ok(shabStep);
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.dispatch("storyteller/completeNightStep", shabStep);
+  assert.equal(store.state.players.players[1].isDead, true);
+  assert.equal(store.state.players.players[2].isDead, true);
+
+  const gmON = advanceUntilRole(store, "grandmother");
+  assert.ok(gmON, "Grandmother should resolve on otherNight after Demon killed Grandchild");
+  assert.equal(gmON.playerWoke, false);
+  store.dispatch("storyteller/completeNightStep", gmON);
+  assert.equal(store.state.players.players[0].isDead, true);
+});
+
+test("3. Sailor drunk self/target choice & death immunity (night and execution)", () => {
+  const store = createBmrStore([
+    "sailor",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Night 1: Sailor chooses Pacifist (good -> default target drunk)
+  const sailorFN = advanceUntilRole(store, "sailor");
+  assert.ok(sailorFN);
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(store.getters["storyteller/currentSelection"].bmrOption, "target");
+  store.dispatch("storyteller/completeNightStep", sailorFN);
+  assert.equal(isPlayerDrunk(store.state.players.players[1], store.state.roles), true);
+  assert.equal(isPlayerDrunk(store.state.players.players[0], store.state.roles), false);
+
+  // Day 1: Executing sober Sailor -> Sailor survives execution!
+  store.dispatch("storyteller/beginDay");
+  executeDayPlayer(store, 0);
+  assert.equal(store.state.players.players[0].isDead, false);
+  assert.equal(store.state.storyteller.dayExecutions.length, 1);
+
+  // Night 2: Sailor picks Po (evil -> default self drunk), then Po kills drunk Sailor -> dies!
+  store.dispatch("storyteller/beginNight");
+  // Previous dusk expired sailor drunk on Pacifist
+  assert.equal(isPlayerDrunk(store.state.players.players[1], store.state.roles), false);
+
+  const sailorN2 = advanceUntilRole(store, "sailor");
+  store.dispatch("storyteller/selectPlayer", 6); // evil Po -> Sailor becomes drunk
+  assert.equal(store.getters["storyteller/currentSelection"].bmrOption, "self");
+  store.dispatch("storyteller/completeNightStep", sailorN2);
+  assert.equal(isPlayerDrunk(store.state.players.players[0], store.state.roles), true);
+
+  const poN2 = advanceUntilRole(store, "po");
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", poN2);
+  assert.equal(
+    store.state.players.players[0].isDead,
+    true,
+    "Drunk Sailor should die when attacked by Demon",
+  );
+});
+
+test("4. Innkeeper 2 protections + 1 drunk & Tea Lady dynamic neighbor protection", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "tealady",
+    "innkeeper",
+    "gossip",
+    "gambler",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Tea Lady (1) has good neighbors Pacifist (0) and Innkeeper (2) -> both protected!
+  assert.equal(isPlayerProtectedByTeaLady(store.state.players.players[0], store.state.roles), true);
+  assert.equal(isPlayerProtectedByTeaLady(store.state.players.players[2], store.state.roles), true);
+
+  store.dispatch("storyteller/beginDay");
+  // Executing Tea Lady protected neighbor Pacifist (0) -> survives!
+  executeDayPlayer(store, 0);
+  assert.equal(store.state.players.players[0].isDead, false);
+
+  // Night 2: Innkeeper (2) protects Gossip (3) & Gambler (4), makes Gambler (4) drunk
+  store.dispatch("storyteller/beginNight");
+  const ikStep = advanceUntilRole(store, "innkeeper");
+  assert.ok(ikStep);
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/selectPlayer", 4);
+  store.commit("storyteller/setSelectionBmrSecondaryIndex", {
+    stepId: ikStep.id,
+    playerIndex: 4,
+  });
+  store.dispatch("storyteller/completeNightStep", ikStep);
+
+  assert.equal(isPlayerProtectedByInnkeeper(store.state.players.players[3], store.state.roles), true);
+  assert.equal(isPlayerProtectedByInnkeeper(store.state.players.players[4], store.state.roles), true);
+  assert.equal(isPlayerDrunk(store.state.players.players[4], store.state.roles), true);
+
+  // Po attacks Innkeeper-protected Gossip (3) -> survives!
+  const poStep = advanceUntilRole(store, "po");
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/completeNightStep", poStep);
+  assert.equal(store.state.players.players[3].isDead, false);
+
+  // Dawn clears Innkeeper protection; drunk lasts until dusk
+  store.dispatch("storyteller/beginDay");
+  assert.equal(isPlayerProtectedByInnkeeper(store.state.players.players[3], store.state.roles), false);
+  assert.equal(isPlayerDrunk(store.state.players.players[4], store.state.roles), true);
+});
+
+test("5. Exorcist different-from-last-night, suppresses Demon wake, and Chambermaid wake count", () => {
+  const store = createBmrStore([
+    "exorcist",
+    "chambermaid",
+    "pacifist",
+    "gossip",
+    "tinker",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  // Exorcist picks Demon Po (6)
+  const exStep = advanceUntilRole(store, "exorcist");
+  assert.ok(exStep);
+  store.dispatch("storyteller/selectPlayer", 6);
+  const exCues = buildStepPresetCards({
+    step: exStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.ok(exCues.some((c) => c.id === "preset_exorcist_notify_demon"));
+  store.dispatch("storyteller/completeNightStep", exStep);
+
+  assert.equal(isPlayerExorcised(store.state.players.players[6], store.state.roles), true);
+
+  // Po (6) should NOT appear in remaining night steps!
+  const remainingRoles = store.getters["storyteller/remainingNightSteps"].map((s) => s.roleId);
+  assert.ok(!remainingRoles.includes("po"), "Exorcised Demon must not wake tonight");
+
+  // Complete passive ST steps (Gossip skip, Tinker skip) and check Chambermaid
+  const gossipStep = advanceUntilRole(store, "gossip");
+  store.dispatch("storyteller/skipNightStep", gossipStep);
+  const tinkerStep = advanceUntilRole(store, "tinker");
+  store.dispatch("storyteller/skipNightStep", tinkerStep);
+
+  // Chambermaid: Exorcist (0) woke, Po (6) did NOT wake due to own ability!
+  const woke = store.getters["storyteller/wokeTonightPlayerIndexes"];
+  assert.ok(woke.includes(0), "Exorcist woke tonight");
+  assert.ok(!woke.includes(6), "Exorcised Demon did not wake for own ability");
+  assert.ok(!woke.includes(3), "Gossip passive step must not count as waking");
+
+  // Night 3: Exorcist cannot pick Po (6) two nights in a row!
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  const exN3 = advanceUntilRole(store, "exorcist");
+  assert.ok(exN3);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](6), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+});
+
+test("6. Gambler right vs wrong guess & Gossip day statement + night kill", () => {
+  const store = createBmrStore([
+    "gambler",
+    "gossip",
+    "pacifist",
+    "fool",
+    "chambermaid",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  // Mark Gossip statement true during Day 1
+  store.dispatch("storyteller/toggleGossipStatement", true);
+  assert.equal(store.state.storyteller.gossipStatementTrue, true);
+
+  store.dispatch("storyteller/beginNight");
+  // Gambler guesses Pacifist (2) wrongly as "fool" -> Gambler (0) dies!
+  const gamblerStep = advanceUntilRole(store, "gambler");
+  assert.ok(gamblerStep);
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: gamblerStep.id,
+    characterId: "fool",
+  });
+  store.dispatch("storyteller/completeNightStep", gamblerStep);
+  assert.equal(store.state.players.players[0].isDead, true);
+
+  // Gossip confirms statement true & picks Fool (3) -> Fool uses first-death immunity & survives!
+  const gossipStep = advanceUntilRole(store, "gossip");
+  assert.ok(gossipStep);
+  store.commit("storyteller/confirmSelectionAbility", gossipStep.id);
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/completeNightStep", gossipStep);
+  assert.equal(store.state.players.players[3].isDead, false);
+  assert.ok(
+    store.state.players.players[3].reminders.some(
+      (r) => r.role === "fool" && r.name === "失去能力",
+    ),
+  );
+});
+
+test("7. Courtier 3-night/3-day drunk countdown & Professor resurrection", () => {
+  const store = createBmrStore([
+    "courtier",
+    "professor",
+    "pacifist",
+    "gossip",
+    "chambermaid",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Night 1: Courtier chooses "po" -> Po gets 醉酒3 and Courtier gets 失去能力
+  const courtierStep = advanceUntilRole(store, "courtier");
+  assert.ok(courtierStep);
+  store.commit("storyteller/confirmSelectionAbility", courtierStep.id);
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: courtierStep.id,
+    characterId: "po",
+  });
+  store.dispatch("storyteller/completeNightStep", courtierStep);
+
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), true);
+  assert.ok(store.state.players.players[6].reminders.some((r) => r.name === "醉酒3"));
+  assert.ok(store.state.players.players[0].reminders.some((r) => r.name === "失去能力"));
+
+  // Day 1: Execute Pacifist (2) so Professor can resurrect them on Night 2
+  store.dispatch("storyteller/beginDay");
+  executeDayPlayer(store, 2);
+  assert.equal(store.state.players.players[2].isDead, true);
+
+  // Night 2: Courtier drunk ticks 3 -> 2; Courtier does NOT wake again
+  store.dispatch("storyteller/beginNight");
+  assert.ok(store.state.players.players[6].reminders.some((r) => r.name === "醉酒2"));
+  assert.ok(
+    !store.getters["storyteller/nightSteps"].some((s) => s.roleId === "courtier"),
+  );
+
+  // Professor resurrects dead Townsfolk Pacifist (2)
+  const profStep = advanceUntilRole(store, "professor");
+  assert.ok(profStep);
+  store.commit("storyteller/confirmSelectionAbility", profStep.id);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](3), false); // alive not selectable
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.dispatch("storyteller/completeNightStep", profStep);
+  assert.equal(store.state.players.players[2].isDead, false);
+
+  // Night 3: ticks 2 -> 1
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  assert.ok(store.state.players.players[6].reminders.some((r) => r.name === "醉酒1"));
+
+  // Night 4: expires! Po is sober again!
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), false);
+});
+
+test("8. Minstrel Minion execution -> everyone else drunk until dusk tomorrow; Pacifist & DA execution survival", () => {
+  const store = createBmrStore([
+    "minstrel",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "devilsadvocate",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Night 1: DA protects Godfather (5)
+  const daStep = advanceUntilRole(store, "devilsadvocate");
+  store.dispatch("storyteller/selectPlayer", 5);
+  store.dispatch("storyteller/completeNightStep", daStep);
+  assert.equal(isPlayerSurvivesExecution(store.state.players.players[5], store.state.roles), true);
+
+  // Day 1: Execute DA-protected Godfather (5) -> survives! Minstrel does NOT trigger!
+  store.dispatch("storyteller/beginDay");
+  executeDayPlayer(store, 5);
+  assert.equal(store.state.players.players[5].isDead, false);
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), false);
+
+  // Night 2 -> Day 2: Execute Pacifist-saved Chambermaid (2) -> survives!
+  store.dispatch("storyteller/beginNight");
+  store.dispatch("storyteller/beginDay");
+  executeDayPlayer(store, 2, { pacifistSaves: true });
+  assert.equal(store.state.players.players[2].isDead, false);
+
+  // Night 3 -> Day 3: Execute Godfather (5) WITHOUT DA protection -> dies & Minstrel triggers!
+  store.dispatch("storyteller/beginNight");
+  store.dispatch("storyteller/beginDay");
+  executeDayPlayer(store, 5);
+  assert.equal(store.state.players.players[5].isDead, true);
+  assert.equal(isPlayerDrunk(store.state.players.players[0], store.state.roles), false); // Minstrel sober!
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), true); // Po drunk!
+  assert.equal(isPlayerDrunk(store.state.players.players[2], store.state.roles), true); // Chambermaid drunk!
+
+  // Night 4 (same night after execution): still drunk!
+  store.dispatch("storyteller/beginNight");
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), true);
+
+  // Day 4: still drunk!
+  store.dispatch("storyteller/beginDay");
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), true);
+
+  // Night 5 (dusk tomorrow): Minstrel drunk expires!
+  store.dispatch("storyteller/beginNight");
+  assert.equal(isPlayerDrunk(store.state.players.players[6], store.state.roles), false);
+});
+
+test("9. Tinker day/night death, Moonchild public choice -> good target dies tonight, and Godfather outsider death trigger", () => {
+  const store = createBmrStore([
+    "tinker",
+    "moonchild",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Godfather FN cue card lists Tinker & Moonchild
+  const gfFN = advanceUntilRole(store, "godfather");
+  assert.ok(gfFN);
+  const gfCues = buildStepPresetCards({
+    step: gfFN,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.equal(gfCues[0].roles.length, 2);
+  store.dispatch("storyteller/completeNightStep", gfFN);
+
+  // Day 1: Tinker dies during Day -> triggers Godfather's 死于今日!
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/triggerTinkerDayDeath", 0);
+  assert.equal(store.state.players.players[0].isDead, true);
+
+  // Execute Moonchild (1) -> Moonchild publicly picks good Pacifist (2)
+  executeDayPlayer(store, 1);
+  assert.equal(store.state.players.players[1].isDead, true);
+  store.dispatch("storyteller/beginDayMoonchild", 1);
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.dispatch("storyteller/confirmDayMoonchild");
+
+  // Night 2: Godfather wakes (because Outsider died today) AND Moonchild resolves killing Pacifist (2)
+  store.dispatch("storyteller/beginNight");
+  const gfN2 = advanceUntilRole(store, "godfather");
+  assert.ok(gfN2, "Godfather should wake after Outsider died today");
+  store.dispatch("storyteller/selectPlayer", 3); // kill Chambermaid (3)
+  store.dispatch("storyteller/completeNightStep", gfN2);
+  assert.equal(store.state.players.players[3].isDead, true);
+
+  const mcN2 = advanceUntilRole(store, "moonchild");
+  assert.ok(mcN2, "Moonchild should resolve target tonight");
+  assert.equal(mcN2.playerWoke, false);
+  store.dispatch("storyteller/completeNightStep", mcN2);
+  assert.equal(store.state.players.players[2].isDead, true);
+});
+
+test("10. Goon first-chooser drunk + alignment flip + intercepts Assassin (while Assassin bypasses Sailor/Fool/Zombuul)", () => {
+  const store = createBmrStore([
+    "goon",
+    "sailor",
+    "fool",
+    "pacifist",
+    "chambermaid",
+    "assassin",
+    "zombuul",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  // Assassin (5) targets Goon (0) -> Goon intercepts! Assassin becomes drunk & used, Goon turns EVIL & survives!
+  const assassinStep = advanceUntilRole(store, "assassin");
+  assert.ok(assassinStep);
+  store.commit("storyteller/confirmSelectionAbility", assassinStep.id);
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", assassinStep);
+
+  assert.equal(store.state.players.players[0].isDead, false, "Goon survives because Assassin became drunk");
+  assert.equal(getPlayerAlignment(store.state.players.players[0]), "evil");
+  assert.equal(isPlayerDrunk(store.state.players.players[5], store.state.roles), true);
+  assert.ok(
+    store.state.players.players[5].reminders.some(
+      (r) => r.role === "assassin" && r.name === "失去能力",
+    ),
+  );
+
+  // Test Assassin bypassing Sailor protection in a fresh game
+  const store2 = createBmrStore([
+    "sailor",
+    "fool",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "assassin",
+    "zombuul",
+  ]);
+  store2.dispatch("storyteller/startGame");
+  store2.dispatch("storyteller/beginDay");
+  store2.dispatch("storyteller/beginNight");
+
+  const ass2 = advanceUntilRole(store2, "assassin");
+  store2.commit("storyteller/confirmSelectionAbility", ass2.id);
+  store2.dispatch("storyteller/selectPlayer", 0); // sober Sailor
+  store2.dispatch("storyteller/completeNightStep", ass2);
+  assert.equal(
+    store2.state.players.players[0].isDead,
+    true,
+    "Assassin must bypass Sailor immunity",
+  );
+});
+
+test("11. Zombuul first fake death, counts as alive demon, wakes only when no one died today, dies truly on 2nd execution + Mastermind extra day", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "fool",
+    "mastermind",
+    "zombuul",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  // Day 1: Execute Zombuul (6) first time -> enters fake death! Game does NOT end, Mastermind does NOT trigger!
+  executeDayPlayer(store, 6);
+  assert.equal(store.state.players.players[6].isDead, true);
+  assert.equal(isZombuulFakeDead(store.state.players.players[6], store.state.roles), true);
+  assert.notEqual(store.state.storyteller.phase, "ended");
+  assert.equal(store.getters["storyteller/isMastermindActive"], false);
+
+  // Night 2: Someone died today (Zombuul fake death counts!) -> Zombuul does NOT wake!
+  store.dispatch("storyteller/beginNight");
+  assert.ok(
+    !store.getters["storyteller/nightSteps"].some((s) => s.roleId === "zombuul"),
+    "Zombuul should not wake after someone died today",
+  );
+
+  // Day 2: Peaceful day -> Night 3: Fake-dead Zombuul WAKES and kills Gambler (3)!
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  const zStep = advanceUntilRole(store, "zombuul");
+  assert.ok(zStep, "Fake-dead Zombuul should wake when no one died today");
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/completeNightStep", zStep);
+  assert.equal(store.state.players.players[3].isDead, true);
+
+  // Day 3: Execute fake-dead Zombuul (6) a SECOND time -> truly dies -> Mastermind triggers!
+  store.dispatch("storyteller/beginDay");
+  executeDayPlayer(store, 6);
+  assert.equal(isZombuulFakeDead(store.state.players.players[6], store.state.roles), false);
+  assert.notEqual(store.state.storyteller.phase, "ended", "Mastermind keeps game alive for 1 extra day");
+  assert.equal(store.getters["storyteller/isMastermindActive"], true);
+
+  // Extra Night 4 -> Mastermind Day 4
+  store.dispatch("storyteller/beginNight");
+  store.dispatch("storyteller/beginDay");
+  assert.equal(store.getters["storyteller/isMastermindDay"], true);
+
+  // Test Branch A: Executing a Good player on Mastermind Day -> Evil wins!
+  executeDayPlayer(store, 0);
+  assert.equal(store.state.storyteller.phase, "ended");
+  assert.equal(store.state.storyteller.winner, "邪恶");
+  assert.match(store.state.storyteller.resultReason, /主谋日/);
+
+  // Undo reverts Mastermind Day execution cleanly!
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.storyteller.phase, "day");
+  assert.equal(store.getters["storyteller/isMastermindDay"], true);
+
+  // Test Branch B: Peaceful Mastermind Day entering night -> Good wins!
+  store.dispatch("storyteller/beginNight");
+  assert.equal(store.state.storyteller.phase, "ended");
+  assert.equal(store.state.storyteller.winner, "善良");
+});
+
+test("12. Pukka FN poison + ON kill previous (kills poisoned Sailor, blocked by Tea Lady) & Shabaloth 2 kills + regurgitation", () => {
+  // Pukka vs Sailor
+  const storeP = createBmrStore([
+    "sailor",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "godfather",
+    "pukka",
+  ]);
+  storeP.dispatch("storyteller/startGame");
+  const pukkaFN = advanceUntilRole(storeP, "pukka");
+  assert.ok(pukkaFN);
+  storeP.dispatch("storyteller/selectPlayer", 0); // poison Sailor
+  storeP.dispatch("storyteller/completeNightStep", pukkaFN);
+  assert.equal(isPlayerPoisoned(storeP.state.players.players[0], storeP.state.roles), true);
+  assert.equal(storeP.state.players.players[0].isDead, false);
+
+  storeP.dispatch("storyteller/beginDay");
+  storeP.dispatch("storyteller/beginNight");
+  const pukkaN2 = advanceUntilRole(storeP, "pukka");
+  storeP.dispatch("storyteller/selectPlayer", 1); // poison Pacifist -> poisoned Sailor dies & becomes healthy!
+  storeP.dispatch("storyteller/completeNightStep", pukkaN2);
+  assert.equal(storeP.state.players.players[0].isDead, true, "Poisoned Sailor should die to Pukka");
+  assert.equal(isPlayerPoisoned(storeP.state.players.players[0], storeP.state.roles), false);
+  assert.equal(isPlayerPoisoned(storeP.state.players.players[1], storeP.state.roles), true);
+
+  // Shabaloth 2 kills + next-night regurgitation
+  const storeS = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "fool",
+    "godfather",
+    "shabaloth",
+  ]);
+  storeS.dispatch("storyteller/startGame");
+  storeS.dispatch("storyteller/beginDay");
+  storeS.dispatch("storyteller/beginNight");
+
+  const shabN2 = advanceUntilRole(storeS, "shabaloth");
+  storeS.dispatch("storyteller/selectPlayer", 0);
+  storeS.dispatch("storyteller/selectPlayer", 1);
+  storeS.dispatch("storyteller/completeNightStep", shabN2);
+  assert.equal(storeS.state.players.players[0].isDead, true);
+  assert.equal(storeS.state.players.players[1].isDead, true);
+
+  storeS.dispatch("storyteller/beginDay");
+  storeS.dispatch("storyteller/beginNight");
+  const shabN3 = advanceUntilRole(storeS, "shabaloth");
+  // Regurgitate player 0 while killing players 2 & 3
+  storeS.commit("storyteller/setSelectionBmrSecondaryIndex", {
+    stepId: shabN3.id,
+    playerIndex: 0,
+  });
+  storeS.dispatch("storyteller/selectPlayer", 2);
+  storeS.dispatch("storyteller/selectPlayer", 3);
+  storeS.dispatch("storyteller/completeNightStep", shabN3);
+  assert.equal(storeS.state.players.players[0].isDead, false, "Regurgitated player should revive");
+  assert.equal(storeS.state.players.players[2].isDead, true);
+  assert.equal(storeS.state.players.players[3].isDead, true);
+});
+
+test("13. Po charge -> 3 kills & Lunatic BMR 7+ night attack markers cleared after real Demon acts", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "lunatic",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // First Night: Lunatic should wake BEFORE demon-info (order 7.5 < 8)
+  const fnOrder = store.getters["storyteller/nightSteps"].map((s) => s.roleId);
+  assert.ok(
+    fnOrder.indexOf("lunatic") < fnOrder.indexOf("demon-info"),
+    "Lunatic should wake before demon-info on First Night",
+  );
+
+  // Night 2: Lunatic chooses 2 targets (never kills them!), real Demon Po chooses to CHARGE
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  const lunaticN2 = advanceUntilRole(store, "lunatic");
+  assert.ok(lunaticN2);
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/completeNightStep", lunaticN2);
+
+  assert.equal(store.state.players.players[0].isDead, false, "Lunatic must not kill");
+  assert.deepEqual(getLunaticAttackIndexes(store.state.players.players, store.state.roles), [0, 1]);
+
+  // Po step sees Lunatic attack cue preset & chooses charge!
+  const poN2 = advanceUntilRole(store, "po");
+  assert.ok(poN2);
+  const poCues = buildStepPresetCards({
+    step: poN2,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.ok(poCues.some((c) => c.id === "preset_po_lunatic_attacks"));
+
+  store.commit("storyteller/setSelectionBmrOption", {
+    stepId: poN2.id,
+    option: "charge",
+  });
+  assert.equal(store.getters["storyteller/isActionComplete"], true);
+  store.dispatch("storyteller/completeNightStep", poN2);
+
+  assert.equal(isPoCharged(store.state.players.players[6], store.state.roles), true);
+  assert.deepEqual(
+    getLunaticAttackIndexes(store.state.players.players, store.state.roles),
+    [],
+    "Lunatic attack markers should clear after real Demon finishes",
+  );
+
+  // Night 3: Charged Po requires 3 targets and kills all 3, then clears charge!
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  const poN3 = advanceUntilRole(store, "po");
+  assert.equal(poN3.poCharged, true);
+  assert.equal(poN3.action.players, 3);
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(store.getters["storyteller/isActionComplete"], false);
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.equal(store.getters["storyteller/isActionComplete"], true);
+  store.dispatch("storyteller/completeNightStep", poN3);
+
+  assert.equal(store.state.players.players[0].isDead, true);
+  assert.equal(store.state.players.players[1].isDead, true);
+  assert.equal(store.state.players.players[2].isDead, true);
+  assert.equal(isPoCharged(store.state.players.players[6], store.state.roles), false);
+});

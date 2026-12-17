@@ -3,6 +3,37 @@ import amnesiac from "./amnesiac";
 import artist from "./artist";
 import balloonist from "./balloonist";
 import barber from "./barber";
+import {
+  foolBehavior,
+  goonBehavior,
+  mastermindBehavior,
+  minstrelBehavior,
+  pacifistBehavior,
+  tealadyBehavior,
+} from "./bmrProtection";
+import {
+  courtierBehavior,
+  exorcistBehavior,
+  gamblerBehavior,
+  gossipBehavior,
+  grandmotherBehavior,
+  innkeeperBehavior,
+  professorBehavior,
+  sailorBehavior,
+} from "./bmrTownsfolk";
+import {
+  assassinBehavior,
+  devilsadvocateBehavior,
+  godfatherBehavior,
+  moonchildBehavior,
+  tinkerBehavior,
+} from "./bmrOutsidersMinions";
+import {
+  poBehavior,
+  pukkaBehavior,
+  shabalothBehavior,
+  zombuulBehavior,
+} from "./bmrDemons";
 import butler from "./butler";
 import cannibal from "./cannibal";
 import cerenovus from "./cerenovus";
@@ -42,33 +73,53 @@ import witch from "./witch";
 const getSpecialRoleBehaviors = () => ({
   amnesiac,
   artist,
+  assassin: assassinBehavior,
   balloonist,
   barber,
   butler,
   cannibal,
   cerenovus,
   chambermaid,
+  courtier: courtierBehavior,
+  devilsadvocate: devilsadvocateBehavior,
   drunk,
+  exorcist: exorcistBehavior,
   fanggu,
   fisherman,
+  fool: foolBehavior,
   fortuneteller: fortunetellerBehavior,
+  gambler: gamblerBehavior,
   goblin,
+  godfather: godfatherBehavior,
+  goon: goonBehavior,
+  gossip: gossipBehavior,
+  grandmother: grandmotherBehavior,
   imp,
+  innkeeper: innkeeperBehavior,
   investigator: investigatorBehavior,
   juggler,
   klutz,
   leviathan,
   librarian: librarianBehavior,
   lunatic,
+  mastermind: mastermindBehavior,
+  minstrel: minstrelBehavior,
   monk,
+  moonchild: moonchildBehavior,
   nodashii,
+  pacifist: pacifistBehavior,
   pithag,
   philosopher,
+  po: poBehavior,
   poisoner,
+  professor: professorBehavior,
+  pukka: pukkaBehavior,
   ravenkeeper,
   sage,
+  sailor: sailorBehavior,
   scarletwoman,
   seamstress,
+  shabaloth: shabalothBehavior,
   slayer: {
     id: "slayer",
     oncePerGame: true,
@@ -79,6 +130,8 @@ const getSpecialRoleBehaviors = () => ({
   },
   snakecharmer,
   sweetheart,
+  tealady: tealadyBehavior,
+  tinker: tinkerBehavior,
   undertaker: undertakerBehavior,
   vigormortis,
   virgin: {
@@ -93,6 +146,7 @@ const getSpecialRoleBehaviors = () => ({
   washerwoman: washerwomanBehavior,
   widow,
   witch,
+  zombuul: zombuulBehavior,
 });
 
 const INFORMATION_ROLES = new Set([
@@ -116,6 +170,9 @@ const INFORMATION_ROLES = new Set([
   "fortuneteller",
   "undertaker",
   "ravenkeeper",
+  // Bad Moon Rising information roles
+  "grandmother",
+  "godfather",
   // Teensyville (No Greater Joy & Laissez un Faire) information roles
   "chambermaid",
   "balloonist",

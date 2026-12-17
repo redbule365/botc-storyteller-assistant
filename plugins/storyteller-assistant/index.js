@@ -128,7 +128,11 @@ export default {
       const selectedTargets =
         store.getters["storyteller/selectedTargetPlayerIndexes"] || [];
       const canSelect = store.getters["storyteller/canSelectPlayer"];
-      const isSelectable = Boolean(canSelect && canSelect(index));
+      const isPhaseTransitioning = Boolean(
+        store.state.storyteller?.phaseTransitioning,
+      );
+      const isSelectable =
+        !isPhaseTransitioning && Boolean(canSelect && canSelect(index));
       const isRoleEditLocked = Boolean(store.state.storyteller?.roleEditLocked);
       const isVigormortisPoisonActive = Boolean(
         store.getters["storyteller/vigormortisPoisonStepActive"],
@@ -194,7 +198,8 @@ export default {
       const deferStepHighlight =
         hasActiveStatusAnimation ||
         hasActiveRoleChangeAnimation ||
-        hasActiveDemonKillAnimation;
+        hasActiveDemonKillAnimation ||
+        isPhaseTransitioning;
       const isCurrent = !deferStepHighlight && highlighted.includes(index);
       const isTarget = selectedTargets.includes(index);
       const isRefDemon =
@@ -328,6 +333,9 @@ export default {
       const storyteller = store.state.storyteller;
       const enabled = Boolean(storyteller?.enabled);
       if (!enabled || store.state.session?.isSpectator) return false;
+      if (storyteller?.phaseTransitioning) {
+        return true;
+      }
       if (store.getters["storyteller/isNominatingDay"]) {
         return true;
       }

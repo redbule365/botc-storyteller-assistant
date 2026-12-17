@@ -31,6 +31,22 @@
             </span>
           </div>
         </div>
+        <div v-if="executionPreview" class="tb-info-helper">
+          <div
+            v-for="(note, nIdx) in executionPreview.notes"
+            :key="'ex-' + nIdx"
+            class="tb-info-headline"
+          >
+            {{ note }}
+          </div>
+          <label
+            v-if="executionPreview.pacifistEligible"
+            class="tb-confirm-check"
+          >
+            <input v-model="pacifistSaves" type="checkbox" />
+            <span>和平主义者发动：令该善良玩家免于处决死亡</span>
+          </label>
+        </div>
         <div class="hub-actions compact">
           <button
             type="button"
@@ -172,6 +188,57 @@
       </div>
     </template>
 
+    <template
+      v-else-if="
+        storyteller.manualStep && storyteller.manualStep.kind === 'moonchild'
+      "
+    >
+      <div class="interactive-zone">
+        <div class="inline-prompt">
+          <font-awesome-icon icon="hand-point-right" />
+          <span>月之子公开选择 · 点选一名存活玩家</span>
+        </div>
+        <div class="target-row">
+          <span
+            class="target-empty"
+            v-if="!currentSelection.playerIndexes.length"
+          >
+            请点击圆桌中月之子指向的存活玩家
+          </span>
+          <div v-else class="target-chips">
+            <span
+              v-for="idx in currentSelection.playerIndexes"
+              :key="idx"
+              class="target-chip"
+            >
+              {{ formatPlayerLabel(idx) }}
+            </span>
+          </div>
+        </div>
+        <div v-if="moonchildTargetPreview" class="tb-info-helper">
+          <div class="tb-info-headline">{{ moonchildTargetPreview }}</div>
+        </div>
+        <div class="hub-actions compact">
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="cancelManualRole"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            :disabled="!isActionComplete"
+            @click="confirmDayMoonchild"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认选择</span>
+          </button>
+        </div>
+      </div>
+    </template>
+
     <template v-else-if="storyteller.manualStep">
       <div class="interactive-zone">
         <div class="inline-prompt">
@@ -262,7 +329,9 @@
           availableVirgin ||
           availableSlayer ||
           aliveGoblin ||
-          availableFisherman
+          availableFisherman ||
+          aliveGossip ||
+          aliveTinker
         "
         class="tb-day-skills"
       >
@@ -305,6 +374,29 @@
           <font-awesome-icon icon="check-circle" />
           <span>渔夫已用建议</span>
         </button>
+        <button
+          v-if="aliveGossip"
+          type="button"
+          class="hub-btn grow"
+          :class="storyteller.gossipStatementTrue ? 'primary' : 'secondary'"
+          @click="toggleGossipStatement"
+        >
+          <font-awesome-icon
+            :icon="storyteller.gossipStatementTrue ? 'check-square' : 'square'"
+          />
+          <span>{{
+            storyteller.gossipStatementTrue ? "造谣声明为真" : "标记造谣为真"
+          }}</span>
+        </button>
+        <button
+          v-if="aliveTinker"
+          type="button"
+          class="hub-btn secondary grow"
+          @click="triggerTinkerDayDeath"
+        >
+          <font-awesome-icon icon="skull" />
+          <span>修补匠死亡</span>
+        </button>
       </div>
 
       <div v-if="aliveAmnesiac" class="tb-info-helper">
@@ -339,6 +431,16 @@
       >
         <font-awesome-icon icon="hand-point-right" />
         <span>触发呆瓜公开选择</span>
+      </button>
+
+      <button
+        v-if="deadMoonchild"
+        type="button"
+        class="hub-btn cue full"
+        @click="beginDayMoonchild"
+      >
+        <font-awesome-icon icon="hand-point-right" />
+        <span>触发月之子公开选择</span>
       </button>
 
       <!-- Today's Execution Zone -->
@@ -562,7 +664,14 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
-import { formatPlayerLabel, isPlayerPoisoned } from "../../engine/rules";
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  getPlayerRealTeam,
+  isPlayerPoisoned,
+  isRoleAbilityActive,
+  isZombuulFakeDead,
+} from "../../engine/rules";
 import {
   checkMayorPeacefulDayWin,
   computeTbDayStatusBadges,
@@ -572,6 +681,17 @@ import {
   findAvailableVirginSeat,
   isAbilitySpentForSeat,
 } from "../../engine/roles/tbDay";
+import {
+  evaluateExecutionSurvival,
+  evaluateMastermindDayExecution,
+  getTeaLadyProtectedTargets,
+  shouldActivateMastermind,
+} from "../../engine/roles/bmrProtection";
+import {
+  findPendingMoonchildSeat,
+  hasOutsiderDiedToday,
+} from "../../engine/roles/bmrOutsidersMinions";
+import { hasSomeoneDiedToday } from "../../engine/roles/bmrDemons";
 import { AMNESIAC_GUESS_RATINGS } from "../../engine/roles/amnesiac";
 import { hasGoblinClaimed } from "../../engine/roles/goblin";
 
@@ -591,6 +711,7 @@ export default {
       resultReason: "",
       virginRegisterSpy: false,
       slayerRegisterRecluse: false,
+      pacifistSaves: false,
     };
   },
   computed: {
@@ -610,6 +731,7 @@ export default {
       "markedExecutionCandidate",
       "canUndo",
       "leviathanStatus",
+      "isMastermindDay",
     ]),
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
@@ -723,7 +845,168 @@ export default {
           text: "哥布林已公开宣称！今日处决将直接判邪恶胜",
         });
       }
+      // BMR daytime badges
+      if (this.isMastermindDay) {
+        badges.push({
+          id: "bmr-mastermind-day",
+          tone: "danger",
+          text: "主谋日：处决玩家将导致其阵营直接落败",
+        });
+      }
+      const minstrelDrunkActive = this.players.some((p) =>
+        (p.reminders || []).some((r) => r.role === "minstrel"),
+      );
+      if (minstrelDrunkActive) {
+        badges.push({
+          id: "bmr-minstrel",
+          tone: "warning",
+          text: "吟游诗人：全员醉酒至今日黄昏",
+        });
+      }
+      const fakeDeadZombuulIdx = this.players.findIndex((p) =>
+        isZombuulFakeDead(p, this.roles),
+      );
+      if (fakeDeadZombuulIdx >= 0) {
+        badges.push({
+          id: "bmr-zombuul-fake",
+          tone: "danger",
+          text: `僵怖假死存活：${this.formatPlayerLabel(fakeDeadZombuulIdx)}`,
+        });
+      }
+      const teaProtected = getTeaLadyProtectedTargets(this.players, this.roles);
+      if (teaProtected.length) {
+        const names = teaProtected
+          .map((t) => this.formatPlayerLabel(t.playerIndex))
+          .join("、");
+        badges.push({
+          id: "bmr-tealady",
+          tone: "good",
+          text: `茶艺师保护：${names}`,
+        });
+      }
+      const goonIdx = this.players.findIndex(
+        (p) => p.role?.id === "goon" && !p.isDead,
+      );
+      if (goonIdx >= 0) {
+        const goonAlign = getPlayerAlignment(this.players[goonIdx]);
+        badges.push({
+          id: "bmr-goon",
+          tone: goonAlign === "evil" ? "evil" : "good",
+          text: `莽夫（${this.formatPlayerLabel(goonIdx)}）：${
+            goonAlign === "evil" ? "邪恶" : "善良"
+          }`,
+        });
+      }
+      if (
+        this.players.some((p) => p.role?.id === "godfather" && !p.isDead) &&
+        hasOutsiderDiedToday(this.players, this.roles)
+      ) {
+        badges.push({
+          id: "bmr-godfather",
+          tone: "warning",
+          text: "教父：今日有外来者死亡，今晚可击杀",
+        });
+      }
+      if (
+        this.players.some((p) => p.role?.id === "zombuul") &&
+        hasSomeoneDiedToday(this.players, this.roles)
+      ) {
+        badges.push({
+          id: "bmr-zombuul-died-today",
+          tone: "info",
+          text: "僵怖：今日已有死亡，今晚不唤醒",
+        });
+      }
       return badges;
+    },
+    deadMoonchild() {
+      if (this.storyteller.phase !== "day") return null;
+      return findPendingMoonchildSeat(
+        this.players,
+        this.storyteller.roleStates,
+      );
+    },
+    aliveTinker() {
+      if (this.storyteller.phase !== "day") return null;
+      const index = this.players.findIndex(
+        (p) => p.role?.id === "tinker" && !p.isDead,
+      );
+      return index >= 0 ? { index, player: this.players[index] } : null;
+    },
+    aliveGossip() {
+      if (this.storyteller.phase !== "day") return null;
+      const index = this.players.findIndex(
+        (p) => p.role?.id === "gossip" && !p.isDead,
+      );
+      return index >= 0 ? { index, player: this.players[index] } : null;
+    },
+    moonchildTargetPreview() {
+      if (this.storyteller.manualStep?.kind !== "moonchild") return "";
+      const targetIdx = this.currentSelection.playerIndexes?.[0];
+      if (targetIdx === undefined || !this.players[targetIdx]) return "";
+      const isGood = getPlayerAlignment(this.players[targetIdx]) === "good";
+      return isGood
+        ? `${this.formatPlayerLabel(targetIdx)} 为善良阵营，今晚将死亡`
+        : `${this.formatPlayerLabel(targetIdx)} 为邪恶阵营，今晚无人死亡`;
+    },
+    executionPreview() {
+      if (!this.isExecutingDay) return null;
+      const targetIdx = this.currentSelection.playerIndexes?.[0];
+      if (targetIdx === undefined || !this.players[targetIdx]) return null;
+      const target = this.players[targetIdx];
+      const survival = evaluateExecutionSurvival({
+        target,
+        targetIndex: targetIdx,
+        players: this.players,
+        roles: this.roles,
+        roleStates: this.storyteller.roleStates,
+        pacifistSaves: this.pacifistSaves,
+      });
+      const notes = [...survival.reasons];
+
+      const mastermindDayRes = evaluateMastermindDayExecution({
+        players: this.players,
+        roles: this.roles,
+        executee: target,
+        executeeIndex: targetIdx,
+        mastermindState: this.storyteller.mastermindState,
+        currentDay: this.storyteller.day,
+      });
+      if (mastermindDayRes) {
+        notes.push(mastermindDayRes.reason);
+      } else if (
+        !survival.survives &&
+        !survival.triggersZombuulFakeDeath &&
+        (!target.isDead || survival.killsFakeDeadZombuul) &&
+        shouldActivateMastermind({
+          players: this.players.map((p, idx) =>
+            idx === targetIdx ? { ...p, isDead: true, reminders: [] } : p,
+          ),
+          roles: this.roles,
+          executedPlayer: target,
+          trulyDiedFromExecution: true,
+          mastermindAlreadyActive: Boolean(
+            this.storyteller.mastermindState?.active,
+          ),
+        })
+      ) {
+        notes.push("恶魔死于处决将触发主谋能力：额外进行一个夜晚和一个白天");
+      }
+
+      if (
+        !survival.survives &&
+        !target.isDead &&
+        getPlayerRealTeam(target, this.roles) === "minion" &&
+        isRoleAbilityActive(this.players, "minstrel", this.roles)
+      ) {
+        notes.push("处决爪牙将触发吟游诗人：全员醉酒至明日黄昏");
+      }
+
+      if (!notes.length && !survival.pacifistEligible) return null;
+      return {
+        notes,
+        pacifistEligible: survival.pacifistEligible,
+      };
     },
     aliveGoblin() {
       if (this.storyteller.phase !== "day") return null;
@@ -784,10 +1067,14 @@ export default {
         !this.dayExecutionEntries.length &&
         (this.isActiveVortox ||
           this.isMayorPeacefulWinPending ||
+          this.isMastermindDay ||
           Boolean(this.markedExecutionCandidate))
       );
     },
     peacefulNightConfirmTitle() {
+      if (this.isMastermindDay) {
+        return "主谋日今日尚未处决";
+      }
       if (this.isMayorPeacefulWinPending) {
         return "镇长在场且仅剩 3 人存活";
       }
@@ -800,6 +1087,9 @@ export default {
       return "存在未执行的待处决标记";
     },
     peacefulNightConfirmDesc() {
+      if (this.isMastermindDay) {
+        return "当前为主谋额外白天，确认按平安日入夜将结束主谋日并直接判定善良阵营获胜！";
+      }
       if (this.isMayorPeacefulWinPending) {
         return "今日无人被处决且场上仅剩 3 名非旅行者存活，确认按平安日入夜将触发镇长能力判定善良阵营获胜！";
       }
@@ -830,6 +1120,7 @@ export default {
       this.resultReason = "";
       this.virginRegisterSpy = false;
       this.slayerRegisterRecluse = false;
+      this.pacifistSaves = false;
     },
     triggerKlutz() {
       if (!this.deadKlutz) return;
@@ -843,6 +1134,7 @@ export default {
     beginDayExecution() {
       this.confirmPeacefulNight = false;
       this.showFinish = false;
+      this.pacifistSaves = false;
       this.$store.dispatch("storyteller/beginDayExecution");
     },
     toggleNominationMode() {
@@ -918,11 +1210,38 @@ export default {
       });
     },
     cancelDayExecution() {
+      this.pacifistSaves = false;
       this.$store.dispatch("storyteller/cancelDayExecution");
     },
     confirmDayExecution() {
       if (!this.isExecutingDay || !this.isActionComplete) return;
-      this.$store.dispatch("storyteller/confirmDayExecution");
+      this.$store.dispatch("storyteller/confirmDayExecution", {
+        pacifistSaves: this.pacifistSaves,
+      });
+      this.pacifistSaves = false;
+    },
+    toggleGossipStatement() {
+      this.$store.dispatch("storyteller/toggleGossipStatement");
+    },
+    triggerTinkerDayDeath() {
+      if (!this.aliveTinker) return;
+      this.$store.dispatch(
+        "storyteller/triggerTinkerDayDeath",
+        this.aliveTinker.index,
+      );
+    },
+    beginDayMoonchild() {
+      if (!this.deadMoonchild) return;
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.$store.dispatch(
+        "storyteller/beginDayMoonchild",
+        this.deadMoonchild.index,
+      );
+    },
+    confirmDayMoonchild() {
+      if (!this.isActionComplete) return;
+      this.$store.dispatch("storyteller/confirmDayMoonchild");
     },
     toggleFinishForm() {
       this.confirmPeacefulNight = false;
@@ -953,12 +1272,17 @@ export default {
     },
     beginNight() {
       this.confirmPeacefulNight = false;
-      this.$store.dispatch("setNight", {
+      const payload = {
         isNight: true,
         deadPlayerIndexes: this.players
           .map((player, index) => (player.isDead ? index : -1))
           .filter((index) => index >= 0),
-      });
+      };
+      if (this.$listeners && this.$listeners["begin-night"]) {
+        this.$emit("begin-night", payload);
+        return;
+      }
+      this.$store.dispatch("setNight", payload);
     },
     finishGame() {
       if (!this.winner || !this.resultReason) return;

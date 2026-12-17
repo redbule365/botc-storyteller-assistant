@@ -90,12 +90,39 @@ export default {
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
+      phaseTransitioning: false,
       amnesiacNote:
         typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
+      gossipStatementTrue: Boolean(saved.gossipStatementTrue),
+      gossipNote: typeof saved.gossipNote === "string" ? saved.gossipNote : "",
+      mastermindState:
+        saved.mastermindState && typeof saved.mastermindState === "object"
+          ? cloneState(saved.mastermindState)
+          : null,
     });
   },
   setAmnesiacNote(state, note) {
     state.amnesiacNote = typeof note === "string" ? note : "";
+  },
+  setGossipStatementTrue(state, value) {
+    state.gossipStatementTrue = Boolean(value);
+  },
+  setGossipNote(state, note) {
+    state.gossipNote = typeof note === "string" ? note : "";
+  },
+  setMastermindState(state, payload) {
+    state.mastermindState = payload ? cloneState(payload) : null;
+  },
+  patchRoleState(state, { playerKey, patch }) {
+    if (!playerKey || !patch || typeof patch !== "object") return;
+    const current = state.roleStates[playerKey] || {};
+    state.roleStates = {
+      ...state.roleStates,
+      [playerKey]: {
+        ...current,
+        ...cloneState(patch),
+      },
+    };
   },
   setCopyOverrides(state, overrides) {
     state.copyOverrides = normalizeCopyOverrides(overrides);
@@ -185,6 +212,9 @@ export default {
     state.roleChangeAnimationKeys = state.roleChangeAnimationKeys.filter(
       (playerKey) => !finished.has(playerKey),
     );
+  },
+  setPhaseTransitioning(state, active) {
+    state.phaseTransitioning = Boolean(active);
   },
   setStatusChangeAnimations(state, entries = {}) {
     state.statusChangeAnimations = {
@@ -289,6 +319,7 @@ export default {
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
+      phaseTransitioning: false,
     });
   },
   pushUndoEntry(state, entry) {
@@ -325,6 +356,7 @@ export default {
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
+      phaseTransitioning: false,
     });
   },
   restoreRoleStates(state, roleStates) {
@@ -339,32 +371,70 @@ export default {
     }
     state.roleStates = next;
   },
-  expireSuspendedContinuousEffects(state, { timing, night }) {
+  expireSuspendedContinuousEffects(state, { timing, night, roles = null }) {
     const suspended = state.roleStates[SUSPENDED_EFFECTS_KEY];
     if (!suspended) return;
+    const courtierRole = roles?.get?.("courtier");
+    const courtierNames = courtierRole?.reminders || [
+      "醉酒1",
+      "醉酒2",
+      "醉酒3",
+      "失去能力",
+    ];
     const next = {};
     Object.entries(suspended).forEach(([roleId, entries]) => {
-      const current = entries.filter(({ reminder }) => {
-        if (!reminder.storytellerNight) return true;
-        if (
-          timing === "dawn" &&
-          reminder.expires === "nextDawn" &&
-          reminder.storytellerNight <= night
-        )
-          return false;
-        if (
-          timing === "dawn" &&
-          reminder.expires === "secondDawn" &&
-          reminder.storytellerNight < night
-        )
-          return false;
-        if (
-          timing === "night" &&
-          reminder.expires === "nextDusk" &&
-          reminder.storytellerNight < night
-        )
-          return false;
-        return true;
+      const current = [];
+      entries.forEach((entry) => {
+        const reminder = entry.reminder;
+        if (!reminder) return;
+        if (timing === "night" && reminder.role === "courtier") {
+          const days = Number.isInteger(reminder.courtierDays)
+            ? reminder.courtierDays
+            : reminder.name === courtierNames[2]
+            ? 3
+            : reminder.name === courtierNames[1]
+            ? 2
+            : reminder.name === courtierNames[0]
+            ? 1
+            : 0;
+          if (
+            days > 0 &&
+            (!reminder.storytellerNight || reminder.storytellerNight < night)
+          ) {
+            if (days <= 1) return;
+            const nextDays = days - 1;
+            current.push({
+              ...entry,
+              reminder: {
+                ...reminder,
+                courtierDays: nextDays,
+                name: courtierNames[nextDays - 1] || `醉酒${nextDays}`,
+              },
+            });
+            return;
+          }
+        }
+        if (reminder.storytellerNight) {
+          if (
+            timing === "dawn" &&
+            reminder.expires === "nextDawn" &&
+            reminder.storytellerNight <= night
+          )
+            return;
+          if (
+            timing === "dawn" &&
+            reminder.expires === "secondDawn" &&
+            reminder.storytellerNight < night
+          )
+            return;
+          if (
+            timing === "night" &&
+            reminder.expires === "nextDusk" &&
+            reminder.storytellerNight < night
+          )
+            return;
+        }
+        current.push(entry);
       });
       if (current.length) next[roleId] = current;
     });
@@ -594,6 +664,23 @@ export default {
       state.selection.characterId = "";
     }
   },
+  setSelectionBmrOption(state, { stepId, option }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.bmrOption = option || "";
+    if (option === "charge") {
+      state.selection.playerIndexes = [];
+    }
+  },
+  setSelectionBmrSecondaryIndex(state, { stepId, playerIndex }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.bmrSecondaryIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
+  },
   confirmSelectionAbility(state, stepId) {
     if (state.selection.stepId !== stepId) {
       state.selection = { ...emptySelection(), stepId };
@@ -739,6 +826,23 @@ export default {
     };
     state.selection = { ...emptySelection(), stepId };
   },
+  beginDayMoonchildStep(state, moonchildIndex) {
+    const stepId = `day-moonchild-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.manualStep = {
+      id: stepId,
+      kind: "moonchild",
+      roleId: "moonchild",
+      roleName: "月之子公开选择",
+      team: "outsider",
+      playerIndexes: [moonchildIndex],
+      actorIndexes: [moonchildIndex],
+      reminder: "选择月之子公开指向的一名存活玩家（若为善良，今晚死亡）",
+      action: { players: 1, aliveOnly: true },
+    };
+    state.selection = { ...emptySelection(), stepId };
+  },
   setNominationMode(state, active) {
     state.nominationMode = Boolean(active);
     if (!state.nominationMode) {
@@ -826,6 +930,9 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.gossipStatementTrue = false;
+    state.gossipNote = "";
+    state.mastermindState = null;
     state.setup.initialRoleIds = Array.isArray(initialRoleIds)
       ? initialRoleIds
       : [];
@@ -867,6 +974,9 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.gossipStatementTrue = false;
+    state.gossipNote = "";
+    state.mastermindState = null;
   },
   beginDay(state, newDeathIndexes = []) {
     state.phase = "day";
@@ -900,6 +1010,8 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.gossipStatementTrue = false;
+    state.gossipNote = "";
     state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
   },
   beginNight(state, deadPlayerIndexes = []) {

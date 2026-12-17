@@ -4,6 +4,7 @@ import {
   getPlayerHealthStatus,
   hasRetainedAbility,
   isPlayerAbilityActive,
+  isPlayerActuallyAlive,
   isPlayerTheDrunk,
   reminderHasEffect,
 } from "../engine/rules";
@@ -314,6 +315,7 @@ export default {
     if (action.confirmBeforeUse && !getters.currentSelection.abilityConfirmed)
       return false;
     if (action.aliveOnly && player.isDead) return false;
+    if (action.deadOnly && !player.isDead) return false;
     if (action.excludeTravelers && player.role.team === "traveler")
       return false;
     if (
@@ -321,6 +323,21 @@ export default {
       (step.actorIndexes || step.playerIndexes || []).includes(playerIndex)
     )
       return false;
+    if (action.excludeLastTarget && step.lastTargetKey) {
+      const candidateKey = getPlayerKey(player, playerIndex);
+      if (candidateKey === step.lastTargetKey) {
+        const hasAlternative = rootState.players.players.some(
+          (other, otherIdx) => {
+            if (otherIdx === playerIndex || !other) return false;
+            if (action.aliveOnly && other.isDead) return false;
+            if (action.excludeTravelers && other.role?.team === "traveler")
+              return false;
+            return true;
+          },
+        );
+        if (hasAlternative) return false;
+      }
+    }
     if (
       action.excludeOtherDemons &&
       player.role.team === "demon" &&
@@ -739,11 +756,20 @@ export default {
     if (action.allowZeroOutsiders && selection.librarianZeroOutsiders) {
       return true;
     }
+    if (
+      action.selectionMode === "po" &&
+      !action.poCharged &&
+      selection.bmrOption === "charge"
+    ) {
+      return true;
+    }
     if (action.multiSelect) {
       const minPlayers = action.minPlayers ?? 0;
+      const maxPlayers = action.maxPlayers ?? Infinity;
       return (
         (!action.confirmBeforeUse || selection.abilityConfirmed) &&
-        selection.playerIndexes.length >= minPlayers
+        selection.playerIndexes.length >= minPlayers &&
+        selection.playerIndexes.length <= maxPlayers
       );
     }
     const requiredPlayers =
@@ -924,14 +950,30 @@ export default {
       total,
     };
   },
+  isMastermindActive: (state) => Boolean(state.mastermindState?.active),
+  isMastermindDay: (state) =>
+    Boolean(
+      state.mastermindState?.active &&
+        state.phase === "day" &&
+        state.day > (state.mastermindState.triggerDay || 0),
+    ),
   potentialEnd: (state, getters, rootState) => {
     const players = rootState.players.players;
     if (!players.length || state.phase === "setup" || state.phase === "ended")
       return "";
-    const alive = players.filter((player) => !player.isDead);
+    if (getters.isMastermindDay) {
+      return "主谋日生效！今日若有玩家被处决，其阵营直接落败；无人处决则入夜时善良获胜。";
+    }
+    if (getters.isMastermindActive) {
+      return "主谋能力生效中：恶魔已死于处决，明日白天为最终主谋日。";
+    }
+    const alive = players.filter((player) =>
+      isPlayerActuallyAlive(player, rootState.roles),
+    );
     const demons = players.filter((player) => player.role?.team === "demon");
     const allDemonsDead =
-      demons.length > 0 && demons.every((player) => player.isDead);
+      demons.length > 0 &&
+      demons.every((player) => !isPlayerActuallyAlive(player, rootState.roles));
     const hasEvilTwin = players.some(
       (player) => player.role?.id === "eviltwin",
     );
@@ -960,6 +1002,7 @@ export default {
     const woke = new Set();
     (getters.nightSteps || []).forEach((step) => {
       if (!completedSet.has(step.id)) return;
+      if (step.playerWoke === false) return;
       if (
         step.roleId === "teensyville-info" ||
         step.roleId === "minion-info" ||

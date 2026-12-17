@@ -3,7 +3,10 @@
     v-if="transition"
     :key="transition.id"
     class="phase-transition-overlay"
-    :class="[`tone-${transition.kind}`, { 'is-compact': !isFirstNight }]"
+    :class="[
+      `tone-${transition.kind}`,
+      { 'is-compact': !isFirstNight, 'is-fading-out': fadingOut },
+    ]"
     :style="{ '--transition-duration': `${transition.duration}ms` }"
     role="status"
     aria-live="polite"
@@ -80,6 +83,10 @@ export default {
       type: Object,
       default: null,
     },
+    fadingOut: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     isFirstNight() {
@@ -106,6 +113,10 @@ export default {
   -webkit-user-select: none;
   animation: phase-overlay-lifecycle var(--transition-duration, 1400ms) linear
     forwards;
+
+  &.is-fading-out {
+    pointer-events: none;
+  }
 }
 
 .transition-scrim {

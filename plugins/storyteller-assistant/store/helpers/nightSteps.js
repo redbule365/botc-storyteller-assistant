@@ -19,6 +19,7 @@ import {
   hasRetainedAbility,
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
+  isZombuulFakeDead,
   reminderHasEffect,
 } from "../../engine/rules";
 import { findSageKillerIndex } from "../../engine/roles/sage";
@@ -130,6 +131,8 @@ export const emptySelection = () => ({
   impDecision: "",
   impSecondaryIndex: -1,
   librarianZeroOutsiders: false,
+  bmrOption: "",
+  bmrSecondaryIndex: -1,
 });
 
 export const buildNightSteps = (state, rootState) => {
@@ -290,9 +293,12 @@ export const buildNightSteps = (state, rootState) => {
     if (deathTrigger === "nightDeath" && !diedTonight) return;
     if (deathTrigger && runtime.deathHandled) return;
     if (deathTrigger && !player.isDead) return;
+    const fakeDeadZombuul = isZombuulFakeDead(player, rootState.roles);
     if (
       player.isDead &&
       !deathTrigger &&
+      !worksWhenDead &&
+      !fakeDeadZombuul &&
       !hasRetainedAbility(player, rootState.roles)
     )
       return;
@@ -327,6 +333,7 @@ export const buildNightSteps = (state, rootState) => {
         night: state.night,
         nonTravelers: nonTravelerCount,
         edition: rootState.edition,
+        roles: rootState.roles,
       }).needsNightAttackChoice
     ) {
       return;
@@ -334,14 +341,39 @@ export const buildNightSteps = (state, rootState) => {
     if (
       effectiveBehavior.shouldWake &&
       !effectiveBehavior.shouldWake({
+        phase: state.phase,
         player,
         playerIndex: index,
         players: rootState.players.players,
         roles: rootState.roles,
+        runtime,
         night: state.night,
+        nonTravelers: nonTravelerCount,
+        edition: rootState.edition,
       })
     )
       return;
+    const stepConfig = effectiveBehavior.getStepConfig
+      ? effectiveBehavior.getStepConfig({
+          phase: state.phase,
+          player,
+          playerIndex: index,
+          players: rootState.players.players,
+          roles: rootState.roles,
+          runtime,
+          night: state.night,
+          nonTravelers: nonTravelerCount,
+          edition: rootState.edition,
+        }) || {}
+      : {};
+    const resolvedAction =
+      stepConfig.action !== undefined
+        ? stepConfig.action
+        : effectiveBehavior.action;
+    const playerWoke =
+      stepConfig.playerWoke !== undefined
+        ? Boolean(stepConfig.playerWoke)
+        : effectiveBehavior.playerWoke !== false;
     const isGainedAbility = Boolean(role.id && role.id !== sourceRoleId);
     const informationPolicy = effectiveBehavior.information
       ? getInformationPolicy({
@@ -359,9 +391,13 @@ export const buildNightSteps = (state, rootState) => {
             night: state.night,
           })
         : -1;
+    const stepOrder =
+      state.phase === "firstNight" && role.id === "lunatic"
+        ? 7.5
+        : role[orderKey];
     steps.push({
       id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}`,
-      order: role[orderKey],
+      order: stepOrder,
       roleId: role.id,
       sourceRoleId,
       roleName: isGainedAbility
@@ -379,6 +415,8 @@ export const buildNightSteps = (state, rootState) => {
       skipDead:
         player.isDead &&
         !deathTrigger &&
+        !worksWhenDead &&
+        !fakeDeadZombuul &&
         !hasRetainedAbility(player, rootState.roles),
       ability: role.ability,
       reminder: resolveRoleReminder(
@@ -390,7 +428,14 @@ export const buildNightSteps = (state, rootState) => {
       actorIndexes,
       sourcePlayerIndex: index,
       killerIndex,
-      action: effectiveBehavior.action,
+      action: resolvedAction,
+      playerWoke,
+      lastTargetKey: runtime.lastTargetKey || "",
+      poCharged: Boolean(stepConfig.poCharged),
+      grandchildIndex:
+        typeof stepConfig.grandchildIndex === "number"
+          ? stepConfig.grandchildIndex
+          : -1,
       oncePerGame: isGainedAbility
         ? Boolean(effectiveBehavior.oncePerGame)
         : Boolean(sourceBehavior.oncePerGame),
@@ -402,7 +447,7 @@ export const buildNightSteps = (state, rootState) => {
       informationPolicy,
       healthStatus: getPlayerHealthStatus(player, rootState.roles),
       abilityActive:
-        worksWhenDead && player.isDead
+        (worksWhenDead && player.isDead) || fakeDeadZombuul
           ? isPlayerSoberAndHealthy(player, rootState.roles)
           : isPlayerAbilityActive(player, rootState.roles),
       deathTrigger,

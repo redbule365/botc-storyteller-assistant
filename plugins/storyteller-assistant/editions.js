@@ -3,6 +3,7 @@ import { isTeensyvilleEdition as isCoreTeensyvilleEdition } from "@/teensyville"
 
 export const SUPPORTED_EDITIONS = Object.freeze([
   { id: "tb", name: "暗流涌动", shortName: "暗流涌动", isTeensyville: false },
+  { id: "bmr", name: "黯月初升", shortName: "黯月初升", isTeensyville: false },
   { id: "snv", name: "梦殒春宵", shortName: "梦殒春宵", isTeensyville: false },
   { id: "ngj", name: "无上愉悦", shortName: "无上愉悦", isTeensyville: true },
   { id: "luf", name: "窃窃私语", shortName: "窃窃私语", isTeensyville: true },

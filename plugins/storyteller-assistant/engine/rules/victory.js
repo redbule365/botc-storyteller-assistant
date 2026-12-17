@@ -1,4 +1,9 @@
-import { getPlayerAlignment, isPlayerAbilityActive } from "./players";
+import {
+  getPlayerAlignment,
+  isPlayerAbilityActive,
+  isPlayerActuallyAlive,
+  isRoleAbilityActive,
+} from "./players";
 import { getEvilTwinPlayerIndex } from "../grimoire";
 
 const GOOD = "good";
@@ -36,6 +41,7 @@ export const evaluateVictory = ({
   players = [],
   roles,
   specialCandidates = [],
+  mastermindActive = false,
 }) => {
   if (!players.length) return null;
 
@@ -47,13 +53,18 @@ export const evaluateVictory = ({
   if (specialWinner) return { ...specialWinner, priority: "special" };
 
   const livingNonTravelers = players.filter(
-    (player) => !player.isDead && player.role?.team !== "traveler",
+    (player) =>
+      isPlayerActuallyAlive(player, roles) && player.role?.team !== "traveler",
   );
   const livingDemons = players.filter(
-    (player) => !player.isDead && player.role?.team === "demon",
+    (player) =>
+      isPlayerActuallyAlive(player, roles) && player.role?.team === "demon",
   );
+  const mastermindHold =
+    Boolean(mastermindActive) &&
+    isRoleAbilityActive(players, "mastermind", roles);
   const normalCandidates = [];
-  if (!livingDemons.length && !goodBlocked) {
+  if (!livingDemons.length && !goodBlocked && !mastermindHold) {
     normalCandidates.push({
       team: GOOD,
       reason: "所有恶魔均已死亡",

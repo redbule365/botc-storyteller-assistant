@@ -125,7 +125,7 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   assert.ok(isSupportedEdition("luf"));
   assert.ok(isTeensyvilleEdition("ngj"));
   assert.ok(isTeensyvilleEdition("luf"));
-  assert.equal(SUPPORTED_EDITIONS.length, 4);
+  assert.equal(SUPPORTED_EDITIONS.length, 5);
 
   const ngj = editionJSON.find((e) => e.id === "ngj");
   const luf = editionJSON.find((e) => e.id === "luf");
@@ -175,7 +175,7 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   });
 
   const chambermaidRaw = rolesJSON.find((r) => r.id === "chambermaid");
-  assert.deepEqual(getSupportedEditionsForRole(chambermaidRaw), ["ngj"]);
+  assert.deepEqual(getSupportedEditionsForRole(chambermaidRaw), ["bmr", "ngj"]);
 
   const teensySystemStep = DEFAULT_SYSTEM_STEPS.find(
     (item) => item.id === "teensyville-info",

@@ -12,7 +12,7 @@
         storyteller.enabled &&
         !session.isSpectator &&
         !isVoting &&
-        !activePhaseTransition &&
+        !isPhaseMotionBusy &&
         storyteller.collapsed
       "
       class="assistant-capsule"
@@ -39,7 +39,7 @@
     </div>
 
     <InstantEventsDock
-      v-show="!activePhaseTransition"
+      v-show="!isPhaseMotionBusy"
       :hub-theme-class="hubThemeClass"
       :is-voting="isVoting"
       :is-night="isNight"
@@ -67,8 +67,9 @@
         hubThemeClass,
         {
           'character-choice-open': showCharacterChoice,
-          'is-phase-transitioning': Boolean(activePhaseTransition),
-          'is-phase-revealing': isHubRevealing,
+          'is-phase-collapsing': phaseTransitionStage === 'collapsing',
+          'is-phase-hidden': phaseTransitionStage === 'overlay',
+          'is-phase-expanding': phaseTransitionStage === 'expanding',
         },
       ]"
       aria-label="线下说书助手"
@@ -300,7 +301,9 @@
           @remove-player="$emit('remove-player')"
           @open-bluffs="$emit('open-bluffs')"
           @open-drunk-disguise="openDrunkDisguiseChoice"
+          @open-lunatic-demon="openLunaticDemonChoice"
           @open-tb-intro-choice="openTbIntroCharacterChoice"
+          @start-game="startGame"
         />
 
         <InstantEventPanels
@@ -349,6 +352,7 @@
           v-else-if="storyteller.phase === 'day'"
           :undo-tooltip="undoTooltip"
           @previous="previous"
+          @begin-night="beginNight"
         />
 
         <!-- ENDED PHASE -->
@@ -407,6 +411,7 @@
 
     <PhaseTransitionOverlay
       :transition="activePhaseTransition"
+      :fading-out="phaseTransitionStage === 'expanding'"
       @skip="skipPhaseTransition"
     />
   </div>
@@ -428,6 +433,12 @@ import { TB_INTRO_META } from "../engine/roles/tbInfo";
 import { resolveUiCopy } from "../copy/storage";
 
 const NOMINATION_HINT_SEEN_KEY = "storyteller_nomination_hint_seen";
+const HUB_COLLAPSE_MS = 220;
+const HUB_EXPAND_MS = 320;
+const HUB_EXPAND_OVERLAP_MS = 120;
+const FIRST_NIGHT_TRANSITION_MS = 1400;
+const STANDARD_TRANSITION_MS = 850;
+const REDUCED_MOTION_TRANSITION_MS = 520;
 
 const phaseNames = {
   setup: "对局准备",
@@ -475,10 +486,12 @@ export default {
       nominationNoticeTimer: null,
       nominationSettleTimer: null,
       activePhaseTransition: null,
-      isHubRevealing: false,
+      phaseTransitionStage: "idle",
       phaseTransitionSeq: 0,
+      phaseCollapseTimer: null,
       phaseTransitionTimer: null,
-      hubRevealTimer: null,
+      phaseExpandTriggerTimer: null,
+      phaseExpandEndTimer: null,
       unsubscribePhaseTransition: null,
       nominationDragSession: {
         active: false,
@@ -503,6 +516,12 @@ export default {
     ...mapState(["edition", "grimoire", "modals", "session", "roles"]),
     ...mapState("players", ["players", "bluffs"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
+    isPhaseMotionBusy() {
+      return (
+        this.phaseTransitionStage === "collapsing" ||
+        this.phaseTransitionStage === "overlay"
+      );
+    },
     ...mapGetters("storyteller", [
       "currentStep",
       "currentSelection",
@@ -712,6 +731,9 @@ export default {
       if (this.characterChoiceMode === "drunk-setup") {
         return "为酒鬼选择不在场的镇民（认知覆盖）";
       }
+      if (this.characterChoiceMode === "lunatic-setup") {
+        return "为疯子选择认知中的恶魔";
+      }
       if (this.characterChoiceMode === "tb-intro-setup") {
         const draft =
           this.storyteller.phase === "setup"
@@ -748,6 +770,11 @@ export default {
         });
         return Array.from(this.roles.values()).filter(
           (role) => role.team === "townsfolk" && !inPlay.has(role.id),
+        );
+      }
+      if (this.characterChoiceMode === "lunatic-setup") {
+        return Array.from(this.roles.values()).filter(
+          (role) => role.team === "demon",
         );
       }
       if (this.characterChoiceMode === "tb-intro-setup") {
@@ -814,6 +841,7 @@ export default {
       return (
         this.storyteller.enabled &&
         !this.storyteller.collapsed &&
+        this.phaseTransitionStage === "idle" &&
         !this.session.isSpectator &&
         !this.isVoting &&
         !this.isNominatingDay &&
@@ -867,6 +895,14 @@ export default {
       if (seatIdx < 0 || this.players[seatIdx]?.role?.id !== "drunk") return;
       this.drunkSetupSeatIndex = seatIdx;
       this.characterChoiceMode = "drunk-setup";
+      this.activeCharacterSlotKey = "";
+      this.pendingCharacterId = this.players[seatIdx]?.gainedRole?.id || "";
+      this.showCharacterChoice = true;
+    },
+    openLunaticDemonChoice(seatIdx) {
+      if (seatIdx < 0 || this.players[seatIdx]?.role?.id !== "lunatic") return;
+      this.drunkSetupSeatIndex = seatIdx;
+      this.characterChoiceMode = "lunatic-setup";
       this.activeCharacterSlotKey = "";
       this.pendingCharacterId = this.players[seatIdx]?.gainedRole?.id || "";
       this.showCharacterChoice = true;
@@ -1102,6 +1138,17 @@ export default {
           this.$store.dispatch("storyteller/configureDrunkPlayer", {
             playerIndex: this.drunkSetupSeatIndex,
             disguiseRoleId: this.pendingCharacterId,
+          });
+        }
+        this.drunkSetupSeatIndex = -1;
+        this.closeCharacterChoice();
+        return;
+      }
+      if (this.characterChoiceMode === "lunatic-setup") {
+        if (this.drunkSetupSeatIndex >= 0) {
+          this.$store.dispatch("storyteller/configureLunaticDemon", {
+            playerIndex: this.drunkSetupSeatIndex,
+            demonRoleId: this.pendingCharacterId,
           });
         }
         this.drunkSetupSeatIndex = -1;
@@ -1413,8 +1460,20 @@ export default {
         this.setCollapsed(false);
       }
     },
+    startGame(payload) {
+      this.runWithPhaseCollapse(() =>
+        this.$store.dispatch("storyteller/startGame", payload),
+      );
+    },
     beginDay() {
-      this.$store.dispatch("setNight", { isNight: false });
+      this.runWithPhaseCollapse(() =>
+        this.$store.dispatch("setNight", { isNight: false }),
+      );
+    },
+    beginNight(payload) {
+      this.runWithPhaseCollapse(() =>
+        this.$store.dispatch("setNight", payload),
+      );
     },
     skipDeadCurrentStep() {
       if (
@@ -1454,15 +1513,93 @@ export default {
       this.cleanupNominationDrag();
       this.resetAssistantScroll();
     },
-    startPhaseTransition(kind) {
-      if (!this.storyteller.enabled || this.session.isSpectator) return;
-      this.clearPhaseTransition();
-      const reducedMotion =
+    isReducedOrStaticMotion() {
+      if (this.grimoire?.isStatic) return true;
+      return (
         typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      );
+    },
+    setStorePhaseTransitioning(active) {
+      const next = Boolean(active);
+      if (Boolean(this.storyteller?.phaseTransitioning) !== next) {
+        this.$store.commit("storyteller/setPhaseTransitioning", next);
+      }
+    },
+    clearPhaseTransitionTimers() {
+      if (this.phaseCollapseTimer) {
+        clearTimeout(this.phaseCollapseTimer);
+        this.phaseCollapseTimer = null;
+      }
+      if (this.phaseTransitionTimer) {
+        clearTimeout(this.phaseTransitionTimer);
+        this.phaseTransitionTimer = null;
+      }
+      if (this.phaseExpandTriggerTimer) {
+        clearTimeout(this.phaseExpandTriggerTimer);
+        this.phaseExpandTriggerTimer = null;
+      }
+      if (this.phaseExpandEndTimer) {
+        clearTimeout(this.phaseExpandEndTimer);
+        this.phaseExpandEndTimer = null;
+      }
+    },
+    runWithPhaseCollapse(commitAction) {
+      if (typeof commitAction !== "function") return;
+      if (this.phaseTransitionStage !== "idle") return;
+      const canAnimateCollapse =
+        this.storyteller.enabled &&
+        !this.session.isSpectator &&
+        !this.isVoting &&
+        !this.storyteller.collapsed &&
+        !this.isReducedOrStaticMotion();
+      if (!canAnimateCollapse) {
+        commitAction();
+        return;
+      }
+      this.clearPhaseTransitionTimers();
+      this.activePhaseTransition = null;
+      this.closeCharacterChoice();
+      this.phaseTransitionSeq += 1;
+      const seq = this.phaseTransitionSeq;
+      this.phaseTransitionStage = "collapsing";
+      this.setStorePhaseTransitioning(true);
+      this.phaseCollapseTimer = setTimeout(async () => {
+        this.phaseCollapseTimer = null;
+        if (this.phaseTransitionSeq !== seq) return;
+        this.phaseTransitionStage = "overlay";
+        await commitAction();
+        if (
+          this.phaseTransitionSeq === seq &&
+          !this.activePhaseTransition &&
+          this.phaseTransitionStage === "overlay"
+        ) {
+          if (
+            !this.storyteller.collapsed &&
+            this.storyteller.enabled &&
+            !this.session.isSpectator
+          ) {
+            this.startHubExpand(seq);
+          } else {
+            this.clearPhaseTransition();
+          }
+        }
+      }, HUB_COLLAPSE_MS);
+    },
+    startPhaseTransition(kind) {
+      if (!this.storyteller.enabled || this.session.isSpectator) return;
+      if (this.grimoire?.isStatic) {
+        this.clearPhaseTransition();
+        return;
+      }
+      const reducedMotion = this.isReducedOrStaticMotion();
       const isFirstNight = kind === "firstNight";
-      const duration = reducedMotion ? 520 : isFirstNight ? 1400 : 850;
+      const duration = reducedMotion
+        ? REDUCED_MOTION_TRANSITION_MS
+        : isFirstNight
+        ? FIRST_NIGHT_TRANSITION_MS
+        : STANDARD_TRANSITION_MS;
       let kicker = "";
       let title = "";
       let subtitle = "";
@@ -1483,8 +1620,11 @@ export default {
       } else {
         return;
       }
+      this.clearPhaseTransitionTimers();
       this.phaseTransitionSeq += 1;
       const seq = this.phaseTransitionSeq;
+      this.phaseTransitionStage = "overlay";
+      this.setStorePhaseTransitioning(true);
       this.activePhaseTransition = {
         id: `${kind}-${seq}`,
         kind,
@@ -1493,52 +1633,95 @@ export default {
         title,
         subtitle,
       };
+      if (!reducedMotion) {
+        const expandDelay = Math.max(0, duration - HUB_EXPAND_OVERLAP_MS);
+        this.phaseExpandTriggerTimer = setTimeout(() => {
+          this.phaseExpandTriggerTimer = null;
+          if (this.phaseTransitionSeq !== seq) return;
+          if (!this.storyteller.collapsed) {
+            this.startHubExpand(seq);
+          }
+        }, expandDelay);
+      }
       this.phaseTransitionTimer = setTimeout(() => {
-        if (this.phaseTransitionSeq === seq) {
-          this.finishPhaseTransition();
+        this.phaseTransitionTimer = null;
+        if (this.phaseTransitionSeq !== seq) return;
+        this.activePhaseTransition = null;
+        if (this.phaseTransitionStage === "overlay") {
+          this.phaseTransitionStage = "idle";
+          this.setStorePhaseTransitioning(false);
         }
       }, duration);
       this.$nextTick(() => {
-        if (
-          this.phaseTransitionSeq === seq &&
-          (this.storyteller.phase === "ended" ||
-            !this.storyteller.enabled ||
-            this.session.isSpectator)
-        ) {
+        if (this.phaseTransitionSeq !== seq) return;
+        if (!this.storyteller.enabled || this.session.isSpectator) {
           this.clearPhaseTransition();
+        } else if (this.storyteller.phase === "ended") {
+          this.handlePhaseTransitionInterruptedToEnd();
         }
       });
     },
-    finishPhaseTransition() {
-      if (this.phaseTransitionTimer) {
-        clearTimeout(this.phaseTransitionTimer);
-        this.phaseTransitionTimer = null;
+    startHubExpand(seq = this.phaseTransitionSeq) {
+      if (this.phaseExpandTriggerTimer) {
+        clearTimeout(this.phaseExpandTriggerTimer);
+        this.phaseExpandTriggerTimer = null;
       }
+      if (this.phaseExpandEndTimer) {
+        clearTimeout(this.phaseExpandEndTimer);
+        this.phaseExpandEndTimer = null;
+      }
+      this.setStorePhaseTransitioning(false);
+      if (
+        this.storyteller.collapsed ||
+        !this.storyteller.enabled ||
+        this.session.isSpectator ||
+        this.isReducedOrStaticMotion()
+      ) {
+        this.phaseTransitionStage = "idle";
+        return;
+      }
+      this.phaseTransitionStage = "expanding";
+      this.phaseExpandEndTimer = setTimeout(() => {
+        this.phaseExpandEndTimer = null;
+        if (this.phaseTransitionSeq === seq) {
+          this.phaseTransitionStage = "idle";
+        }
+      }, HUB_EXPAND_MS);
+    },
+    handlePhaseTransitionInterruptedToEnd() {
+      this.clearPhaseTransitionTimers();
       this.activePhaseTransition = null;
-      this.isHubRevealing = true;
-      if (this.hubRevealTimer) {
-        clearTimeout(this.hubRevealTimer);
-      }
-      this.hubRevealTimer = setTimeout(() => {
-        this.isHubRevealing = false;
-        this.hubRevealTimer = null;
-      }, 380);
+      this.phaseTransitionSeq += 1;
+      this.startHubExpand(this.phaseTransitionSeq);
     },
     skipPhaseTransition() {
       if (!this.activePhaseTransition) return;
-      this.finishPhaseTransition();
-    },
-    clearPhaseTransition() {
       if (this.phaseTransitionTimer) {
         clearTimeout(this.phaseTransitionTimer);
         this.phaseTransitionTimer = null;
       }
-      if (this.hubRevealTimer) {
-        clearTimeout(this.hubRevealTimer);
-        this.hubRevealTimer = null;
+      if (this.phaseExpandTriggerTimer) {
+        clearTimeout(this.phaseExpandTriggerTimer);
+        this.phaseExpandTriggerTimer = null;
       }
       this.activePhaseTransition = null;
-      this.isHubRevealing = false;
+      if (this.phaseTransitionStage === "expanding") {
+        return;
+      }
+      if (!this.storyteller.collapsed) {
+        this.phaseTransitionSeq += 1;
+        this.startHubExpand(this.phaseTransitionSeq);
+      } else {
+        this.phaseTransitionStage = "idle";
+        this.setStorePhaseTransitioning(false);
+      }
+    },
+    clearPhaseTransition() {
+      this.phaseTransitionSeq += 1;
+      this.clearPhaseTransitionTimers();
+      this.activePhaseTransition = null;
+      this.phaseTransitionStage = "idle";
+      this.setStorePhaseTransitioning(false);
     },
     undoGameEnd() {
       this.abilitySkipStepId = "";
@@ -1589,12 +1772,27 @@ export default {
           this.startPhaseTransition("otherNight");
         } else if (mutation.type === "storyteller/beginDay") {
           this.startPhaseTransition("day");
+        } else if (mutation.type === "storyteller/finish") {
+          if (
+            this.phaseTransitionStage === "collapsing" ||
+            this.phaseTransitionStage === "overlay" ||
+            Boolean(this.activePhaseTransition)
+          ) {
+            this.handlePhaseTransitionInterruptedToEnd();
+          } else {
+            this.clearPhaseTransition();
+          }
         } else if (
-          mutation.type === "storyteller/finish" ||
+          mutation.type === "storyteller/toggle" &&
+          !this.storyteller.enabled
+        ) {
+          this.clearPhaseTransition();
+        } else if (
           mutation.type === "storyteller/restore" ||
           mutation.type === "storyteller/restoreUndoSnapshot" ||
           mutation.type === "storyteller/restoreStepTransaction" ||
-          mutation.type === "storyteller/reset"
+          mutation.type === "storyteller/reset" ||
+          mutation.type === "storyteller/restart"
         ) {
           this.clearPhaseTransition();
         }
@@ -1754,18 +1952,22 @@ export default {
   color: $ink;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
   isolation: isolate;
-  transition:
-    opacity 200ms ease,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  &.is-phase-transitioning {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.92);
+  &.is-phase-collapsing {
     pointer-events: none;
+    animation: hub-phase-collapse 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
   }
 
-  &.is-phase-revealing {
-    animation: hub-phase-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  &.is-phase-hidden {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.89);
+    filter: blur(3px);
+    pointer-events: none;
+    transition: none;
+  }
+
+  &.is-phase-expanding {
+    animation: hub-phase-expand 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   button,
@@ -2279,14 +2481,29 @@ export default {
   }
 }
 
-@keyframes hub-phase-reveal {
+@keyframes hub-phase-collapse {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.89);
+    filter: blur(3px);
+  }
+}
+
+@keyframes hub-phase-expand {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.94);
+    transform: translate(-50%, -47%) scale(0.92);
+    filter: blur(3px);
   }
   100% {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
+    filter: blur(0);
   }
 }
 

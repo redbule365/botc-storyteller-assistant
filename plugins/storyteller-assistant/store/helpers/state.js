@@ -61,10 +61,14 @@ export const initialState = () => ({
   roleChangeAnimationKeys: [],
   statusChangeAnimations: {},
   demonKillAnimations: {},
+  phaseTransitioning: false,
   pendingEvilTwinTask: null,
   selectingRedHerring: false,
   tbIntroDraft: null,
   amnesiacNote: "",
+  gossipStatementTrue: false,
+  gossipNote: "",
+  mastermindState: null,
   copyOverrides: loadCopyOverrides(),
 });
 

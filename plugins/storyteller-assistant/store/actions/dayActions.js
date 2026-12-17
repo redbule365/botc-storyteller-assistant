@@ -2,11 +2,19 @@ import { getEvilTwinPlayerIndex } from "../../engine/grimoire";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  getPlayerRealTeam,
+  hydratePlayerSnapshot,
   isRoleAbilityActive,
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
   snapshotPlayers,
 } from "../../engine/rules";
+import {
+  evaluateExecutionSurvival,
+  evaluateMastermindDayExecution,
+  shouldActivateMastermind,
+} from "../../engine/roles/bmrProtection";
+import { findScarletWomanTakeoverTarget } from "../../engine/roles/scarletwoman";
 import {
   checkSaintExecutionLoss,
   evaluateSlayerShot,
@@ -27,6 +35,11 @@ import {
   resolveExecutionPlayerIndex,
   applyUndertakerExecutedReminder,
   applyCannibalExecutionEffect,
+  applyMinstrelDrunkEffect,
+  markDayDeathReminders,
+  applyFoolUsedReminder,
+  applyZombuulFakeDeath,
+  clearZombuulFakeDeath,
   expireRoleReminders,
 } from "../helpers/reminders";
 import { cloneState } from "../helpers/state";
@@ -121,6 +134,13 @@ export default {
           { player: nominator, property: "isDead", value: true },
           { root: true },
         );
+        markDayDeathReminders(commit, {
+          players,
+          targetIndex: nominatorIndex,
+          target: nominator,
+          roles: rootState.roles,
+          night: state.night,
+        });
         applyUndertakerExecutedReminder(commit, {
           targetIndex: nominatorIndex,
           target: nominator,
@@ -132,6 +152,13 @@ export default {
           target: nominator,
           roles: rootState.roles,
         });
+        if (getPlayerRealTeam(nominator, rootState.roles) === "minion") {
+          applyMinstrelDrunkEffect(commit, {
+            players,
+            roles: rootState.roles,
+            night: state.night,
+          });
+        }
       }
       if (saintLoss) {
         commit("addSpecialWinCandidate", saintLoss);
@@ -282,6 +309,13 @@ export default {
           { player: target, property: "isDead", value: true },
           { root: true },
         );
+        markDayDeathReminders(commit, {
+          players,
+          targetIndex,
+          target,
+          roles: rootState.roles,
+          night: state.night,
+        });
       }
       commit("addEvent", {
         type: "death",
@@ -325,6 +359,7 @@ export default {
       sourceLabel = "",
       closeManualRole = false,
       closeMadnessPanel = false,
+      pacifistSaves = false,
     },
   ) {
     if (!["firstNight", "otherNight", "day"].includes(state.phase))
@@ -341,19 +376,30 @@ export default {
     const previousDayExecutions = cloneState(state.dayExecutions || []);
     const previousMarkedPlayer = rootState.session.markedPlayer;
     const wasAlreadyDead = Boolean(target.isDead);
+    const survival = evaluateExecutionSurvival({
+      target,
+      targetIndex,
+      players,
+      roles: rootState.roles,
+      roleStates: state.roleStates,
+      pacifistSaves,
+    });
     const executionEntry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       playerIndex: targetIndex,
       playerKey: getPlayerKey(target, targetIndex),
       wasAlreadyDead,
+      survived: Boolean(survival.survives),
       ...(source !== "normal" ? { source, sourceLabel } : {}),
     };
 
-    const saintLoss = checkSaintExecutionLoss({
-      target,
-      wasAlreadyDead,
-      roles: rootState.roles,
-    });
+    const saintLoss = survival.survives
+      ? null
+      : checkSaintExecutionLoss({
+          target,
+          wasAlreadyDead,
+          roles: rootState.roles,
+        });
     const goblinEval = evaluateGoblinExecution({
       goblin: target,
       roles: rootState.roles,
@@ -361,12 +407,32 @@ export default {
 
     commit("setApplyingTransaction", true);
     commit("addDayExecution", executionEntry);
-    if (!wasAlreadyDead) {
-      commit(
-        "players/update",
-        { player: target, property: "isDead", value: true },
-        { root: true },
-      );
+
+    let trulyDiedFromExecution = false;
+    let visiblyDiedFromExecution = false;
+
+    if (survival.survives) {
+      if (survival.consumesFool) {
+        applyFoolUsedReminder(commit, {
+          playerIndex: targetIndex,
+          player: target,
+          roles: rootState.roles,
+          night: state.night,
+        });
+      }
+    } else if (survival.triggersZombuulFakeDeath) {
+      applyZombuulFakeDeath(commit, {
+        playerIndex: targetIndex,
+        player: target,
+      });
+      visiblyDiedFromExecution = true;
+      markDayDeathReminders(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+        night: state.night,
+      });
       applyUndertakerExecutedReminder(commit, {
         targetIndex,
         target,
@@ -378,7 +444,92 @@ export default {
         target,
         roles: rootState.roles,
       });
+    } else if (survival.killsFakeDeadZombuul) {
+      clearZombuulFakeDeath(commit, {
+        playerIndex: targetIndex,
+        player: target,
+      });
+      trulyDiedFromExecution = true;
+      visiblyDiedFromExecution = true;
+      markDayDeathReminders(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+        night: state.night,
+      });
+    } else if (!wasAlreadyDead) {
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: true },
+        { root: true },
+      );
+      trulyDiedFromExecution = true;
+      visiblyDiedFromExecution = true;
+      markDayDeathReminders(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+        night: state.night,
+      });
+      applyUndertakerExecutedReminder(commit, {
+        targetIndex,
+        target,
+        roles: rootState.roles,
+      });
+      applyCannibalExecutionEffect(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+      });
+      if (getPlayerRealTeam(target, rootState.roles) === "minion") {
+        applyMinstrelDrunkEffect(commit, {
+          players,
+          roles: rootState.roles,
+          night: state.night,
+        });
+      }
     }
+
+    // Mastermind Day execution decides the game immediately (even if target survived execution!)
+    const mastermindDayResult = evaluateMastermindDayExecution({
+      players,
+      roles: rootState.roles,
+      executee: target,
+      executeeIndex: targetIndex,
+      mastermindState: state.mastermindState,
+      currentDay: state.day,
+    });
+    if (mastermindDayResult) {
+      commit("addSpecialWinCandidate", mastermindDayResult);
+    } else if (
+      trulyDiedFromExecution &&
+      !findScarletWomanTakeoverTarget({
+        players,
+        previous: hydratePlayerSnapshot(previousPlayers, rootState.roles),
+        roles: rootState.roles,
+      }) &&
+      shouldActivateMastermind({
+        players,
+        roles: rootState.roles,
+        executedPlayer: target,
+        trulyDiedFromExecution,
+        mastermindAlreadyActive: Boolean(state.mastermindState?.active),
+      })
+    ) {
+      commit("setMastermindState", {
+        active: true,
+        triggerDay: state.day,
+        triggerNight: state.night,
+      });
+      commit("addEvent", {
+        type: "day",
+        text: "主谋能力触发！恶魔死于处决，但游戏将继续额外进行一个夜晚和一个白天（主谋日）",
+      });
+    }
+
     if (saintLoss) {
       commit("addSpecialWinCandidate", saintLoss);
     }
@@ -435,9 +586,18 @@ export default {
       commit("session/setMarkedPlayer", -1, { root: true });
     }
     const playerLabel = formatPlayerLabel(target, targetIndex);
+    const survivalNote = survival.reasons.length
+      ? `（${survival.reasons.join("；")}）`
+      : "";
     commit("addEvent", {
       type: "execution",
-      text: sourceLabel
+      text: survival.survives
+        ? `${playerLabel} 被处决但存活${survivalNote}`
+        : survival.triggersZombuulFakeDeath
+        ? `${playerLabel} 被处决（僵怖首次死亡，进入假死状态）`
+        : survival.killsFakeDeadZombuul
+        ? `${playerLabel}（假死僵怖）再次被处决，真正死亡`
+        : sourceLabel
         ? wasAlreadyDead
           ? `${playerLabel} 因${sourceLabel}被处决（原本已死亡）`
           : `${playerLabel} 因${sourceLabel}被处决`
@@ -447,6 +607,8 @@ export default {
       details: {
         playerIndex: targetIndex,
         wasAlreadyDead,
+        survived: Boolean(survival.survives),
+        visiblyDiedFromExecution,
         source,
         sourceLabel,
       },
@@ -502,13 +664,17 @@ export default {
     commit("setApplyingTransaction", false);
     return true;
   },
-  confirmDayExecution({ state, getters, dispatch }) {
+  confirmDayExecution(
+    { state, getters, dispatch },
+    { pacifistSaves = false } = {},
+  ) {
     if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
     const targetIndex = getters.currentSelection.playerIndexes[0];
     return dispatch("executeDayTarget", {
       targetIndex,
       source: "normal",
       closeManualRole: true,
+      pacifistSaves: Boolean(pacifistSaves),
     });
   },
   undoLastDayExecution({ state, rootState, commit, dispatch }) {
@@ -621,6 +787,7 @@ export default {
     commit("expireSuspendedContinuousEffects", {
       timing: "dawn",
       night: state.night,
+      roles: rootState.roles,
     });
     expireRoleReminders(commit, {
       timing: "dawn",
@@ -1125,5 +1292,131 @@ export default {
   },
   updateAmnesiacNote({ commit }, note) {
     commit("setAmnesiacNote", note);
+  },
+  toggleGossipStatement({ state, commit }, value) {
+    const next =
+      typeof value === "boolean" ? value : !state.gossipStatementTrue;
+    commit("setGossipStatementTrue", next);
+    commit("addEvent", {
+      type: "day",
+      text: next ? "标记：造谣者今日公开声明为真" : "取消：造谣者今日声明为真",
+    });
+  },
+  updateGossipNote({ commit }, note) {
+    commit("setGossipNote", note);
+  },
+  triggerTinkerDayDeath({ state, rootState, commit, dispatch }, tinkerIndex) {
+    if (state.phase !== "day") return false;
+    const players = rootState.players.players || [];
+    const tinker = players[tinkerIndex];
+    if (!tinker || tinker.role?.id !== "tinker" || tinker.isDead) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const tinkerRole = rootState.roles.get("tinker");
+    const deadName = tinkerRole?.reminders?.[0] || "死亡";
+    const label = formatPlayerLabel(tinker, tinkerIndex);
+
+    commit("setApplyingTransaction", true);
+    commit(
+      "players/update",
+      { player: tinker, property: "isDead", value: true },
+      { root: true },
+    );
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: tinkerIndex,
+        reminder: {
+          role: "tinker",
+          imageAlt: "tinker",
+          name: deadName,
+          lifecycle: "event",
+          effect: "tinkerDead",
+          storytellerNight: state.night,
+          storytellerKey: `tinker-dead-${getPlayerKey(tinker, tinkerIndex)}`,
+        },
+      },
+      { root: true },
+    );
+    markDayDeathReminders(commit, {
+      players,
+      targetIndex: tinkerIndex,
+      target: tinker,
+      roles: rootState.roles,
+      night: state.night,
+    });
+    commit("addEvent", {
+      type: "death",
+      text: `修补匠（${label}）于白天突然死亡`,
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/triggerTinkerDayDeath",
+      previousPlayers,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "tinker-death",
+        label: `修补匠白天死亡：${label}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  beginDayMoonchild({ state, commit }, moonchildIndex) {
+    if (
+      state.phase !== "day" ||
+      !Number.isInteger(moonchildIndex) ||
+      moonchildIndex < 0
+    ) {
+      return;
+    }
+    commit("beginDayMoonchildStep", moonchildIndex);
+  },
+  confirmDayMoonchild({ state, rootState, getters, commit }) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "moonchild") {
+      return false;
+    }
+    const moonchildIndex = state.manualStep.actorIndexes?.[0];
+    const targetIndex = getters.currentSelection.playerIndexes?.[0];
+    const players = rootState.players.players || [];
+    const moonchild = players[moonchildIndex];
+    const target = players[targetIndex];
+    if (!moonchild || !target) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const moonchildKey = getPlayerKey(moonchild, moonchildIndex);
+    const targetKey = getPlayerKey(target, targetIndex);
+    const targetLabel = formatPlayerLabel(target, targetIndex);
+    const isGood = getPlayerAlignment(target) === "good";
+
+    commit("setApplyingTransaction", true);
+    commit("patchRoleState", {
+      playerKey: moonchildKey,
+      patch: {
+        moonchildChosen: true,
+        moonchildTargetKey: targetKey,
+        moonchildTargetIndex: targetIndex,
+      },
+    });
+    commit("addEvent", {
+      type: "day",
+      text: `月之子公开选择了 ${targetLabel}（${
+        isGood ? "善良：今晚结算死亡" : "邪恶：今晚无人死亡"
+      }）`,
+    });
+    commit("finishManualRole");
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "moonchild-choice",
+        label: `月之子公开选择：${targetLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
   },
 };

@@ -6,7 +6,11 @@ import {
   BALLOONIST_TEAM_LABELS,
   getBalloonistCandidates,
 } from "../engine/roles/balloonist";
-import { evaluateLunaticNight } from "../engine/roles/lunatic";
+import {
+  evaluateLunaticNight,
+  getLunaticAttackIndexes,
+} from "../engine/roles/lunatic";
+import { getInPlayOutsiders } from "../engine/roles/bmrOutsidersMinions";
 import { getWidowKnowsPlayerIndex } from "../engine/roles/widow";
 import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 
@@ -1264,6 +1268,118 @@ export const buildStepPresetCards = ({
       break;
     }
 
+    case "grandmother": {
+      const targetIdx = selectedPlayers[0];
+      const targetPlayer =
+        targetIdx !== undefined && targetIdx >= 0 ? players[targetIdx] : null;
+      const targetSeat = targetPlayer
+        ? formatSeat(players, targetIdx)
+        : "（请先点选孙子）";
+      const targetRole = targetPlayer?.role?.id ? targetPlayer.role : null;
+      cards.push(
+        makePresetCard({
+          id: "grandmother_grandchild",
+          title: "祖母得知孙子",
+          content: `你的孙子是\n<span style="color: #4b7db4">${targetSeat}</span>`,
+          icon: "👵",
+          fontSize: 50,
+          roles: targetRole ? [targetRole] : [],
+          storytellerNote: [
+            targetPlayer
+              ? `指向 ${targetSeat} 并展示角色「${targetRole?.name || ""}」`
+              : "在魔典中点选一名善良玩家作为孙子后自动带出圆牌",
+            note,
+          ]
+            .filter(Boolean)
+            .join("；"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "exorcist": {
+      const exorcistRole = getRoleFromMap(roles, "exorcist");
+      const actorSeat =
+        step.sourcePlayerIndex >= 0
+          ? formatSeat(players, step.sourcePlayerIndex)
+          : "（驱魔人）";
+      const targetIdx = selectedPlayers[0];
+      const targetPlayer =
+        targetIdx !== undefined && targetIdx >= 0 ? players[targetIdx] : null;
+      const hitDemon = targetPlayer?.role?.team === "demon";
+      cards.push(
+        makePresetCard({
+          id: "exorcist_notify_demon",
+          title: hitDemon ? "告知恶魔被驱魔" : "驱魔人提示卡",
+          content: `该角色的能力对你生效\n<span style="color: #4b7db4">${actorSeat}</span>`,
+          icon: "✝️",
+          fontSize: 48,
+          roles: exorcistRole ? [exorcistRole] : [],
+          storytellerNote: hitDemon
+            ? `唤醒恶魔（${formatSeat(
+                players,
+                targetIdx,
+              )}），展示驱魔人标记并指向 ${actorSeat}，恶魔今晚不行动`
+            : "若驱魔人选中恶魔，展示此卡并指向驱魔人",
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "godfather": {
+      const outsiders = getInPlayOutsiders(players, roles);
+      const outsiderRoles = outsiders.map((o) => o.role).filter(Boolean);
+      const outsiderNames = outsiders.map((o) => o.roleName).join(" / ");
+      cards.push(
+        makePresetCard({
+          id: "godfather_outsiders",
+          title: "教父得知在场外来者",
+          content: outsiders.length ? "以下外来者在场" : "本局无外来者在场",
+          icon: "🎩",
+          fontSize: 52,
+          roles: outsiderRoles,
+          storytellerNote: [
+            outsiders.length
+              ? `在场外来者：${outsiderNames}`
+              : "向教父示意本局没有外来者在场",
+            note,
+          ]
+            .filter(Boolean)
+            .join("；"),
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
+
+    case "zombuul":
+    case "pukka":
+    case "shabaloth":
+    case "po": {
+      const lunaticAttacks = getLunaticAttackIndexes(players, roles);
+      const lunaticRole = getRoleFromMap(roles, "lunatic");
+      if (lunaticAttacks.length) {
+        const seats = lunaticAttacks
+          .map((idx) => formatSeat(players, idx))
+          .join("、");
+        cards.push(
+          makePresetCard({
+            id: `${step.roleId}_lunatic_attacks`,
+            title: "告知恶魔疯子目标",
+            content: `疯子今晚选择了\n<span style="color: #d89454">${seats}</span>`,
+            icon: "🤪",
+            fontSize: 48,
+            roles: lunaticRole ? [lunaticRole] : [],
+            storytellerNote: `先向真恶魔展示疯子今晚的选择（${seats}），再让真恶魔行动`,
+            defaultActive: true,
+          }),
+        );
+      }
+      break;
+    }
+
     case "lunatic": {
       const nonTravelers = players.filter(
         (p) => p.role?.team !== "traveler",
@@ -1273,17 +1389,25 @@ export const buildStepPresetCards = ({
         night: step.id?.startsWith("firstNight") ? 1 : 2,
         nonTravelers,
         edition,
+        roles,
       });
       const lunaticRole = getRoleFromMap(roles, "lunatic");
+      const attackSeats = selectedPlayers.length
+        ? selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
+        : "";
       cards.push(
         makePresetCard({
           id: "lunatic_to_demon",
-          title: "告知真恶魔疯子是谁",
-          content: `这位玩家是你的疯子\n<span style="color: #d89454">${
-            evalInfo.lunaticLabel || "（疯子）"
-          }</span>`,
+          title: attackSeats ? "告知真恶魔疯子与目标" : "告知真恶魔疯子是谁",
+          content: attackSeats
+            ? `疯子（<span style="color: #d89454">${
+                evalInfo.lunaticLabel || "疯子"
+              }</span>）选择了\n<span style="color: #d64545">${attackSeats}</span>`
+            : `这位玩家是你的疯子\n<span style="color: #d89454">${
+                evalInfo.lunaticLabel || "（疯子）"
+              }</span>`,
           icon: "🤪",
-          fontSize: 48,
+          fontSize: 46,
           roles: lunaticRole ? [lunaticRole] : [],
           storytellerNote: evalInfo.demonLabel
             ? `唤醒真恶魔（${evalInfo.demonLabel}）并指向疯子（${evalInfo.lunaticLabel}）`

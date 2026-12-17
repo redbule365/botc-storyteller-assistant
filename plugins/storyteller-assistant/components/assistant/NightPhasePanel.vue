@@ -306,6 +306,24 @@
         </div>
       </div>
 
+      <!-- BMR Night Helper & Alerts -->
+      <div v-if="bmrNightHelper" class="tb-info-helper">
+        <div v-if="bmrNightHelper.headline" class="tb-info-headline">
+          {{ bmrNightHelper.headline }}
+        </div>
+        <div v-if="bmrNightHelper.detail" class="tb-info-detail">
+          {{ bmrNightHelper.detail }}
+        </div>
+        <div
+          v-for="(warn, wIdx) in bmrNightHelper.warnings || []"
+          :key="'bmr-' + wIdx"
+          class="tb-info-warning"
+        >
+          <font-awesome-icon icon="exclamation-triangle" />
+          <span>{{ warn }}</span>
+        </div>
+      </div>
+
       <!-- Interactive Target / Ability Controls -->
       <div v-if="showInteractiveCard" class="interactive-zone">
         <template v-if="currentStep.roleId === 'philosopher'">
@@ -411,8 +429,41 @@
 
             <div
               v-if="
+                currentStep.action.selectionMode === 'po' &&
+                !currentStep.action.poCharged
+              "
+              class="tb-zero-outsiders-row"
+            >
+              <button
+                type="button"
+                class="hub-btn full"
+                :class="
+                  currentSelection.bmrOption === 'charge'
+                    ? 'primary'
+                    : 'secondary'
+                "
+                @click="togglePoCharge"
+              >
+                <font-awesome-icon
+                  :icon="
+                    currentSelection.bmrOption === 'charge'
+                      ? 'check-square'
+                      : 'square'
+                  "
+                />
+                <span>蓄力（本夜不选人 · 下夜 3 杀）</span>
+              </button>
+            </div>
+
+            <div
+              v-if="
                 currentStep.action.players &&
-                !currentSelection.librarianZeroOutsiders
+                !currentSelection.librarianZeroOutsiders &&
+                !(
+                  currentStep.action.selectionMode === 'po' &&
+                  !currentStep.action.poCharged &&
+                  currentSelection.bmrOption === 'charge'
+                )
               "
               class="target-row"
             >
@@ -487,6 +538,95 @@
                     请选择一名邻近镇民中毒
                   </span>
                 </div>
+              </div>
+            </div>
+
+            <!-- BMR Interactive Branches: Sailor / Innkeeper / Shabaloth -->
+            <div v-if="sailorDrunkChoiceVisible" class="tb-imp-branch">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="beer" />
+                <span>选择醉酒对象</span>
+              </div>
+              <div class="hub-actions compact">
+                <button
+                  type="button"
+                  class="hub-btn grow"
+                  :class="
+                    effectiveSailorDrunkMode === 'target'
+                      ? 'primary'
+                      : 'secondary'
+                  "
+                  @click="setBmrOption('target')"
+                >
+                  <span>令目标醉酒</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn grow"
+                  :class="
+                    effectiveSailorDrunkMode === 'self'
+                      ? 'primary'
+                      : 'secondary'
+                  "
+                  @click="setBmrOption('self')"
+                >
+                  <span>令水手醉酒</span>
+                </button>
+              </div>
+            </div>
+
+            <div v-if="innkeeperDrunkChoiceVisible" class="tb-imp-branch">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="beer" />
+                <span>选择醉酒玩家</span>
+              </div>
+              <div class="tb-choice-chips">
+                <button
+                  v-for="idx in currentSelection.playerIndexes"
+                  :key="'ik-' + idx"
+                  type="button"
+                  class="tb-choice-chip"
+                  :class="{
+                    active: effectiveInnkeeperDrunkIndex === idx,
+                  }"
+                  @click="setBmrSecondaryIndex(idx)"
+                >
+                  {{ formatPlayerLabel(idx) }}
+                </button>
+              </div>
+            </div>
+
+            <div
+              v-if="shabalothRegurgitateCandidates.length"
+              class="tb-imp-branch"
+            >
+              <div class="inline-prompt">
+                <font-awesome-icon icon="undo" />
+                <span>反刍复活（可选）</span>
+              </div>
+              <div class="tb-choice-chips">
+                <button
+                  type="button"
+                  class="tb-choice-chip"
+                  :class="{ active: currentSelection.bmrSecondaryIndex < 0 }"
+                  @click="setBmrSecondaryIndex(-1)"
+                >
+                  不反刍
+                </button>
+                <button
+                  v-for="cand in shabalothRegurgitateCandidates"
+                  :key="'shab-' + cand.playerIndex"
+                  type="button"
+                  class="tb-choice-chip"
+                  :class="{
+                    active:
+                      currentSelection.bmrSecondaryIndex === cand.playerIndex,
+                  }"
+                  @click="setBmrSecondaryIndex(cand.playerIndex)"
+                >
+                  {{ cand.label
+                  }}{{ cand.roleName ? `（${cand.roleName}）` : "" }}
+                </button>
               </div>
             </div>
 
@@ -775,7 +915,12 @@
 <script>
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
-import { formatPlayerLabel, getPlayerAlignment } from "../../engine/rules";
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  getPlayerRealTeam,
+  isZombuulFakeDead,
+} from "../../engine/rules";
 import { computeTbInfoHelper } from "../../engine/roles/tbInfo";
 import {
   getImpMayorBounceCandidates,
@@ -789,7 +934,24 @@ import {
   BALLOONIST_TEAM_LABELS,
   getBalloonistCandidates,
 } from "../../engine/roles/balloonist";
-import { evaluateLunaticNight } from "../../engine/roles/lunatic";
+import {
+  evaluateLunaticNight,
+  getLunaticAttackIndexes,
+} from "../../engine/roles/lunatic";
+import {
+  evaluateNightKillProtection,
+  findActiveGoonTrigger,
+} from "../../engine/roles/bmrProtection";
+import {
+  defaultSailorDrunkMode,
+  evaluateGamblerGuess,
+  findGrandchildIndex,
+} from "../../engine/roles/bmrTownsfolk";
+import { getInPlayOutsiders } from "../../engine/roles/bmrOutsidersMinions";
+import {
+  getPukkaPoisonedIndexes,
+  getShabalothRegurgitateCandidates,
+} from "../../engine/roles/bmrDemons";
 import {
   getWidowGoodCandidates,
   getWidowKnowsPlayerIndex,
@@ -1087,18 +1249,29 @@ export default {
           night: this.storyteller.night || 1,
           nonTravelers,
           edition: this.edition,
+          roles: this.roles,
         });
+        const perceivedText = evalInfo.perceivedDemonName
+          ? `（认知为${evalInfo.perceivedDemonName}）`
+          : "";
         return {
           kind: "lunatic",
-          headline: evalInfo.isTeensyville
-            ? "疯子（汀西维尔/6人及以下）：无需展示假爪牙与伪装"
-            : "疯子（7人+局）：向疯子展示假爪牙与3个善良伪装",
+          headline:
+            this.storyteller.phase === "otherNight"
+              ? `疯子${perceivedText}：点选 0–3 名攻击目标（不会产生真实效果）`
+              : evalInfo.isTeensyville
+              ? `疯子${perceivedText}（6人及以下）：无需展示假爪牙与伪装`
+              : `疯子${perceivedText}（7人+局）：展示假爪牙与 3 个善良伪装`,
           detail: evalInfo.demonLabel
-            ? `请唤醒真恶魔（${evalInfo.demonLabel}），告知其疯子是 ${evalInfo.lunaticLabel}`
+            ? `请告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
             : `疯子座位：${evalInfo.lunaticLabel}`,
           warnings: evalInfo.isLeviathanGame
             ? [
                 "本局恶魔为利维坦（夜晚不杀人），他夜无需再唤醒疯子选择击杀目标。",
+              ]
+            : evalInfo.needsFirstNightAttackChoice
+            ? [
+                "疯子认知为首夜行动恶魔（如普卡），可点选 1 名目标并告知真恶魔。",
               ]
             : [],
         };
@@ -1139,6 +1312,319 @@ export default {
         };
       }
       return null;
+    },
+    bmrNightHelper() {
+      const step = this.currentStep;
+      if (!step) return null;
+      const selected = this.currentSelection.playerIndexes || [];
+      const warnings = [];
+      let headline = "";
+      let detail = "";
+
+      // Global Goon trigger alert on any player-choosing step
+      const goonTrigger = findActiveGoonTrigger({
+        players: this.players,
+        roles: this.roles,
+        step,
+        selectedPlayerIndexes: selected,
+        night: this.storyteller.night || 1,
+      });
+      if (goonTrigger) {
+        warnings.push(
+          `选中莽夫（${goonTrigger.goonLabel}）：确认后 ${
+            goonTrigger.actorLabel
+          } 将醉酒至黄昏，莽夫转为${
+            goonTrigger.newAlignment === "evil" ? "邪恶" : "善良"
+          }阵营，本次能力失效！`,
+        );
+      }
+
+      // Real Demon step: show Lunatic attack targets if any
+      if (step.team === "demon" && step.roleId !== "lunatic") {
+        const lunaticAttacks = getLunaticAttackIndexes(
+          this.players,
+          this.roles,
+        );
+        if (lunaticAttacks.length) {
+          const labels = lunaticAttacks
+            .map((idx) => this.formatPlayerLabel(idx))
+            .join("、");
+          warnings.push(`疯子今晚选择了：${labels}（请先告知真恶魔）`);
+        }
+      }
+
+      // Role-specific concise guidance
+      if (step.roleId === "grandmother") {
+        if (this.storyteller.phase === "firstNight") {
+          const goodList = this.players
+            .map((p, idx) => ({ p, idx }))
+            .filter(
+              ({ p, idx }) =>
+                idx !== step.sourcePlayerIndex &&
+                p.role?.team !== "traveler" &&
+                getPlayerAlignment(p) === "good",
+            )
+            .map(
+              ({ p, idx }) =>
+                `${this.formatPlayerLabel(idx)}·${p.role?.name || ""}`,
+            );
+          headline = "祖母首夜：点选一名善良玩家作为孙子";
+          if (goodList.length) detail = `善良座位：${goodList.join("、")}`;
+          if (selected.length) {
+            const target = this.players[selected[0]];
+            if (target && getPlayerAlignment(target) !== "good") {
+              warnings.push("所选目标为邪恶玩家（仅醉酒/中毒时可给假信息）");
+            }
+          }
+        } else {
+          const gmIdx =
+            step.grandchildIndex >= 0
+              ? step.grandchildIndex
+              : findGrandchildIndex(this.players, this.roles);
+          headline =
+            gmIdx >= 0
+              ? `孙子 ${this.formatPlayerLabel(gmIdx)} 今夜被恶魔杀害`
+              : "孙子今夜被恶魔杀害";
+          detail = "确认后祖母将一同死亡（受保护除外）";
+        }
+      } else if (step.roleId === "exorcist") {
+        if (step.lastTargetKey) {
+          const prevIdx = this.players.findIndex(
+            (p, idx) =>
+              (p.storytellerId || p.id || String(idx)) === step.lastTargetKey,
+          );
+          if (prevIdx >= 0) {
+            detail = `上夜目标：${this.formatPlayerLabel(
+              prevIdx,
+            )}（今晚不可重复选）`;
+          }
+        }
+        if (selected.length) {
+          const target = this.players[selected[0]];
+          if (target?.role?.team === "demon") {
+            headline = `命中恶魔 ${this.formatPlayerLabel(selected[0])}！`;
+            warnings.push(
+              "请唤醒恶魔展示驱魔人标记并指向驱魔人，恶魔今晚不再行动",
+            );
+          } else if (target) {
+            headline = `${this.formatPlayerLabel(selected[0])} 非恶魔`;
+          }
+        }
+      } else if (step.roleId === "devilsadvocate") {
+        if (step.lastTargetKey) {
+          const prevIdx = this.players.findIndex(
+            (p, idx) =>
+              (p.storytellerId || p.id || String(idx)) === step.lastTargetKey,
+          );
+          if (prevIdx >= 0) {
+            detail = `上夜目标：${this.formatPlayerLabel(
+              prevIdx,
+            )}（今晚不可重复选）`;
+          }
+        }
+      } else if (step.roleId === "gambler") {
+        if (selected.length && this.currentSelection.characterId) {
+          const gamblerIndex =
+            step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+          const ev = evaluateGamblerGuess({
+            gambler: this.players[gamblerIndex],
+            gamblerIndex,
+            target: this.players[selected[0]],
+            targetIndex: selected[0],
+            guessedRoleId: this.currentSelection.characterId,
+            roles: this.roles,
+            roleStates: this.storyteller.roleStates,
+          });
+          if (ev) {
+            headline = ev.correct
+              ? `猜对：${ev.targetLabel} 确实是「${ev.realRoleName}」（赌徒存活）`
+              : `猜错：${ev.targetLabel} 实际为「${ev.realRoleName}」`;
+            if (!ev.correct) {
+              warnings.push(
+                ev.gamblerDies
+                  ? "确认后赌徒将死亡"
+                  : `赌徒因${ev.protection?.reason || "保护"}不会死亡`,
+              );
+            }
+          }
+        }
+      } else if (step.roleId === "gossip") {
+        headline = this.storyteller.gossipStatementTrue
+          ? "白天已标记：造谣者声明为真"
+          : "造谣者白日声明裁定";
+        if (this.storyteller.gossipNote) {
+          detail = `备忘：${this.storyteller.gossipNote}`;
+        }
+      } else if (step.roleId === "professor") {
+        if (selected.length) {
+          const target = this.players[selected[0]];
+          const isTownsfolk =
+            getPlayerRealTeam(target, this.roles) === "townsfolk";
+          headline = isTownsfolk
+            ? `${this.formatPlayerLabel(selected[0])} 是镇民（${
+                target?.role?.name || ""
+              }），确认后复活`
+            : `${this.formatPlayerLabel(selected[0])} 非镇民（${
+                target?.role?.name || ""
+              }），复活将失败`;
+        }
+      } else if (step.roleId === "moonchild") {
+        const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+        const actor = actorIdx >= 0 ? this.players[actorIdx] : null;
+        const key = actor?.storytellerId || actor?.id || String(actorIdx);
+        const runtime = this.storyteller.roleStates?.[key] || {};
+        const targetIdx = this.players.findIndex(
+          (p, idx) =>
+            (p.storytellerId || p.id || String(idx)) ===
+            runtime.moonchildTargetKey,
+        );
+        if (targetIdx >= 0) {
+          const isGood = getPlayerAlignment(this.players[targetIdx]) === "good";
+          headline = `月之子选择了 ${this.formatPlayerLabel(targetIdx)}（${
+            isGood ? "善良" : "邪恶"
+          }）`;
+          detail = isGood
+            ? "确认后该善良玩家将死亡（受保护除外）"
+            : "目标为邪恶阵营，今晚无人死亡";
+        }
+      } else if (step.roleId === "godfather") {
+        if (this.storyteller.phase === "firstNight") {
+          const outsiders = getInPlayOutsiders(this.players, this.roles);
+          headline = outsiders.length
+            ? `在场外来者（${outsiders.length}）`
+            : "本局无外来者在场";
+          detail = outsiders.length
+            ? outsiders.map((o) => `${o.roleName}（${o.label}）`).join("、")
+            : "向教父展示「无外来者在场」";
+        } else {
+          headline = "今日有外来者死亡 · 教父选择一名玩家死亡";
+        }
+      } else if (step.roleId === "zombuul") {
+        const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+        if (
+          actorIdx >= 0 &&
+          isZombuulFakeDead(this.players[actorIdx], this.roles)
+        ) {
+          headline = "僵怖当前处于假死状态（仍存活）";
+        }
+      } else if (step.roleId === "pukka") {
+        if (this.storyteller.phase === "otherNight") {
+          const prevPoisoned = getPukkaPoisonedIndexes(
+            this.players,
+            this.roles,
+          );
+          if (prevPoisoned.length) {
+            const labels = prevPoisoned
+              .map((idx) => this.formatPlayerLabel(idx))
+              .join("、");
+            headline = `上夜中毒：${labels}（确认后毒发死亡并恢复健康）`;
+            prevPoisoned.forEach((idx) => {
+              const prot = evaluateNightKillProtection({
+                target: this.players[idx],
+                targetIndex: idx,
+                roles: this.roles,
+                roleStates: this.storyteller.roleStates,
+                isDemonKill: true,
+              });
+              if (!prot.dies && prot.reason) {
+                warnings.push(`${this.formatPlayerLabel(idx)}：${prot.reason}`);
+              }
+            });
+          }
+        }
+      } else if (step.roleId === "po") {
+        headline = step.poCharged
+          ? "珀已蓄力 · 今晚必须选择 3 名玩家死亡"
+          : "选 1 名玩家击杀，或选择蓄力（下夜 3 杀）";
+      }
+
+      // Kill-protection preview for night killing roles
+      if (
+        ["zombuul", "shabaloth", "po", "gossip", "godfather"].includes(
+          step.roleId,
+        ) &&
+        step.abilityActive &&
+        selected.length
+      ) {
+        const isDemonKill = ["zombuul", "shabaloth", "po"].includes(
+          step.roleId,
+        );
+        selected.forEach((idx) => {
+          const prot = evaluateNightKillProtection({
+            target: this.players[idx],
+            targetIndex: idx,
+            roles: this.roles,
+            roleStates: this.storyteller.roleStates,
+            isDemonKill,
+          });
+          if ((!prot.dies || prot.killsFakeDeadZombuul) && prot.reason) {
+            warnings.push(`${this.formatPlayerLabel(idx)}：${prot.reason}`);
+          }
+        });
+      }
+
+      if (!headline && !detail && !warnings.length) return null;
+      return { headline, detail, warnings };
+    },
+    sailorDrunkChoiceVisible() {
+      if (
+        !this.currentStep ||
+        this.currentStep.action?.selectionMode !== "sailor"
+      ) {
+        return false;
+      }
+      const selected = this.currentSelection.playerIndexes || [];
+      if (!selected.length) return false;
+      const sailorIndex =
+        this.currentStep.sourcePlayerIndex ??
+        this.currentStep.actorIndexes?.[0];
+      return selected[0] !== sailorIndex;
+    },
+    effectiveSailorDrunkMode() {
+      if (this.currentSelection.bmrOption) {
+        return this.currentSelection.bmrOption;
+      }
+      const sailorIndex =
+        this.currentStep?.sourcePlayerIndex ??
+        this.currentStep?.actorIndexes?.[0];
+      return defaultSailorDrunkMode({
+        sailorIndex,
+        targetIndex: this.currentSelection.playerIndexes?.[0],
+        players: this.players,
+      });
+    },
+    innkeeperDrunkChoiceVisible() {
+      return Boolean(
+        this.currentStep?.action?.selectionMode === "innkeeper" &&
+          (this.currentSelection.playerIndexes || []).length === 2,
+      );
+    },
+    effectiveInnkeeperDrunkIndex() {
+      const selected = this.currentSelection.playerIndexes || [];
+      if (selected.includes(this.currentSelection.bmrSecondaryIndex)) {
+        return this.currentSelection.bmrSecondaryIndex;
+      }
+      return selected[0] ?? -1;
+    },
+    shabalothRegurgitateCandidates() {
+      if (
+        !this.currentStep ||
+        this.currentStep.action?.selectionMode !== "shabaloth"
+      ) {
+        return [];
+      }
+      const actorIdx =
+        this.currentStep.sourcePlayerIndex ??
+        this.currentStep.actorIndexes?.[0] ??
+        -1;
+      const actor = actorIdx >= 0 ? this.players[actorIdx] : null;
+      const key = actor?.storytellerId || actor?.id || String(actorIdx);
+      return getShabalothRegurgitateCandidates({
+        players: this.players,
+        roles: this.roles,
+        runtime: this.storyteller.roleStates?.[key] || {},
+        night: this.storyteller.night || 2,
+      });
     },
     impSpecialState() {
       if (
@@ -1239,6 +1725,28 @@ export default {
       this.$store.commit("storyteller/setSelectionImpSecondaryIndex", {
         stepId: this.currentStep.id,
         playerIndex,
+      });
+    },
+    setBmrOption(option) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionBmrOption", {
+        stepId: this.currentStep.id,
+        option,
+      });
+    },
+    setBmrSecondaryIndex(playerIndex) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionBmrSecondaryIndex", {
+        stepId: this.currentStep.id,
+        playerIndex,
+      });
+    },
+    togglePoCharge() {
+      if (!this.currentStep) return;
+      const next = this.currentSelection.bmrOption === "charge" ? "" : "charge";
+      this.$store.commit("storyteller/setSelectionBmrOption", {
+        stepId: this.currentStep.id,
+        option: next,
       });
     },
     selectedSlotCharacterName(slotKey) {
