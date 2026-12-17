@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-16T08:30:10.708Z",
+  "updatedAt": "2026-12-17T08:40:04.399Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -64,6 +64,15 @@
     "empath": {
       "firstNightReminder": "告知其邻近的存活玩家有几人为邪恶。",
       "otherNightReminder": "告知其邻近的存活玩家有几人为邪恶。"
+    },
+    "librarian": {
+      "firstNightReminder": "确定玩家和角色后，展示卡片"
+    },
+    "investigator": {
+      "firstNightReminder": "确定玩家和角色后，展示卡片"
+    },
+    "washerwoman": {
+      "firstNightReminder": "确定玩家和角色后，展示卡片"
     }
   },
   "system": {
@@ -81,7 +90,7 @@
   "ui": {
     "oncePerGamePrompt": "发动限次能力？",
     "arbitraryDeathsRecDemonChanged": "原恶魔变换种类，建议平安夜",
-    "arbitraryDeathsRecEvilDemon": "创造新恶魔，建议双死（老恶魔+一名玩家）",
+    "arbitraryDeathsRecEvilDemon": "创造新恶魔：建议双死，其中一个是老恶魔",
     "arbitraryDeathsRecGoodDemon": "创造善良恶魔，建议善良恶魔死亡",
     "selectTargetEmptyHint": "请点选玩家座位",
     "arbitraryDeathsPanelPrompt": "额外死亡",

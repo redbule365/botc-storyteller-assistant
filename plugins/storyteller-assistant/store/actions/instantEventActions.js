@@ -191,7 +191,12 @@ export default {
     commit("setApplyingTransaction", false);
   },
   openMadnessPanel({ state, getters, commit }) {
-    if (state.phase !== "day" || !getters.madnessWindowInfo.active) return;
+    if (
+      !["firstNight", "otherNight", "day"].includes(state.phase) ||
+      !getters.madnessWindowInfo.active
+    ) {
+      return;
+    }
     commit("setNominationMode", false);
     commit("setMadnessPanelOpen", true);
   },
@@ -202,7 +207,9 @@ export default {
     commit("setMadnessSelectionKey", key || "");
   },
   confirmMadnessExecution({ state, getters, dispatch }) {
-    if (state.phase !== "day") return false;
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
+      return false;
+    }
     const info = getters.madnessWindowInfo;
     if (!info.active || !info.selectedKey) return false;
     const candidate = info.candidates.find(
@@ -215,6 +222,57 @@ export default {
       sourceLabel: candidate.sourceLabel,
       closeMadnessPanel: true,
     });
+  },
+  openArtistPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.artistWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setArtistPanelOpen", true);
+  },
+  closeArtistPanel({ commit }) {
+    commit("setArtistPanelOpen", false);
+  },
+  confirmArtistQuestion({ state, getters, commit, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.artistWindowInfo;
+    if (!info.active || info.handled || info.artistIndex < 0) return false;
+    dispatch("useArtistAbility", info.artistIndex);
+    commit("setArtistPanelOpen", false);
+    return true;
+  },
+  undoArtistAbility({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.artistWindowInfo;
+    if (!info.active || !info.handled) return;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "artist") {
+      dispatch("undoLastAction");
+      commit("setArtistPanelOpen", true);
+      return;
+    }
+    const players = rootState.players.players || [];
+    const artist = players[info.artistIndex];
+    if (!artist) return;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    clearStorytellerReminder(commit, {
+      key: `ability-used-${info.artistIndex}-artist`,
+    });
+    commit("clearRoleAbilityUsed", {
+      playerIndex: info.artistIndex,
+      playerKey: info.artistKey,
+    });
+    commit("addEvent", {
+      type: "day",
+      text: `撤销艺术家提问记录：${info.artistLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "artist-undo",
+        label: `撤销艺术家提问：${info.artistLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
   },
   clearArbitraryDeathSelection({ commit }) {
     commit("setArbitraryDeathSelection", []);

@@ -262,8 +262,7 @@
           availableVirgin ||
           availableSlayer ||
           aliveGoblin ||
-          availableFisherman ||
-          availableArtist
+          availableFisherman
         "
         class="tb-day-skills"
       >
@@ -305,15 +304,6 @@
         >
           <font-awesome-icon icon="check-circle" />
           <span>渔夫已用建议</span>
-        </button>
-        <button
-          v-if="availableArtist"
-          type="button"
-          class="hub-btn secondary grow"
-          @click="useArtistAbility"
-        >
-          <font-awesome-icon icon="check-circle" />
-          <span>艺术家已提问</span>
         </button>
       </div>
 
@@ -369,18 +359,47 @@
               'is-marked': item.isMarked,
             }"
           >
-            <div class="nomination-item-main">
-              <span class="nomination-seq">#{{ idx + 1 }}</span>
-              <span class="nomination-pair">
-                <template v-if="item.isSelf">
-                  {{ formatPlayerLabel(item.resolvedNominatorIndex) }} · 自提
-                </template>
-                <template v-else>
-                  {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
-                  <span class="nomination-arrow-glyph">→</span>
-                  {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
-                </template>
-              </span>
+            <div class="nomination-item-row">
+              <div class="nomination-item-main">
+                <span class="nomination-pair">
+                  <template v-if="item.isSelf">
+                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }} · 自提
+                  </template>
+                  <template v-else>
+                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
+                    <span class="nomination-arrow-glyph">→</span>
+                    {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
+                  </template>
+                </span>
+              </div>
+              <div class="nomination-item-actions">
+                <button
+                  v-if="item.nominee.role.team !== 'traveler'"
+                  type="button"
+                  class="mini-action icon-only nomination-mark-btn"
+                  :class="{ 'is-active': item.isMarked }"
+                  @click="
+                    toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
+                  "
+                  :title="
+                    item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
+                  "
+                  :aria-label="
+                    item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
+                  "
+                >
+                  <font-awesome-icon icon="skull" />
+                </button>
+                <button
+                  type="button"
+                  class="nomination-remove-btn"
+                  @click="removeDayNomination(item.id)"
+                  title="撤销此提名"
+                  aria-label="撤销此提名"
+                >
+                  <font-awesome-icon icon="times" />
+                </button>
+              </div>
             </div>
             <div
               v-if="
@@ -399,32 +418,6 @@
                 女巫诅咒死亡
               </span>
             </div>
-            <div class="nomination-item-actions">
-              <button
-                v-if="item.nominee.role.team !== 'traveler'"
-                type="button"
-                class="mini-action nomination-mark-btn"
-                :class="{ 'is-active': item.isMarked }"
-                @click="
-                  toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
-                "
-                :title="
-                  item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
-                "
-              >
-                <font-awesome-icon icon="skull" />
-                <span>{{ item.isMarked ? "已标待处决" : "标记待处决" }}</span>
-              </button>
-              <button
-                type="button"
-                class="mini-action icon-only"
-                @click="removeDayNomination(item.id)"
-                title="撤销此提名"
-                aria-label="撤销此提名"
-              >
-                <font-awesome-icon icon="times" />
-              </button>
-            </div>
           </li>
         </ul>
       </div>
@@ -435,33 +428,8 @@
             <font-awesome-icon icon="skull" />
             <span>今日已处决</span>
           </span>
-          <div class="execution-card-tools">
+          <div v-if="canExecuteAgain" class="execution-card-tools">
             <button
-              type="button"
-              class="mini-action icon-only"
-              @click="undoLastDayExecution"
-              title="撤销最近一次处决记录"
-              aria-label="撤销最近一次处决记录"
-            >
-              <font-awesome-icon icon="undo" />
-            </button>
-            <button
-              v-if="canExecuteAgain"
-              type="button"
-              class="mini-action"
-              :class="{ 'is-active': isNominatingDay }"
-              @click="toggleNominationMode"
-              :title="
-                isNominatingDay ? '退出拖拽提名模式' : '开启拖拽提名模式'
-              "
-            >
-              <font-awesome-icon
-                :icon="isNominatingDay ? 'times' : 'hand-point-right'"
-              />
-              <span>{{ isNominatingDay ? "结束提名" : "开始提名" }}</span>
-            </button>
-            <button
-              v-if="canExecuteAgain"
               type="button"
               class="mini-action"
               @click="beginDayExecution"
@@ -485,12 +453,6 @@
       </div>
 
       <div v-else class="execution-action-wrap">
-        <div v-if="markedExecutionCandidate" class="marked-exec-hint">
-          当前待处决标记：<strong>{{
-            formatPlayerLabel(markedExecutionCandidate.index)
-          }}</strong
-          >（点击将自动预选）
-        </div>
         <div class="execution-pill-row">
           <button
             type="button"
@@ -794,22 +756,6 @@ export default {
       );
       return index >= 0 ? { index, player: this.players[index] } : null;
     },
-    availableArtist() {
-      if (this.storyteller.phase !== "day") return null;
-      const index = this.players.findIndex(
-        (player, idx) =>
-          player.role?.id === "artist" &&
-          !player.isDead &&
-          !isAbilitySpentForSeat({
-            player,
-            playerIndex: idx,
-            roleId: "artist",
-            roles: this.roles,
-            roleStates: this.storyteller.roleStates,
-          }),
-      );
-      return index >= 0 ? { index, player: this.players[index] } : null;
-    },
     aliveAmnesiac() {
       if (this.storyteller.phase !== "day") return null;
       const index = this.players.findIndex(
@@ -963,13 +909,6 @@ export default {
         this.availableFisherman.index,
       );
     },
-    useArtistAbility() {
-      if (!this.availableArtist) return;
-      this.$store.dispatch(
-        "storyteller/useArtistAbility",
-        this.availableArtist.index,
-      );
-    },
     onAmnesiacNoteInput(value) {
       this.$store.dispatch("storyteller/updateAmnesiacNote", value);
     },
@@ -986,10 +925,6 @@ export default {
     confirmDayExecution() {
       if (!this.isExecutingDay || !this.isActionComplete) return;
       this.$store.dispatch("storyteller/confirmDayExecution");
-    },
-    undoLastDayExecution() {
-      this.confirmPeacefulNight = false;
-      this.$store.dispatch("storyteller/undoLastDayExecution");
     },
     toggleFinishForm() {
       this.confirmPeacefulNight = false;
@@ -1306,20 +1241,23 @@ export default {
   }
 }
 
+.nomination-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .nomination-item-main {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  flex: 1;
   font-size: 68%;
   font-weight: 600;
   color: $ink;
   line-height: 1.3;
-}
-
-.nomination-seq {
-  font-size: 88%;
-  color: $ink-muted;
-  flex-shrink: 0;
 }
 
 .nomination-pair {
@@ -1357,10 +1295,11 @@ export default {
 }
 
 .nomination-item-actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .mini-action.is-active {
@@ -1369,21 +1308,37 @@ export default {
   color: #fff4d2;
 }
 
+.nomination-mark-btn.icon-only {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  font-size: 64%;
+}
+
 .nomination-mark-btn.is-active {
   border-color: rgba(#ff8484, 0.72);
   background: rgba(#8b1d24, 0.55);
   color: #ffe1e1;
 }
 
-.marked-exec-hint {
+.nomination-remove-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba($ink-muted, 0.78);
   font-size: 64%;
-  line-height: 1.35;
-  color: #ffe3ab;
-  padding: 0 2px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
 
-  strong {
-    color: #fff6dc;
+  &:hover {
+    color: $gold-bright;
+    background: rgba(255, 255, 255, 0.08);
   }
 }
 

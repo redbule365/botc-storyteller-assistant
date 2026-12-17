@@ -327,7 +327,7 @@ export default {
       closeMadnessPanel = false,
     },
   ) {
-    if (state.phase !== "day") return false;
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) return false;
     const players = rootState.players.players;
     const target = players[targetIndex];
     if (!target) return false;
@@ -511,7 +511,12 @@ export default {
     });
   },
   undoLastDayExecution({ state, rootState, commit, dispatch }) {
-    if (state.phase !== "day" || !state.dayExecutions?.length) return;
+    if (
+      !["firstNight", "otherNight", "day"].includes(state.phase) ||
+      !state.dayExecutions?.length
+    ) {
+      return;
+    }
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "execution" || topUndo?.kind === "virgin") {
       dispatch("undoLastAction");
@@ -690,13 +695,19 @@ export default {
       commit("setNominationMode", false);
       return false;
     }
-    const next = typeof value === "boolean" ? value : !state.nominationMode;
+    const wasActive = Boolean(state.nominationMode);
+    const next = typeof value === "boolean" ? value : !wasActive;
     commit("setNominationMode", next);
+    if (next) {
+      commit("setCollapsed", true);
+    } else if (wasActive) {
+      commit("setCollapsed", false);
+    }
     return next;
   },
   submitDayNomination(
     { state, rootState, getters, commit },
-    { nominatorIndex, nomineeIndex } = {},
+    { nominatorIndex, nomineeIndex, deferOpen = false } = {},
   ) {
     if (state.phase !== "day") return null;
     const players = rootState.players.players || [];
@@ -704,16 +715,32 @@ export default {
     const nominee = players[nomineeIndex];
     if (!nominator || !nominee) return null;
 
+    const blockReasons = [];
+    if (getters.dayNominatorIndexes.includes(nominatorIndex)) {
+      blockReasons.push(
+        `${formatPlayerLabel(nominator, nominatorIndex)} 今日已发起过提名`,
+      );
+    }
+    if (getters.dayNomineeIndexes.includes(nomineeIndex)) {
+      blockReasons.push(
+        `${formatPlayerLabel(nominee, nomineeIndex)} 今日已被提名过`,
+      );
+    }
+    if (blockReasons.length) {
+      return {
+        blocked: true,
+        reason: blockReasons.join("；"),
+        warnings: blockReasons,
+        entry: null,
+        witchKilled: false,
+        triggeredVirgin: false,
+      };
+    }
+
     const warnings = [];
     const isTravelerNominee = nominee.role?.team === "traveler";
     if (nominator.isDead && !isTravelerNominee) {
       warnings.push("已死亡玩家发起提名");
-    }
-    if (getters.dayNominatorIndexes.includes(nominatorIndex)) {
-      warnings.push("今日已发起过提名");
-    }
-    if (getters.dayNomineeIndexes.includes(nomineeIndex)) {
-      warnings.push("今日已被提名过");
     }
 
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -806,8 +833,12 @@ export default {
         preselectedNominatorIndex: nominatorIndex,
       });
     }
+    if (!deferOpen) {
+      commit("setCollapsed", false);
+    }
 
     return {
+      blocked: false,
       entry,
       warnings,
       witchKilled,

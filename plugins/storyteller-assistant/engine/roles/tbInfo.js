@@ -475,13 +475,16 @@ export const computeTbInfoHelper = ({
           : targetTeam === "outsider"
           ? "外来者"
           : "爪牙";
-      const matchingSeats = players
-        .map((player, index) => ({ player, index }))
-        .filter(
-          ({ player, index }) =>
-            index !== actorIndex &&
-            getPlayerRealTeam(player, roles) === targetTeam,
-        );
+      const matchingSeats =
+        step.roleId === "librarian"
+          ? players
+              .map((player, index) => ({ player, index }))
+              .filter(
+                ({ player, index }) =>
+                  index !== actorIndex &&
+                  getPlayerRealTeam(player, roles) === targetTeam,
+              )
+          : [];
       if (targetTeam === "townsfolk" || targetTeam === "outsider") {
         players.forEach((player, index) => {
           if (index !== actorIndex && canRegisterAsGood(player, roles)) {
@@ -508,23 +511,10 @@ export const computeTbInfoHelper = ({
           )} 真实身份为酒鬼（外来者），可作为图书管理员目标`,
         );
       }
-      const inPlaySummary = matchingSeats.length
-        ? matchingSeats
-            .map(({ player, index }) => {
-              const info = getPlayerDisplayRoleInfo(player, roles);
-              return `${formatPlayerLabel(player, index)}（${
-                info.shortRoleName
-              }）`;
-            })
-            .join("、")
-        : `场上无真实${teamLabel}`;
 
       return {
         roleId: step.roleId,
-        headline:
-          step.roleId === "librarian" && matchingSeats.length === 0
-            ? "在场无外来者（建议展示 0）"
-            : `在场${teamLabel}：${inPlaySummary}`,
+        headline: "",
         zeroOutsidersSuggested:
           step.roleId === "librarian" && matchingSeats.length === 0,
         interferences,

@@ -106,6 +106,14 @@
             <font-awesome-icon icon="dragon" />
             <span>{{ validBluffsCount === 3 ? "改选" : "选伪装" }}</span>
           </button>
+          <button
+            type="button"
+            class="mini-action"
+            @click="randomizeBluffs"
+          >
+            <font-awesome-icon icon="random" />
+            <span>随机</span>
+          </button>
         </li>
 
         <li
@@ -173,9 +181,7 @@
               {{ formatPlayerLabel(unconfiguredDrunkSeatIndex) }}
             </template>
             <template v-else>
-              {{ formatPlayerLabel(configuredDrunkSeatIndex) }}（{{
-                configuredDrunkRoleName
-              }}）
+              {{ formatPlayerLabel(configuredDrunkSeatIndex) }}
             </template>
           </span>
           <button
@@ -185,8 +191,26 @@
             :class="{ active: hasUnconfiguredDrunk }"
             @click="requestDrunkDisguiseChoice"
           >
-            <font-awesome-icon icon="theater-masks" />
-            <span>认知覆盖</span>
+            <svg
+              class="svg-inline--fa"
+              viewBox="0 0 24 24"
+              width="1em"
+              height="1em"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M10.5 12.75a1.5 1.5 0 0 1 3 0a3 3 0 0 1 -6 0a4.5 4.5 0 0 1 9 0a6 6 0 0 1 -12 0a7.5 7.5 0 0 1 15 0"
+              />
+            </svg>
+            <span>{{
+              hasUnconfiguredDrunk
+                ? "认知覆盖"
+                : configuredDrunkRoleName || "认知覆盖"
+            }}</span>
           </button>
         </li>
 
@@ -279,8 +303,16 @@
           </span>
         </div>
 
-        <div v-if="tbIntroDraftHelper" class="setup-intro-helper">
-          <div class="setup-intro-headline">
+        <div
+          v-if="
+            tbIntroDraftHelper &&
+            (tbIntroDraftHelper.headline ||
+              (tbIntroDraftHelper.interferences &&
+                tbIntroDraftHelper.interferences.length))
+          "
+          class="setup-intro-helper"
+        >
+          <div v-if="tbIntroDraftHelper.headline" class="setup-intro-headline">
             {{ tbIntroDraftHelper.headline }}
           </div>
           <div
@@ -416,6 +448,7 @@ import { TB_INTRO_META, computeTbInfoHelper } from "../../engine/roles/tbInfo";
 import { resolveUiCopy } from "../../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../../editions";
 import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
+import { pickRandomBluffRoles } from "@/bluffs";
 
 export default {
   name: "SetupPhasePanel",
@@ -661,6 +694,18 @@ export default {
     },
     openRolesModal() {
       this.$store.commit("toggleModal", "roles");
+    },
+    randomizeBluffs() {
+      const picked = pickRandomBluffRoles({
+        roles: this.roles,
+        players: this.players,
+        count: 3,
+      });
+      if (!picked.length) return;
+      this.$store.commit("players/setBluff");
+      picked.forEach((role, index) => {
+        this.$store.commit("players/setBluff", { index, role });
+      });
     },
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);

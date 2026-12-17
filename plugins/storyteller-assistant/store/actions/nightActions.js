@@ -1173,7 +1173,7 @@ export default {
       );
       return;
     }
-    if (getters.isMadnessPanelActive) {
+    if (getters.isMadnessPanelActive || getters.isArtistPanelActive) {
       return;
     }
     const step = getters.activeActionStep;

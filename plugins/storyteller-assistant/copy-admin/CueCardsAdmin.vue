@@ -979,10 +979,11 @@ export default {
       );
     },
     visibleBindableRoleGroups() {
-      if (this.editionFilter === "all") return this.bindableRoleGroups;
-      return this.bindableRoleGroups.filter(
-        (group) =>
-          group.edition === "system" || group.edition === this.editionFilter,
+      return this.filterRoleGroups(
+        this.bindableRoleGroups,
+        this.editionFilter,
+        "",
+        { includeSystem: true },
       );
     },
     cardsForEdition() {
@@ -1338,7 +1339,8 @@ export default {
       this.tokenPickerEdition = "all";
       this.tokenPickerQuery = "";
     },
-    filterRoleGroups(groups, edition, query) {
+    filterRoleGroups(groups, edition, query, options = {}) {
+      const { includeSystem = false } = options;
       const normalizedQuery = String(query || "")
         .trim()
         .toLowerCase();
@@ -1357,7 +1359,10 @@ export default {
       });
 
       groups.forEach((group) => {
-        if (edition !== "all" && group.edition !== edition) return;
+        const isSystemMatch = includeSystem && group.edition === "system";
+        if (edition !== "all" && group.edition !== edition && !isSystemMatch) {
+          return;
+        }
 
         if (group.edition === "system") {
           const items = group.items.filter(matchesQuery);

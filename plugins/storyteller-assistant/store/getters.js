@@ -26,6 +26,7 @@ import {
   getLeviathanDayFromPlayers,
 } from "../engine/roles/leviathan";
 import { resolveUiCopy } from "../copy/storage";
+import { isAbilitySpentForSeat } from "../engine/roles/tbDay";
 import {
   getPlayerKey,
   findPlayerIndexByKey,
@@ -224,6 +225,12 @@ export default {
         state.madnessPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isArtistPanelActive: (state, getters) =>
+    Boolean(
+      getters.artistWindowInfo.active &&
+        state.artistPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
   selectedTargetPlayerIndexes: (state, getters, rootState) => {
     if (state.phase === "setup" && state.tbIntroDraft) {
       return state.tbIntroDraft.playerIndexes || [];
@@ -258,6 +265,9 @@ export default {
       return selected && selected.playerIndex >= 0
         ? [selected.playerIndex]
         : [];
+    }
+    if (getters.isArtistPanelActive) {
+      return [];
     }
     return getters.currentSelection.playerIndexes;
   },
@@ -296,6 +306,9 @@ export default {
       return Boolean(player);
     }
     if (getters.isMadnessPanelActive) {
+      return false;
+    }
+    if (getters.isArtistPanelActive) {
       return false;
     }
     const step = getters.activeActionStep;
@@ -538,7 +551,9 @@ export default {
       selectedKey: "",
       executedEntries: [],
     };
-    if (state.phase !== "day") return empty;
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
+      return empty;
+    }
     const players = rootState.players.players || [];
     const roles = rootState.roles;
     const cerenovusRole = roles?.get("cerenovus");
@@ -663,6 +678,62 @@ export default {
       executedEntries,
     };
   },
+  artistWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      artistIndex: -1,
+      artistKey: "",
+      artistLabel: "",
+      healthStatus: "healthy",
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    let pendingItem = null;
+    let handledTodayItem = null;
+
+    players.forEach((player, index) => {
+      if (!player || player.isDead) return;
+      if (player.role?.id !== "artist") return;
+      const playerKey = getPlayerKey(player, index);
+      const spent = isAbilitySpentForSeat({
+        player,
+        playerIndex: index,
+        roleId: "artist",
+        roles,
+        roleStates: state.roleStates,
+      });
+      if (!spent) {
+        if (!pendingItem) {
+          pendingItem = { player, index, playerKey, handled: false };
+        }
+      } else {
+        const runtime = state.roleStates?.[playerKey];
+        if (
+          !handledTodayItem &&
+          runtime?.used &&
+          runtime?.roleId === "artist" &&
+          runtime?.usedNight === state.night
+        ) {
+          handledTodayItem = { player, index, playerKey, handled: true };
+        }
+      }
+    });
+
+    const activeItem = pendingItem || handledTodayItem;
+    if (!activeItem) return empty;
+    return {
+      active: true,
+      panelOpen: Boolean(state.artistPanelOpen && !getters.activeEvilTwinTask),
+      handled: activeItem.handled,
+      artistIndex: activeItem.index,
+      artistKey: activeItem.playerKey,
+      artistLabel: formatPlayerLabel(activeItem.player, activeItem.index),
+      healthStatus: getPlayerHealthStatus(activeItem.player, roles),
+    };
+  },
   isActionComplete: (state, getters, rootState) => {
     const step = getters.activeActionStep;
     const action = step && step.action;
@@ -774,6 +845,10 @@ export default {
     if (getters.isMadnessPanelActive) {
       return [];
     }
+    if (getters.isArtistPanelActive) {
+      const idx = getters.artistWindowInfo.artistIndex;
+      return idx >= 0 ? [idx] : [];
+    }
     return getters.activeActionStep && !getters.activeActionStep.skipDead
       ? getters.activeActionStep.playerIndexes
       : [];
@@ -783,7 +858,8 @@ export default {
       state.pendingEvilTwinTask ||
       getters.isArbitraryDeathPanelActive ||
       getters.isSweetheartPanelActive ||
-      getters.isMadnessPanelActive
+      getters.isMadnessPanelActive ||
+      getters.isArtistPanelActive
     ) {
       return { team: "", playerIndexes: [] };
     }

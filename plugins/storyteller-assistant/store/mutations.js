@@ -89,6 +89,7 @@ export default {
           : {},
       madnessPanelOpen: false,
       madnessSelectionKey: "",
+      artistPanelOpen: false,
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
@@ -287,6 +288,7 @@ export default {
       sweetheartSelection: -1,
       madnessPanelOpen: false,
       madnessSelectionKey: "",
+      artistPanelOpen: false,
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
@@ -322,6 +324,7 @@ export default {
       sweetheartSelection: -1,
       madnessPanelOpen: false,
       madnessSelectionKey: "",
+      artistPanelOpen: false,
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
@@ -426,6 +429,7 @@ export default {
       state.sweetheartSelection = -1;
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
+      state.artistPanelOpen = false;
     } else {
       state.arbitraryDeathSelection = [];
     }
@@ -438,6 +442,7 @@ export default {
       state.arbitraryDeathSelection = [];
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
+      state.artistPanelOpen = false;
     } else {
       state.sweetheartSelection = -1;
     }
@@ -460,19 +465,34 @@ export default {
     state.sweetheartHandledRecords = next;
   },
   setMadnessPanelOpen(state, open) {
-    const nextOpen = Boolean(open && state.phase === "day");
+    const nextOpen = Boolean(
+      open && ["firstNight", "otherNight", "day"].includes(state.phase),
+    );
     state.madnessPanelOpen = nextOpen;
     if (nextOpen) {
       state.arbitraryDeathPanelOpen = false;
       state.arbitraryDeathSelection = [];
       state.sweetheartPanelOpen = false;
       state.sweetheartSelection = -1;
+      state.artistPanelOpen = false;
     } else {
       state.madnessSelectionKey = "";
     }
   },
   setMadnessSelectionKey(state, key) {
     state.madnessSelectionKey = typeof key === "string" ? key : "";
+  },
+  setArtistPanelOpen(state, open) {
+    const nextOpen = Boolean(open && state.phase === "day");
+    state.artistPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+    }
   },
   setArbitraryDeathSelection(state, playerIndexes) {
     state.arbitraryDeathSelection = Array.isArray(playerIndexes)
@@ -619,6 +639,19 @@ export default {
               selectedCharacterId:
                 characterId || current.selectedCharacterId || "",
             },
+    };
+  },
+  clearRoleAbilityUsed(state, { playerIndex, playerKey = "" }) {
+    const key = playerKey || String(playerIndex);
+    const current = state.roleStates[key];
+    if (!current) return;
+    state.roleStates = {
+      ...state.roleStates,
+      [key]: {
+        ...current,
+        used: false,
+        usedNight: 0,
+      },
     };
   },
   triggerManualRole(state, { role, playerIndex }) {
@@ -795,6 +828,7 @@ export default {
     state.sweetheartHandledRecords = {};
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
+    state.artistPanelOpen = false;
     state.setup.initialRoleIds = Array.isArray(initialRoleIds)
       ? initialRoleIds
       : [];
@@ -835,6 +869,7 @@ export default {
     state.sweetheartSelection = -1;
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
+    state.artistPanelOpen = false;
   },
   beginDay(state, newDeathIndexes = []) {
     state.phase = "day";
@@ -867,6 +902,7 @@ export default {
     state.sweetheartSelection = -1;
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
+    state.artistPanelOpen = false;
     state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
   },
   beginNight(state, deadPlayerIndexes = []) {
@@ -901,6 +937,7 @@ export default {
     state.sweetheartSelection = -1;
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
+    state.artistPanelOpen = false;
     state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
   },
   completeStep(state, step) {

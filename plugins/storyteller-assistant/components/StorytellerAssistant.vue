@@ -46,9 +46,11 @@
       :show-arbitrary-death-event="showArbitraryDeathEvent"
       :show-sweetheart-event="showSweetheartEvent"
       :show-madness-event="showMadnessEvent"
+      :show-artist-event="showArtistEvent"
       @toggle-arbitrary-death="toggleArbitraryDeathPanel"
       @toggle-sweetheart="toggleSweetheartPanel"
       @toggle-madness="toggleMadnessPanel"
+      @toggle-artist="toggleArtistPanel"
     />
 
     <!-- Centered Grimoire Hub (yields automatically during daytime voting) -->
@@ -195,11 +197,7 @@
           </button>
 
           <button
-            v-if="
-              storyteller.phase === 'day' &&
-              madnessWindowInfo.active &&
-              !isMidgameEvilTwinTask
-            "
+            v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask"
             type="button"
             class="hub-top-arbitrary-btn is-madness"
             :class="{
@@ -209,16 +207,20 @@
             }"
             :title="
               isMadnessPanelActive
-                ? '返回白天'
+                ? isNight
+                  ? '返回夜晚'
+                  : '返回白天'
                 : madnessWindowInfo.handled
-                ? '疯狂处决（今日已触发）'
+                ? '疯狂处决（已触发）'
                 : '疯狂处决（打破疯狂时点击）'
             "
             :aria-label="
               isMadnessPanelActive
-                ? '返回白天'
+                ? isNight
+                  ? '返回夜晚'
+                  : '返回白天'
                 : madnessWindowInfo.handled
-                ? '疯狂处决（今日已触发）'
+                ? '疯狂处决（已触发）'
                 : '疯狂处决（打破疯狂时点击）'
             "
             @click="toggleMadnessPanel"
@@ -227,6 +229,41 @@
               :icon="isMadnessPanelActive ? 'undo' : 'theater-masks'"
             />
             <span v-if="!isMadnessPanelActive">疯狂处决</span>
+          </button>
+
+          <button
+            v-if="
+              storyteller.phase === 'day' &&
+              artistWindowInfo.active &&
+              !isMidgameEvilTwinTask
+            "
+            type="button"
+            class="hub-top-arbitrary-btn is-artist"
+            :class="{
+              active: isArtistPanelActive,
+              'is-standby': !isArtistPanelActive && !artistWindowInfo.handled,
+              'is-handled': !isArtistPanelActive && artistWindowInfo.handled,
+            }"
+            :title="
+              isArtistPanelActive
+                ? '返回白天'
+                : artistWindowInfo.handled
+                ? '艺术家（本局已提问）'
+                : '艺术家（每局一次是非提问）'
+            "
+            :aria-label="
+              isArtistPanelActive
+                ? '返回白天'
+                : artistWindowInfo.handled
+                ? '艺术家（本局已提问）'
+                : '艺术家（每局一次是非提问）'
+            "
+            @click="toggleArtistPanel"
+          >
+            <font-awesome-icon
+              :icon="isArtistPanelActive ? 'undo' : 'question'"
+            />
+            <span v-if="!isArtistPanelActive">艺术家</span>
           </button>
         </div>
       </header>
@@ -270,7 +307,8 @@
           v-else-if="
             isMidgameEvilTwinTask ||
             isSweetheartPanelActive ||
-            isMadnessPanelActive
+            isMadnessPanelActive ||
+            isArtistPanelActive
           "
           :is-midgame-evil-twin-task="isMidgameEvilTwinTask"
           :evil-twin-task-alignment="evilTwinTaskAlignment"
@@ -363,6 +401,7 @@
 
     <NominationOverlay
       :show-nomination-hint="showNominationHint"
+      :nomination-notice="nominationNotice"
       :nomination-drag-session="nominationDragSession"
     />
 
@@ -435,6 +474,9 @@ export default {
       blankPointerDown: null,
       showNominationHint: false,
       nominationHintTimer: null,
+      nominationNotice: "",
+      nominationNoticeTimer: null,
+      nominationSettleTimer: null,
       activePhaseTransition: null,
       isHubRevealing: false,
       phaseTransitionSeq: 0,
@@ -480,6 +522,8 @@ export default {
       "sweetheartDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
+      "isArtistPanelActive",
+      "artistWindowInfo",
       "canUndo",
       "nextUndoLabel",
     ]),
@@ -517,11 +561,15 @@ export default {
       if (this.isMadnessPanelActive) {
         return `${this.phaseTitle} · 疯狂处决`;
       }
+      if (this.isArtistPanelActive) {
+        return `${this.phaseTitle} · 艺术家`;
+      }
       if (this.isNight && this.currentStep) {
         return `${this.phaseTitle} ${this.progress.current}/${this.progress.total} · ${this.currentStep.roleName}`;
       }
       if (this.storyteller.phase === "day") {
         if (this.isExecutingDay) return `${this.phaseTitle} · 执行处决中`;
+        if (this.isNominatingDay) return `${this.phaseTitle} · 提名中`;
         if (this.dayExecutionEntries.length) {
           const labels = this.dayExecutionEntries
             .map((item) => this.formatPlayerLabel(item.resolvedIndex))
@@ -548,8 +596,13 @@ export default {
     },
     showMadnessEvent() {
       return Boolean(
+        this.madnessWindowInfo.active && !this.isMidgameEvilTwinTask,
+      );
+    },
+    showArtistEvent() {
+      return Boolean(
         this.storyteller.phase === "day" &&
-          this.madnessWindowInfo.active &&
+          this.artistWindowInfo.active &&
           !this.isMidgameEvilTwinTask,
       );
     },
@@ -557,7 +610,8 @@ export default {
       return Boolean(
         this.showArbitraryDeathEvent ||
           this.showSweetheartEvent ||
-          this.showMadnessEvent,
+          this.showMadnessEvent ||
+          this.showArtistEvent,
       );
     },
     isMidgameEvilTwinTask() {
@@ -980,6 +1034,20 @@ export default {
         this.$store.dispatch("storyteller/openMadnessPanel");
       }
     },
+    toggleArtistPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isArtistPanelActive) {
+          this.$store.dispatch("storyteller/openArtistPanel");
+        }
+        return;
+      }
+      if (this.isArtistPanelActive) {
+        this.$store.dispatch("storyteller/closeArtistPanel");
+      } else {
+        this.$store.dispatch("storyteller/openArtistPanel");
+      }
+    },
     selectPhilosopherSkip() {
       if (this.currentStep?.roleId !== "philosopher") return;
       this.selectActionCharacter("");
@@ -1098,6 +1166,29 @@ export default {
       }
       this.showNominationHint = false;
     },
+    showNominationBlockedNotice(message) {
+      if (!message) return;
+      this.dismissNominationHint();
+      this.dismissNominationNotice();
+      this.nominationNotice = message;
+      this.nominationNoticeTimer = window.setTimeout(() => {
+        this.nominationNotice = "";
+        this.nominationNoticeTimer = null;
+      }, 2600);
+    },
+    dismissNominationNotice() {
+      if (this.nominationNoticeTimer) {
+        clearTimeout(this.nominationNoticeTimer);
+        this.nominationNoticeTimer = null;
+      }
+      this.nominationNotice = "";
+    },
+    clearNominationSettleTimer() {
+      if (this.nominationSettleTimer) {
+        clearTimeout(this.nominationSettleTimer);
+        this.nominationSettleTimer = null;
+      }
+    },
     findNominationTokenAtPoint(clientX, clientY) {
       if (typeof document === "undefined") return null;
       const nodes = document.querySelectorAll(
@@ -1134,6 +1225,9 @@ export default {
       const fromIndex = Number(playerEl?.dataset?.playerIndex);
       if (!Number.isInteger(fromIndex) || !this.players[fromIndex]) return;
 
+      if (this.nominationSettleTimer) {
+        this.cleanupNominationDrag();
+      }
       event.preventDefault();
       const rect = tokenEl.getBoundingClientRect();
       const startX = rect.left + rect.width / 2;
@@ -1207,7 +1301,7 @@ export default {
         leftOrigin,
       });
     },
-    handleNominationPointerUp(event) {
+    async handleNominationPointerUp(event) {
       const drag = this.nominationDragSession;
       if (!drag.active) return;
       if (drag.pointerId !== null && event.pointerId !== drag.pointerId) return;
@@ -1215,8 +1309,6 @@ export default {
       const hit = this.findNominationTokenAtPoint(event.clientX, event.clientY);
       const overIndex = hit ? hit.index : drag.overIndex;
       const { fromIndex, leftOrigin, hasMoved } = drag;
-
-      this.cleanupNominationDrag();
 
       let nomineeIndex = -1;
       if (overIndex >= 0 && overIndex !== fromIndex) {
@@ -1227,17 +1319,55 @@ export default {
         nomineeIndex = fromIndex;
       }
 
-      if (nomineeIndex >= 0) {
-        this.$store.dispatch("storyteller/submitDayNomination", {
-          nominatorIndex: fromIndex,
-          nomineeIndex,
-        });
+      if (nomineeIndex < 0) {
+        this.cleanupNominationDrag();
+        return;
+      }
+
+      if (hasMoved) {
+        this.detachNominationPointerListeners();
+        this.nominationDragSession = {
+          ...drag,
+          overIndex: nomineeIndex,
+          leftOrigin: leftOrigin || nomineeIndex !== fromIndex,
+          targetX: hit ? hit.cx : drag.targetX,
+          targetY: hit ? hit.cy : drag.targetY,
+        };
+        const res = await this.$store.dispatch(
+          "storyteller/submitDayNomination",
+          {
+            nominatorIndex: fromIndex,
+            nomineeIndex,
+            deferOpen: true,
+          },
+        );
+        if (res?.blocked) {
+          this.cleanupNominationDrag();
+          this.showNominationBlockedNotice(res.reason);
+          return;
+        }
+        this.clearNominationSettleTimer();
+        this.nominationSettleTimer = window.setTimeout(() => {
+          this.nominationSettleTimer = null;
+          this.cleanupNominationDrag();
+          this.setCollapsed(false);
+        }, 600);
+        return;
+      }
+
+      this.cleanupNominationDrag();
+      const res = await this.$store.dispatch("storyteller/submitDayNomination", {
+        nominatorIndex: fromIndex,
+        nomineeIndex,
+      });
+      if (res?.blocked) {
+        this.showNominationBlockedNotice(res.reason);
       }
     },
     handleNominationPointerCancel() {
       this.cleanupNominationDrag();
     },
-    cleanupNominationDrag() {
+    detachNominationPointerListeners() {
       if (typeof window !== "undefined") {
         window.removeEventListener(
           "pointermove",
@@ -1249,6 +1379,10 @@ export default {
           this.handleNominationPointerCancel,
         );
       }
+    },
+    cleanupNominationDrag() {
+      this.clearNominationSettleTimer();
+      this.detachNominationPointerListeners();
       const shouldRestorePanel = Boolean(
         this.nominationDragSession.collapsedForDrag,
       );
@@ -1315,6 +1449,7 @@ export default {
       this.$refs.dayPhasePanel?.resetLocalUiState?.();
       this.closeCharacterChoice();
       this.dismissNominationHint();
+      this.dismissNominationNotice();
       this.cleanupNominationDrag();
       this.resetAssistantScroll();
     },
@@ -1483,6 +1618,7 @@ export default {
       this.unsubscribePhaseTransition = null;
     }
     this.dismissNominationHint();
+    this.dismissNominationNotice();
     this.cleanupNominationDrag();
     if (typeof document !== "undefined") {
       document.removeEventListener(
@@ -1886,6 +2022,25 @@ export default {
         135deg,
         rgba(150, 56, 194, 0.58),
         rgba(34, 14, 48, 0.9)
+      );
+    }
+  }
+
+  &.is-artist.is-standby {
+    border-color: rgba($townsfolk, 0.62);
+    background: linear-gradient(
+      135deg,
+      rgba($townsfolk, 0.42),
+      rgba(14, 24, 38, 0.84)
+    );
+    color: #e6f4ff;
+
+    &:hover {
+      border-color: rgba(#7bc8ff, 0.88);
+      background: linear-gradient(
+        135deg,
+        rgba($townsfolk, 0.58),
+        rgba(18, 32, 48, 0.9)
       );
     }
   }

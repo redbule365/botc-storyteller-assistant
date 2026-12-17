@@ -54,8 +54,13 @@
       </li>
     </ul>
     <div class="button-group" v-if="isBluffMode">
-      <span class="button townsfolk" @click="confirmBluffs">
-        确定（{{ selectedBluffIds.length }}/{{ bluffSize }}）
+      <span
+        class="button"
+        :class="{ disabled: !availableRoles.length }"
+        @click="randomizeBluffs"
+      >
+        <font-awesome-icon icon="random" />
+        随机
       </span>
       <span
         class="button demon"
@@ -63,6 +68,9 @@
         @click="clearBluffs"
       >
         清空
+      </span>
+      <span class="button townsfolk" @click="confirmBluffs">
+        确定（{{ selectedBluffIds.length }}/{{ bluffSize }}）
       </span>
     </div>
     <div
@@ -109,6 +117,7 @@ import { mapMutations, mapState } from "vuex";
 import Modal from "./Modal";
 import Token from "../Token";
 import { hasDemonBluffs } from "../../teensyville";
+import { getAvailableBluffRoles, pickRandomBluffRoles } from "../../bluffs";
 
 export default {
   components: { Token, Modal },
@@ -144,26 +153,17 @@ export default {
       );
     },
     availableRoles() {
-      const availableRoles = [];
       const players = this.$store.state.players.players;
+      if (this.isBluffMode) {
+        return getAvailableBluffRoles({
+          roles: this.$store.state.roles,
+          players,
+          selectedIds: this.selectedBluffIds,
+        });
+      }
+      const availableRoles = [];
       this.$store.state.roles.forEach((role) => {
-        if (this.isBluffMode) {
-          const isGoodTeam =
-            role.team === "townsfolk" || role.team === "outsider";
-          const isAssigned = players.some(
-            (player) =>
-              player.role.id === role.id ||
-              (player.role.id === "drunk" &&
-                player.gainedRole &&
-                player.gainedRole.id === role.id),
-          );
-          if (
-            isGoodTeam &&
-            (!isAssigned || this.selectedBluffIds.includes(role.id))
-          ) {
-            availableRoles.push(role);
-          }
-        } else if (this.isDrunkGainedMode) {
+        if (this.isDrunkGainedMode) {
           const isTakenByOther = players.some(
             (player, idx) =>
               player.role.id === role.id ||
@@ -179,9 +179,7 @@ export default {
           availableRoles.push(role);
         }
       });
-      if (!this.isBluffMode) {
-        availableRoles.push({});
-      }
+      availableRoles.push({});
       return availableRoles;
     },
     ...mapState(["modals", "roles", "session", "edition"]),
@@ -254,6 +252,15 @@ export default {
       }
       if (this.selectedBluffIds.length >= this.bluffSize) return;
       this.selectedBluffIds.push(role.id);
+    },
+    randomizeBluffs() {
+      const picked = pickRandomBluffRoles({
+        roles: this.$store.state.roles,
+        players: this.players,
+        count: this.bluffSize,
+      });
+      if (!picked.length) return;
+      this.selectedBluffIds = picked.map((role) => role.id);
     },
     clearBluffs() {
       if (!this.selectedBluffIds.length) return;

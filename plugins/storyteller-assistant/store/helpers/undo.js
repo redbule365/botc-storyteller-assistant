@@ -21,6 +21,7 @@ export const snapshotStepState = (state) => {
         "sweetheartSelection",
         "madnessPanelOpen",
         "madnessSelectionKey",
+        "artistPanelOpen",
         "nominationMode",
         "nominationDrag",
         "tbIntroDraft",

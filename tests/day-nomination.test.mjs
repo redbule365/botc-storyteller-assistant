@@ -96,10 +96,12 @@ test("1. Day nomination mode toggles, records nominations, marks execution, and 
   ]);
 
   assert.equal(store.getters["storyteller/isNominatingDay"], false);
+  assert.equal(store.state.storyteller.collapsed, false);
   await store.dispatch("storyteller/toggleNominationMode");
   assert.equal(store.getters["storyteller/isNominatingDay"], true);
+  assert.equal(store.state.storyteller.collapsed, true);
 
-  // 2号 (index 1) nominates 8号 (index 7)
+  // 2号 (index 1) nominates 8号 (index 7) -> stays in nomination mode and re-opens assistant
   const first = await store.dispatch("storyteller/submitDayNomination", {
     nominatorIndex: 1,
     nomineeIndex: 7,
@@ -108,25 +110,39 @@ test("1. Day nomination mode toggles, records nominations, marks execution, and 
   assert.equal(first.triggeredVirgin, false);
   assert.equal(store.getters["storyteller/dayNominationEntries"].length, 1);
   assert.equal(store.state.session.nomination, false);
+  assert.equal(store.getters["storyteller/isNominatingDay"], true);
+  assert.equal(store.state.storyteller.collapsed, false);
 
   // Mark 8号 for execution
   await store.dispatch("storyteller/toggleMarkNomineeForExecution", 7);
   assert.equal(store.state.session.markedPlayer, 7);
   assert.equal(store.getters["storyteller/dayNominationEntries"][0].isMarked, true);
 
-  // Duplicate nominator & dead nominator warnings
+  // Duplicate nominator & duplicate nominee are blocked without adding a record
+  store.commit("storyteller/setCollapsed", true);
+  const blocked = await store.dispatch("storyteller/submitDayNomination", {
+    nominatorIndex: 1,
+    nomineeIndex: 7,
+  });
+  assert.equal(blocked.blocked, true);
+  assert.match(blocked.reason, /今日已发起过提名/);
+  assert.match(blocked.reason, /今日已被提名过/);
+  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 1);
+  assert.equal(store.state.storyteller.collapsed, true);
+
+  // Dead nominator warning on an eligible nomination
   store.commit("players/update", {
-    player: store.state.players.players[1],
+    player: store.state.players.players[5],
     property: "isDead",
     value: true,
   });
   const second = await store.dispatch("storyteller/submitDayNomination", {
-    nominatorIndex: 1,
-    nomineeIndex: 7,
+    nominatorIndex: 5,
+    nomineeIndex: 6,
   });
+  assert.equal(second.blocked, false);
   assert.ok(second.warnings.includes("已死亡玩家发起提名"));
-  assert.ok(second.warnings.includes("今日已发起过提名"));
-  assert.ok(second.warnings.includes("今日已被提名过"));
+  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 2);
 
   // Self-nomination
   const selfNom = await store.dispatch("storyteller/submitDayNomination", {
@@ -140,7 +156,14 @@ test("1. Day nomination mode toggles, records nominations, marks execution, and 
   await store.dispatch("storyteller/removeDayNomination", selfNom.entry.id);
   assert.equal(store.getters["storyteller/dayNominationEntries"].length, 2);
 
-  // Entering execution auto-exits nomination mode
+  // Canceling nomination mode re-opens assistant; entering execution auto-exits nomination mode
+  await store.dispatch("storyteller/toggleNominationMode", true);
+  assert.equal(store.state.storyteller.collapsed, true);
+  await store.dispatch("storyteller/toggleNominationMode", false);
+  assert.equal(store.getters["storyteller/isNominatingDay"], false);
+  assert.equal(store.state.storyteller.collapsed, false);
+
+  await store.dispatch("storyteller/toggleNominationMode", true);
   await store.dispatch("storyteller/beginDayExecution");
   assert.equal(store.getters["storyteller/isNominatingDay"], false);
 });
@@ -155,6 +178,7 @@ test("2. Dragging onto an available Virgin auto-triggers Virgin resolution with 
   ]);
 
   await store.dispatch("storyteller/toggleNominationMode", true);
+  assert.equal(store.state.storyteller.collapsed, true);
   const res = await store.dispatch("storyteller/submitDayNomination", {
     nominatorIndex: 0,
     nomineeIndex: 1,
@@ -164,6 +188,7 @@ test("2. Dragging onto an available Virgin auto-triggers Virgin resolution with 
   assert.equal(store.state.storyteller.manualStep?.kind, "virgin");
   assert.deepEqual(store.state.storyteller.selection.playerIndexes, [0]);
   assert.equal(store.getters["storyteller/isNominatingDay"], false);
+  assert.equal(store.state.storyteller.collapsed, false);
 });
 
 test("3. Witch cursed nominator dies on drag nomination and revives when undone", async () => {

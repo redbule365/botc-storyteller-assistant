@@ -56,6 +56,7 @@ export default (store) => {
     "storyteller/setSweetheartSelection",
     "storyteller/setMadnessPanelOpen",
     "storyteller/setMadnessSelectionKey",
+    "storyteller/setArtistPanelOpen",
     "storyteller/setNominationMode",
     "storyteller/setNominationDrag",
     "storyteller/setTbIntroDraft",
@@ -114,6 +115,7 @@ export default (store) => {
       delete persisted.sweetheartSelection;
       delete persisted.madnessPanelOpen;
       delete persisted.madnessSelectionKey;
+      delete persisted.artistPanelOpen;
       delete persisted.nominationMode;
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;

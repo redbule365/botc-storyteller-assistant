@@ -55,6 +55,7 @@ export const initialState = () => ({
   sweetheartHandledRecords: {},
   madnessPanelOpen: false,
   madnessSelectionKey: "",
+  artistPanelOpen: false,
   reviewStep: null,
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],

@@ -405,7 +405,9 @@
     >
       <div class="arbitrary-killed-head">
         <span>
-          今日已因疯狂处决（{{ madnessWindowInfo.executedEntries.length }}人）
+          {{ isNight ? "本夜" : "今日" }}已因疯狂处决（{{
+            madnessWindowInfo.executedEntries.length
+          }}人）
         </span>
         <button
           type="button"
@@ -463,6 +465,88 @@
       </div>
     </div>
   </div>
+
+  <!-- INSTANT EVENT: ARTIST -->
+  <div
+    v-else-if="isArtistPanelActive"
+    class="phase-content instant-event"
+  >
+    <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <div class="system-sigil">
+          <font-awesome-icon icon="question" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">艺术家</h2>
+          <span class="team-pill townsfolk">即时裁定</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ artistWindowInfo.artistLabel }} · 每局一次是非提问
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="artistWindowInfo.healthStatus !== 'healthy'"
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          artistWindowInfo.healthStatus === "both"
+            ? "艺术家当前同时中毒且醉酒，说书人可给出任意是非回答"
+            : artistWindowInfo.healthStatus === "poisoned"
+            ? "艺术家当前处于中毒状态，说书人可给出任意是非回答"
+            : "艺术家当前处于醉酒状态，说书人可给出任意是非回答"
+        }}
+      </span>
+    </div>
+
+    <div v-if="!artistWindowInfo.handled" class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="question" />
+        <span>私下回答「是」或「否」后，点击确认标记能力已使用</span>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>本局提问能力已使用</span>
+        <button
+          type="button"
+          class="arbitrary-undo-btn"
+          title="撤销艺术家提问记录"
+          aria-label="撤销艺术家提问记录"
+          @click="undoArtistAbility"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销</span>
+        </button>
+      </div>
+    </div>
+
+    <div v-if="!artistWindowInfo.handled" class="hub-actions night-bar">
+      <div class="night-bar-right eviltwin-actions">
+        <button
+          type="button"
+          class="hub-btn secondary"
+          @click="closeArtistPanel"
+        >
+          <span>取消</span>
+        </button>
+        <button
+          type="button"
+          class="hub-btn primary grow"
+          @click="confirmArtistQuestion"
+        >
+          <font-awesome-icon icon="check" />
+          <span>确认已提问</span>
+        </button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -516,6 +600,8 @@ export default {
       "sweetheartDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
+      "isArtistPanelActive",
+      "artistWindowInfo",
     ]),
     evilTwinRole() {
       return this.roles.get("eviltwin") || null;
@@ -596,6 +682,15 @@ export default {
     },
     confirmMadnessExecution() {
       this.$store.dispatch("storyteller/confirmMadnessExecution");
+    },
+    closeArtistPanel() {
+      this.$store.dispatch("storyteller/closeArtistPanel");
+    },
+    confirmArtistQuestion() {
+      this.$store.dispatch("storyteller/confirmArtistQuestion");
+    },
+    undoArtistAbility() {
+      this.$store.dispatch("storyteller/undoArtistAbility");
     },
   },
 };

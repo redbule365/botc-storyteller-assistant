@@ -2,13 +2,19 @@
   <div class="nomination-overlay-root">
     <transition name="nomination-hint-fade">
       <div
-        v-if="isNominatingDay && showNominationHint"
+        v-if="nominationNotice || (isNominatingDay && showNominationHint)"
         class="nomination-mode-toast"
+        :class="{ 'is-warn': Boolean(nominationNotice) }"
         role="status"
         aria-live="polite"
       >
-        <font-awesome-icon icon="hand-point-right" />
-        <span>按住玩家圆牌拖向目标发起提名（单击或拖回自身可自提）</span>
+        <font-awesome-icon
+          :icon="nominationNotice ? 'exclamation-triangle' : 'hand-point-right'"
+        />
+        <span>{{
+          nominationNotice ||
+          "按住玩家圆牌拖向目标发起提名（单击或拖回自身可自提）"
+        }}</span>
       </div>
     </transition>
 
@@ -95,6 +101,10 @@ export default {
     showNominationHint: {
       type: Boolean,
       default: false,
+    },
+    nominationNotice: {
+      type: String,
+      default: "",
     },
     nominationDragSession: {
       type: Object,
@@ -205,6 +215,14 @@ $gold-bright: #f5dfb0;
   line-height: 1.35;
   text-align: center;
   backdrop-filter: blur(8px);
+
+  &.is-warn {
+    border-color: rgba(#fbbf24, 0.72);
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.56),
+      0 0 18px rgba(#f59e0b, 0.28);
+    color: #fde68a;
+  }
 }
 
 .nomination-hint-fade-enter-active,

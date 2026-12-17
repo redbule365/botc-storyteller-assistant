@@ -272,3 +272,82 @@ test("2. Madness instant event unifies Cerenovus & Mutant, records mad character
     false,
   );
 });
+
+test("3. Madness instant event is active and executable at night with undo support", async () => {
+  const store = createTestStore("snv", [
+    "vortox",
+    "mutant",
+    "clockmaker",
+    "dreamer",
+    "sage",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.commit("storyteller/setPhase", "otherNight");
+
+  const madness = store.getters["storyteller/madnessWindowInfo"];
+  assert.equal(madness.active, true);
+  assert.equal(madness.candidates.length, 1);
+  assert.equal(madness.candidates[0].source, "mutant");
+
+  store.dispatch("storyteller/openMadnessPanel");
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], true);
+
+  store.dispatch("storyteller/selectMadnessCandidate", madness.candidates[0].key);
+  const ok = await store.dispatch("storyteller/confirmMadnessExecution");
+  assert.equal(ok, true);
+  assert.equal(store.state.players.players[1].isDead, true);
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], false);
+  assert.equal(store.getters["storyteller/madnessWindowInfo"].handled, true);
+
+  store.dispatch("storyteller/undoLastDayExecution");
+  assert.equal(store.state.players.players[1].isDead, false);
+  assert.equal(store.getters["storyteller/madnessWindowInfo"].handled, false);
+});
+
+test("4. Artist instant event activates in day, confirms once-per-game question, supports undo, and hides next day", async () => {
+  const store = createTestStore("snv", [
+    "vortox",
+    "artist",
+    "mutant",
+    "dreamer",
+    "sage",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.commit("storyteller/setPhase", "day");
+
+  const info = store.getters["storyteller/artistWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(info.artistIndex, 1);
+
+  store.dispatch("storyteller/openArtistPanel");
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], true);
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [1]);
+
+  // Mutual exclusion with Madness panel
+  store.dispatch("storyteller/openMadnessPanel");
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], true);
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], false);
+
+  store.dispatch("storyteller/openArtistPanel");
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], true);
+  assert.equal(store.getters["storyteller/isMadnessPanelActive"], false);
+
+  const confirmed = await store.dispatch("storyteller/confirmArtistQuestion");
+  assert.equal(confirmed, true);
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], false);
+
+  const afterConfirm = store.getters["storyteller/artistWindowInfo"];
+  assert.equal(afterConfirm.active, true);
+  assert.equal(afterConfirm.handled, true);
+
+  store.dispatch("storyteller/undoArtistAbility");
+  const afterUndo = store.getters["storyteller/artistWindowInfo"];
+  assert.equal(afterUndo.active, true);
+  assert.equal(afterUndo.handled, false);
+
+  store.dispatch("storyteller/confirmArtistQuestion");
+  store.commit("storyteller/beginNight", []);
+  store.commit("storyteller/beginDay", []);
+  assert.equal(store.getters["storyteller/artistWindowInfo"].active, false);
+});

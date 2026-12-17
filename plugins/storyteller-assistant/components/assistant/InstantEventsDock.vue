@@ -15,9 +15,6 @@
     ]"
     aria-label="即时事件"
   >
-    <div class="instant-events-dock-head">
-      <span class="instant-events-dock-title">即时事件</span>
-    </div>
     <div class="instant-events-dock-list">
       <button
         v-if="showRightDockArbitraryDeath"
@@ -131,16 +128,22 @@
         }"
         :title="
           !storyteller.collapsed && isMadnessPanelActive
-            ? '再次点击返回白天'
+            ? isNight
+              ? currentStep
+                ? '再次点击返回步骤'
+                : '再次点击返回复核'
+              : '再次点击返回白天'
             : madnessWindowInfo.handled
-            ? '疯狂处决（今日已触发）'
+            ? '疯狂处决（已触发）'
             : '疯狂处决（打破疯狂时点击）'
         "
         :aria-label="
           !storyteller.collapsed && isMadnessPanelActive
-            ? '疯狂处决（再次点击返回白天）'
+            ? isNight
+              ? '疯狂处决（再次点击返回夜晚）'
+              : '疯狂处决（再次点击返回白天）'
             : madnessWindowInfo.handled
-            ? '疯狂处决（今日已触发）'
+            ? '疯狂处决（已触发）'
             : '疯狂处决（打破疯狂时点击）'
         "
         :aria-pressed="!storyteller.collapsed && isMadnessPanelActive"
@@ -148,6 +151,41 @@
       >
         <font-awesome-icon icon="theater-masks" />
         <span>疯狂处决</span>
+      </button>
+
+      <button
+        v-if="showRightDockArtist"
+        type="button"
+        class="hub-top-arbitrary-btn is-artist"
+        :class="{
+          active: !storyteller.collapsed && isArtistPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isArtistPanelActive) &&
+            !artistWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isArtistPanelActive &&
+            artistWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isArtistPanelActive
+            ? '再次点击返回白天'
+            : artistWindowInfo.handled
+            ? '艺术家（本局已提问）'
+            : '艺术家（每局一次是非提问）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isArtistPanelActive
+            ? '艺术家（再次点击返回白天）'
+            : artistWindowInfo.handled
+            ? '艺术家（本局已提问）'
+            : '艺术家（每局一次是非提问）'
+        "
+        :aria-pressed="!storyteller.collapsed && isArtistPanelActive"
+        @click="$emit('toggle-artist')"
+      >
+        <font-awesome-icon icon="question" />
+        <span>艺术家</span>
       </button>
     </div>
   </aside>
@@ -183,6 +221,10 @@ export default {
       type: Boolean,
       default: false,
     },
+    showArtistEvent: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     ...mapState(["session"]),
@@ -195,6 +237,8 @@ export default {
       "sweetheartDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
+      "isArtistPanelActive",
+      "artistWindowInfo",
     ]),
     showRightDockArbitraryDeath() {
       return Boolean(
@@ -216,11 +260,18 @@ export default {
           (!this.storyteller.collapsed || !this.madnessWindowInfo.handled),
       );
     },
+    showRightDockArtist() {
+      return Boolean(
+        this.showArtistEvent &&
+          (!this.storyteller.collapsed || !this.artistWindowInfo.handled),
+      );
+    },
     hasRightDockInstantEvents() {
       return Boolean(
         this.showRightDockArbitraryDeath ||
           this.showRightDockSweetheart ||
-          this.showRightDockMadness,
+          this.showRightDockMadness ||
+          this.showRightDockArtist,
       );
     },
   },
@@ -245,42 +296,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   z-index: 46;
   min-width: 104px;
   max-width: 148px;
-  padding: 9px 10px 10px;
   flex-direction: column;
   gap: 7px;
-  border-radius: 14px;
-  border: 1px solid rgba($gold, 0.34);
-  background: linear-gradient(
-    160deg,
-    rgba(20, 15, 28, 0.84),
-    rgba(10, 8, 15, 0.9)
-  );
-  backdrop-filter: blur(8px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 218, 0.14),
-    0 8px 24px rgba(0, 0, 0, 0.52);
   color: $ink;
   isolation: isolate;
 
   button {
     font-family: inherit;
   }
-}
-
-.instant-events-dock-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-bottom: 5px;
-  border-bottom: 1px solid rgba($gold, 0.22);
-}
-
-.instant-events-dock-title {
-  font-size: 62%;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: rgba($gold-bright, 0.88);
-  white-space: nowrap;
 }
 
 .instant-events-dock-list {
@@ -323,6 +346,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
           135deg,
           rgba(148, 56, 192, 0.68),
           rgba(34, 14, 48, 0.92)
+        );
+      }
+
+      &.is-artist {
+        background: linear-gradient(
+          135deg,
+          rgba($townsfolk, 0.68),
+          rgba(16, 28, 48, 0.92)
         );
       }
 
@@ -427,6 +458,25 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     }
   }
 
+  &.is-artist.is-standby {
+    border-color: rgba($townsfolk, 0.62);
+    background: linear-gradient(
+      135deg,
+      rgba($townsfolk, 0.42),
+      rgba(14, 24, 38, 0.84)
+    );
+    color: #e6f4ff;
+
+    &:hover {
+      border-color: rgba(#7bc8ff, 0.88);
+      background: linear-gradient(
+        135deg,
+        rgba($townsfolk, 0.58),
+        rgba(18, 32, 48, 0.9)
+      );
+    }
+  }
+
   &.needs-attention {
     border-color: rgba(#ff9191, 0.92);
     background: linear-gradient(
@@ -523,12 +573,6 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 }
 
 @media (max-height: 620px) {
-  .instant-events-dock {
-    padding: 7px 8px 8px;
-    gap: 5px;
-    border-radius: 12px;
-  }
-
   .instant-events-dock-list {
     gap: 5px;
 

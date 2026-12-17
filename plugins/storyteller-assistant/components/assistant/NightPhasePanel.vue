@@ -102,11 +102,11 @@
         v-if="!arbitraryDeathWindowInfo.killedPlayers.length"
         class="hub-actions night-bar"
       >
-        <div class="night-bar-right eviltwin-actions">
+        <div class="night-bar-right eviltwin-actions arbitrary-death-actions">
           <button
             v-if="!arbitraryDeathWindowInfo.pendingIndexes.length"
             type="button"
-            class="hub-btn secondary"
+            class="hub-btn secondary grow"
             :disabled="arbitraryDeathWindowInfo.noDeathConfirmed"
             @click="confirmArbitraryNoDeath"
           >
@@ -114,8 +114,8 @@
             <span>
               {{
                 arbitraryDeathWindowInfo.noDeathConfirmed
-                  ? "已标记不判死"
-                  : "本夜不判死"
+                  ? "已标记平安夜"
+                  : "平安夜"
               }}
             </span>
           </button>
@@ -229,8 +229,18 @@
       </p>
 
       <!-- TB Information Intelligence & Interference Helper -->
-      <div v-if="tbInfoHelper" class="tb-info-helper">
-        <div class="tb-info-headline">{{ tbInfoHelper.headline }}</div>
+      <div
+        v-if="
+          tbInfoHelper &&
+          (tbInfoHelper.headline ||
+            tbInfoHelper.detail ||
+            (tbInfoHelper.interferences && tbInfoHelper.interferences.length))
+        "
+        class="tb-info-helper"
+      >
+        <div v-if="tbInfoHelper.headline" class="tb-info-headline">
+          {{ tbInfoHelper.headline }}
+        </div>
         <div v-if="tbInfoHelper.detail" class="tb-info-detail">
           {{ tbInfoHelper.detail }}
         </div>
@@ -1530,5 +1540,12 @@ export default {
     font-size: 68%;
     color: $ink-muted;
   }
+}
+
+.hub-actions.night-bar .arbitrary-death-actions .hub-btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 0 12px;
 }
 </style>
