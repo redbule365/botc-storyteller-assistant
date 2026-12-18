@@ -5,6 +5,7 @@ import { normalizeEvilTwinTask } from "./helpers/evilTwin";
 import { emptySelection } from "./helpers/nightSteps";
 import {
   clearPendingDemonKillTimers,
+  clearPendingFakeDeathTimers,
   initialState,
   makeEvent,
   cloneState,
@@ -90,6 +91,7 @@ export default {
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
+      fakeDeathAnimations: {},
       phaseTransitioning: false,
       amnesiacNote:
         typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
@@ -155,6 +157,9 @@ export default {
   },
   setSelectingRedHerring(state, value) {
     state.selectingRedHerring = Boolean(value);
+  },
+  setSelectingGrandchild(state, value) {
+    state.selectingGrandchild = Boolean(value);
   },
   setTbIntroDraft(state, draft) {
     state.tbIntroDraft = draft ? cloneState(draft) : null;
@@ -282,6 +287,46 @@ export default {
       state.demonKillAnimations = next;
     }
   },
+  setFakeDeathAnimations(state, entries = {}) {
+    state.fakeDeathAnimations = {
+      ...state.fakeDeathAnimations,
+      ...entries,
+    };
+  },
+  advanceFakeDeathAnimations(state, { entries = {}, stage = "" } = {}) {
+    const next = { ...state.fakeDeathAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (next[playerKey] && next[playerKey].seq === seq) {
+        next[playerKey] = { ...next[playerKey], stage };
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.fakeDeathAnimations = next;
+    }
+  },
+  clearFakeDeathAnimations(state, entries) {
+    if (!entries) {
+      clearPendingFakeDeathTimers();
+      state.fakeDeathAnimations = {};
+      return;
+    }
+    const next = { ...state.fakeDeathAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.fakeDeathAnimations = next;
+    }
+  },
   saveStepTransaction(
     state,
     { step, before, after, beforeStepState, afterStepState, selection, result },
@@ -302,6 +347,7 @@ export default {
   restoreStepTransaction(state, { snapshot, step }) {
     if (!snapshot || !step) return;
     clearPendingDemonKillTimers();
+    clearPendingFakeDeathTimers();
     const transactions = state.stepTransactions;
     const undoStack = state.undoStack;
     Object.assign(state, cloneState(snapshot), {
@@ -319,6 +365,7 @@ export default {
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
+      fakeDeathAnimations: {},
       phaseTransitioning: false,
     });
   },
@@ -333,9 +380,13 @@ export default {
   clearUndoStack(state) {
     state.undoStack = [];
   },
+  setPreStartSnapshot(state, snapshot) {
+    state.preStartSnapshot = snapshot ? cloneState(snapshot) : null;
+  },
   restoreUndoSnapshot(state, { snapshot, reviewStep = null }) {
     if (!snapshot) return;
     clearPendingDemonKillTimers();
+    clearPendingFakeDeathTimers();
     const undoStack = state.undoStack;
     const transactions = state.stepTransactions;
     const nextRoleEditLocked =
@@ -356,6 +407,7 @@ export default {
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
+      fakeDeathAnimations: {},
       phaseTransitioning: false,
     });
   },
@@ -904,6 +956,7 @@ export default {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.selectingGrandchild = false;
     state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = [];
     state.lastNightDeathIndexes = [];
@@ -953,6 +1006,7 @@ export default {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.selectingGrandchild = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
     state.dayNominations = [];
@@ -986,6 +1040,7 @@ export default {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.selectingGrandchild = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
     state.dayNominations = [];
@@ -1024,6 +1079,7 @@ export default {
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
+    state.selectingGrandchild = false;
     state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;
     state.lastNightDeathIndexes = [];
@@ -1110,6 +1166,7 @@ export default {
     const enabled = state.enabled;
     const copyOverrides = state.copyOverrides || loadCopyOverrides();
     clearPendingDemonKillTimers();
+    clearPendingFakeDeathTimers();
     Object.assign(state, initialState(), { enabled, copyOverrides });
   },
 };

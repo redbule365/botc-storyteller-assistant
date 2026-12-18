@@ -14,6 +14,7 @@ export const snapshotStepState = (state) => {
         "roleChangeAnimationKeys",
         "statusChangeAnimations",
         "demonKillAnimations",
+        "fakeDeathAnimations",
         "copyOverrides",
         "arbitraryDeathPanelOpen",
         "arbitraryDeathSelection",
@@ -25,6 +26,7 @@ export const snapshotStepState = (state) => {
         "nominationMode",
         "nominationDrag",
         "tbIntroDraft",
+        "preStartSnapshot",
       ].includes(key)
     )
       return;

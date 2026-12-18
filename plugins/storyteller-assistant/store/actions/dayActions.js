@@ -425,6 +425,11 @@ export default {
         playerIndex: targetIndex,
         player: target,
       });
+      dispatch("animateFakeDeathTransitions", {
+        playerIndexes: [targetIndex],
+        mode: "enter",
+        afterDemonKill: false,
+      });
       visiblyDiedFromExecution = true;
       markDayDeathReminders(commit, {
         players,
@@ -448,6 +453,11 @@ export default {
       clearZombuulFakeDeath(commit, {
         playerIndex: targetIndex,
         player: target,
+      });
+      dispatch("animateFakeDeathTransitions", {
+        playerIndexes: [targetIndex],
+        mode: "true-dead",
+        afterDemonKill: false,
       });
       trulyDiedFromExecution = true;
       visiblyDiedFromExecution = true;

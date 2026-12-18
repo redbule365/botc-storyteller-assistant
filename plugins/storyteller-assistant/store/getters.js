@@ -9,6 +9,8 @@ import {
   reminderHasEffect,
 } from "../engine/rules";
 import { TB_INTRO_META, findAliveNeighbors } from "../engine/roles/tbInfo";
+import { getRedHerringPlayerIndex } from "../engine/grimoire";
+import { findGrandchildIndex } from "../engine/roles/bmrTownsfolk";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
   getImpMayorBounceCandidates,
@@ -97,6 +99,25 @@ export default {
         }
       }
     }
+    if (
+      step &&
+      state.phase === "firstNight" &&
+      step.roleId === "grandmother" &&
+      state.selection.stepId !== step.id
+    ) {
+      const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      const grandchildIdx = findGrandchildIndex(
+        rootState.players.players,
+        rootState.roles,
+      );
+      if (grandchildIdx >= 0 && grandchildIdx !== actorIndex) {
+        base = {
+          ...emptySelection(),
+          stepId: step.id,
+          playerIndexes: [grandchildIdx],
+        };
+      }
+    }
     if (step?.action?.selectionMode === "sage") {
       const normalizedIndexes = normalizeSageSelectionIndexes(
         step,
@@ -148,7 +169,9 @@ export default {
     return items;
   },
   isTbIntroConfigured: (state, getters) =>
-    getters.tbIntroSetupItems.every((item) => item.configured),
+    getters.tbIntroSetupItems.every(
+      (item) => item.isDrunkDisguise || item.configured,
+    ),
   activeEvilTwinTask: (state, getters, rootState) => {
     const task = state.pendingEvilTwinTask;
     if (!task) return null;
@@ -233,6 +256,20 @@ export default {
     if (state.phase === "setup" && state.tbIntroDraft) {
       return state.tbIntroDraft.playerIndexes || [];
     }
+    if (state.phase === "setup" && state.selectingRedHerring) {
+      const idx = getRedHerringPlayerIndex(
+        rootState.players.players,
+        rootState.roles,
+      );
+      return idx >= 0 ? [idx] : [];
+    }
+    if (state.phase === "setup" && state.selectingGrandchild) {
+      const idx = findGrandchildIndex(
+        rootState.players.players,
+        rootState.roles,
+      );
+      return idx >= 0 ? [idx] : [];
+    }
     const task = getters.activeEvilTwinTask;
     if (task) {
       return task.stage !== "reconfigure" && task.twinPlayerIndex >= 0
@@ -278,11 +315,53 @@ export default {
       );
     }
     if (state.phase === "setup" && state.selectingRedHerring) {
-      const candidate = rootState.players.players[playerIndex];
+      const players = rootState.players.players || [];
+      const roles = rootState.roles;
+      const realFtIdx = players.findIndex(
+        (p) => p.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+      );
+      const drunkFtIdx =
+        realFtIdx >= 0
+          ? -1
+          : players.findIndex(
+              (p) =>
+                (p.role?.id === "fortuneteller" &&
+                  isPlayerTheDrunk(p, roles)) ||
+                (p.role?.id === "drunk" &&
+                  p.gainedRole?.id === "fortuneteller"),
+            );
+      const isDrunkFt = realFtIdx < 0 && drunkFtIdx >= 0;
+      const candidate = players[playerIndex];
       return Boolean(
-        candidate &&
+        (realFtIdx >= 0 || drunkFtIdx >= 0) &&
+          candidate &&
           candidate.role?.team !== "traveler" &&
-          getPlayerAlignment(candidate) === "good",
+          (isDrunkFt || getPlayerAlignment(candidate) === "good"),
+      );
+    }
+    if (state.phase === "setup" && state.selectingGrandchild) {
+      const players = rootState.players.players || [];
+      const roles = rootState.roles;
+      const realGmIdx = players.findIndex(
+        (p) => p.role?.id === "grandmother" && !isPlayerTheDrunk(p, roles),
+      );
+      const drunkGmIdx =
+        realGmIdx >= 0
+          ? -1
+          : players.findIndex(
+              (p) =>
+                (p.role?.id === "grandmother" && isPlayerTheDrunk(p, roles)) ||
+                (p.role?.id === "drunk" && p.gainedRole?.id === "grandmother"),
+            );
+      const gmIndex = realGmIdx >= 0 ? realGmIdx : drunkGmIdx;
+      const isDrunkGm = realGmIdx < 0 && drunkGmIdx >= 0;
+      const candidate = players[playerIndex];
+      return Boolean(
+        gmIndex >= 0 &&
+          candidate &&
+          playerIndex !== gmIndex &&
+          candidate.role?.team !== "traveler" &&
+          (isDrunkGm || getPlayerAlignment(candidate) === "good"),
       );
     }
     const task = getters.activeEvilTwinTask;

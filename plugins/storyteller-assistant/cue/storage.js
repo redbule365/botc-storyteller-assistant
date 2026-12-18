@@ -503,6 +503,16 @@ export const loadCueConfig = () => {
     if (parseTimestamp(project.updatedAt) > parseTimestamp(local.updatedAt)) {
       return project;
     }
+    const existingIds = new Set(local.cards.map((card) => card.id));
+    const missingSystemCards = project.cards.filter(
+      (card) => card.isDefault && !existingIds.has(card.id),
+    );
+    if (missingSystemCards.length) {
+      return {
+        ...local,
+        cards: [...local.cards, ...missingSystemCards],
+      };
+    }
     return local;
   } catch (e) {
     return project;

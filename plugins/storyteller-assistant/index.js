@@ -2,6 +2,10 @@ import StorytellerAssistant from "./components/StorytellerAssistant";
 import storeModule from "./store/module";
 import persistence from "./store/persistence";
 import runtime from "./store/runtime";
+import {
+  handleAfterRestartGame,
+  handleBeforeRestartGame,
+} from "./store/helpers/restart";
 import { getPlayerSourceRoleId } from "./engine/grimoire";
 import {
   formatPlayerLabel,
@@ -162,6 +166,7 @@ export default {
         (isRoleEditLocked ||
           isNominatingDay ||
           Boolean(store.state.storyteller?.selectingRedHerring) ||
+          Boolean(store.state.storyteller?.selectingGrandchild) ||
           store.getters["storyteller/activeEvilTwinTask"]?.stage ===
             "reconfigure" ||
           isVigormortisPoisonActive);
@@ -349,6 +354,7 @@ export default {
       if (
         isRoleEditLocked ||
         Boolean(storyteller?.selectingRedHerring) ||
+        Boolean(storyteller?.selectingGrandchild) ||
         activeEvilTwinTask?.stage === "reconfigure" ||
         isVigormortisPoisonActive
       ) {
@@ -433,22 +439,9 @@ export default {
       }
     },
 
-    onBeforeRestartGame({ state, commit }) {
-      const initialRoleIds = state.storyteller?.setup?.initialRoleIds || [];
-      const initialAlignments =
-        state.storyteller?.setup?.initialAlignments || [];
-      if (initialRoleIds.length) {
-        commit("players/restoreRoles", {
-          roleIds: initialRoleIds,
-          alignments: initialAlignments,
-          roles: state.roles,
-        });
-      }
-    },
+    onBeforeRestartGame: handleBeforeRestartGame,
 
-    onAfterRestartGame({ commit }) {
-      commit("storyteller/restart");
-    },
+    onAfterRestartGame: handleAfterRestartGame,
 
     onBeforeSwitchEdition({ commit }) {
       commit("storyteller/restart");

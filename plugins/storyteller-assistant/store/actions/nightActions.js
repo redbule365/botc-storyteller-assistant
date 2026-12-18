@@ -8,6 +8,7 @@ import {
   formatPlayerLabel,
   getPlayerAlignment,
   hydratePlayerSnapshot,
+  isPlayerFakeDead,
   isRoleAbilityActive,
   isPlayerAbilityActive,
   isSourceBoundReminder,
@@ -1177,6 +1178,15 @@ export default {
           demonKillAnimatedIndexes.push(fakeDeadIndex);
         }
       });
+      (effects.zombuulTrueDeadIndexes || []).forEach((trueDeadIndex) => {
+        const trueDeadPlayer = rootState.players.players[trueDeadIndex];
+        if (
+          trueDeadPlayer &&
+          isPlayerFakeDead(trueDeadPlayer, rootState.roles)
+        ) {
+          demonKillAnimatedIndexes.push(trueDeadIndex);
+        }
+      });
     }
     if (demonKillAnimatedIndexes.length) {
       dispatch("animateDemonKills", demonKillAnimatedIndexes);
@@ -1295,26 +1305,75 @@ export default {
         });
       }
     });
+    const trueDeadAfterSlashIndexes = [];
+    const trueDeadDirectIndexes = [];
     (effects.zombuulTrueDeadIndexes || []).forEach((zombuulIdx) => {
       if (!effectiveAbilityActive) return;
       const zombuulPlayer = rootState.players.players[zombuulIdx];
       if (zombuulPlayer) {
+        const wasFakeDead = isPlayerFakeDead(zombuulPlayer, rootState.roles);
         clearZombuulFakeDeath(commit, {
           playerIndex: zombuulIdx,
           player: zombuulPlayer,
         });
+        if (wasFakeDead) {
+          if (demonKillAnimatedIndexes.includes(zombuulIdx)) {
+            trueDeadAfterSlashIndexes.push(zombuulIdx);
+          } else {
+            trueDeadDirectIndexes.push(zombuulIdx);
+          }
+        }
       }
     });
+    if (trueDeadAfterSlashIndexes.length) {
+      dispatch("animateFakeDeathTransitions", {
+        playerIndexes: trueDeadAfterSlashIndexes,
+        mode: "true-dead",
+        afterDemonKill: true,
+      });
+    }
+    if (trueDeadDirectIndexes.length) {
+      dispatch("animateFakeDeathTransitions", {
+        playerIndexes: trueDeadDirectIndexes,
+        mode: "true-dead",
+        afterDemonKill: false,
+      });
+    }
+
+    const fakeDeadAfterSlashIndexes = [];
+    const fakeDeadDirectIndexes = [];
     (effects.zombuulFakeDeadIndexes || []).forEach((zombuulIdx) => {
       if (!effectiveAbilityActive) return;
       const zombuulPlayer = rootState.players.players[zombuulIdx];
       if (zombuulPlayer) {
+        const wasAlive = !zombuulPlayer.isDead;
         applyZombuulFakeDeath(commit, {
           playerIndex: zombuulIdx,
           player: zombuulPlayer,
         });
+        if (wasAlive) {
+          if (demonKillAnimatedIndexes.includes(zombuulIdx)) {
+            fakeDeadAfterSlashIndexes.push(zombuulIdx);
+          } else {
+            fakeDeadDirectIndexes.push(zombuulIdx);
+          }
+        }
       }
     });
+    if (fakeDeadAfterSlashIndexes.length) {
+      dispatch("animateFakeDeathTransitions", {
+        playerIndexes: fakeDeadAfterSlashIndexes,
+        mode: "enter",
+        afterDemonKill: true,
+      });
+    }
+    if (fakeDeadDirectIndexes.length) {
+      dispatch("animateFakeDeathTransitions", {
+        playerIndexes: fakeDeadDirectIndexes,
+        mode: "enter",
+        afterDemonKill: false,
+      });
+    }
     (effects.foolUsedIndexes || []).forEach((foolIdx) => {
       if (!effectiveAbilityActive) return;
       const foolPlayer = rootState.players.players[foolIdx];
@@ -1410,6 +1469,9 @@ export default {
     }
     if (state.phase === "setup" && state.selectingRedHerring) {
       return dispatch("configureRedHerringPlayer", playerIndex);
+    }
+    if (state.phase === "setup" && state.selectingGrandchild) {
+      return dispatch("configureGrandchildPlayer", playerIndex);
     }
     if (state.pendingEvilTwinTask) {
       if (state.pendingEvilTwinTask.stage === "reconfigure") {

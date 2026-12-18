@@ -107,6 +107,21 @@
               </option>
             </select>
             <select
+              id="cue-team-filter"
+              v-model="teamFilter"
+              class="team-filter-select"
+              aria-label="按角色类型筛选"
+            >
+              <option value="all">全部类型</option>
+              <option
+                v-for="team in teamFilterOptions"
+                :key="team.id"
+                :value="team.id"
+              >
+                {{ team.label }}
+              </option>
+            </select>
+            <select
               id="cue-role-filter"
               v-model="roleFilter"
               class="role-filter-select"
@@ -115,7 +130,9 @@
               <option value="all">
                 全部卡片（{{ filteredByEditionCount }}）
               </option>
-              <option value="global">仅全局通用卡</option>
+              <option v-if="teamFilter === 'all'" value="global">
+                仅全局通用卡
+              </option>
               <optgroup
                 v-for="group in visibleBindableRoleGroups"
                 :key="group.label"
@@ -920,7 +937,15 @@ export default {
       isSavingToProject: false,
       selectedCardId: initialConfig.cards[0]?.id || "",
       editionFilter: "all",
+      teamFilter: "all",
       roleFilter: "all",
+      teamFilterOptions: [
+        { id: "system", label: "系统夜晚步骤" },
+        ...TEAM_ORDER.map((team) => ({
+          id: team,
+          label: TEAM_LABELS[team] || team,
+        })),
+      ],
       supportedEditions: SUPPORTED_EDITIONS,
       editionNameMap: SUPPORTED_EDITION_MAP,
       showEnlargeModal: false,
@@ -964,6 +989,15 @@ export default {
       });
       return map;
     },
+    roleTeamMap() {
+      const map = {};
+      this.bindableRoleGroups.forEach((group) => {
+        group.items.forEach((item) => {
+          map[item.id] = group.edition === "system" ? "system" : item.team;
+        });
+      });
+      return map;
+    },
     filteredBindableRoleGroups() {
       return this.filterRoleGroups(
         this.bindableRoleGroups,
@@ -983,7 +1017,7 @@ export default {
         this.bindableRoleGroups,
         this.editionFilter,
         "",
-        { includeSystem: true },
+        { includeSystem: true, team: this.teamFilter },
       );
     },
     cardsForEdition() {
@@ -1000,8 +1034,19 @@ export default {
         });
       });
     },
+    cardsForFilters() {
+      const base = this.cardsForEdition;
+      if (this.teamFilter === "all") return base;
+      return base.filter(
+        (card) =>
+          Array.isArray(card.boundRoles) &&
+          card.boundRoles.some(
+            (roleId) => this.roleTeamMap[roleId] === this.teamFilter,
+          ),
+      );
+    },
     filteredByEditionCount() {
-      return this.cardsForEdition.length;
+      return this.cardsForFilters.length;
     },
     roleNameMap() {
       const map = {};
@@ -1030,7 +1075,7 @@ export default {
         .filter(Boolean);
     },
     filteredCards() {
-      const base = this.cardsForEdition;
+      const base = this.cardsForFilters;
       if (this.roleFilter === "all") return base;
       if (this.roleFilter === "global") {
         return base.filter(
@@ -1060,30 +1105,32 @@ export default {
       }
 
       const groups = [];
-      const globalCards = this.cardsForEdition.filter(
-        (card) => !card.boundRoles || !card.boundRoles.length,
-      );
-      if (globalCards.length) {
-        groups.push({
-          key: "global",
-          roleId: "",
-          label: "全局通用卡",
-          groupLabel: "",
-          cards: globalCards,
-          showHeader: true,
-        });
+      if (this.teamFilter === "all") {
+        const globalCards = this.cardsForFilters.filter(
+          (card) => !card.boundRoles || !card.boundRoles.length,
+        );
+        if (globalCards.length) {
+          groups.push({
+            key: "global",
+            roleId: "",
+            label: "全局通用卡",
+            groupLabel: "",
+            cards: globalCards,
+            showHeader: true,
+          });
+        }
       }
 
       this.visibleBindableRoleGroups.forEach((group) => {
         group.items.forEach((item) => {
-          const matched = this.cardsForEdition.filter(
+          const matched = this.cardsForFilters.filter(
             (card) =>
               Array.isArray(card.boundRoles) &&
               card.boundRoles.includes(item.id),
           );
           if (matched.length) {
             groups.push({
-              key: `role:${item.id}`,
+              key: `${group.edition}:role:${item.id}`,
               roleId: item.id,
               label: item.name,
               groupLabel: group.label,
@@ -1132,10 +1179,25 @@ export default {
         }
       }
     },
+    teamFilter() {
+      if (this.teamFilter === "all") return;
+      if (this.roleFilter === "global") {
+        this.roleFilter = "all";
+        return;
+      }
+      if (
+        this.roleFilter !== "all" &&
+        this.roleTeamMap[this.roleFilter] !== this.teamFilter
+      ) {
+        this.roleFilter = "all";
+      }
+    },
     targetRoleRequest: {
       immediate: true,
       handler(req) {
-        if (req && req.roleId) {
+        if (req && req.cardId) {
+          this.applyCardSelection(req.cardId);
+        } else if (req && req.roleId) {
           this.applyRoleFilter(req.roleId);
         }
       },
@@ -1181,7 +1243,33 @@ export default {
       this.cards = saved.cards;
       this.$emit("cards-change", saved.cards);
     },
+    applyCardSelection(cardId) {
+      const card = this.cards.find((item) => item.id === cardId);
+      if (!card) return;
+      this.roleFilter = "all";
+      if (!this.cardsForEdition.some((item) => item.id === cardId)) {
+        this.editionFilter = "all";
+      }
+      if (!this.cardsForFilters.some((item) => item.id === cardId)) {
+        this.teamFilter = "all";
+      }
+      if (!Array.isArray(card.boundRoles) || !card.boundRoles.length) {
+        this.$set(this.collapsedGroups, "global", false);
+      } else {
+        card.boundRoles.forEach((roleId) => {
+          this.$set(this.collapsedGroups, `role:${roleId}`, false);
+        });
+      }
+      this.selectedCardId = card.id;
+      this.scrollCardIntoView(card.id);
+    },
     applyRoleFilter(roleId) {
+      if (
+        this.teamFilter !== "all" &&
+        this.roleTeamMap[roleId] !== this.teamFilter
+      ) {
+        this.teamFilter = "all";
+      }
       this.roleFilter = roleId;
       const matches = this.cards.filter(
         (card) =>
@@ -1340,7 +1428,7 @@ export default {
       this.tokenPickerQuery = "";
     },
     filterRoleGroups(groups, edition, query, options = {}) {
-      const { includeSystem = false } = options;
+      const { includeSystem = false, team: teamFilter = "all" } = options;
       const normalizedQuery = String(query || "")
         .trim()
         .toLowerCase();
@@ -1365,6 +1453,7 @@ export default {
         }
 
         if (group.edition === "system") {
+          if (teamFilter !== "all" && teamFilter !== "system") return;
           const items = group.items.filter(matchesQuery);
           if (items.length) {
             result.push({ label: group.label, items });
@@ -1372,7 +1461,10 @@ export default {
           return;
         }
 
+        if (teamFilter === "system") return;
+
         group.items.forEach((role) => {
+          if (teamFilter !== "all" && role.team !== teamFilter) return;
           if (seenIds.has(role.id) || !matchesQuery(role)) return;
           seenIds.add(role.id);
           const team = role.team || "other";
@@ -1790,7 +1882,7 @@ export default {
 .role-filter-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 
   select {
     min-width: 0;
@@ -1812,7 +1904,12 @@ export default {
 
   .edition-filter-select {
     flex: 0 0 auto;
-    max-width: 128px;
+    max-width: 112px;
+  }
+
+  .team-filter-select {
+    flex: 0 0 auto;
+    max-width: 112px;
   }
 
   .role-filter-select {

@@ -121,6 +121,7 @@ export default (store) => {
       delete persisted.nominationMode;
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;
+      delete persisted.selectingGrandchild;
       persistStorytellerState(persisted);
     }
   });

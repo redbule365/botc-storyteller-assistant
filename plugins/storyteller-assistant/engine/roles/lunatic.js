@@ -52,6 +52,8 @@ export const evaluateLunaticNight = ({
     lunaticPlayer?.gainedRole ||
     demon?.role ||
     null;
+  const isNonNightKillingPerceived =
+    perceivedDemonId === "leviathan" || perceivedDemonId === "riot";
   const perceivedDemonWakesFirstNight = Boolean(
     Number(perceivedDemonRole?.firstNight) > 0,
   );
@@ -76,15 +78,21 @@ export const evaluateLunaticNight = ({
     attackIndexes,
     isTeensyville,
     isLeviathanGame,
+    isNonNightKillingPerceived,
     showFakeMinionsAndBluffs: night === 1 && !isTeensyville,
     needsFirstNightAttackChoice:
-      night === 1 && !isLeviathanGame && perceivedDemonWakesFirstNight,
-    needsNightAttackChoice: !isLeviathanGame && night > 1,
+      night === 1 &&
+      !isNonNightKillingPerceived &&
+      perceivedDemonWakesFirstNight,
+    needsNightAttackChoice: !isNonNightKillingPerceived && night > 1,
   };
 };
 
 export default {
   id: "lunatic",
+  resolveNightRole({ baseRole }) {
+    return baseRole;
+  },
   reminders: {
     0: { lifecycle: "duration", effect: "lunaticAttack", expires: "nextDawn" },
     1: { lifecycle: "duration", effect: "lunaticAttack", expires: "nextDawn" },

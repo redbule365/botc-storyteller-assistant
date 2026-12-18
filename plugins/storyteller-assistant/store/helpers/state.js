@@ -8,6 +8,13 @@ export const clearPendingDemonKillTimers = () => {
   pendingDemonKillTimers.clear();
 };
 
+export const pendingFakeDeathTimers = new Set();
+
+export const clearPendingFakeDeathTimers = () => {
+  pendingFakeDeathTimers.forEach((timerId) => clearTimeout(timerId));
+  pendingFakeDeathTimers.clear();
+};
+
 export const initialState = () => ({
   enabled: true,
   collapsed: false,
@@ -61,9 +68,12 @@ export const initialState = () => ({
   roleChangeAnimationKeys: [],
   statusChangeAnimations: {},
   demonKillAnimations: {},
+  fakeDeathAnimations: {},
   phaseTransitioning: false,
   pendingEvilTwinTask: null,
+  preStartSnapshot: null,
   selectingRedHerring: false,
+  selectingGrandchild: false,
   tbIntroDraft: null,
   amnesiacNote: "",
   gossipStatementTrue: false,

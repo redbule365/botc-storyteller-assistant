@@ -901,6 +901,9 @@ test("13. TB intro roles (Washerwoman/Librarian/Investigator + Drunk disguise) s
   store.dispatch("storyteller/selectPlayer", 5);
   store.dispatch("storyteller/confirmTbIntroConfiguration");
 
+  // Drunk Washerwoman (seat 3) is optional and does not block isTbIntroConfigured
+  assert.equal(store.getters["storyteller/isTbIntroConfigured"], true);
+
   // Configure seat 3 (Drunk pretending to be Washerwoman) with arbitrary false info -> seats 0 & 5 as Chef
   store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 3 });
   store.dispatch("storyteller/selectPlayer", 0);
@@ -908,6 +911,27 @@ test("13. TB intro roles (Washerwoman/Librarian/Investigator + Drunk disguise) s
   store.dispatch("storyteller/setTbIntroDraftCharacter", "chef");
   store.dispatch("storyteller/confirmTbIntroConfiguration");
 
+  assert.equal(
+    store.getters["storyteller/tbIntroSetupItems"].find(
+      (item) => item.playerIndex === 3,
+    )?.configured,
+    true,
+  );
+  // Clearing Drunk TB intro config removes saved config & reminders while keeping isTbIntroConfigured true
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 3 });
+  store.dispatch("storyteller/clearTbIntroConfiguration");
+  assert.equal(
+    store.getters["storyteller/tbIntroSetupItems"].find(
+      (item) => item.playerIndex === 3,
+    )?.configured,
+    false,
+  );
+  assert.equal(
+    store.state.players.players[0].reminders.some(
+      (r) => r.role === "washerwoman",
+    ),
+    false,
+  );
   assert.equal(store.getters["storyteller/isTbIntroConfigured"], true);
 
   // Start First Night -> Washerwoman (seat 0) should pre-fill selection from setup config
@@ -937,6 +961,65 @@ test("13. TB intro roles (Washerwoman/Librarian/Investigator + Drunk disguise) s
   assert.equal(
     store.state.players.players[4].reminders.some(
       (r) => r.role === "washerwoman",
+    ),
+    false,
+  );
+});
+
+test("14. Drunk Fortune Teller optional Red Herring setup: allows any non-traveler, toggle-clear, and disguise switch cleanup", () => {
+  const store = createTestStore("tb", [
+    "drunk",
+    "chef",
+    "empath",
+    "monk",
+    "poisoner",
+    "imp",
+  ]);
+  store.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "fortuneteller",
+  });
+
+  // Drunk FT can optionally select an evil non-traveler as Red Herring
+  store.dispatch("storyteller/beginRedHerringConfiguration");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), true);
+  store.dispatch("storyteller/selectPlayer", 4);
+  assert.equal(store.state.storyteller.selectingRedHerring, false);
+  assert.ok(
+    store.state.players.players[4].reminders.some(
+      (r) => r.role === "fortuneteller" && r.effect === "redHerring",
+    ),
+  );
+
+  // Clicking the currently selected Red Herring again clears it
+  store.dispatch("storyteller/beginRedHerringConfiguration");
+  assert.deepEqual(store.getters["storyteller/selectedTargetPlayerIndexes"], [
+    4,
+  ]);
+  store.dispatch("storyteller/selectPlayer", 4);
+  assert.equal(store.state.storyteller.selectingRedHerring, false);
+  assert.equal(
+    store.state.players.players[4].reminders.some(
+      (r) => r.role === "fortuneteller",
+    ),
+    false,
+  );
+
+  // Setting Red Herring then changing Drunk disguise away from Fortune Teller cleans up reminder
+  store.dispatch("storyteller/beginRedHerringConfiguration");
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "fortuneteller",
+    ),
+  );
+  store.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "slayer",
+  });
+  assert.equal(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "fortuneteller",
     ),
     false,
   );

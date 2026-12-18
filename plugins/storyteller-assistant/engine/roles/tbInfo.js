@@ -485,7 +485,7 @@ export const computeTbInfoHelper = ({
                   getPlayerRealTeam(player, roles) === targetTeam,
               )
           : [];
-      if (targetTeam === "townsfolk" || targetTeam === "outsider") {
+      if (targetTeam === "outsider") {
         players.forEach((player, index) => {
           if (index !== actorIndex && canRegisterAsGood(player, roles)) {
             interferences.push(
@@ -524,13 +524,9 @@ export const computeTbInfoHelper = ({
     case "chef": {
       const calc = calculateChefPairs(players, roles);
       const allInterferences = [...interferences, ...calc.interferences];
-      const rangeText =
-        calc.minCount !== calc.maxCount
-          ? `（受干扰范围：${calc.minCount} ~ ${calc.maxCount}）`
-          : "";
       return {
         roleId: "chef",
-        headline: `基准参考：${calc.baseCount} 对相邻邪恶玩家${rangeText}`,
+        headline: "",
         referenceNumber: calc.baseCount,
         minNumber: calc.minCount,
         maxNumber: calc.maxCount,

@@ -50,11 +50,27 @@ export default {
 <style scoped lang="scss">
 @import "@/vars.scss";
 
+h3 {
+  margin: 0 0 16px;
+  padding: 4px 52px 0;
+  line-height: 1.35;
+}
+
+ul.tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 16px;
+  padding: 10px 14px 18px;
+  margin: 0;
+}
+
 ul.tokens li {
   border-radius: 50%;
   width: 6vw;
-  margin: 1%;
-  transition: transform 500ms ease;
+  min-width: 74px;
+  margin: 0;
+  transition: transform 300ms ease;
 
   &.townsfolk {
     box-shadow:
@@ -82,15 +98,19 @@ ul.tokens li {
       0 0 10px $traveler;
   }
   &:hover {
-    transform: scale(1.2);
+    transform: scale(1.14);
     z-index: 10;
   }
   &.selected {
-    transform: scale(1.2);
+    transform: scale(1.14);
     z-index: 10;
     box-shadow:
       0 0 0 3px #f3dca8,
       0 0 16px rgba(243, 220, 168, 0.95);
   }
+}
+
+.button-group {
+  margin-top: 8px;
 }
 </style>

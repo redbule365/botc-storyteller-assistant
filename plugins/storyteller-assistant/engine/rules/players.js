@@ -122,6 +122,9 @@ export const isZombuulFakeDead = (player, roles) =>
       playerHasEffect(player, "zombuulFakeDead", roles),
   );
 
+export const isPlayerFakeDead = (player, roles) =>
+  isZombuulFakeDead(player, roles);
+
 export const isPlayerActuallyAlive = (player, roles) =>
   Boolean(player && (!player.isDead || isZombuulFakeDead(player, roles)));
 

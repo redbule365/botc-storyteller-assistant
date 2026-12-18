@@ -404,6 +404,10 @@ export const buildNightSteps = (state, rootState) => {
         ? sourceRoleId === "drunk"
           ? `${role.name}（${sourceRole.name}）`
           : `${sourceRole.name}（${role.name}能力）`
+        : role.id === "lunatic" &&
+          player.gainedRole?.team === "demon" &&
+          player.gainedRole?.name
+        ? `${role.name}（${player.gainedRole.name}）`
         : role.name,
       team:
         isGainedAbility && sourceRoleId === "drunk"

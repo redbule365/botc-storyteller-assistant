@@ -828,3 +828,201 @@ test("13. Po charge -> 3 kills & Lunatic BMR 7+ night attack markers cleared aft
   assert.equal(store.state.players.players[2].isDead, true);
   assert.equal(isPoCharged(store.state.players.players[6], store.state.roles), false);
 });
+
+test("14. Grandmother setup grandchild selection, good-only constraint, and first-night prefill", () => {
+  const store = createBmrStore([
+    "grandmother",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "fool",
+    "godfather",
+    "shabaloth",
+  ]);
+  store.dispatch("storyteller/beginGrandchildConfiguration");
+  assert.equal(store.state.storyteller.selectingGrandchild, true);
+
+  const canSelect = store.getters["storyteller/canSelectPlayer"];
+  assert.equal(canSelect(0), false, "Grandmother cannot select self");
+  assert.equal(canSelect(1), true, "Good townsfolk is selectable");
+  assert.equal(canSelect(5), false, "Evil minion is not selectable in setup");
+  assert.equal(canSelect(6), false, "Evil demon is not selectable in setup");
+
+  store.dispatch("storyteller/selectPlayer", 5);
+  assert.equal(store.state.storyteller.selectingGrandchild, true, "Invalid evil target is ignored");
+
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(store.state.storyteller.selectingGrandchild, false);
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+  );
+
+  store.dispatch("storyteller/startGame");
+  const gmFN = advanceUntilRole(store, "grandmother");
+  assert.ok(gmFN);
+  assert.deepEqual(store.getters["storyteller/currentSelection"].playerIndexes, [1]);
+
+  const cueCards = buildStepPresetCards({
+    step: gmFN,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.ok(cueCards.some((c) => c.id === "preset_grandmother_grandchild"));
+  assert.equal(cueCards[0].roles[0].id, "pacifist");
+
+  store.dispatch("storyteller/completeNightStep", gmFN);
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+  );
+});
+
+test("15. Drunk disguised as Grandmother can configure grandchild in setup", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "fool",
+    "godfather",
+    "shabaloth",
+  ]);
+  const rawDrunk = rolesJSON.find((r) => r.id === "drunk");
+  const drunkRole = localizeRole(rawDrunk);
+  store.state.roles.set("drunk", drunkRole);
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "role",
+    value: drunkRole,
+  });
+  store.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "grandmother",
+  });
+
+  store.dispatch("storyteller/beginGrandchildConfiguration");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+  assert.equal(
+    store.getters["storyteller/canSelectPlayer"](5),
+    true,
+    "Drunk Grandmother can select evil non-traveler for false info",
+  );
+
+  store.dispatch("storyteller/selectPlayer", 5);
+  assert.equal(store.state.storyteller.selectingGrandchild, false);
+  assert.ok(
+    store.state.players.players[5].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+  );
+
+  // Re-clicking the currently selected Grandchild clears the reminder
+  store.dispatch("storyteller/beginGrandchildConfiguration");
+  assert.deepEqual(store.getters["storyteller/selectedTargetPlayerIndexes"], [
+    5,
+  ]);
+  store.dispatch("storyteller/selectPlayer", 5);
+  assert.equal(store.state.storyteller.selectingGrandchild, false);
+  assert.equal(
+    store.state.players.players[5].reminders.some(
+      (r) => r.role === "grandmother",
+    ),
+    false,
+  );
+
+  // Changing Drunk disguise away from Grandmother clears any placed Grandchild reminder
+  store.dispatch("storyteller/beginGrandchildConfiguration");
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.ok(
+    store.state.players.players[2].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+  );
+  store.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "fool",
+  });
+  assert.equal(
+    store.state.players.players[2].reminders.some(
+      (r) => r.role === "grandmother",
+    ),
+    false,
+  );
+});
+
+test("16. Lunatic cognitive override setup keeps Lunatic step (never executes real Demon kill/poison)", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "lunatic",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/configureLunaticDemon", {
+    playerIndex: 4,
+    demonRoleId: "pukka",
+  });
+  const lunaticPlayer = store.state.players.players[4];
+  assert.equal(lunaticPlayer.role.id, "lunatic");
+  assert.equal(lunaticPlayer.gainedRole.id, "pukka");
+
+  // Undo restores Lunatic gainedRole cleanly
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.players.players[4].gainedRole?.id || "", "");
+
+  // Re-configure Lunatic to perceive self as Pukka
+  store.dispatch("storyteller/configureLunaticDemon", {
+    playerIndex: 4,
+    demonRoleId: "pukka",
+  });
+  store.dispatch("storyteller/startGame");
+
+  const fnSteps = store.getters["storyteller/nightSteps"];
+  const lunaticFN = fnSteps.find((s) => s.sourcePlayerIndex === 4);
+  assert.ok(lunaticFN, "Lunatic should have a First Night step");
+  assert.equal(lunaticFN.roleId, "lunatic", "Must remain lunatic step, not pukka");
+  assert.equal(lunaticFN.roleName, "疯子（普卡）");
+  assert.equal(lunaticFN.action?.selectionMode, "lunatic");
+  assert.equal(lunaticFN.action?.maxPlayers, 1);
+
+  // Lunatic picks target 0 on N1: must only place lunatic attack marker, NOT Pukka poison!
+  const stepN1 = advanceUntilRole(store, "lunatic");
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", stepN1);
+  assert.deepEqual(
+    getLunaticAttackIndexes(store.state.players.players, store.state.roles),
+    [0],
+  );
+  assert.equal(
+    store.state.players.players[0].reminders.some((r) => r.role === "pukka"),
+    false,
+    "Lunatic must never apply real Pukka poison",
+  );
+  assert.equal(store.state.players.players[0].isDead, false);
+
+  // Night 2: Lunatic still runs as lunatic step, not Pukka
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  const lunaticN2 = advanceUntilRole(store, "lunatic");
+  assert.ok(lunaticN2);
+  assert.equal(lunaticN2.roleId, "lunatic");
+  assert.equal(lunaticN2.roleName, "疯子（普卡）");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/completeNightStep", lunaticN2);
+  assert.equal(store.state.players.players[1].isDead, false, "Lunatic must not kill");
+  assert.equal(
+    store.state.players.players[1].reminders.some((r) => r.role === "pukka"),
+    false,
+  );
+  assert.deepEqual(
+    getLunaticAttackIndexes(store.state.players.players, store.state.roles),
+    [1],
+  );
+});

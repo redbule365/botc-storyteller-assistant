@@ -66,41 +66,52 @@
 
       <div class="hud-group">
         <button
-          class="hud-btn"
+          class="hud-btn hud-icon-btn"
           type="button"
           :class="{ active: flipped }"
           @click="$emit('toggle-flip')"
+          :aria-label="flipped ? '已翻转 180°' : '翻转 180°'"
           title="将展示画面旋转 180°，适合平板平放桌面展示给对面玩家"
         >
           <font-awesome-icon icon="redo-alt" />
-          <span>{{ flipped ? "已翻转 180°" : "翻转 180°" }}</span>
         </button>
         <button
-          class="hud-btn"
+          class="hud-btn hud-icon-btn"
           type="button"
           @click="$emit('toggle-theme')"
+          :aria-label="
+            theme === 'dark' ? '切换经典羊皮纸浅色' : '切换暗夜护眼深色'
+          "
           :title="theme === 'dark' ? '切换经典羊皮纸浅色' : '切换暗夜护眼深色'"
         >
           <font-awesome-icon :icon="theme === 'dark' ? 'sun' : 'cloud-moon'" />
-          <span>{{ theme === "dark" ? "羊皮纸" : "暗夜" }}</span>
         </button>
         <button
-          class="hud-btn"
+          class="hud-btn hud-icon-btn"
           type="button"
           @click="hudHidden = true"
+          aria-label="隐藏顶栏进入纯净展示"
           title="隐藏顶栏进入纯净展示（点击屏幕可唤回）"
         >
           <font-awesome-icon icon="lock" />
-          <span>纯净屏</span>
         </button>
         <button
-          class="hud-btn exit"
+          class="hud-btn hud-icon-btn"
+          type="button"
+          @click="$emit('open-admin', activeCard)"
+          aria-label="打开卡片编辑界面"
+          title="打开亮牌卡片配置后台（定位当前卡片）"
+        >
+          <font-awesome-icon icon="cog" />
+        </button>
+        <button
+          class="hud-btn hud-icon-btn exit"
           type="button"
           @click="$emit('close')"
+          aria-label="关闭全屏并返回魔典"
           title="关闭全屏并返回魔典 (Esc)"
         >
           <font-awesome-icon icon="times" />
-          <span>返回魔典</span>
         </button>
       </div>
     </div>
@@ -562,6 +573,12 @@ $gold-bright: #f3dca8;
     opacity: 0.35;
     cursor: not-allowed;
   }
+
+  &.hud-icon-btn {
+    min-width: 40px;
+    padding: 6px;
+    justify-content: center;
+  }
 }
 
 .cue-stage {
@@ -750,6 +767,11 @@ $gold-bright: #f3dca8;
     min-height: 36px;
     padding: 5px 10px;
     font-size: 13px;
+
+    &.hud-icon-btn {
+      min-width: 36px;
+      padding: 5px;
+    }
   }
 }
 </style>

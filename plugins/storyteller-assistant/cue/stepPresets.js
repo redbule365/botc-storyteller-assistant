@@ -53,6 +53,7 @@ export const buildEvilTwinTaskPresetCards = ({
     return [
       makePresetCard({
         id: "eviltwin_role_changed",
+        sourceCardId: "eviltwin_to_evil",
         title: "对立双子角色变更",
         content: `你的对立双子（<span style="color: ${twinColor}">${twinSeat}</span>）\n现在是 <span style="color: ${twinColor}">${newRoleName}</span>`,
         icon: "👯",
@@ -67,6 +68,7 @@ export const buildEvilTwinTaskPresetCards = ({
   return [
     makePresetCard({
       id: "eviltwin_reconfig_to_evil",
+      sourceCardId: "eviltwin_to_evil",
       title: "告知镜像双子",
       content: `你的新对立双子是\n<span style="color: ${twinColor}">${twinSeat}</span>`,
       icon: "👯",
@@ -77,6 +79,7 @@ export const buildEvilTwinTaskPresetCards = ({
     }),
     makePresetCard({
       id: "eviltwin_reconfig_to_twin",
+      sourceCardId: "eviltwin_to_evil",
       title: "告知新对立双子",
       content: `你的对立双子是\n<span style="color: ${sourceColor}">${evilTwinSeat}</span>`,
       icon: "👯",
@@ -268,6 +271,16 @@ const buildStepRuntimeContext = ({
   const sageSeats =
     step?.roleId === "sage" ? formatSageSeatPair(selectedPlayers) : "";
 
+  const tbInfo = step?.roleId
+    ? computeTbInfoHelper({ step, players, roles, selection })
+    : null;
+  let answer = "0";
+  if (typeof tbInfo?.referenceNumber === "number") {
+    answer = String(Math.max(0, tbInfo.referenceNumber));
+  } else if (typeof tbInfo?.baseAnswer === "boolean") {
+    answer = tbInfo.baseAnswer ? "是" : "否";
+  }
+
   const variables = {
     targetRole: targetRoleText,
     goodRole: selectedGoodRole?.name || "（未选善良角色）",
@@ -283,6 +296,7 @@ const buildStepRuntimeContext = ({
     sageSeats,
     goodTwinSeat,
     evilTwinSeat,
+    answer,
   };
 
   const noteParts = [];
@@ -373,6 +387,7 @@ export const buildBluffsCueCard = ({
 
   return makePresetCard({
     id: "demon_bluffs_fullscreen",
+    sourceCardId: configuredCard?.id || "absent",
     title: configuredCard?.title || "不在场角色",
     content,
     icon: configuredCard?.icon || "❌",

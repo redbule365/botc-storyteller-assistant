@@ -29,6 +29,7 @@ const SILENT_STATUS_MUTATIONS = new Set([
   "storyteller/restart",
   "storyteller/restoreStepTransaction",
   "storyteller/restoreUndoSnapshot",
+  "storyteller/setPreStartSnapshot",
   "storyteller/toggle",
 ]);
 

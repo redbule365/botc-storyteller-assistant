@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-16T10:36:34.520Z",
+  "updatedAt": "2026-12-18T07:45:00.000Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -340,6 +340,350 @@
       "showTokens": false,
       "tokenRoles": [],
       "isDefault": false
+    },
+    {
+      "id": "washerwoman_info",
+      "title": "洗衣妇信息",
+      "content": "这两人中有一人是\n<span style=\"color: #4b7db4\">{{targetRole}}</span>",
+      "icon": "🧺",
+      "fontSize": 46,
+      "boundRoles": [
+        "washerwoman"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "librarian_info",
+      "title": "图书管理员信息",
+      "content": "这两人中有一人是\n<span style=\"color: #4b7db4\">{{targetRole}}</span>",
+      "icon": "📚",
+      "fontSize": 46,
+      "boundRoles": [
+        "librarian"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "librarian_zero",
+      "title": "场无外来者",
+      "content": "<span style=\"color: #d8b26e\">0</span>\n场无外来者",
+      "icon": "📚",
+      "fontSize": 56,
+      "boundRoles": [
+        "librarian"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "investigator_info",
+      "title": "调查员信息",
+      "content": "这两人中有一人是\n<span style=\"color: #d64545\">{{targetRole}}</span>",
+      "icon": "🕵️",
+      "fontSize": 46,
+      "boundRoles": [
+        "investigator"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "chef_num",
+      "title": "厨师数字",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "icon": "👨‍🍳",
+      "fontSize": 58,
+      "boundRoles": [
+        "chef"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "empath_num",
+      "title": "共情者数字",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "icon": "💗",
+      "fontSize": 56,
+      "boundRoles": [
+        "empath"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "fortuneteller_yes",
+      "title": "回答：是",
+      "content": "<span style=\"color: #5a9d6f\">是</span>\n他们之中有恶魔",
+      "icon": "🔮",
+      "fontSize": 56,
+      "boundRoles": [
+        "fortuneteller"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "fortuneteller_no",
+      "title": "回答：否",
+      "content": "<span style=\"color: #d64545\">否</span>\n他们之中没有恶魔",
+      "icon": "🔮",
+      "fontSize": 56,
+      "boundRoles": [
+        "fortuneteller"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "undertaker_info",
+      "title": "送葬者信息",
+      "content": "今天被处决的玩家是\n<span style=\"color: #d8b26e\">{{targetRole}}</span>",
+      "icon": "⚰️",
+      "fontSize": 46,
+      "boundRoles": [
+        "undertaker"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "ravenkeeper_info",
+      "title": "守鸦人信息",
+      "content": "该玩家的角色是\n<span style=\"color: #d8b26e\">{{targetRole}}</span>",
+      "icon": "🐦‍⬛",
+      "fontSize": 46,
+      "boundRoles": [
+        "ravenkeeper"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "flowergirl_yes",
+      "title": "回答：是",
+      "content": "<span style=\"color: #5a9d6f\">是</span>",
+      "icon": "✅",
+      "fontSize": 80,
+      "boundRoles": [
+        "flowergirl"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "flowergirl_no",
+      "title": "回答：否",
+      "content": "<span style=\"color: #d64545\">否</span>",
+      "icon": "❌",
+      "fontSize": 80,
+      "boundRoles": [
+        "flowergirl"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "juggler_num",
+      "title": "杂耍艺人数字",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "icon": "🔢",
+      "fontSize": 60,
+      "boundRoles": [
+        "juggler"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "imp_starpass_notify",
+      "title": "传位新小恶魔",
+      "content": "小恶魔自刀传位\n你现在是<span style=\"color: #d64545\">小恶魔</span>",
+      "icon": "😈",
+      "fontSize": 48,
+      "boundRoles": [
+        "imp"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "imp"
+      ],
+      "isDefault": true
+    },
+    {
+      "id": "scarletwoman_new_demon",
+      "title": "红唇女郎接班",
+      "content": "恶魔已死亡\n你现在是<span style=\"color: #d64545\">新恶魔</span>",
+      "icon": "💋",
+      "fontSize": 48,
+      "boundRoles": [
+        "scarletwoman"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "spy_grimoire",
+      "title": "间谍查看魔典",
+      "content": "请查看魔典",
+      "icon": "👁️",
+      "fontSize": 58,
+      "boundRoles": [
+        "spy"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "balloonist_point",
+      "title": "气球驾驶员得知玩家",
+      "content": "得知一名玩家\n<span style=\"color: #d8b26e\">{{targetPlayers}}</span>",
+      "icon": "🎈",
+      "fontSize": 48,
+      "boundRoles": [
+        "balloonist"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "amnesiac_wake",
+      "title": "失忆者夜间互动",
+      "content": "请向失忆者\n示意能力结果",
+      "icon": "🌀",
+      "fontSize": 52,
+      "boundRoles": [
+        "amnesiac"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "grandmother_grandchild",
+      "title": "祖母得知孙子",
+      "content": "你的孙子是\n<span style=\"color: #4b7db4\">{{targetPlayers}}</span>\n角色为 <span style=\"color: #4b7db4\">{{targetRole}}</span>",
+      "icon": "👵",
+      "fontSize": 44,
+      "boundRoles": [
+        "grandmother"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "exorcist_notify_demon",
+      "title": "驱魔人通知恶魔",
+      "content": "你今晚被<span style=\"color: #4b7db4\">驱魔人</span>选中\n今晚无法醒来",
+      "icon": "🕯️",
+      "fontSize": 46,
+      "boundRoles": [
+        "exorcist"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "exorcist"
+      ],
+      "isDefault": true
+    },
+    {
+      "id": "godfather_outsiders",
+      "title": "教父得知在场外来者",
+      "content": "在场外来者：\n<span style=\"color: #4b7db4\">{{targetRole}}</span>",
+      "icon": "🎩",
+      "fontSize": 46,
+      "boundRoles": [
+        "godfather"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "lunatic_to_demon",
+      "title": "向疯子展示假爪牙",
+      "content": "他们是你的爪牙",
+      "icon": "😵",
+      "fontSize": 54,
+      "boundRoles": [
+        "lunatic"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "lunatic_fake_bluffs",
+      "title": "向疯子展示伪装（7人+）",
+      "content": "以下三名角色不在场",
+      "icon": "😵",
+      "fontSize": 48,
+      "boundRoles": [
+        "lunatic"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "widow_grimoire",
+      "title": "寡妇查看魔典",
+      "content": "请查看魔典",
+      "icon": "🕷️",
+      "fontSize": 58,
+      "boundRoles": [
+        "widow"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "widow_in_play",
+      "title": "通知善良玩家寡妇在场",
+      "content": "场上有一名<span style=\"color: #d64545\">寡妇</span>",
+      "icon": "🕷️",
+      "fontSize": 50,
+      "boundRoles": [
+        "widow"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "widow"
+      ],
+      "isDefault": true
+    },
+    {
+      "id": "leviathan_day",
+      "title": "利维坦天数提示",
+      "content": "今天是第\n<span style=\"color: #d8b26e\">1</span>天",
+      "icon": "🐋",
+      "fontSize": 56,
+      "boundRoles": [
+        "leviathan"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
     }
   ]
 }

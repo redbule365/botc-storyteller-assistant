@@ -228,32 +228,6 @@
         {{ currentStep.reminder }}
       </p>
 
-      <!-- TB Information Intelligence & Interference Helper -->
-      <div
-        v-if="
-          tbInfoHelper &&
-          (tbInfoHelper.headline ||
-            tbInfoHelper.detail ||
-            (tbInfoHelper.interferences && tbInfoHelper.interferences.length))
-        "
-        class="tb-info-helper"
-      >
-        <div v-if="tbInfoHelper.headline" class="tb-info-headline">
-          {{ tbInfoHelper.headline }}
-        </div>
-        <div v-if="tbInfoHelper.detail" class="tb-info-detail">
-          {{ tbInfoHelper.detail }}
-        </div>
-        <div
-          v-for="(warn, wIdx) in tbInfoHelper.interferences"
-          :key="wIdx"
-          class="tb-info-warning"
-        >
-          <font-awesome-icon icon="exclamation-triangle" />
-          <span>{{ warn }}</span>
-        </div>
-      </div>
-
       <!-- Teensyville (NGJ & LUF) Night Helper -->
       <div v-if="teensyNightHelper" class="tb-info-helper">
         <div class="tb-info-headline">
@@ -888,7 +862,7 @@
         <h2>{{ copyText("nightCompleteTitle") }}</h2>
         <p>{{ copyText("nightCompleteDesc") }}</p>
       </div>
-      <div class="hub-actions">
+      <div class="hub-actions night-complete-actions">
         <button
           type="button"
           class="hub-btn secondary"
@@ -897,15 +871,15 @@
           :disabled="!canUndo"
         >
           <font-awesome-icon icon="undo" />
-          <span>返回检查</span>
+          <span>返回</span>
         </button>
         <button
           type="button"
-          class="hub-btn primary grow"
+          class="hub-btn dawn-btn"
           @click="$emit('begin-day')"
         >
           <font-awesome-icon icon="sun" />
-          <span>进入黎明</span>
+          <span>黎明</span>
         </button>
       </div>
     </template>
@@ -921,7 +895,6 @@ import {
   getPlayerRealTeam,
   isZombuulFakeDead,
 } from "../../engine/rules";
-import { computeTbInfoHelper } from "../../engine/roles/tbInfo";
 import {
   getImpMayorBounceCandidates,
   getImpStarpassCandidates,
@@ -1167,15 +1140,6 @@ export default {
               this.currentStep.action.characters)),
       );
     },
-    tbInfoHelper() {
-      if (!this.currentStep) return null;
-      return computeTbInfoHelper({
-        step: this.currentStep,
-        players: this.players,
-        roles: this.roles,
-        selection: this.currentSelection,
-      });
-    },
     teensyNightHelper() {
       const step = this.currentStep;
       if (!step) return null;
@@ -1265,10 +1229,8 @@ export default {
           detail: evalInfo.demonLabel
             ? `请告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
             : `疯子座位：${evalInfo.lunaticLabel}`,
-          warnings: evalInfo.isLeviathanGame
-            ? [
-                "本局恶魔为利维坦（夜晚不杀人），他夜无需再唤醒疯子选择击杀目标。",
-              ]
+          warnings: evalInfo.isNonNightKillingPerceived
+            ? ["疯子认知的恶魔夜晚不杀人，他夜无需再唤醒疯子选择击杀目标。"]
             : evalInfo.needsFirstNightAttackChoice
             ? [
                 "疯子认知为首夜行动恶魔（如普卡），可点选 1 名目标并告知真恶魔。",
@@ -2047,5 +2009,39 @@ export default {
   width: auto;
   min-width: 0;
   padding: 0 12px;
+}
+
+.hub-actions.night-complete-actions {
+  justify-content: center;
+  gap: 10px;
+
+  .hub-btn {
+    flex: 0 0 96px;
+    width: 96px;
+  }
+
+  .hub-btn.dawn-btn {
+    border-color: #fff2cf;
+    background: linear-gradient(
+      180deg,
+      rgba(#f3dca8, 0.94),
+      rgba(#c4984c, 0.94)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(255, 252, 240, 0.65),
+      0 3px 12px rgba(0, 0, 0, 0.55);
+    color: #241608;
+    text-shadow: 0 1px 0 rgba(255, 245, 220, 0.45);
+
+    &:hover:not(:disabled) {
+      border-color: #ffffff;
+      background: linear-gradient(
+        180deg,
+        rgba(#fae8bc, 0.98),
+        rgba(#d4a858, 0.98)
+      );
+      color: #180e04;
+    }
+  }
 }
 </style>

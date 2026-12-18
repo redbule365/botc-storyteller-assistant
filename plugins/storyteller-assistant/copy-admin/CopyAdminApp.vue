@@ -1568,6 +1568,7 @@ export default {
       }
       const url = new URL(window.location.href);
       url.searchParams.delete("tab");
+      url.searchParams.delete("card");
       url.searchParams.delete("role");
       url.searchParams.delete("system");
       url.searchParams.delete("ui");
@@ -1652,6 +1653,13 @@ export default {
       const params = new URLSearchParams(window.location.search);
       if (params.get("tab") === "cue") {
         this.activeWorkspace = "cue";
+        const cardId = params.get("card");
+        if (cardId) {
+          this.cueTargetRequest = {
+            cardId,
+            nonce: Date.now(),
+          };
+        }
       }
       const roleId = params.get("role");
       const systemId = params.get("system");

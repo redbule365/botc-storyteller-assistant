@@ -16,6 +16,8 @@
         mode === "gainedRole"
           ? isDrunkGainedMode
             ? "选择认知覆盖镇民"
+            : isLunaticGainedMode
+            ? "选择认知覆盖恶魔"
             : "选择获得的能力"
           : "选择新角色"
       }}
@@ -84,7 +86,7 @@
       "
     >
       <span class="button demon" @click="setRole({})">{{
-        isDrunkGainedMode ? "清除认知覆盖" : "清除获得的能力"
+        isCognitiveOverrideMode ? "清除认知覆盖" : "清除获得的能力"
       }}</span>
     </div>
     <div
@@ -152,6 +154,16 @@ export default {
         this.players[this.playerIndex]?.role?.id === "drunk"
       );
     },
+    isLunaticGainedMode() {
+      return (
+        this.mode === "gainedRole" &&
+        this.playerIndex >= 0 &&
+        this.players[this.playerIndex]?.role?.id === "lunatic"
+      );
+    },
+    isCognitiveOverrideMode() {
+      return this.isDrunkGainedMode || this.isLunaticGainedMode;
+    },
     availableRoles() {
       const players = this.$store.state.players.players;
       if (this.isBluffMode) {
@@ -173,6 +185,10 @@ export default {
                 player.gainedRole.id === role.id),
           );
           if (role.team === "townsfolk" && !isTakenByOther) {
+            availableRoles.push(role);
+          }
+        } else if (this.isLunaticGainedMode) {
+          if (role.team === "demon") {
             availableRoles.push(role);
           }
         } else {

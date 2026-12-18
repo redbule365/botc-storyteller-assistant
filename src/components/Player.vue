@@ -316,7 +316,8 @@
             ></span>
             <div class="gained-tooltip-title">
               <span class="gained-tooltip-tag">{{
-                player.role && player.role.id === "drunk"
+                player.role &&
+                (player.role.id === "drunk" || player.role.id === "lunatic")
                   ? "认知覆盖"
                   : "获得能力"
               }}</span>
@@ -411,7 +412,8 @@
             <li @click="openGainedRoleModal">
               <font-awesome-icon icon="theater-masks" />
               {{
-                player.role && player.role.id === "drunk"
+                player.role &&
+                (player.role.id === "drunk" || player.role.id === "lunatic")
                   ? player.gainedRole && player.gainedRole.id
                     ? "更换/清除认知覆盖"
                     : "设置认知覆盖"

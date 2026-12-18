@@ -629,7 +629,7 @@
       </div>
 
       <!-- Day Actions -->
-      <div v-if="!confirmPeacefulNight" class="hub-actions">
+      <div v-if="!confirmPeacefulNight" class="hub-actions day-actions-bar">
         <button
           type="button"
           class="hub-btn secondary icon-compact"
@@ -642,7 +642,7 @@
         </button>
         <button
           type="button"
-          class="hub-btn secondary"
+          class="hub-btn secondary end-btn"
           :class="{ active: showFinish }"
           @click="toggleFinishForm"
         >
@@ -651,7 +651,7 @@
         </button>
         <button
           type="button"
-          class="hub-btn primary grow"
+          class="hub-btn night-btn"
           @click="requestBeginNight"
         >
           <font-awesome-icon icon="cloud-moon" />
@@ -674,7 +674,6 @@ import {
 } from "../../engine/rules";
 import {
   checkMayorPeacefulDayWin,
-  computeTbDayStatusBadges,
   evaluateSlayerShot,
   evaluateVirginNomination,
   findAvailableSlayerSeat,
@@ -799,16 +798,8 @@ export default {
         registerRecluseAsDemon: this.slayerRegisterRecluse,
       });
     },
-    tbDayStatusBadges() {
-      if (this.storyteller.phase !== "day") return [];
-      return computeTbDayStatusBadges({
-        players: this.players,
-        roles: this.roles,
-        hasExecutionToday: this.dayExecutionEntries.length > 0,
-      });
-    },
     allDayStatusBadges() {
-      const badges = [...this.tbDayStatusBadges];
+      const badges = [];
       if (this.storyteller.phase !== "day") return badges;
       if (this.leviathanStatus.inPlay) {
         const dayNum =
@@ -1774,6 +1765,41 @@ select {
   &:focus {
     outline: none;
     border-color: $gold-bright;
+  }
+}
+
+.hub-actions.day-actions-bar {
+  justify-content: center;
+  gap: 8px;
+
+  .end-btn {
+    flex: 0 0 84px;
+    width: 84px;
+  }
+
+  .night-btn {
+    flex: 0 0 96px;
+    width: 96px;
+    border-color: rgba(#cbb2f5, 0.72);
+    background: linear-gradient(
+      180deg,
+      rgba(#563578, 0.92),
+      rgba(#241338, 0.96)
+    );
+    box-shadow:
+      inset 0 1px 0 rgba(236, 222, 255, 0.26),
+      0 3px 12px rgba(0, 0, 0, 0.55);
+    color: #f6efff;
+
+    &:hover:not(:disabled) {
+      border-color: #e4d4ff;
+      background: linear-gradient(
+        180deg,
+        rgba(#68428e, 0.98),
+        rgba(#2e1848, 0.98)
+      );
+      color: #fff;
+    }
   }
 }
 </style>

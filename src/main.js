@@ -40,6 +40,7 @@ const faIcons = [
   "Link",
   "ListOl",
   "Lock",
+  "Mask",
   "MinusCircle",
   "PeopleArrows",
   "Play",

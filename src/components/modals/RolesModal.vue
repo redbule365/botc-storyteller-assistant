@@ -19,6 +19,35 @@
         </h3>
       </header>
 
+      <section
+        v-if="step === 1 && activeVariableOffsetRoles.length"
+        class="role-offset-bar"
+        aria-label="外来者数量调整"
+      >
+        <div
+          v-for="item in activeVariableOffsetRoles"
+          :key="item.role.id"
+          class="role-offset-item"
+        >
+          <span class="role-offset-name" :class="item.role.team">
+            {{ item.role.name }}
+          </span>
+          <div class="role-offset-options">
+            <button
+              v-for="delta in item.options"
+              :key="delta"
+              type="button"
+              class="role-offset-option"
+              :class="{ active: item.current === delta }"
+              :disabled="!item.legalOptions.includes(delta)"
+              @click="setRoleOffset(item.role.id, delta)"
+            >
+              {{ formatOffsetDelta(delta) }}
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section v-if="step === 2" class="seat-ribbon" aria-label="玩家座位">
         <button
           v-for="(player, index) in players"
@@ -72,10 +101,9 @@
               },
             ]"
           >
-            {{ activeTeamCount(group.team) }}
+            <span class="count-current">{{ activeTeamCount(group.team) }}</span>
             <template v-if="hasStandardComposition">
-              /
-              {{ composition[group.team] || 0 }}
+              &nbsp;/&nbsp;{{ composition[group.team] || 0 }}
             </template>
           </li>
           <li
@@ -223,6 +251,10 @@ import { mapMutations, mapState } from "vuex";
 import {
   adjustCompositionForRoles,
   COMPOSITION_ROLE_IDS,
+  getLegalRoleOffsets,
+  getRoleOffsetOptions,
+  resolveRoleOffset,
+  VARIABLE_OUTSIDER_ROLE_IDS,
 } from "../../roleComposition";
 
 const TEAM_ORDER = ["townsfolk", "outsider", "minion", "demon"];
@@ -238,6 +270,7 @@ export default {
       activePlayerIndex: -1,
       draftRoleIds: [],
       selectedRoleCounts: {},
+      roleOffsets: {},
       allowMultiple: false,
       flyingTokens: [],
       game: gameJSON,
@@ -308,7 +341,30 @@ export default {
       return adjustCompositionForRoles(
         this.baseComposition,
         this.selectedRoleCounts,
+        this.roleOffsets,
       );
+    },
+    activeVariableOffsetRoles() {
+      if (!this.hasStandardComposition) return [];
+      return VARIABLE_OUTSIDER_ROLE_IDS.filter(
+        (roleId) =>
+          this.selectedRoleCount(roleId) > 0 && this.roles.has(roleId),
+      ).map((roleId) => ({
+        role: this.roles.get(roleId),
+        options: getRoleOffsetOptions(roleId),
+        legalOptions: getLegalRoleOffsets(
+          roleId,
+          this.baseComposition,
+          this.selectedRoleCounts,
+          this.roleOffsets,
+        ),
+        current: resolveRoleOffset(
+          roleId,
+          this.baseComposition,
+          this.selectedRoleCounts,
+          this.roleOffsets,
+        ),
+      }));
     },
     hasStandardComposition() {
       return this.nonTravelers >= 5;
@@ -341,6 +397,7 @@ export default {
         }
       });
       this.selectedRoleCounts = initialCounts;
+      this.roleOffsets = this.inferInitialRoleOffsets(initialCounts);
       this.allowMultiple = Object.values(initialCounts).some(
         (count) => count > 1,
       );
@@ -460,23 +517,107 @@ export default {
         this.selectStep2Role(role, event);
       }
     },
-    toggleSelectedRole(roleId) {
-      this.$set(
-        this.selectedRoleCounts,
-        roleId,
-        this.selectedRoleCount(roleId) ? 0 : 1,
+    inferInitialRoleOffsets(roleCounts) {
+      if (!this.hasStandardComposition) return {};
+      const activeIds = VARIABLE_OUTSIDER_ROLE_IDS.filter(
+        (roleId) => (roleCounts[roleId] || 0) > 0,
       );
+      if (!activeIds.length) return {};
+      const actualOutsiders = Object.entries(roleCounts).reduce(
+        (total, [roleId, count]) =>
+          total + (this.roles.get(roleId)?.team === "outsider" ? count : 0),
+        0,
+      );
+      const combos = [{}];
+      const orderedIds = ["balloonist", "godfather"].filter((id) =>
+        activeIds.includes(id),
+      );
+      let candidates = combos;
+      orderedIds.forEach((roleId) => {
+        const next = [];
+        candidates.forEach((combo) => {
+          const legal = getLegalRoleOffsets(
+            roleId,
+            this.baseComposition,
+            roleCounts,
+            combo,
+          );
+          legal.forEach((delta) => {
+            next.push({ ...combo, [roleId]: delta });
+          });
+        });
+        if (next.length) candidates = next;
+      });
+      const matched = candidates.find(
+        (combo) =>
+          adjustCompositionForRoles(this.baseComposition, roleCounts, combo)
+            .outsider === actualOutsiders,
+      );
+      return matched || {};
+    },
+    formatOffsetDelta(delta) {
+      if (delta > 0) return `+${delta}`;
+      if (delta === 0) return "+0";
+      return `${delta}`;
+    },
+    setRoleOffset(roleId, delta) {
+      const legal = getLegalRoleOffsets(
+        roleId,
+        this.baseComposition,
+        this.selectedRoleCounts,
+        this.roleOffsets,
+      );
+      if (!legal.includes(delta)) return;
+      this.$set(this.roleOffsets, roleId, delta);
+    },
+    syncHuntsmanDamsel() {
+      if (
+        this.selectedRoleCount("huntsman") > 0 &&
+        this.roles.has("damsel") &&
+        this.selectedRoleCount("damsel") === 0
+      ) {
+        this.$set(this.selectedRoleCounts, "damsel", 1);
+      }
+    },
+    randomizeVariableOffsets(onlyMissing = false) {
+      const orderedIds = ["balloonist", "godfather"];
+      orderedIds.forEach((roleId) => {
+        if (!this.selectedRoleCount(roleId)) return;
+        if (onlyMissing && typeof this.roleOffsets[roleId] === "number") return;
+        const legal = getLegalRoleOffsets(
+          roleId,
+          this.baseComposition,
+          this.selectedRoleCounts,
+          this.roleOffsets,
+        );
+        if (legal.length) {
+          this.$set(this.roleOffsets, roleId, randomElement(legal));
+        }
+      });
+    },
+    toggleSelectedRole(roleId) {
+      const nextCount = this.selectedRoleCount(roleId) ? 0 : 1;
+      this.$set(this.selectedRoleCounts, roleId, nextCount);
+      if (nextCount > 0 && roleId === "huntsman") {
+        this.syncHuntsmanDamsel();
+      } else if (nextCount === 0 && roleId in this.roleOffsets) {
+        this.$delete(this.roleOffsets, roleId);
+      }
     },
     adjustSelectedRole(roleId, amount) {
-      this.$set(
-        this.selectedRoleCounts,
-        roleId,
-        Math.max(0, this.selectedRoleCount(roleId) + amount),
-      );
+      const previousCount = this.selectedRoleCount(roleId);
+      const nextCount = Math.max(0, previousCount + amount);
+      this.$set(this.selectedRoleCounts, roleId, nextCount);
+      if (previousCount === 0 && nextCount > 0 && roleId === "huntsman") {
+        this.syncHuntsmanDamsel();
+      } else if (nextCount === 0 && roleId in this.roleOffsets) {
+        this.$delete(this.roleOffsets, roleId);
+      }
     },
     rollSelectedRoles() {
       if (!this.canUseRandom) return;
       this.selectedRoleCounts = {};
+      this.roleOffsets = {};
       Object.entries(this.baseComposition).forEach(([team, count]) => {
         const group = this.roleGroups.find(
           (candidate) => candidate.team === team,
@@ -490,11 +631,21 @@ export default {
           this.$set(this.selectedRoleCounts, randomElement(candidates).id, 1);
         }
       });
+      this.syncHuntsmanDamsel();
+      this.randomizeVariableOffsets(false);
       this.balanceSelectedRoles();
     },
     balanceSelectedRoles() {
       for (let pass = 0; pass < 12; pass += 1) {
         let changed = false;
+        if (
+          this.selectedRoleCount("huntsman") > 0 &&
+          this.roles.has("damsel") &&
+          this.selectedRoleCount("damsel") === 0
+        ) {
+          this.$set(this.selectedRoleCounts, "damsel", 1);
+          changed = true;
+        }
         TEAM_ORDER.forEach((team) => {
           const group = this.roleGroups.find(
             (candidate) => candidate.team === team,
@@ -506,13 +657,20 @@ export default {
               (role) => this.selectedRoleCount(role.id) > 0,
             );
             const nonComposition = selected.filter(
-              (role) => !COMPOSITION_ROLE_IDS.has(role.id),
+              (role) =>
+                !COMPOSITION_ROLE_IDS.has(role.id) &&
+                !(
+                  role.id === "damsel" && this.selectedRoleCount("huntsman") > 0
+                ),
             );
             const removable = nonComposition.length
               ? randomElement(nonComposition)
               : randomElement(selected);
             if (!removable) break;
             this.$set(this.selectedRoleCounts, removable.id, 0);
+            if (removable.id in this.roleOffsets) {
+              this.$delete(this.roleOffsets, removable.id);
+            }
             changed = true;
           }
           while (this.selectedTeamCount(team) < target) {
@@ -520,7 +678,14 @@ export default {
               (role) => !this.selectedRoleCount(role.id),
             );
             if (!available.length) break;
-            this.$set(this.selectedRoleCounts, randomElement(available).id, 1);
+            const picked = randomElement(available);
+            this.$set(this.selectedRoleCounts, picked.id, 1);
+            if (picked.id === "huntsman") {
+              this.syncHuntsmanDamsel();
+            }
+            if (VARIABLE_OUTSIDER_ROLE_IDS.includes(picked.id)) {
+              this.randomizeVariableOffsets(true);
+            }
             changed = true;
           }
         });
@@ -688,6 +853,7 @@ export default {
     },
     clearSelectedRoles() {
       this.selectedRoleCounts = {};
+      this.roleOffsets = {};
     },
     clearSeatOrder() {
       this.clearFlights();
@@ -819,6 +985,78 @@ export default {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.role-offset-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  gap: 6px 14px;
+  margin-top: -4px;
+}
+
+.role-offset-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  & + .role-offset-item {
+    padding-left: 14px;
+    border-left: 1px solid rgba(255, 225, 139, 0.16);
+  }
+}
+
+.role-offset-name {
+  font-size: 76%;
+  letter-spacing: 0.3px;
+  color: rgba(243, 229, 200, 0.84);
+}
+
+.role-offset-options {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 225, 139, 0.24);
+  border-radius: 6px;
+  background: rgba(14, 12, 18, 0.52);
+}
+
+.role-offset-option {
+  min-width: 28px;
+  padding: 2px 7px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-family: inherit;
+  font-size: 72%;
+  font-weight: bold;
+  line-height: 1.3;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+
+  & + .role-offset-option {
+    border-left: 1px solid rgba(255, 225, 139, 0.16);
+  }
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 225, 139, 0.08);
+    color: #ffe18b;
+  }
+
+  &.active {
+    background: rgba(255, 225, 139, 0.2);
+    color: #ffe18b;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.28;
+  }
 }
 
 .seat-ribbon {
@@ -1047,9 +1285,9 @@ export default {
       color: $demon;
     }
 
-    &.over {
-      color: #ff695e;
-      text-shadow: 0 0 8px rgba(255, 105, 94, 0.45);
+    &.over .count-current {
+      color: #ffe18b;
+      text-shadow: 0 0 8px rgba(255, 225, 139, 0.45);
     }
   }
 }
@@ -1237,6 +1475,10 @@ export default {
 @media (max-height: 650px) {
   .role-config-content {
     gap: 5px;
+  }
+
+  .role-offset-bar {
+    gap: 4px 10px;
   }
 
   .seat-ribbon {

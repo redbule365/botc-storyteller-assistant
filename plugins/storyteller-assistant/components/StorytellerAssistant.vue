@@ -729,10 +729,10 @@ export default {
     },
     characterChoiceTitle() {
       if (this.characterChoiceMode === "drunk-setup") {
-        return "为酒鬼选择不在场的镇民（认知覆盖）";
+        return "酒鬼认知覆盖";
       }
       if (this.characterChoiceMode === "lunatic-setup") {
-        return "为疯子选择认知中的恶魔";
+        return "疯子认知覆盖";
       }
       if (this.characterChoiceMode === "tb-intro-setup") {
         const draft =

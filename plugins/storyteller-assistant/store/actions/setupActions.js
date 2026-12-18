@@ -9,6 +9,8 @@ import {
   TB_INTRO_META,
   buildTbIntroReminders,
 } from "../../engine/roles/tbInfo";
+import { getRedHerringPlayerIndex } from "../../engine/grimoire";
+import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import {
   clearRoleReminder,
   clearRemindersByKeyPrefix,
@@ -23,12 +25,21 @@ import {
   getEvilTwinCandidateIndexes,
   isFirstNightEvilTwinStepPending,
 } from "../helpers/evilTwin";
-import { pendingDemonKillTimers } from "../helpers/state";
+import {
+  cloneState,
+  pendingDemonKillTimers,
+  pendingFakeDeathTimers,
+} from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 
 const DEMON_KILL_SHROUD_DELAY_MS = 550;
 const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
+const FAKE_DEATH_SOLID_PAUSE_MS = 460;
+const FAKE_DEATH_ENTER_DURATION_MS = 1220;
+const FAKE_DEATH_DIRECT_DURATION_MS = 1320;
+const FAKE_DEATH_SNAP_DURATION_MS = 560;
 let demonKillAnimationSeq = 0;
+let fakeDeathAnimationSeq = 0;
 
 export default {
   animateDemonKills({ rootState, commit }, playerIndexes = []) {
@@ -64,6 +75,105 @@ export default {
     pendingDemonKillTimers.add(shroudTimer);
     pendingDemonKillTimers.add(cleanupTimer);
   },
+  animateFakeDeathTransitions(
+    { rootState, commit },
+    { playerIndexes = [], mode = "enter", afterDemonKill = false } = {},
+  ) {
+    const resolvedTargets = [...new Set(playerIndexes)]
+      .map((playerIndex) => {
+        const player = rootState.players.players[playerIndex];
+        if (!player) return null;
+        const playerKey = getPlayerKey(player, playerIndex);
+        if (!playerKey) return null;
+        const alignment =
+          getPlayerAlignment(player, rootState.roles) === "good"
+            ? "good"
+            : "evil";
+        return { playerKey, alignment };
+      })
+      .filter(Boolean);
+    if (!resolvedTargets.length) return;
+
+    const initialStage =
+      mode === "true-dead"
+        ? afterDemonKill
+          ? "wait-slash-true"
+          : "snap-true"
+        : afterDemonKill
+        ? "wait-slash"
+        : "drop-solid";
+
+    const entries = {};
+    const seqMap = {};
+    resolvedTargets.forEach(({ playerKey, alignment }) => {
+      fakeDeathAnimationSeq += 1;
+      entries[playerKey] = {
+        seq: fakeDeathAnimationSeq,
+        mode,
+        stage: initialStage,
+        alignment,
+      };
+      seqMap[playerKey] = fakeDeathAnimationSeq;
+    });
+    commit("setFakeDeathAnimations", entries);
+
+    if (mode === "enter" && !afterDemonKill) {
+      const revealTimer = setTimeout(() => {
+        pendingFakeDeathTimers.delete(revealTimer);
+        commit("advanceFakeDeathAnimations", {
+          entries: seqMap,
+          stage: "reveal-fake",
+        });
+      }, FAKE_DEATH_SOLID_PAUSE_MS);
+      const cleanupTimer = setTimeout(() => {
+        pendingFakeDeathTimers.delete(cleanupTimer);
+        commit("clearFakeDeathAnimations", seqMap);
+      }, FAKE_DEATH_ENTER_DURATION_MS);
+      pendingFakeDeathTimers.add(revealTimer);
+      pendingFakeDeathTimers.add(cleanupTimer);
+      return;
+    }
+
+    if (mode === "enter" && afterDemonKill) {
+      const directTimer = setTimeout(() => {
+        pendingFakeDeathTimers.delete(directTimer);
+        commit("advanceFakeDeathAnimations", {
+          entries: seqMap,
+          stage: "direct-fake",
+        });
+      }, DEMON_KILL_SHROUD_DELAY_MS);
+      const cleanupTimer = setTimeout(() => {
+        pendingFakeDeathTimers.delete(cleanupTimer);
+        commit("clearFakeDeathAnimations", seqMap);
+      }, FAKE_DEATH_DIRECT_DURATION_MS);
+      pendingFakeDeathTimers.add(directTimer);
+      pendingFakeDeathTimers.add(cleanupTimer);
+      return;
+    }
+
+    if (mode === "true-dead" && afterDemonKill) {
+      const snapTimer = setTimeout(() => {
+        pendingFakeDeathTimers.delete(snapTimer);
+        commit("advanceFakeDeathAnimations", {
+          entries: seqMap,
+          stage: "snap-true",
+        });
+      }, DEMON_KILL_SHROUD_DELAY_MS);
+      const cleanupTimer = setTimeout(() => {
+        pendingFakeDeathTimers.delete(cleanupTimer);
+        commit("clearFakeDeathAnimations", seqMap);
+      }, DEMON_KILL_SHROUD_DELAY_MS + FAKE_DEATH_SNAP_DURATION_MS);
+      pendingFakeDeathTimers.add(snapTimer);
+      pendingFakeDeathTimers.add(cleanupTimer);
+      return;
+    }
+
+    const cleanupTimer = setTimeout(() => {
+      pendingFakeDeathTimers.delete(cleanupTimer);
+      commit("clearFakeDeathAnimations", seqMap);
+    }, FAKE_DEATH_SNAP_DURATION_MS);
+    pendingFakeDeathTimers.add(cleanupTimer);
+  },
   animateRoleChanges({ state, rootState, commit }, playerIndexes = []) {
     const playerKeys = [...new Set(playerIndexes)]
       .map((playerIndex) => {
@@ -91,6 +201,8 @@ export default {
     commit("setApplyingTransaction", true);
     if (reason === "setup" || state.phase === "setup") {
       commit("players/initializeAlignments", null, { root: true });
+      commit("setSelectingRedHerring", false);
+      commit("setSelectingGrandchild", false);
     }
     const players = rootState.players.players;
     const resolvedSourceIndex = resolveEvilTwinSourceIndex(
@@ -311,6 +423,38 @@ export default {
         if (state.tbIntroDraft?.playerKey === playerKey) {
           commit("setTbIntroDraft", null);
         }
+        if (previousDisguiseId === "fortuneteller") {
+          const hasRealFt = players.some(
+            (p) =>
+              p.role?.id === "fortuneteller" &&
+              !isPlayerTheDrunk(p, rootState.roles),
+          );
+          if (!hasRealFt) {
+            const ftRole = rootState.roles.get("fortuneteller");
+            const reminderName = ftRole?.reminders?.[0] || "宿敌";
+            clearRoleReminder(commit, {
+              role: "fortuneteller",
+              name: reminderName,
+            });
+            commit("setSelectingRedHerring", false);
+          }
+        }
+        if (previousDisguiseId === "grandmother") {
+          const hasRealGm = players.some(
+            (p) =>
+              p.role?.id === "grandmother" &&
+              !isPlayerTheDrunk(p, rootState.roles),
+          );
+          if (!hasRealGm) {
+            const gmRole = rootState.roles.get("grandmother");
+            const reminderName = gmRole?.reminders?.[0] || "孙子";
+            clearRoleReminder(commit, {
+              role: "grandmother",
+              name: reminderName,
+            });
+            commit("setSelectingGrandchild", false);
+          }
+        }
       }
       commit("addEvent", {
         type: "setup",
@@ -353,7 +497,7 @@ export default {
       );
       commit("addEvent", {
         type: "setup",
-        text: `疯子认知恶魔配置：${formatPlayerLabel(
+        text: `疯子认知覆盖配置：${formatPlayerLabel(
           player,
           playerIndex,
         )} 认为自己是「${demonRole.name}」`,
@@ -362,7 +506,7 @@ export default {
         "pushUndoEntry",
         createUndoEntry({
           kind: "setup-lunatic",
-          label: `配置疯子认知恶魔：${demonRole.name}`,
+          label: `配置疯子认知覆盖：${demonRole.name}`,
           before: beforeUndo,
         }),
       );
@@ -384,6 +528,7 @@ export default {
       roleId,
     });
     commit("setSelectingRedHerring", false);
+    commit("setSelectingGrandchild", false);
     commit("setTbIntroDraft", {
       playerIndex,
       playerKey,
@@ -521,8 +666,54 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
+  clearTbIntroConfiguration({ state, rootState, commit }, payload = null) {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const targetIndex = Number.isInteger(payload?.playerIndex)
+      ? payload.playerIndex
+      : state.tbIntroDraft?.playerIndex ?? -1;
+    const actor = targetIndex >= 0 ? players[targetIndex] : null;
+    if (!actor) return;
+    const playerKey =
+      state.tbIntroDraft?.playerIndex === targetIndex &&
+      state.tbIntroDraft?.playerKey
+        ? state.tbIntroDraft.playerKey
+        : getPlayerKey(actor, targetIndex);
+    const roleId =
+      state.tbIntroDraft?.playerIndex === targetIndex
+        ? state.tbIntroDraft.roleId
+        : resolveTbIntroSeatRoleId(actor);
+    const isDrunk = isPlayerTheDrunk(actor, roles);
+    const roleName = roles?.get(roleId)?.name || roleId || "首夜信息";
+    const actorPrefix = isDrunk ? `${roleName}（酒鬼）` : roleName;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRemindersByKeyPrefix(commit, `tb-intro-${playerKey}-`);
+      commit("removeTbIntroConfig", playerKey);
+      if (state.tbIntroDraft?.playerKey === playerKey) {
+        commit("setTbIntroDraft", null);
+      }
+      commit("addEvent", {
+        type: "setup",
+        text: `清除准备配置 ${actorPrefix}`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-tb-intro-clear",
+          label: `清除${actorPrefix}信息`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
   beginRedHerringConfiguration({ commit }) {
     commit("setTbIntroDraft", null);
+    commit("setSelectingGrandchild", false);
     commit("players/initializeAlignments", null, { root: true });
     commit("setSelectingRedHerring", true);
   },
@@ -530,22 +721,53 @@ export default {
     commit("setSelectingRedHerring", false);
   },
   configureRedHerringPlayer({ state, rootState, commit }, playerIndex) {
-    const players = rootState.players.players;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const realFtIdx = players.findIndex(
+      (p) => p.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+    );
+    const drunkFtIdx =
+      realFtIdx >= 0
+        ? -1
+        : players.findIndex(
+            (p) =>
+              (p.role?.id === "fortuneteller" && isPlayerTheDrunk(p, roles)) ||
+              (p.role?.id === "drunk" && p.gainedRole?.id === "fortuneteller"),
+          );
+    if (realFtIdx < 0 && drunkFtIdx < 0) return;
+    const isDrunkFt = realFtIdx < 0 && drunkFtIdx >= 0;
     const target = players[playerIndex];
     if (
       !target ||
       target.role?.team === "traveler" ||
-      getPlayerAlignment(target) !== "good"
+      (!isDrunkFt && getPlayerAlignment(target) !== "good")
     ) {
       return;
     }
-    const ftRole = rootState.roles.get("fortuneteller");
+    const ftRole = roles.get("fortuneteller");
     const reminderName = ftRole?.reminders?.[0] || "宿敌";
+    const currentIdx = getRedHerringPlayerIndex(players, roles);
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
     try {
       clearRoleReminder(commit, { role: "fortuneteller", name: reminderName });
+      if (isDrunkFt && currentIdx === playerIndex) {
+        commit("setSelectingRedHerring", false);
+        commit("addEvent", {
+          type: "setup",
+          text: "清除占卜师（酒鬼）宿敌标记",
+        });
+        commit(
+          "pushUndoEntry",
+          createUndoEntry({
+            kind: "setup-red-herring-clear",
+            label: "清除宿敌标记",
+            before: beforeUndo,
+          }),
+        );
+        return;
+      }
       commit(
         "players/setManagedReminder",
         {
@@ -564,13 +786,115 @@ export default {
       commit("setSelectingRedHerring", false);
       commit("addEvent", {
         type: "setup",
-        text: `占卜师宿敌：${formatPlayerLabel(target, playerIndex)}`,
+        text: `${
+          isDrunkFt ? "占卜师（酒鬼）宿敌" : "占卜师宿敌"
+        }：${formatPlayerLabel(target, playerIndex)}`,
       });
       commit(
         "pushUndoEntry",
         createUndoEntry({
           kind: "setup-red-herring",
           label: `指定宿敌：${formatPlayerLabel(target, playerIndex)}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  beginGrandchildConfiguration({ commit }) {
+    commit("setTbIntroDraft", null);
+    commit("setSelectingRedHerring", false);
+    commit("players/initializeAlignments", null, { root: true });
+    commit("setSelectingGrandchild", true);
+  },
+  cancelGrandchildConfiguration({ commit }) {
+    commit("setSelectingGrandchild", false);
+  },
+  configureGrandchildPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const realGmIdx = players.findIndex(
+      (p) => p.role?.id === "grandmother" && !isPlayerTheDrunk(p, roles),
+    );
+    const drunkGmIdx =
+      realGmIdx >= 0
+        ? -1
+        : players.findIndex(
+            (p) =>
+              (p.role?.id === "grandmother" && isPlayerTheDrunk(p, roles)) ||
+              (p.role?.id === "drunk" && p.gainedRole?.id === "grandmother"),
+          );
+    const gmIndex = realGmIdx >= 0 ? realGmIdx : drunkGmIdx;
+    if (gmIndex < 0) return;
+    const isDrunkGm = realGmIdx < 0 && drunkGmIdx >= 0;
+    const gmPlayer = players[gmIndex];
+    const target = players[playerIndex];
+    if (
+      !target ||
+      playerIndex === gmIndex ||
+      target.role?.team === "traveler" ||
+      (!isDrunkGm && getPlayerAlignment(target) !== "good")
+    ) {
+      return;
+    }
+    const gmRole = roles.get("grandmother");
+    const reminderName = gmRole?.reminders?.[0] || "孙子";
+    const currentIdx = findGrandchildIndex(players, roles);
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRoleReminder(commit, { role: "grandmother", name: reminderName });
+      if (isDrunkGm && currentIdx === playerIndex) {
+        commit("setSelectingGrandchild", false);
+        commit("addEvent", {
+          type: "setup",
+          text: "清除祖母（酒鬼）孙子标记",
+        });
+        commit(
+          "pushUndoEntry",
+          createUndoEntry({
+            kind: "setup-grandchild-clear",
+            label: "清除孙子标记",
+            before: beforeUndo,
+          }),
+        );
+        return;
+      }
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "grandmother",
+            imageAlt: "grandmother",
+            name: reminderName,
+            lifecycle: "continuous",
+            effect: "grandchild",
+            sourceBound: true,
+            storytellerKey: `grandmother-grandchild-${getPlayerKey(
+              gmPlayer,
+              gmIndex,
+            )}`,
+          },
+        },
+        { root: true },
+      );
+      commit("setSelectingGrandchild", false);
+      commit("addEvent", {
+        type: "setup",
+        text: `${
+          isDrunkGm ? "祖母（酒鬼）孙子" : "祖母孙子"
+        }：${formatPlayerLabel(target, playerIndex)}（${
+          target.role?.name || "未知角色"
+        }）`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-grandchild",
+          label: `指定孙子：${formatPlayerLabel(target, playerIndex)}`,
           before: beforeUndo,
         }),
       );
@@ -597,12 +921,15 @@ export default {
       const hasEvilTwin = players.some(
         (player) => player.role?.id === "eviltwin",
       );
+      const preStartSnapshot = cloneState(beforeUndo);
       if (
         hasEvilTwin &&
         evilTwinPlayerIndex >= 0 &&
         players[evilTwinPlayerIndex]
       ) {
         const twin = players[evilTwinPlayerIndex];
+        preStartSnapshot.storyteller.setup.evilTwinPlayerIndex =
+          evilTwinPlayerIndex;
         commit("setEvilTwinPlayer", evilTwinPlayerIndex);
         commit("addEvent", {
           type: "setup",
@@ -612,6 +939,7 @@ export default {
           )}（${twin.role?.name || ""}）`,
         });
       }
+      commit("setPreStartSnapshot", preStartSnapshot);
       commit("toggleNight", true, { root: true });
       commit("toggleGrimoire", false, { root: true });
       commit(

@@ -171,7 +171,9 @@ export default {
       this.roles.forEach((role) => {
         const players = this.players.filter((p) => {
           const effectiveRole =
-            p.gainedRole && p.gainedRole.id ? p.gainedRole : p.role;
+            p.gainedRole && p.gainedRole.id && p.role.id !== "lunatic"
+              ? p.gainedRole
+              : p.role;
           return effectiveRole.id === role.id;
         });
         if (role.firstNight && (role.team !== "traveler" || players.length)) {
@@ -209,7 +211,9 @@ export default {
       this.roles.forEach((role) => {
         const players = this.players.filter((p) => {
           const effectiveRole =
-            p.gainedRole && p.gainedRole.id ? p.gainedRole : p.role;
+            p.gainedRole && p.gainedRole.id && p.role.id !== "lunatic"
+              ? p.gainedRole
+              : p.role;
           return effectiveRole.id === role.id;
         });
         if (role.otherNight && (role.team !== "traveler" || players.length)) {

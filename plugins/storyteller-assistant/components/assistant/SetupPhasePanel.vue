@@ -103,12 +103,8 @@
             class="mini-action"
             @click="$emit('open-bluffs')"
           >
-            <font-awesome-icon icon="dragon" />
+            <font-awesome-icon icon="mask" />
             <span>{{ validBluffsCount === 3 ? "改选" : "选伪装" }}</span>
-          </button>
-          <button type="button" class="mini-action" @click="randomizeBluffs">
-            <font-awesome-icon icon="random" />
-            <span>随机</span>
           </button>
         </li>
 
@@ -212,25 +208,55 @@
 
         <li
           v-if="hasLunaticSetupItem"
-          class="soft-item"
-          :class="{ done: Boolean(lunaticPerceivedDemonName) }"
+          :class="{
+            done: !hasUnconfiguredLunatic,
+            active: hasUnconfiguredLunatic,
+          }"
         >
           <span class="check-icon">
             <font-awesome-icon
-              :icon="lunaticPerceivedDemonName ? 'check-square' : 'square'"
+              :icon="
+                !hasUnconfiguredLunatic
+                  ? 'check-square'
+                  : 'exclamation-triangle'
+              "
             />
           </span>
           <span class="check-title">疯子</span>
           <span class="check-meta">
-            {{ formatPlayerLabel(lunaticSeatIndex) }}
+            <template v-if="hasUnconfiguredLunatic">
+              {{ formatPlayerLabel(unconfiguredLunaticSeatIndex) }}
+            </template>
+            <template v-else>
+              {{ formatPlayerLabel(configuredLunaticSeatIndex) }}
+            </template>
           </span>
           <button
             type="button"
             class="mini-action"
+            :class="{ active: hasUnconfiguredLunatic }"
             @click="requestLunaticDemonChoice"
           >
-            <font-awesome-icon icon="skull" />
-            <span>{{ lunaticPerceivedDemonName || "认知恶魔" }}</span>
+            <svg
+              class="svg-inline--fa"
+              viewBox="0 0 24 24"
+              width="1em"
+              height="1em"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M10.5 12.75a1.5 1.5 0 0 1 3 0a3 3 0 0 1 -6 0a4.5 4.5 0 0 1 9 0a6 6 0 0 1 -12 0a7.5 7.5 0 0 1 15 0"
+              />
+            </svg>
+            <span>{{
+              hasUnconfiguredLunatic
+                ? "认知覆盖"
+                : configuredLunaticDemonName || "认知覆盖"
+            }}</span>
           </button>
         </li>
 
@@ -238,19 +264,26 @@
           v-for="item in tbIntroSetupItems"
           :key="`${item.playerKey}-${item.roleId}`"
           :class="{
+            'soft-item': item.isDrunkDisguise,
             done: item.configured,
             active: item.isActive,
           }"
         >
           <span class="check-icon">
             <font-awesome-icon
-              :icon="item.configured ? 'check-square' : 'exclamation-triangle'"
+              :icon="
+                item.configured
+                  ? 'check-square'
+                  : item.isDrunkDisguise
+                  ? 'square'
+                  : 'exclamation-triangle'
+              "
             />
           </span>
           <span class="check-title">
             {{ item.roleName }}
             <span v-if="item.isDrunkDisguise" class="drunk-tag">
-              酒鬼假信息
+              酒鬼·可选
             </span>
           </span>
           <span class="check-meta">
@@ -275,24 +308,40 @@
         <li
           v-if="hasFortuneTeller"
           :class="{
-            done: isRedHerringConfigured,
+            'soft-item': isFortuneTellerDrunkDisguise,
+            done: hasValidRedHerring,
             active: storyteller.selectingRedHerring,
           }"
         >
           <span class="check-icon">
             <font-awesome-icon
               :icon="
-                isRedHerringConfigured ? 'check-square' : 'exclamation-triangle'
+                hasValidRedHerring
+                  ? 'check-square'
+                  : isFortuneTellerDrunkDisguise
+                  ? 'square'
+                  : 'exclamation-triangle'
               "
             />
           </span>
-          <span class="check-title">占卜师</span>
+          <span class="check-title">
+            占卜师
+            <span v-if="isFortuneTellerDrunkDisguise" class="drunk-tag">
+              酒鬼·可选
+            </span>
+          </span>
           <span
-            v-if="storyteller.selectingRedHerring || isRedHerringConfigured"
+            v-if="storyteller.selectingRedHerring || hasValidRedHerring"
             class="check-meta"
           >
             <template v-if="storyteller.selectingRedHerring">
-              请点圆桌善良玩家
+              {{
+                isFortuneTellerDrunkDisguise
+                  ? hasValidRedHerring
+                    ? "点圆桌改选，再点已选清除"
+                    : "请点圆桌玩家"
+                  : "请点圆桌善良玩家"
+              }}
             </template>
             <template v-else>
               {{ formatPlayerLabel(redHerringPlayerIndex) }}
@@ -308,6 +357,59 @@
             <span>{{ storyteller.selectingRedHerring ? "取消" : "宿敌" }}</span>
           </button>
         </li>
+
+        <li
+          v-if="hasGrandmother"
+          :class="{
+            'soft-item': isGrandmotherDrunkDisguise,
+            done: hasValidGrandchild,
+            active: storyteller.selectingGrandchild,
+          }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="
+                hasValidGrandchild
+                  ? 'check-square'
+                  : isGrandmotherDrunkDisguise
+                  ? 'square'
+                  : 'exclamation-triangle'
+              "
+            />
+          </span>
+          <span class="check-title">
+            祖母
+            <span v-if="isGrandmotherDrunkDisguise" class="drunk-tag">
+              酒鬼·可选
+            </span>
+          </span>
+          <span
+            v-if="storyteller.selectingGrandchild || hasValidGrandchild"
+            class="check-meta"
+          >
+            <template v-if="storyteller.selectingGrandchild">
+              {{
+                isGrandmotherDrunkDisguise
+                  ? hasValidGrandchild
+                    ? "点圆桌改选，再点已选清除"
+                    : "请点圆桌玩家"
+                  : "请点圆桌善良玩家"
+              }}
+            </template>
+            <template v-else>
+              {{ formatPlayerLabel(grandchildPlayerIndex) }}
+            </template>
+          </span>
+          <button
+            type="button"
+            class="mini-action"
+            :class="{ active: storyteller.selectingGrandchild }"
+            @click="toggleGrandchildConfiguration"
+          >
+            <font-awesome-icon icon="hand-point-right" />
+            <span>{{ storyteller.selectingGrandchild ? "取消" : "孙子" }}</span>
+          </button>
+        </li>
       </ul>
 
       <div v-if="activeTbIntroDraft" class="setup-intro-drawer">
@@ -315,33 +417,12 @@
           <strong>
             {{ activeTbIntroDraftTitle }}
             <span v-if="activeTbIntroDraft.isDrunkDisguise" class="drunk-tag">
-              酒鬼假信息
+              酒鬼·可选
             </span>
           </strong>
           <span class="setup-intro-seat">
             {{ formatPlayerLabel(activeTbIntroDraft.playerIndex) }}
           </span>
-        </div>
-
-        <div
-          v-if="
-            tbIntroDraftHelper &&
-            (tbIntroDraftHelper.headline ||
-              (tbIntroDraftHelper.interferences &&
-                tbIntroDraftHelper.interferences.length))
-          "
-          class="setup-intro-helper"
-        >
-          <div v-if="tbIntroDraftHelper.headline" class="setup-intro-headline">
-            {{ tbIntroDraftHelper.headline }}
-          </div>
-          <div
-            v-for="(hint, idx) in tbIntroDraftHelper.interferences"
-            :key="idx"
-            class="setup-intro-hint"
-          >
-            · {{ hint }}
-          </div>
         </div>
 
         <div
@@ -424,6 +505,16 @@
             <span>取消</span>
           </button>
           <button
+            v-if="
+              activeTbIntroDraft.isDrunkDisguise && isActiveTbIntroDraftSaved
+            "
+            type="button"
+            class="hub-btn secondary"
+            @click="clearTbIntroConfiguration"
+          >
+            <span>清除</span>
+          </button>
+          <button
             type="button"
             class="hub-btn primary grow"
             :disabled="!canConfirmTbIntroDraft"
@@ -438,12 +529,12 @@
       <div class="hub-actions">
         <button
           type="button"
-          class="hub-btn primary grow"
+          class="hub-btn start-night-btn grow"
           :disabled="!canStart"
           @click="startGame"
         >
           <font-awesome-icon icon="play" />
-          <span>{{ canStart ? "开始首夜" : startHint }}</span>
+          <span>{{ canStart ? "天黑请闭眼" : startHint }}</span>
         </button>
       </div>
     </template>
@@ -464,11 +555,11 @@ import {
   getPlayerRealRoleId,
   isPlayerTheDrunk,
 } from "../../engine/rules";
-import { TB_INTRO_META, computeTbInfoHelper } from "../../engine/roles/tbInfo";
+import { TB_INTRO_META } from "../../engine/roles/tbInfo";
+import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import { resolveUiCopy } from "../../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../../editions";
 import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
-import { pickRandomBluffRoles } from "@/bluffs";
 
 export default {
   name: "SetupPhasePanel",
@@ -516,8 +607,10 @@ export default {
         this.assignedCount === this.players.length &&
         this.isEvilTwinConfigured &&
         !this.hasUnconfiguredDrunk &&
+        !this.hasUnconfiguredLunatic &&
         this.isTbIntroConfigured &&
-        this.isRedHerringConfigured
+        this.isRedHerringConfigured &&
+        this.isGrandmotherConfigured
       );
     },
     unconfiguredDrunkSeatIndex() {
@@ -552,25 +645,43 @@ export default {
     hasDrunkSetupItem() {
       return this.hasUnconfiguredDrunk || this.configuredDrunkSeatIndex >= 0;
     },
-    lunaticSeatIndex() {
-      return this.players.findIndex((player) => player.role?.id === "lunatic");
+    unconfiguredLunaticSeatIndex() {
+      return this.players.findIndex(
+        (player) =>
+          player.role?.id === "lunatic" && player.gainedRole?.team !== "demon",
+      );
+    },
+    hasUnconfiguredLunatic() {
+      return this.unconfiguredLunaticSeatIndex >= 0;
+    },
+    configuredLunaticSeatIndex() {
+      return this.players.findIndex(
+        (player) =>
+          player.role?.id === "lunatic" && player.gainedRole?.team === "demon",
+      );
+    },
+    configuredLunaticDemonName() {
+      const idx = this.configuredLunaticSeatIndex;
+      if (idx < 0) return "";
+      return this.players[idx]?.gainedRole?.name || "";
     },
     hasLunaticSetupItem() {
-      return this.lunaticSeatIndex >= 0;
-    },
-    lunaticPerceivedDemonName() {
-      const idx = this.lunaticSeatIndex;
-      if (idx < 0) return "";
-      const player = this.players[idx];
-      if (player?.gainedRole?.team === "demon") {
-        return player.gainedRole.name || "";
-      }
-      const inPlayDemon = this.players.find((p) => p.role?.team === "demon");
-      return inPlayDemon?.role?.name || "";
+      return (
+        this.hasUnconfiguredLunatic || this.configuredLunaticSeatIndex >= 0
+      );
     },
     activeTbIntroDraft() {
       if (this.storyteller.phase !== "setup") return null;
       return this.storyteller.tbIntroDraft || null;
+    },
+    isActiveTbIntroDraftSaved() {
+      const draft = this.activeTbIntroDraft;
+      if (!draft) return false;
+      const item = this.tbIntroSetupItems.find(
+        (entry) =>
+          entry.playerKey === draft.playerKey && entry.roleId === draft.roleId,
+      );
+      return Boolean(item?.configured);
     },
     activeTbIntroDraftTitle() {
       const draft = this.activeTbIntroDraft;
@@ -597,19 +708,6 @@ export default {
         draft.playerIndexes.length === 2 &&
         Boolean(draft.characterId)
       );
-    },
-    tbIntroDraftHelper() {
-      const draft = this.activeTbIntroDraft;
-      if (!draft) return null;
-      return computeTbInfoHelper({
-        step: {
-          roleId: draft.roleId,
-          sourcePlayerIndex: draft.playerIndex,
-          actorIndexes: [draft.playerIndex],
-        },
-        players: this.players,
-        roles: this.roles,
-      });
     },
     tbIntroDraftMismatchHint() {
       const draft = this.activeTbIntroDraft;
@@ -645,24 +743,95 @@ export default {
       const targetName = this.roles.get(draft.characterId)?.name || "";
       return `提示：所选两名玩家真实身份均非「${targetName}」（如确需误导或预留假信息，仍可直接确认）`;
     },
-    hasFortuneTeller() {
-      return this.players.some(
+    fortuneTellerSeatIndex() {
+      const realIdx = this.players.findIndex(
         (player) =>
           player.role?.id === "fortuneteller" &&
           !isPlayerTheDrunk(player, this.roles),
+      );
+      if (realIdx >= 0) return realIdx;
+      return this.players.findIndex(
+        (player) =>
+          (player.role?.id === "fortuneteller" &&
+            isPlayerTheDrunk(player, this.roles)) ||
+          (player.role?.id === "drunk" &&
+            player.gainedRole?.id === "fortuneteller"),
+      );
+    },
+    hasFortuneTeller() {
+      return this.fortuneTellerSeatIndex >= 0;
+    },
+    isFortuneTellerDrunkDisguise() {
+      return (
+        this.hasFortuneTeller &&
+        isPlayerTheDrunk(this.players[this.fortuneTellerSeatIndex], this.roles)
       );
     },
     redHerringPlayerIndex() {
       return getRedHerringPlayerIndex(this.players, this.roles);
     },
-    isRedHerringConfigured() {
-      if (!this.hasFortuneTeller) return true;
+    hasValidRedHerring() {
       const idx = this.redHerringPlayerIndex;
+      if (idx < 0 || idx >= this.players.length) return false;
+      if (this.players[idx]?.role?.team === "traveler") return false;
       return (
-        idx >= 0 &&
-        idx < this.players.length &&
+        this.isFortuneTellerDrunkDisguise ||
         getPlayerAlignment(this.players[idx]) === "good"
       );
+    },
+    isRedHerringConfigured() {
+      if (!this.hasFortuneTeller || this.isFortuneTellerDrunkDisguise) {
+        return true;
+      }
+      return this.hasValidRedHerring;
+    },
+    grandmotherSeatIndex() {
+      const realIdx = this.players.findIndex(
+        (player) =>
+          player.role?.id === "grandmother" &&
+          !isPlayerTheDrunk(player, this.roles),
+      );
+      if (realIdx >= 0) return realIdx;
+      return this.players.findIndex(
+        (player) =>
+          (player.role?.id === "grandmother" &&
+            isPlayerTheDrunk(player, this.roles)) ||
+          (player.role?.id === "drunk" &&
+            player.gainedRole?.id === "grandmother"),
+      );
+    },
+    hasGrandmother() {
+      return this.grandmotherSeatIndex >= 0;
+    },
+    isGrandmotherDrunkDisguise() {
+      return (
+        this.hasGrandmother &&
+        isPlayerTheDrunk(this.players[this.grandmotherSeatIndex], this.roles)
+      );
+    },
+    grandchildPlayerIndex() {
+      return findGrandchildIndex(this.players, this.roles);
+    },
+    hasValidGrandchild() {
+      const idx = this.grandchildPlayerIndex;
+      if (
+        idx < 0 ||
+        idx >= this.players.length ||
+        idx === this.grandmotherSeatIndex ||
+        this.players[idx]?.role?.team === "traveler"
+      ) {
+        return false;
+      }
+      return (
+        this.isGrandmotherDrunkDisguise ||
+        getPlayerAlignment(this.players[idx]) === "good"
+      );
+    },
+    isGrandmotherConfigured() {
+      if (!this.hasGrandmother || this.isGrandmotherDrunkDisguise) {
+        return true;
+      }
+      return this.hasValidGrandchild;
     },
     hasEvilTwin() {
       return this.players.some((player) => player.role.id === "eviltwin");
@@ -712,15 +881,17 @@ export default {
         return this.copyText("setupUnassignedHint");
       if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
       if (this.hasUnconfiguredDrunk) return "请为酒鬼配置认知覆盖";
+      if (this.hasUnconfiguredLunatic) return "请为疯子配置认知覆盖";
       if (!this.isTbIntroConfigured) {
-        const missing = this.tbIntroSetupItems.find((item) => !item.configured);
+        const missing = this.tbIntroSetupItems.find(
+          (item) => !item.isDrunkDisguise && !item.configured,
+        );
         if (missing) {
-          return missing.isDrunkDisguise
-            ? `请先配置酒鬼（${missing.roleName}）假信息`
-            : `请先配置${missing.roleName}信息`;
+          return `请先配置${missing.roleName}信息`;
         }
       }
       if (!this.isRedHerringConfigured) return "请指定占卜师的宿敌";
+      if (!this.isGrandmotherConfigured) return "请指定祖母的孙子";
       return "";
     },
   },
@@ -730,18 +901,6 @@ export default {
     },
     openRolesModal() {
       this.$store.commit("toggleModal", "roles");
-    },
-    randomizeBluffs() {
-      const picked = pickRandomBluffRoles({
-        roles: this.roles,
-        players: this.players,
-        count: 3,
-      });
-      if (!picked.length) return;
-      this.$store.commit("players/setBluff");
-      picked.forEach((role, index) => {
-        this.$store.commit("players/setBluff", { index, role });
-      });
     },
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);
@@ -762,8 +921,11 @@ export default {
       this.$emit("open-drunk-disguise", seatIdx);
     },
     requestLunaticDemonChoice() {
-      if (this.lunaticSeatIndex < 0) return;
-      this.$emit("open-lunatic-demon", this.lunaticSeatIndex);
+      const seatIdx = this.hasUnconfiguredLunatic
+        ? this.unconfiguredLunaticSeatIndex
+        : this.configuredLunaticSeatIndex;
+      if (seatIdx < 0) return;
+      this.$emit("open-lunatic-demon", seatIdx);
     },
     toggleTbIntroConfiguration(item) {
       if (!item) return;
@@ -784,6 +946,9 @@ export default {
     confirmTbIntroConfiguration() {
       this.$store.dispatch("storyteller/confirmTbIntroConfiguration");
     },
+    clearTbIntroConfiguration() {
+      this.$store.dispatch("storyteller/clearTbIntroConfiguration");
+    },
     formatTbIntroConfigSummary(item) {
       if (!item?.config) return "";
       if (item.config.zeroOutsiders) return "无外来者 (0)";
@@ -801,6 +966,13 @@ export default {
         this.$store.dispatch("storyteller/cancelRedHerringConfiguration");
       } else {
         this.$store.dispatch("storyteller/beginRedHerringConfiguration");
+      }
+    },
+    toggleGrandchildConfiguration() {
+      if (this.storyteller.selectingGrandchild) {
+        this.$store.dispatch("storyteller/cancelGrandchildConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginGrandchildConfiguration");
       }
     },
     startGame() {
@@ -1038,6 +1210,29 @@ export default {
     color: #fde68a;
     font-size: 64%;
     line-height: 1.4;
+  }
+}
+
+.hub-btn.start-night-btn {
+  border-color: rgba($gold-bright, 0.78);
+  background: linear-gradient(
+    180deg,
+    rgba($gold, 0.42),
+    rgba(56, 39, 20, 0.92)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 220, 0.28),
+    0 3px 12px rgba(0, 0, 0, 0.55);
+  color: #fff8e7;
+
+  &:hover:not(:disabled) {
+    border-color: #fff3d1;
+    background: linear-gradient(
+      180deg,
+      rgba($gold, 0.56),
+      rgba(72, 50, 24, 0.96)
+    );
+    color: #fff;
   }
 }
 </style>

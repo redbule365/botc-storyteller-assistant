@@ -47,6 +47,7 @@
       @change-index="fullscreenCueIndex = $event"
       @toggle-theme="toggleCueTheme"
       @toggle-flip="toggleCueFlip"
+      @open-admin="openCueAdmin"
     />
   </div>
 </template>
@@ -183,10 +184,14 @@ export default {
       this.cueCards = loadCueCards();
       this.showCueBoard = true;
     },
-    openCueAdmin() {
+    openCueAdmin(card = null) {
       if (typeof window === "undefined") return;
+      const cardId = card?.sourceCardId || card?.id || "";
+      const query = cardId
+        ? `?tab=cue&card=${encodeURIComponent(cardId)}`
+        : "?tab=cue";
       const target = window.open(
-        "./assistant-copy.html?tab=cue",
+        `./assistant-copy.html${query}`,
         "storyteller-copy-admin",
       );
       if (target && typeof target.focus === "function") {
