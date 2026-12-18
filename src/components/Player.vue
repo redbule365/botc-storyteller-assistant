@@ -4,7 +4,8 @@
     :class="{
       'status-fx-active': Boolean(
         (pluginStatusEffect && pluginStatusEffect.transient) ||
-          pluginKillEffect,
+          pluginKillEffect ||
+          (pluginFakeDeathEffect && pluginFakeDeathEffect.transient),
       ),
     }"
   >
@@ -25,7 +26,48 @@
         player.role.team,
       ]"
     >
-      <div class="shroud" @click="toggleStatus()"></div>
+      <div class="shroud" @click="toggleStatus()">
+        <span
+          v-if="pluginFakeDeathEffect"
+          class="fake-death-shroud"
+          :class="[`is-${pluginFakeDeathEffect.alignment}`]"
+          aria-hidden="true"
+        >
+          <svg
+            class="fake-death-shroud-svg"
+            viewBox="0 0 44 76"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              class="fake-shroud-body"
+              d="M 4 2 H 40 V 72 L 22 56 L 4 72 Z"
+              stroke-linejoin="round"
+            />
+            <rect
+              class="fake-shroud-bar"
+              x="5.5"
+              y="3.5"
+              width="33"
+              height="9.5"
+            />
+            <g class="fake-shroud-scroll">
+              <path
+                d="M 22 21 C 31.5 21, 36.5 29, 35.5 38 C 34.5 46, 27 52, 20 50.5 C 12.5 49, 8.5 42.5, 9.5 34.5 C 10.5 27.5, 16 23.5, 22 23.5 C 27.5 23.5, 31.5 28, 30.5 34.5 C 29.5 40.5, 25 43.5, 20 42.5 C 15.5 41.5, 13.5 38, 14.5 33.5 C 15.5 30, 19 28.5, 22 29.8 C 24.5 30.8, 25.2 33.2, 24.2 35.2"
+                fill="none"
+                stroke-width="3.2"
+                stroke-linecap="round"
+              />
+              <circle cx="22" cy="35.2" r="2.7" stroke="none" />
+              <path
+                d="M 8 17.5 Q 15 21.5 22 17.5 Q 29 21.5 36 17.5"
+                fill="none"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </g>
+          </svg>
+        </span>
+      </div>
       <div class="life" @click="toggleStatus()"></div>
 
       <div
@@ -97,6 +139,21 @@
         aria-hidden="true"
       >
         <span class="status-fx-ring"></span>
+      </div>
+
+      <div
+        v-if="
+          pluginFakeDeathEffect &&
+          pluginFakeDeathEffect.transient &&
+          (pluginFakeDeathEffect.transient.stage === 'reveal-fake' ||
+            pluginFakeDeathEffect.transient.stage === 'direct-fake')
+        "
+        :key="`fake-death-fx-${pluginFakeDeathEffect.transient.seq}`"
+        class="fake-death-fx"
+        :class="[`is-${pluginFakeDeathEffect.alignment}`]"
+        aria-hidden="true"
+      >
+        <span class="fake-death-fx-ring"></span>
       </div>
 
       <div
@@ -583,6 +640,15 @@ export default {
     pluginKillEffect() {
       return this.$plugins
         ? this.$plugins.getPlayerKillEffect(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : null;
+    },
+    pluginFakeDeathEffect() {
+      return this.$plugins
+        ? this.$plugins.getPlayerFakeDeathEffect(
             this.$store,
             this.player,
             this.index,

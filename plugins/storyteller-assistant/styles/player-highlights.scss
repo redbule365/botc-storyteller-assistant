@@ -981,3 +981,350 @@
     }
   }
 }
+
+/* Fake-death spectral shroud (alignment-coded: Good ice-blue / Evil crimson) */
+.player .shroud .fake-death-shroud {
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  width: 82%;
+  height: 182%;
+  margin-left: -41%;
+  pointer-events: none;
+  transform-origin: top center;
+  opacity: 0.72;
+  transform: perspective(400px) translateY(-10%) scale(0.96);
+  transition:
+    opacity 280ms ease,
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 280ms ease;
+
+  .fake-death-shroud-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  &.is-good {
+    filter:
+      drop-shadow(0 0 4px rgba(56, 189, 248, 0.9))
+      drop-shadow(0 0 10px rgba(31, 101, 255, 0.55));
+
+    .fake-shroud-body {
+      fill: #0e1d30;
+      stroke: #7dd3fc;
+      stroke-width: 1.6;
+      stroke-dasharray: 4 2.5;
+    }
+
+    .fake-shroud-bar {
+      fill: #5e97c9;
+      opacity: 0.85;
+    }
+
+    .fake-shroud-scroll {
+      fill: #5e97c9;
+      stroke: #5e97c9;
+      opacity: 0.88;
+    }
+  }
+
+  &.is-evil {
+    filter:
+      drop-shadow(0 0 4px rgba(251, 113, 133, 0.9))
+      drop-shadow(0 0 10px rgba(206, 1, 0, 0.58));
+
+    .fake-shroud-body {
+      fill: #290e14;
+      stroke: #fda4af;
+      stroke-width: 1.6;
+      stroke-dasharray: 4 2.5;
+    }
+
+    .fake-shroud-bar {
+      fill: #b05865;
+      opacity: 0.85;
+    }
+
+    .fake-shroud-scroll {
+      fill: #b05865;
+      stroke: #b05865;
+      opacity: 0.88;
+    }
+  }
+}
+
+.player .fake-death-fx {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  padding-top: 100%;
+  pointer-events: none;
+  z-index: 34;
+
+  .fake-death-fx-ring {
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    opacity: 0;
+    will-change: opacity, transform;
+    animation: storyteller-fake-death-ring-burst 760ms
+      cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  &.is-good .fake-death-fx-ring {
+    border: 3px solid #38bdf8;
+    box-shadow:
+      0 0 18px 4px rgba(56, 189, 248, 0.78),
+      inset 0 0 12px rgba(31, 101, 255, 0.45);
+  }
+
+  &.is-evil .fake-death-fx-ring {
+    border: 3px solid #fb7185;
+    box-shadow:
+      0 0 18px 4px rgba(225, 29, 72, 0.76),
+      inset 0 0 12px rgba(180, 12, 24, 0.48);
+  }
+}
+
+#townsquare:not(.public):not(.spectator) {
+  .player.dead.storyteller-fake-dead:not(.storyteller-fake-death-drop-solid):not(
+      .storyteller-fake-death-snap-true
+    ) {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 0;
+    }
+
+    .shroud:hover .fake-death-shroud {
+      opacity: 0.88;
+    }
+  }
+
+  /* Enter fake death (Day / non-demon): Stage 1 solid drop */
+  .player.dead.storyteller-fake-death-drop-solid {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 1;
+      top: 0;
+      transform: perspective(400px) scale(1);
+      animation: storyteller-fake-drop-solid 260ms
+        cubic-bezier(0.2, 0.9, 0.25, 1.06) both;
+    }
+
+    .fake-death-shroud {
+      opacity: 0;
+      transform: perspective(400px) translateY(0) scale(1);
+      transition: none;
+    }
+  }
+
+  /* Enter fake death (Day / non-demon): Stage 2 dissolve & rise to spectral */
+  .player.dead.storyteller-fake-death-reveal {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 0;
+      top: -8%;
+      transform: perspective(400px) scale(0.96);
+      transition:
+        opacity 260ms ease,
+        top 300ms ease,
+        transform 300ms ease;
+    }
+
+    .fake-death-shroud {
+      animation: storyteller-fake-reveal-rise 360ms
+        cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+  }
+
+  /* Enter fake death (Night demon kill): Stage 1 wait behind claw slash */
+  .player.dead.storyteller-fake-death-wait-slash {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 0;
+      transition: none;
+    }
+
+    .fake-death-shroud {
+      opacity: 0;
+      transform: perspective(400px) translateY(-54%) scale(1.42);
+      transition: none;
+    }
+  }
+
+  /* Enter fake death (Night demon kill): Stage 2 drop straight into spectral */
+  .player.dead.storyteller-fake-death-direct {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 0;
+      transition: none;
+    }
+
+    .fake-death-shroud {
+      animation: storyteller-fake-direct-drop 340ms
+        cubic-bezier(0.2, 0.9, 0.25, 1.06) both;
+    }
+  }
+
+  /* Fake-dead -> True-dead (Night demon kill): hold spectral shroud during slash */
+  .player.dead.storyteller-fake-death-wait-slash-true {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 0;
+      transition: none;
+    }
+
+    .fake-death-shroud {
+      opacity: 0.72;
+      transform: perspective(400px) translateY(-10%) scale(0.96);
+    }
+  }
+
+  /* Fake-dead -> True-dead: snap solid shroud down + crisp downward micro-shake */
+  .player.dead.storyteller-fake-death-snap-true {
+    .shroud:before,
+    .shroud:hover:before {
+      opacity: 1;
+      top: 0;
+      transform: perspective(400px) scale(1);
+      animation: storyteller-fake-shroud-slam 260ms
+        cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .fake-death-shroud {
+      animation: storyteller-fake-shroud-extinguish 220ms ease-in forwards;
+    }
+
+    .token {
+      animation: storyteller-fake-death-snap 340ms
+        cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+}
+
+#townsquare.public .player .fake-death-shroud,
+#townsquare.spectator .player .fake-death-shroud,
+#townsquare.public .player .fake-death-fx,
+#townsquare.spectator .player .fake-death-fx {
+  display: none !important;
+}
+
+@keyframes storyteller-fake-drop-solid {
+  0% {
+    opacity: 0;
+    top: -54%;
+    transform: perspective(400px) scale(1.5);
+  }
+  100% {
+    opacity: 1;
+    top: 0;
+    transform: perspective(400px) scale(1);
+  }
+}
+
+@keyframes storyteller-fake-reveal-rise {
+  0% {
+    opacity: 0.12;
+    transform: perspective(400px) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0.72;
+    transform: perspective(400px) translateY(-10%) scale(0.96);
+  }
+}
+
+@keyframes storyteller-fake-direct-drop {
+  0% {
+    opacity: 0;
+    transform: perspective(400px) translateY(-54%) scale(1.42);
+  }
+  100% {
+    opacity: 0.72;
+    transform: perspective(400px) translateY(-10%) scale(0.96);
+  }
+}
+
+@keyframes storyteller-fake-shroud-extinguish {
+  0% {
+    opacity: 0.72;
+    transform: perspective(400px) translateY(-10%) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(400px) translateY(0) scale(1);
+    filter: none;
+  }
+}
+
+@keyframes storyteller-fake-shroud-slam {
+  0% {
+    opacity: 0.25;
+    top: -12%;
+    transform: perspective(400px) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    top: 3%;
+    transform: perspective(400px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    top: 0;
+    transform: perspective(400px) scale(1);
+  }
+}
+
+@keyframes storyteller-fake-death-snap {
+  0% {
+    transform: perspective(400px) rotateY(0deg) translateY(0) scale(1);
+  }
+  28% {
+    transform: perspective(400px) rotateY(0deg) translateY(3px) scale(0.96);
+  }
+  62% {
+    transform: perspective(400px) rotateY(0deg) translateY(-1px) scale(1.01);
+  }
+  100% {
+    transform: perspective(400px) rotateY(0deg) translateY(0) scale(1);
+  }
+}
+
+@keyframes storyteller-fake-death-ring-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  28% {
+    opacity: 0.92;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player .fake-death-fx {
+    display: none;
+  }
+
+  #townsquare:not(.public):not(.spectator) {
+    .player.dead.storyteller-fake-death-drop-solid,
+    .player.dead.storyteller-fake-death-reveal,
+    .player.dead.storyteller-fake-death-wait-slash,
+    .player.dead.storyteller-fake-death-direct,
+    .player.dead.storyteller-fake-death-snap-true {
+      .shroud:before,
+      .fake-death-shroud,
+      .token {
+        animation: none;
+        transition: none;
+      }
+    }
+  }
+}

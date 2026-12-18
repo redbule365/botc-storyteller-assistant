@@ -9,7 +9,9 @@ import {
 import { getPlayerSourceRoleId } from "./engine/grimoire";
 import {
   formatPlayerLabel,
+  getPlayerAlignment,
   getPlayerHealthStatus,
+  isPlayerFakeDead,
   reminderHasEffect,
 } from "./engine/rules";
 import { triggerBluffsFullscreen } from "./cue/storage";
@@ -187,6 +189,16 @@ export default {
       const demonKillAnim = isStorytellerPrivate
         ? store.state.storyteller?.demonKillAnimations?.[playerKey] || null
         : null;
+      const fakeDead =
+        isStorytellerPrivate && isPlayerFakeDead(player, store.state.roles);
+      const fakeDeathAnim = isStorytellerPrivate
+        ? store.state.storyteller?.fakeDeathAnimations?.[playerKey] || null
+        : null;
+      const fakeDeadAlignment =
+        fakeDeathAnim?.alignment ||
+        (getPlayerAlignment(player, store.state.roles) === "good"
+          ? "good"
+          : "evil");
       const hasActiveStatusAnimation =
         isStorytellerPrivate &&
         Object.keys(store.state.storyteller?.statusChangeAnimations || {})
@@ -194,6 +206,10 @@ export default {
       const hasActiveDemonKillAnimation =
         isStorytellerPrivate &&
         Object.keys(store.state.storyteller?.demonKillAnimations || {}).length >
+          0;
+      const hasActiveFakeDeathAnimation =
+        isStorytellerPrivate &&
+        Object.keys(store.state.storyteller?.fakeDeathAnimations || {}).length >
           0;
       const isRoleFlipping = (
         store.state.storyteller?.roleChangeAnimationKeys || []
@@ -204,6 +220,7 @@ export default {
         hasActiveStatusAnimation ||
         hasActiveRoleChangeAnimation ||
         hasActiveDemonKillAnimation ||
+        hasActiveFakeDeathAnimation ||
         isPhaseTransitioning;
       const isCurrent = !deferStepHighlight && highlighted.includes(index);
       const isTarget = selectedTargets.includes(index);
@@ -258,6 +275,21 @@ export default {
         "storyteller-status-fx-healthy": transient?.status === "healthy",
         "storyteller-demon-kill-slash": demonKillAnim?.stage === "slash",
         "storyteller-demon-kill-shroud": demonKillAnim?.stage === "shroud",
+        "storyteller-fake-dead": fakeDead,
+        "storyteller-fake-dead-good":
+          (fakeDead || Boolean(fakeDeathAnim)) && fakeDeadAlignment === "good",
+        "storyteller-fake-dead-evil":
+          (fakeDead || Boolean(fakeDeathAnim)) && fakeDeadAlignment !== "good",
+        "storyteller-fake-death-drop-solid":
+          fakeDeathAnim?.stage === "drop-solid",
+        "storyteller-fake-death-reveal": fakeDeathAnim?.stage === "reveal-fake",
+        "storyteller-fake-death-wait-slash":
+          fakeDeathAnim?.stage === "wait-slash",
+        "storyteller-fake-death-direct": fakeDeathAnim?.stage === "direct-fake",
+        "storyteller-fake-death-wait-slash-true":
+          fakeDeathAnim?.stage === "wait-slash-true",
+        "storyteller-fake-death-snap-true":
+          fakeDeathAnim?.stage === "snap-true",
         "storyteller-role-change-delayed":
           hasActiveDemonKillAnimation && isRoleFlipping,
       };
@@ -326,6 +358,38 @@ export default {
       return {
         seq: entry.seq,
         stage: entry.stage,
+      };
+    },
+
+    getPlayerFakeDeathEffect({ store, player, index }) {
+      if (
+        !store.state.storyteller?.enabled ||
+        store.state.session?.isSpectator ||
+        store.state.grimoire?.isPublic
+      ) {
+        return null;
+      }
+      const playerKey = getPlayerKey(player, index);
+      const fakeDead = isPlayerFakeDead(player, store.state.roles);
+      const transient =
+        store.state.storyteller?.fakeDeathAnimations?.[playerKey] || null;
+      if (!fakeDead && !transient) return null;
+      const alignment =
+        transient?.alignment ||
+        (getPlayerAlignment(player, store.state.roles) === "good"
+          ? "good"
+          : "evil");
+      return {
+        active: fakeDead,
+        alignment,
+        transient: transient
+          ? {
+              seq: transient.seq,
+              mode: transient.mode,
+              stage: transient.stage,
+              alignment: transient.alignment || alignment,
+            }
+          : null,
       };
     },
 
