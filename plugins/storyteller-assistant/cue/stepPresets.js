@@ -228,15 +228,16 @@ const buildStepRuntimeContext = ({
   const lunaticIndex = players.findIndex((p) => p?.role?.id === "lunatic");
   const lunaticSeat =
     lunaticIndex >= 0 ? formatSeat(players, lunaticIndex) : "（未找到疯子）";
-  const configuredLunaticMinionIndexes = (setup?.lunaticMinionIndexes || [])
-    .filter(
-      (idx) =>
-        Number.isInteger(idx) &&
-        idx >= 0 &&
-        idx < players.length &&
-        idx !== lunaticIndex &&
-        players[idx]?.role?.team !== "traveler",
-    );
+  const configuredLunaticMinionIndexes = (
+    setup?.lunaticMinionIndexes || []
+  ).filter(
+    (idx) =>
+      Number.isInteger(idx) &&
+      idx >= 0 &&
+      idx < players.length &&
+      idx !== lunaticIndex &&
+      players[idx]?.role?.team !== "traveler",
+  );
   const lunaticMinionSeatsList = configuredLunaticMinionIndexes.map((idx) =>
     formatSeat(players, idx),
   );
@@ -352,7 +353,9 @@ const buildStepRuntimeContext = ({
       );
     }
     if (demonSeats.length && lunaticIndex >= 0) {
-      noteParts.push(`告知真恶魔（${demonSeats.join("、")}）疯子是 ${lunaticSeat}`);
+      noteParts.push(
+        `告知真恶魔（${demonSeats.join("、")}）疯子是 ${lunaticSeat}`,
+      );
     }
   }
   if (step?.roleId === "dreamer" && selectedPlayers.length) {
@@ -498,9 +501,9 @@ export const buildStepPresetCards = ({
       ? `${baseContent}\n今晚选择了 <span style="color: #d64545">${attackSeats}</span>`
       : baseContent;
     const note = ctx.demonSeats.length
-      ? `唤醒真恶魔（${ctx.demonSeats.join("、")}）告知疯子是 ${ctx.lunaticSeat}${
-          attackSeats ? `，且今晚选择了 ${attackSeats}` : ""
-        }`
+      ? `唤醒真恶魔（${ctx.demonSeats.join("、")}）告知疯子是 ${
+          ctx.lunaticSeat
+        }${attackSeats ? `，且今晚选择了 ${attackSeats}` : ""}`
       : `告知真恶魔疯子是 ${ctx.lunaticSeat}`;
     return makePresetCard({
       id: templateCard?.id || "lunatic_reveal_to_demon",

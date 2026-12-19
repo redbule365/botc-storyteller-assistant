@@ -166,9 +166,9 @@ export const registerPwa = () => {
     window.location.reload();
   });
 
-  window.addEventListener("load", () => {
+  const startRegistration = () => {
     navigator.serviceWorker
-      .register("./sw.js")
+      .register("./sw.js", { updateViaCache: "none" })
       .then((registration) => {
         swRegistration = registration;
         lastUpdateCheckAt = Date.now();
@@ -194,5 +194,11 @@ export const registerPwa = () => {
       .catch(() => {
         // Ignore registration errors in restricted contexts
       });
-  });
+  };
+
+  if (document.readyState === "complete") {
+    startRegistration();
+  } else {
+    window.addEventListener("load", startRegistration);
+  }
 };

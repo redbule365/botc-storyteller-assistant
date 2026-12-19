@@ -131,6 +131,8 @@ const cacheCoreUrl = async (cache, url, oldCaches) => {
 };
 
 const cacheOptionalUrl = async (cache, url, oldCaches) => {
+  const existing = await cache.match(url);
+  if (existing && existing.ok) return;
   const reused = await findReusableResponse(url, oldCaches);
   if (reused) {
     await cache.put(url, reused.clone());
@@ -165,7 +167,6 @@ self.addEventListener("install", (event) => {
         await Promise.all(
           CORE_PRECACHE_URLS.map((url) => cacheCoreUrl(cache, url, oldCaches))
         );
-        await cacheInBatches(cache, OPTIONAL_PRECACHE_URLS, oldCaches, 8);
       }
     )
   );
@@ -173,16 +174,28 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
-        )
-      )
-      .then(() => self.clients.claim())
+    (async () => {
+      await self.clients.claim();
+      const [cache, oldCaches] = await Promise.all([
+        caches.open(CACHE_NAME),
+        getOldCaches(),
+      ]);
+      await Promise.all(
+        OPTIONAL_PRECACHE_URLS.map(async (url) => {
+          const reused = await findReusableResponse(url, oldCaches);
+          if (reused) {
+            await cache.put(url, reused.clone());
+          }
+        })
+      );
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      );
+      cacheInBatches(cache, OPTIONAL_PRECACHE_URLS, [], 8).catch(() => {});
+    })()
   );
 });
 

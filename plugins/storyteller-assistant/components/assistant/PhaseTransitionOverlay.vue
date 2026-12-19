@@ -66,12 +66,7 @@
             fill="rgba(245, 223, 176, 0.12)"
           />
           <!-- Clock face & hands -->
-          <circle
-            cx="20"
-            cy="19.5"
-            r="2.2"
-            fill="rgba(245, 223, 176, 0.28)"
-          />
+          <circle cx="20" cy="19.5" r="2.2" fill="rgba(245, 223, 176, 0.28)" />
           <path d="M20 18.4V19.6L20.9 20.1" stroke-width="1.15" />
           <!-- Arched tower doorway -->
           <path d="M18.6 30.5V26.7A1.4 1.4 0 0 1 21.4 26.7V30.5" />
@@ -120,7 +115,10 @@
         </div>
         <div class="beat-title">{{ activeBeat.title }}</div>
         <div class="beat-hairline" aria-hidden="true"></div>
-        <div v-if="activeBeat.rules && activeBeat.rules.length" class="beat-rules">
+        <div
+          v-if="activeBeat.rules && activeBeat.rules.length"
+          class="beat-rules"
+        >
           <div
             v-for="(rule, rIdx) in activeBeat.rules"
             :key="`rule-${rIdx}`"
@@ -429,7 +427,8 @@ export default {
   }
 
   .transition-scrim {
-    animation: phase-multi-scrim-in 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: phase-multi-scrim-in 340ms cubic-bezier(0.22, 1, 0.36, 1)
+      forwards;
   }
 
   .sigil-wave.wave-primary {

@@ -292,8 +292,8 @@
           lastNightDeaths.length
             ? 'deaths'
             : lastNightRevivals.length
-              ? 'revivals'
-              : 'peaceful'
+            ? 'revivals'
+            : 'peaceful'
         "
       >
         <font-awesome-icon :icon="lastNightDeaths.length ? 'skull' : 'sun'" />

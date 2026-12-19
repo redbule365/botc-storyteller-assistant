@@ -328,8 +328,8 @@ const mutations = {
             ? existing.name
             : saved.name || ""
           : saved.name !== undefined
-            ? saved.name
-            : existing.name || "",
+          ? saved.name
+          : existing.name || "",
         pronouns:
           saved.pronouns !== undefined
             ? saved.pronouns

@@ -74,7 +74,9 @@ export default {
   methods: {
     isRoleSelected(roleId) {
       if (this.multiSelect) {
-        return Array.isArray(this.selectedIds) && this.selectedIds.includes(roleId);
+        return (
+          Array.isArray(this.selectedIds) && this.selectedIds.includes(roleId)
+        );
       }
       return roleId === this.selectedId;
     },

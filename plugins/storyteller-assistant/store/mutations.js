@@ -188,9 +188,7 @@ export default {
   },
   setLunaticBluffIds(state, roleIds) {
     state.setup.lunaticBluffIds = Array.isArray(roleIds)
-      ? roleIds
-          .filter((id) => typeof id === "string" && id.trim())
-          .slice(0, 3)
+      ? roleIds.filter((id) => typeof id === "string" && id.trim()).slice(0, 3)
       : [];
   },
   setTbIntroDraft(state, draft) {
@@ -1118,8 +1116,8 @@ export default {
     const newDeathIndexes = Array.isArray(payload)
       ? payload
       : Array.isArray(payload?.deathIndexes)
-        ? payload.deathIndexes
-        : [];
+      ? payload.deathIndexes
+      : [];
     const newRevivalIndexes = Array.isArray(payload?.revivalIndexes)
       ? payload.revivalIndexes
       : [];

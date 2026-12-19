@@ -1234,7 +1234,10 @@ export default {
           .map((id) => this.roles.get(id)?.name)
           .filter(Boolean);
         const detailParts = [];
-        if (this.storyteller.phase === "firstNight" && !evalInfo.isTeensyville) {
+        if (
+          this.storyteller.phase === "firstNight" &&
+          !evalInfo.isTeensyville
+        ) {
           if (fakeMinionLabels.length) {
             detailParts.push(`假爪牙：${fakeMinionLabels.join("、")}`);
           }
@@ -1335,7 +1338,9 @@ export default {
         );
         if (lunaticIdx >= 0) {
           warnings.push(
-            `疯子在场：${this.formatPlayerLabel(lunaticIdx)}（请先亮牌告知真恶魔）`,
+            `疯子在场：${this.formatPlayerLabel(
+              lunaticIdx,
+            )}（请先亮牌告知真恶魔）`,
           );
         }
       }
