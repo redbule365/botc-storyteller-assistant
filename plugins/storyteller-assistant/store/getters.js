@@ -240,6 +240,12 @@ export default {
         state.sweetheartPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isKlutzPanelActive: (state, getters) =>
+    Boolean(
+      getters.klutzDeathWindowInfo.active &&
+        state.klutzPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
   isMadnessPanelActive: (state, getters) =>
     Boolean(
       getters.madnessWindowInfo.active &&
@@ -297,6 +303,15 @@ export default {
     }
     if (getters.isSweetheartPanelActive) {
       const info = getters.sweetheartDeathWindowInfo;
+      if (info.handled) {
+        return info.record && info.record.targetPlayerIndex >= 0
+          ? [info.record.targetPlayerIndex]
+          : [];
+      }
+      return info.pendingTargetIndex >= 0 ? [info.pendingTargetIndex] : [];
+    }
+    if (getters.isKlutzPanelActive) {
+      const info = getters.klutzDeathWindowInfo;
       if (info.handled) {
         return info.record && info.record.targetPlayerIndex >= 0
           ? [info.record.targetPlayerIndex]
@@ -404,6 +419,12 @@ export default {
         return false;
       }
       return Boolean(player);
+    }
+    if (getters.isKlutzPanelActive) {
+      if (getters.klutzDeathWindowInfo.handled) {
+        return false;
+      }
+      return Boolean(player && !player.isDead);
     }
     if (getters.isMadnessPanelActive) {
       return false;
@@ -653,6 +674,104 @@ export default {
         activeItem.player,
         activeItem.playerIndex,
       ),
+      healthStatus: getPlayerHealthStatus(activeItem.player, roles),
+      pendingTargetIndex,
+      record: resolvedRecord,
+    };
+  },
+  klutzDeathWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      klutzIndex: -1,
+      klutzKey: "",
+      klutzLabel: "",
+      healthStatus: "healthy",
+      pendingTargetIndex: -1,
+      record: null,
+    };
+    if (state.phase !== "day") {
+      return empty;
+    }
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const currentPhaseKey = getPhaseInstanceKey(state);
+    const records = state.klutzHandledRecords || {};
+
+    let pendingItem = null;
+    let handledItem = null;
+
+    players.forEach((player, index) => {
+      if (!player || !player.isDead) return;
+      const isKlutz =
+        player.role?.id === "klutz" || player.gainedRole?.id === "klutz";
+      if (!isKlutz) return;
+      const playerKey = getPlayerKey(player, index);
+      const runtime = state.roleStates?.[playerKey] || {};
+      const record = records[playerKey] || null;
+      if (!runtime.deathHandled) {
+        if (!pendingItem) {
+          pendingItem = {
+            player,
+            playerIndex: index,
+            playerKey,
+            handled: false,
+            record: null,
+          };
+        }
+      } else if (record && record.phaseKey === currentPhaseKey) {
+        if (!handledItem) {
+          handledItem = {
+            player,
+            playerIndex: index,
+            playerKey,
+            handled: true,
+            record,
+          };
+        }
+      }
+    });
+
+    const activeItem = pendingItem || handledItem;
+    if (!activeItem) return empty;
+
+    const pendingTarget =
+      !activeItem.handled &&
+      Number.isInteger(state.klutzSelection) &&
+      state.klutzSelection >= 0
+        ? players[state.klutzSelection]
+        : null;
+    const pendingTargetIndex =
+      pendingTarget && !pendingTarget.isDead ? state.klutzSelection : -1;
+
+    let resolvedRecord = null;
+    if (activeItem.record) {
+      const resolvedTargetIdx =
+        activeItem.record.mode === "selected"
+          ? resolveExecutionPlayerIndex(players, {
+              playerKey: activeItem.record.targetPlayerKey,
+              playerIndex: activeItem.record.targetPlayerIndex,
+            })
+          : -1;
+      const resolvedTarget =
+        resolvedTargetIdx >= 0 ? players[resolvedTargetIdx] : null;
+      resolvedRecord = {
+        ...activeItem.record,
+        targetPlayerIndex: resolvedTargetIdx,
+        targetLabel: resolvedTarget
+          ? formatPlayerLabel(resolvedTarget, resolvedTargetIdx)
+          : "",
+      };
+    }
+
+    return {
+      active: true,
+      panelOpen: Boolean(state.klutzPanelOpen && !getters.activeEvilTwinTask),
+      handled: Boolean(activeItem.handled),
+      klutzIndex: activeItem.playerIndex,
+      klutzKey: activeItem.playerKey,
+      klutzLabel: formatPlayerLabel(activeItem.player, activeItem.playerIndex),
       healthStatus: getPlayerHealthStatus(activeItem.player, roles),
       pendingTargetIndex,
       record: resolvedRecord,
@@ -967,6 +1086,10 @@ export default {
       const idx = getters.sweetheartDeathWindowInfo.sweetheartIndex;
       return idx >= 0 ? [idx] : [];
     }
+    if (getters.isKlutzPanelActive) {
+      const idx = getters.klutzDeathWindowInfo.klutzIndex;
+      return idx >= 0 ? [idx] : [];
+    }
     if (getters.isMadnessPanelActive) {
       return [];
     }
@@ -983,6 +1106,7 @@ export default {
       state.pendingEvilTwinTask ||
       getters.isArbitraryDeathPanelActive ||
       getters.isSweetheartPanelActive ||
+      getters.isKlutzPanelActive ||
       getters.isMadnessPanelActive ||
       getters.isArtistPanelActive
     ) {

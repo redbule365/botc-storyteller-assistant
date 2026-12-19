@@ -452,16 +452,6 @@
       </div>
 
       <button
-        v-if="deadKlutz"
-        type="button"
-        class="hub-btn cue full"
-        @click="triggerKlutz"
-      >
-        <font-awesome-icon icon="hand-point-right" />
-        <span>触发呆瓜公开选择</span>
-      </button>
-
-      <button
         v-if="deadMoonchild"
         type="button"
         class="hub-btn cue full"
@@ -783,17 +773,6 @@ export default {
           index,
           label: this.formatPlayerLabel(index),
         }));
-    },
-    deadKlutz() {
-      const index = this.players.findIndex((player, playerIndex) => {
-        const key = player.storytellerId || player.id || String(playerIndex);
-        return (
-          player.role.id === "klutz" &&
-          player.isDead &&
-          !this.storyteller.roleStates[key]?.deathHandled
-        );
-      });
-      return index < 0 ? null : { player: this.players[index], index };
     },
     availableVirgin() {
       if (this.storyteller.phase !== "day") return null;
@@ -1149,15 +1128,6 @@ export default {
       this.virginRegisterSpy = false;
       this.slayerRegisterRecluse = false;
       this.pacifistSaves = false;
-    },
-    triggerKlutz() {
-      if (!this.deadKlutz) return;
-      this.confirmPeacefulNight = false;
-      this.showFinish = false;
-      this.$store.commit("storyteller/triggerManualRole", {
-        role: this.deadKlutz.player.role,
-        playerIndex: this.deadKlutz.index,
-      });
     },
     beginDayExecution() {
       this.confirmPeacefulNight = false;

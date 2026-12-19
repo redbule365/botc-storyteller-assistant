@@ -20,6 +20,8 @@ export const snapshotStepState = (state) => {
         "arbitraryDeathSelection",
         "sweetheartPanelOpen",
         "sweetheartSelection",
+        "klutzPanelOpen",
+        "klutzSelection",
         "madnessPanelOpen",
         "madnessSelectionKey",
         "artistPanelOpen",

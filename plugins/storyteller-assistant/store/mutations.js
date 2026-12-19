@@ -95,6 +95,13 @@ export default {
         typeof saved.sweetheartHandledRecords === "object"
           ? saved.sweetheartHandledRecords
           : {},
+      klutzPanelOpen: false,
+      klutzSelection: -1,
+      klutzHandledRecords:
+        saved.klutzHandledRecords &&
+        typeof saved.klutzHandledRecords === "object"
+          ? saved.klutzHandledRecords
+          : {},
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
@@ -384,6 +391,8 @@ export default {
       arbitraryDeathSelection: [],
       sweetheartPanelOpen: false,
       sweetheartSelection: -1,
+      klutzPanelOpen: false,
+      klutzSelection: -1,
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
@@ -426,6 +435,8 @@ export default {
       arbitraryDeathSelection: [],
       sweetheartPanelOpen: false,
       sweetheartSelection: -1,
+      klutzPanelOpen: false,
+      klutzSelection: -1,
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
@@ -571,6 +582,8 @@ export default {
     if (nextOpen) {
       state.sweetheartPanelOpen = false;
       state.sweetheartSelection = -1;
+      state.klutzPanelOpen = false;
+      state.klutzSelection = -1;
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
       state.artistPanelOpen = false;
@@ -584,6 +597,8 @@ export default {
     if (nextOpen) {
       state.arbitraryDeathPanelOpen = false;
       state.arbitraryDeathSelection = [];
+      state.klutzPanelOpen = false;
+      state.klutzSelection = -1;
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
       state.artistPanelOpen = false;
@@ -607,6 +622,38 @@ export default {
     const next = { ...state.sweetheartHandledRecords };
     delete next[playerKey];
     state.sweetheartHandledRecords = next;
+  },
+  setKlutzPanelOpen(state, open) {
+    const nextOpen = Boolean(open && state.phase === "day");
+    state.klutzPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+      state.artistPanelOpen = false;
+    } else {
+      state.klutzSelection = -1;
+    }
+  },
+  setKlutzSelection(state, playerIndex) {
+    state.klutzSelection =
+      Number.isInteger(playerIndex) && playerIndex >= 0 ? playerIndex : -1;
+  },
+  setKlutzHandledRecord(state, { playerKey, record }) {
+    if (!playerKey || !record) return;
+    state.klutzHandledRecords = {
+      ...(state.klutzHandledRecords || {}),
+      [playerKey]: record,
+    };
+  },
+  clearKlutzHandledRecord(state, playerKey) {
+    if (!playerKey || !state.klutzHandledRecords) return;
+    const next = { ...state.klutzHandledRecords };
+    delete next[playerKey];
+    state.klutzHandledRecords = next;
   },
   setMadnessPanelOpen(state, open) {
     const nextOpen = Boolean(
@@ -634,6 +681,8 @@ export default {
       state.arbitraryDeathSelection = [];
       state.sweetheartPanelOpen = false;
       state.sweetheartSelection = -1;
+      state.klutzPanelOpen = false;
+      state.klutzSelection = -1;
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
     }
@@ -1007,6 +1056,9 @@ export default {
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
     state.sweetheartHandledRecords = {};
+    state.klutzPanelOpen = false;
+    state.klutzSelection = -1;
+    state.klutzHandledRecords = {};
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
@@ -1053,6 +1105,8 @@ export default {
     state.arbitraryDeathNoDeathConfirmed = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
+    state.klutzPanelOpen = false;
+    state.klutzSelection = -1;
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
@@ -1098,6 +1152,8 @@ export default {
     state.arbitraryDeathNoDeathConfirmed = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
+    state.klutzPanelOpen = false;
+    state.klutzSelection = -1;
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
@@ -1138,6 +1194,8 @@ export default {
     state.arbitraryDeathNoDeathConfirmed = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
+    state.klutzPanelOpen = false;
+    state.klutzSelection = -1;
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;

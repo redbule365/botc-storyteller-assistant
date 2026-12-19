@@ -329,6 +329,139 @@
     </div>
   </div>
 
+  <!-- INSTANT EVENT: KLUTZ DEATH -->
+  <div v-else-if="isKlutzPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion outsider">
+        <div class="system-sigil">
+          <font-awesome-icon icon="hand-point-right" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">呆瓜死亡</h2>
+          <span class="team-pill outsider">即时裁定</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ klutzDeathWindowInfo.klutzLabel }} 已死亡
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="klutzDeathWindowInfo.healthStatus !== 'healthy'"
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          klutzDeathWindowInfo.healthStatus === "both"
+            ? "呆瓜当前同时中毒且醉酒，能力失效，选择邪恶玩家不会落败"
+            : klutzDeathWindowInfo.healthStatus === "poisoned"
+            ? "呆瓜当前处于中毒状态，能力失效，选择邪恶玩家不会落败"
+            : "呆瓜当前处于醉酒状态，能力失效，选择邪恶玩家不会落败"
+        }}
+      </span>
+    </div>
+
+    <div v-if="!klutzDeathWindowInfo.handled" class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="hand-point-right" />
+        <span>点选圆桌中一名存活玩家作为呆瓜公开选择的目标</span>
+      </div>
+      <div class="target-row has-action">
+        <div class="target-row-main">
+          <div
+            v-if="klutzDeathWindowInfo.pendingTargetIndex >= 0"
+            class="target-chips"
+          >
+            <span class="target-chip">
+              {{ formatPlayerLabel(klutzDeathWindowInfo.pendingTargetIndex) }}
+            </span>
+          </div>
+          <span v-else class="target-empty">
+            {{ copyText("selectTargetEmptyHint") }}
+          </span>
+        </div>
+        <button
+          v-if="klutzDeathWindowInfo.pendingTargetIndex >= 0"
+          type="button"
+          class="hub-btn secondary target-undo-btn"
+          title="清空选择"
+          aria-label="清空选择"
+          @click="clearKlutzSelection"
+        >
+          <font-awesome-icon icon="times" />
+        </button>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>
+          {{
+            klutzDeathWindowInfo.record &&
+            klutzDeathWindowInfo.record.mode === "selected"
+              ? "已完成呆瓜公开选择"
+              : "已跳过呆瓜公开选择"
+          }}
+        </span>
+        <button
+          type="button"
+          class="arbitrary-undo-btn"
+          title="撤销呆瓜死亡裁定并重选"
+          aria-label="撤销呆瓜死亡裁定并重选"
+          @click="undoKlutzHandling"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销</span>
+        </button>
+      </div>
+      <div
+        v-if="
+          klutzDeathWindowInfo.record &&
+          klutzDeathWindowInfo.record.mode === 'selected' &&
+          klutzDeathWindowInfo.record.targetLabel
+        "
+        class="arbitrary-killed-list"
+      >
+        <span class="arbitrary-killed-chip is-sweetheart">
+          <span class="arbitrary-killed-name">
+            {{ klutzDeathWindowInfo.record.targetLabel }}（未触发落败）
+          </span>
+        </span>
+      </div>
+    </div>
+
+    <div v-if="!klutzDeathWindowInfo.handled" class="hub-actions night-bar">
+      <div class="night-bar-right eviltwin-actions">
+        <button
+          type="button"
+          class="hub-btn secondary"
+          @click="confirmKlutzSkip"
+        >
+          <font-awesome-icon icon="times" />
+          <span>跳过</span>
+        </button>
+        <button
+          type="button"
+          class="hub-btn primary grow"
+          :disabled="klutzDeathWindowInfo.pendingTargetIndex < 0"
+          @click="confirmKlutzSelection"
+        >
+          <font-awesome-icon icon="check" />
+          <span>
+            {{
+              klutzDeathWindowInfo.pendingTargetIndex >= 0
+                ? "确认公开选择"
+                : "请先点选座位"
+            }}
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- INSTANT EVENT: MADNESS EXECUTION (CERENOVUS + MUTANT) -->
   <div v-else-if="isMadnessPanelActive" class="phase-content instant-event">
     <div class="step-hero">
@@ -583,6 +716,8 @@ export default {
       "activeEvilTwinTask",
       "isSweetheartPanelActive",
       "sweetheartDeathWindowInfo",
+      "isKlutzPanelActive",
+      "klutzDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
       "isArtistPanelActive",
@@ -658,6 +793,18 @@ export default {
     },
     undoSweetheartHandling() {
       this.$store.dispatch("storyteller/undoSweetheartHandling");
+    },
+    clearKlutzSelection() {
+      this.$store.dispatch("storyteller/clearKlutzSelection");
+    },
+    confirmKlutzSelection() {
+      this.$store.dispatch("storyteller/confirmKlutzSelection");
+    },
+    confirmKlutzSkip() {
+      this.$store.dispatch("storyteller/confirmKlutzSkip");
+    },
+    undoKlutzHandling() {
+      this.$store.dispatch("storyteller/undoKlutzHandling");
     },
     closeMadnessPanel() {
       this.$store.dispatch("storyteller/closeMadnessPanel");

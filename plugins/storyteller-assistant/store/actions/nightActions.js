@@ -1499,6 +1499,14 @@ export default {
       );
       return;
     }
+    if (getters.isKlutzPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setKlutzSelection",
+        state.klutzSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
     if (getters.isMadnessPanelActive || getters.isArtistPanelActive) {
       return;
     }

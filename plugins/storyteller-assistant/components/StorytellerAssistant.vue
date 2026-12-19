@@ -45,10 +45,12 @@
       :is-night="isNight"
       :show-arbitrary-death-event="showArbitraryDeathEvent"
       :show-sweetheart-event="showSweetheartEvent"
+      :show-klutz-event="showKlutzEvent"
       :show-madness-event="showMadnessEvent"
       :show-artist-event="showArtistEvent"
       @toggle-arbitrary-death="toggleArbitraryDeathPanel"
       @toggle-sweetheart="toggleSweetheartPanel"
+      @toggle-klutz="toggleKlutzPanel"
       @toggle-madness="toggleMadnessPanel"
       @toggle-artist="toggleArtistPanel"
     />
@@ -198,6 +200,43 @@
           </button>
 
           <button
+            v-if="showKlutzEvent"
+            type="button"
+            class="hub-top-arbitrary-btn is-sweetheart"
+            :class="{
+              active: isKlutzPanelActive,
+              'needs-attention':
+                !isKlutzPanelActive && !klutzDeathWindowInfo.handled,
+              'is-handled': !isKlutzPanelActive && klutzDeathWindowInfo.handled,
+            }"
+            :title="
+              isKlutzPanelActive
+                ? '返回白天'
+                : klutzDeathWindowInfo.handled
+                ? '呆瓜死亡（已处理）'
+                : '呆瓜死亡（待公开选择）'
+            "
+            :aria-label="
+              isKlutzPanelActive
+                ? '返回白天'
+                : klutzDeathWindowInfo.handled
+                ? '呆瓜死亡（已处理）'
+                : '呆瓜死亡（待公开选择）'
+            "
+            @click="toggleKlutzPanel"
+          >
+            <font-awesome-icon
+              :icon="isKlutzPanelActive ? 'undo' : 'hand-point-right'"
+            />
+            <span v-if="!isKlutzPanelActive">呆瓜</span>
+            <span
+              v-if="!isKlutzPanelActive && !klutzDeathWindowInfo.handled"
+              class="arbitrary-alert-dot"
+              aria-hidden="true"
+            ></span>
+          </button>
+
+          <button
             v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask"
             type="button"
             class="hub-top-arbitrary-btn is-madness"
@@ -311,6 +350,7 @@
           v-else-if="
             isMidgameEvilTwinTask ||
             isSweetheartPanelActive ||
+            isKlutzPanelActive ||
             isMadnessPanelActive ||
             isArtistPanelActive
           "
@@ -560,6 +600,8 @@ export default {
       "arbitraryDeathWindowInfo",
       "isSweetheartPanelActive",
       "sweetheartDeathWindowInfo",
+      "isKlutzPanelActive",
+      "klutzDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
       "isArtistPanelActive",
@@ -598,6 +640,9 @@ export default {
       if (this.isSweetheartPanelActive) {
         return `${this.phaseTitle} · 心上人死亡`;
       }
+      if (this.isKlutzPanelActive) {
+        return `${this.phaseTitle} · 呆瓜死亡`;
+      }
       if (this.isMadnessPanelActive) {
         return `${this.phaseTitle} · 疯狂处决`;
       }
@@ -634,6 +679,13 @@ export default {
         this.sweetheartDeathWindowInfo.active && !this.isMidgameEvilTwinTask,
       );
     },
+    showKlutzEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.klutzDeathWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
     showMadnessEvent() {
       return Boolean(
         this.madnessWindowInfo.active && !this.isMidgameEvilTwinTask,
@@ -650,6 +702,7 @@ export default {
       return Boolean(
         this.showArbitraryDeathEvent ||
           this.showSweetheartEvent ||
+          this.showKlutzEvent ||
           this.showMadnessEvent ||
           this.showArtistEvent,
       );
@@ -1108,6 +1161,20 @@ export default {
         this.$store.dispatch("storyteller/closeSweetheartPanel");
       } else {
         this.$store.dispatch("storyteller/openSweetheartPanel");
+      }
+    },
+    toggleKlutzPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isKlutzPanelActive) {
+          this.$store.dispatch("storyteller/openKlutzPanel");
+        }
+        return;
+      }
+      if (this.isKlutzPanelActive) {
+        this.$store.dispatch("storyteller/closeKlutzPanel");
+      } else {
+        this.$store.dispatch("storyteller/openKlutzPanel");
       }
     },
     toggleMadnessPanel() {

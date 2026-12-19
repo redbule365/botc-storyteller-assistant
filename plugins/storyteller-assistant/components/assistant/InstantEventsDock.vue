@@ -113,6 +113,49 @@
       </button>
 
       <button
+        v-if="showRightDockKlutz"
+        type="button"
+        class="hub-top-arbitrary-btn is-sweetheart"
+        :class="{
+          active: !storyteller.collapsed && isKlutzPanelActive,
+          'needs-attention':
+            (storyteller.collapsed || !isKlutzPanelActive) &&
+            !klutzDeathWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isKlutzPanelActive &&
+            klutzDeathWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isKlutzPanelActive
+            ? '再次点击返回白天'
+            : klutzDeathWindowInfo.handled
+            ? '呆瓜死亡（已处理）'
+            : '呆瓜死亡（待公开选择）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isKlutzPanelActive
+            ? '呆瓜（再次点击返回白天）'
+            : klutzDeathWindowInfo.handled
+            ? '呆瓜死亡（已处理）'
+            : '呆瓜死亡（待公开选择）'
+        "
+        :aria-pressed="!storyteller.collapsed && isKlutzPanelActive"
+        @click="$emit('toggle-klutz')"
+      >
+        <font-awesome-icon icon="hand-point-right" />
+        <span>呆瓜</span>
+        <span
+          v-if="
+            (storyteller.collapsed || !isKlutzPanelActive) &&
+            !klutzDeathWindowInfo.handled
+          "
+          class="arbitrary-alert-dot"
+          aria-hidden="true"
+        ></span>
+      </button>
+
+      <button
         v-if="showRightDockMadness"
         type="button"
         class="hub-top-arbitrary-btn is-madness"
@@ -217,6 +260,10 @@ export default {
       type: Boolean,
       default: false,
     },
+    showKlutzEvent: {
+      type: Boolean,
+      default: false,
+    },
     showMadnessEvent: {
       type: Boolean,
       default: false,
@@ -235,6 +282,8 @@ export default {
       "arbitraryDeathWindowInfo",
       "isSweetheartPanelActive",
       "sweetheartDeathWindowInfo",
+      "isKlutzPanelActive",
+      "klutzDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
       "isArtistPanelActive",
@@ -254,6 +303,12 @@ export default {
             !this.sweetheartDeathWindowInfo.handled),
       );
     },
+    showRightDockKlutz() {
+      return Boolean(
+        this.showKlutzEvent &&
+          (!this.storyteller.collapsed || !this.klutzDeathWindowInfo.handled),
+      );
+    },
     showRightDockMadness() {
       return Boolean(
         this.showMadnessEvent &&
@@ -270,6 +325,7 @@ export default {
       return Boolean(
         this.showRightDockArbitraryDeath ||
           this.showRightDockSweetheart ||
+          this.showRightDockKlutz ||
           this.showRightDockMadness ||
           this.showRightDockArtist,
       );

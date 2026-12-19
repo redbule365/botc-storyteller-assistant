@@ -351,3 +351,80 @@ test("4. Artist instant event activates in day, confirms once-per-game question,
   store.commit("storyteller/beginDay", []);
   assert.equal(store.getters["storyteller/artistWindowInfo"].active, false);
 });
+
+test("5. Klutz death activates instant event in day (not night), selects alive target, triggers evil win on evil pick, supports undo & hides next phase", () => {
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "klutz",
+    "dreamer",
+    "cerenovus",
+    "vortox",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Kill Klutz during First Night -> player has not learned of death yet
+  const klutz = store.state.players.players[1];
+  store.commit("players/update", {
+    player: klutz,
+    property: "isDead",
+    value: true,
+  });
+  assert.equal(store.getters["storyteller/klutzDeathWindowInfo"].active, false);
+
+  // Enter Day -> Klutz learns of death, instant event activates
+  store.commit("storyteller/beginDay", [1]);
+  let info = store.getters["storyteller/klutzDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(info.klutzIndex, 1);
+
+  store.dispatch("storyteller/openKlutzPanel");
+  assert.equal(store.getters["storyteller/isKlutzPanelActive"], true);
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [1]);
+
+  // Cannot select dead player (Klutz itself), can select alive player
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+
+  // Pick a good alive player -> no loss, marks handled
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.deepEqual(
+    store.getters["storyteller/selectedTargetPlayerIndexes"],
+    [2],
+  );
+  store.dispatch("storyteller/confirmKlutzSelection");
+  assert.equal(store.state.storyteller.phase, "day");
+  assert.equal(store.getters["storyteller/isKlutzPanelActive"], false);
+  info = store.getters["storyteller/klutzDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, true);
+  assert.equal(info.record?.mode, "selected");
+  assert.equal(info.record?.triggeredLoss, false);
+  assert.equal(info.record?.targetPlayerIndex, 2);
+
+  // Undo restores unhandled state & reopens panel
+  store.dispatch("storyteller/undoKlutzHandling");
+  info = store.getters["storyteller/klutzDeathWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(store.getters["storyteller/isKlutzPanelActive"], true);
+
+  // Pick an evil alive player (cerenovus at index 3) -> evil wins
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/confirmKlutzSelection");
+  assert.equal(store.state.storyteller.phase, "ended");
+  assert.equal(store.state.storyteller.winner, "邪恶");
+
+  // Undo game end via undoLastAction -> back to day, unhandled
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.storyteller.phase, "day");
+  assert.equal(store.getters["storyteller/klutzDeathWindowInfo"].handled, false);
+
+  // Skip & move to next night -> hidden
+  store.dispatch("storyteller/confirmKlutzSkip");
+  assert.equal(store.getters["storyteller/klutzDeathWindowInfo"].handled, true);
+  store.commit("storyteller/beginNight", [1]);
+  assert.equal(store.getters["storyteller/klutzDeathWindowInfo"].active, false);
+  store.commit("storyteller/beginDay", []);
+  assert.equal(store.getters["storyteller/klutzDeathWindowInfo"].active, false);
+});

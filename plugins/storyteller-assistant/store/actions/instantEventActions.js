@@ -1,5 +1,10 @@
 import { getRoleBehavior } from "../../engine/roles";
-import { formatPlayerLabel, snapshotPlayers } from "../../engine/rules";
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  isPlayerSoberAndHealthy,
+  snapshotPlayers,
+} from "../../engine/rules";
 import {
   getPlayerKey,
   findPlayerIndexByKey,
@@ -185,6 +190,177 @@ export default {
       createUndoEntry({
         kind: "sweetheart-death-undo",
         label: "撤销心上人死亡裁定",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  openKlutzPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.klutzDeathWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setKlutzPanelOpen", true);
+  },
+  closeKlutzPanel({ commit }) {
+    commit("setKlutzPanelOpen", false);
+  },
+  clearKlutzSelection({ commit }) {
+    commit("setKlutzSelection", -1);
+  },
+  confirmKlutzSelection({ state, rootState, getters, commit, dispatch }) {
+    if (state.phase !== "day") return;
+    const info = getters.klutzDeathWindowInfo;
+    if (!info.active || info.handled || info.pendingTargetIndex < 0) return;
+    const players = rootState.players.players;
+    const actor = players[info.klutzIndex];
+    const targetIndex = info.pendingTargetIndex;
+    const target = players[targetIndex];
+    if (!actor || !target || target.isDead) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const abilityWorks = isPlayerSoberAndHealthy(actor, rootState.roles);
+    const targetAlignment = getPlayerAlignment(target);
+    const triggeredLoss = Boolean(abilityWorks && targetAlignment === "evil");
+    const targetKey = getPlayerKey(target, targetIndex);
+    const targetLabel = formatPlayerLabel(target, targetIndex);
+
+    commit("setApplyingTransaction", true);
+    if (triggeredLoss) {
+      const actorAlignment = getPlayerAlignment(actor);
+      commit("addSpecialWinCandidate", {
+        roleId: "klutz",
+        team: actorAlignment === "good" ? "evil" : "good",
+        condition: "selectedEvilPlayer",
+        reason: "呆瓜死亡后选择了邪恶玩家，其所属阵营落败",
+      });
+    }
+    commit("markDeathHandled", {
+      playerKey: info.klutzKey,
+      roleId: "klutz",
+    });
+    commit("setKlutzHandledRecord", {
+      playerKey: info.klutzKey,
+      record: {
+        phaseKey: getPhaseInstanceKey(state),
+        mode: "selected",
+        targetPlayerKey: targetKey,
+        targetPlayerIndex: targetIndex,
+        targetAlignment,
+        triggeredLoss,
+      },
+    });
+    commit("setKlutzSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: triggeredLoss
+        ? `呆瓜公开选择：${targetLabel}（邪恶），呆瓜所属阵营落败`
+        : `呆瓜公开选择：${targetLabel}，未触发落败`,
+      details: {
+        klutzIndex: info.klutzIndex,
+        targetIndex,
+        triggeredLoss,
+      },
+    });
+    commit("setKlutzPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmKlutzSelection",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "klutz-death",
+        label: `呆瓜公开选择：${targetLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  confirmKlutzSkip({ state, rootState, getters, commit, dispatch }) {
+    if (state.phase !== "day") return;
+    const info = getters.klutzDeathWindowInfo;
+    if (!info.active || info.handled) return;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
+
+    commit("setApplyingTransaction", true);
+    commit("markDeathHandled", {
+      playerKey: info.klutzKey,
+      roleId: "klutz",
+    });
+    commit("setKlutzHandledRecord", {
+      playerKey: info.klutzKey,
+      record: {
+        phaseKey: getPhaseInstanceKey(state),
+        mode: "skipped",
+        targetPlayerKey: "",
+        targetPlayerIndex: -1,
+        targetAlignment: "",
+        triggeredLoss: false,
+      },
+    });
+    commit("setKlutzSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: "呆瓜死亡裁定：跳过公开选择",
+      details: { klutzIndex: info.klutzIndex },
+    });
+    commit("setKlutzPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmKlutzSkip",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "klutz-death",
+        label: "呆瓜死亡：跳过公开选择",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
+  undoKlutzHandling({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.klutzDeathWindowInfo;
+    if (!info.active || !info.handled) return;
+
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "klutz-death") {
+      dispatch("undoLastAction");
+      commit("setKlutzPanelOpen", true);
+      return;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const beforePlayers = snapshotPlayers(rootState.players.players);
+    const previousRoleStates = cloneState(state.roleStates);
+
+    commit("setApplyingTransaction", true);
+    commit("clearDeathHandled", info.klutzKey);
+    commit("clearKlutzHandledRecord", info.klutzKey);
+    commit("setKlutzSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: "撤销呆瓜死亡裁定",
+      details: { klutzIndex: info.klutzIndex },
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoKlutzHandling",
+      previousPlayers: beforePlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "klutz-death-undo",
+        label: "撤销呆瓜死亡裁定",
         before: beforeUndo,
       }),
     );
