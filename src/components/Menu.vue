@@ -243,20 +243,13 @@
               <font-awesome-icon :icon="item.icon($store)" />
             </em>
           </li>
-          <li>
-            <a
-              href="https://github.com/redbule365/botc-storyteller-assistant"
-              target="_blank"
-            >
-              源代码
-            </a>
+          <li @click="handleCheckUpdate">
+            {{ updateMenuLabel }}
             <em>
-              <a
-                href="https://github.com/redbule365/botc-storyteller-assistant"
-                target="_blank"
-              >
-                <font-awesome-icon :icon="['fab', 'github']" />
-              </a>
+              <font-awesome-icon
+                icon="redo-alt"
+                :spin="pwaState.isChecking || pwaState.isUpdating"
+              />
             </em>
           </li>
         </template>
@@ -267,6 +260,7 @@
 
 <script>
 import { mapActions, mapMutations, mapState } from "vuex";
+import { applyPwaUpdate, checkForPwaUpdate, pwaState } from "../pwa";
 import { toggleWakeLock, wakeLockState } from "../wakeLock";
 import { getEditionMaxPlayers } from "../teensyville";
 
@@ -287,14 +281,58 @@ export default {
         ? this.$plugins.getMenuItems("settings", this.$store)
         : [];
     },
+    updateMenuLabel() {
+      if (this.pwaState.isUpdating) return "更新中...";
+      if (this.pwaState.isChecking) return "检查中...";
+      if (this.pwaState.updateAvailable) return "立即更新";
+      if (this.updateCheckFeedback) return this.updateCheckFeedback;
+      return "检查更新";
+    },
   },
   data() {
     return {
       tab: "grimoire",
       wakeLockState,
+      pwaState,
+      updateCheckFeedback: "",
+      updateFeedbackTimer: null,
     };
   },
+  beforeDestroy() {
+    if (this.updateFeedbackTimer) {
+      clearTimeout(this.updateFeedbackTimer);
+      this.updateFeedbackTimer = null;
+    }
+  },
   methods: {
+    async handleCheckUpdate() {
+      if (this.pwaState.isChecking || this.pwaState.isUpdating) return;
+      if (this.pwaState.updateAvailable) {
+        applyPwaUpdate();
+        return;
+      }
+      if (this.updateFeedbackTimer) {
+        clearTimeout(this.updateFeedbackTimer);
+        this.updateFeedbackTimer = null;
+      }
+      this.updateCheckFeedback = "";
+      const result = await checkForPwaUpdate();
+      const feedbackMap = {
+        "up-to-date": "已是最新",
+        offline: "当前离线",
+        unsupported: "未启用离线更新",
+        checking: "后台下载中",
+        error: "检查失败",
+      };
+      const feedback = feedbackMap[result?.status];
+      if (feedback) {
+        this.updateCheckFeedback = feedback;
+        this.updateFeedbackTimer = setTimeout(() => {
+          this.updateCheckFeedback = "";
+          this.updateFeedbackTimer = null;
+        }, 3000);
+      }
+    },
     setBackground() {
       const background = prompt("请输入自定义背景图片地址");
       if (background || background === "") {
