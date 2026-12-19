@@ -456,13 +456,19 @@
                 </span>
                 <div v-if="displayedTargetIndexes.length" class="target-chips">
                   <span
-                    v-for="idx in displayedTargetIndexes"
+                    v-for="(idx, orderIdx) in displayedTargetIndexes"
                     :key="idx"
                     class="target-chip"
                     :class="{
                       danger: isSageStep && isSageDemonChip(idx),
                     }"
                   >
+                    <span
+                      v-if="isAlHadikhiaStep"
+                      class="alhadikhia-order-badge"
+                    >
+                      {{ orderIdx + 1 }}
+                    </span>
                     <font-awesome-icon
                       v-if="isSageStep"
                       :icon="
@@ -513,6 +519,240 @@
                   </span>
                 </div>
               </div>
+            </div>
+
+            <!-- YBKH: Al-Hadikhia two-stage life/death choices -->
+            <div
+              v-if="isAlHadikhiaStep && displayedTargetIndexes.length === 3"
+              class="tb-imp-branch ybkh-branch"
+            >
+              <div class="inline-prompt">
+                <font-awesome-icon icon="balance-scale" />
+                <span>依次为 1 / 2 / 3 号目标选择生死</span>
+              </div>
+              <div class="alhadikhia-choice-list">
+                <div
+                  v-for="(playerIdx, slotIdx) in displayedTargetIndexes"
+                  :key="'ah-' + playerIdx"
+                  class="alhadikhia-choice-row"
+                >
+                  <span class="alhadikhia-player-tag">
+                    <span class="alhadikhia-order-badge">{{
+                      slotIdx + 1
+                    }}</span>
+                    <span>{{ formatPlayerLabel(playerIdx) }}</span>
+                    <span
+                      v-if="players[playerIdx] && players[playerIdx].isDead"
+                      class="ybkh-sub-tag"
+                    >
+                      已死
+                    </span>
+                  </span>
+                  <div class="alhadikhia-choice-btns">
+                    <button
+                      type="button"
+                      class="ybkh-choice-btn"
+                      :class="{
+                        active: currentAlHadikhiaChoices[slotIdx] === 'live',
+                      }"
+                      @click="setAlHadikhiaChoice(slotIdx, 'live')"
+                    >
+                      {{
+                        players[playerIdx] && players[playerIdx].isDead
+                          ? "生（复活）"
+                          : "生"
+                      }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ybkh-choice-btn danger"
+                      :class="{
+                        active: currentAlHadikhiaChoices[slotIdx] === 'die',
+                      }"
+                      @click="setAlHadikhiaChoice(slotIdx, 'die')"
+                    >
+                      死
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div
+                v-if="alhadikhiaPreview && alhadikhiaPreview.valid"
+                class="ybkh-preview-banner"
+                :class="{ 'is-all-dead': alhadikhiaPreview.allLiveKillsAll }"
+              >
+                <span v-if="alhadikhiaPreview.allLiveKillsAll">
+                  三人皆存活 → 触发规则：三名目标全部死亡
+                </span>
+                <span v-else>
+                  结算预览：死亡 {{ alhadikhiaPreview.deaths.length }} 人，复活
+                  {{ alhadikhiaPreview.revivals.length }} 人
+                </span>
+              </div>
+            </div>
+
+            <!-- YBKH: Engineer mode -->
+            <div v-if="isEngineerStep" class="tb-imp-branch ybkh-branch">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="cogs" />
+                <span>工程师能力（每局限一次）</span>
+              </div>
+              <div class="hub-actions compact">
+                <button
+                  type="button"
+                  class="hub-btn grow"
+                  :class="
+                    !currentSelection.engineerTargetTeam
+                      ? 'primary'
+                      : 'secondary'
+                  "
+                  @click="setEngineerTargetTeam('')"
+                >
+                  <span>不使用</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn grow"
+                  :class="
+                    currentSelection.engineerTargetTeam === 'demon'
+                      ? 'primary'
+                      : 'secondary'
+                  "
+                  @click="setEngineerTargetTeam('demon')"
+                >
+                  <span>改恶魔</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn grow"
+                  :class="
+                    currentSelection.engineerTargetTeam === 'minion'
+                      ? 'primary'
+                      : 'secondary'
+                  "
+                  @click="setEngineerTargetTeam('minion')"
+                >
+                  <span>改爪牙（{{ engineerMinionCount }}）</span>
+                </button>
+              </div>
+              <div
+                v-if="currentSelection.engineerTargetTeam === 'demon'"
+                class="ybkh-role-select-list"
+              >
+                <select
+                  class="ybkh-select"
+                  :value="currentSelection.characterId"
+                  @change="setEngineerDemonRole($event.target.value)"
+                >
+                  <option value="">选择目标恶魔角色…</option>
+                  <option
+                    v-for="role in engineerDemonRoles"
+                    :key="role.id"
+                    :value="role.id"
+                  >
+                    {{ role.name }}
+                  </option>
+                </select>
+              </div>
+              <div
+                v-if="currentSelection.engineerTargetTeam === 'minion'"
+                class="ybkh-role-select-list"
+              >
+                <select
+                  v-for="(slotIdx, idx) in engineerMinionSlots"
+                  :key="'eng-m-' + idx"
+                  class="ybkh-select"
+                  :value="
+                    (currentSelection.engineerCharacterIds || [])[idx] || ''
+                  "
+                  @change="setEngineerMinionRole(idx, $event.target.value)"
+                >
+                  <option value="">
+                    爪牙 {{ idx + 1 }}（{{ formatPlayerLabel(slotIdx) }}）…
+                  </option>
+                  <option
+                    v-for="role in engineerMinionRoles"
+                    :key="role.id"
+                    :value="role.id"
+                  >
+                    {{ role.name }}
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <!-- YBKH: Huntsman hit Damsel -> choose not-in-play Townsfolk -->
+            <div v-if="huntsmanHitDamsel" class="tb-imp-branch ybkh-branch">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="star" />
+                <span>命中落难少女 · 选择不在场镇民替换</span>
+              </div>
+              <select
+                class="ybkh-select"
+                :value="currentSelection.characterId"
+                @change="setHuntsmanReplacementRole($event.target.value)"
+              >
+                <option value="">选择不在场镇民…</option>
+                <option
+                  v-for="role in notInPlayTownsfolkRoles"
+                  :key="role.id"
+                  :value="role.id"
+                >
+                  {{ role.name }}
+                </option>
+              </select>
+            </div>
+
+            <!-- YBKH: Mezepheles secret word / conversion -->
+            <div v-if="isMezephelesStep" class="tb-imp-branch ybkh-branch">
+              <template v-if="storyteller.phase === 'firstNight'">
+                <div class="inline-prompt">
+                  <font-awesome-icon icon="key" />
+                  <span>灵言师秘密关键词</span>
+                </div>
+                <input
+                  type="text"
+                  class="ybkh-text-input"
+                  placeholder="输入告知灵言师的关键词…"
+                  :value="currentSelection.secretWord"
+                  @input="setMezephelesSecretWord($event.target.value)"
+                />
+              </template>
+              <template v-else>
+                <div class="inline-prompt">
+                  <font-awesome-icon icon="key" />
+                  <span>
+                    关键词：{{ mezephelesSavedWord || "未记录" }} ·
+                    点选说出关键词的善良玩家（无则直接完成）
+                  </span>
+                </div>
+              </template>
+            </div>
+
+            <!-- YBKH: Pit-Hag + Damsel Djinn jinx target override -->
+            <div v-if="isPitHagDamselJinx" class="tb-imp-branch ybkh-branch">
+              <div class="inline-prompt">
+                <font-awesome-icon icon="magic" />
+                <span>灯神相克：由说书人指定变为落难少女的玩家</span>
+              </div>
+              <select
+                class="ybkh-select"
+                :value="
+                  currentSelection.damselTargetIndex >= 0
+                    ? currentSelection.damselTargetIndex
+                    : ''
+                "
+                @change="setPitHagDamselTarget($event.target.value)"
+              >
+                <option value="">默认使用麻脸巫婆原目标</option>
+                <option
+                  v-for="(p, pIdx) in players"
+                  :key="'jinx-' + pIdx"
+                  :value="pIdx"
+                >
+                  {{ formatPlayerLabel(pIdx) }}
+                </option>
+              </select>
             </div>
 
             <!-- BMR Interactive Branches: Sailor / Innkeeper / Shabaloth -->
@@ -921,6 +1161,7 @@ import {
   findGrandchildIndex,
 } from "../../engine/roles/bmrTownsfolk";
 import { getInPlayOutsiders } from "../../engine/roles/bmrOutsidersMinions";
+import { resolveAlHadikhiaOutcome } from "../../engine/roles/alhadikhia";
 import {
   getPukkaPoisonedIndexes,
   getShabalothRegurgitateCandidates,
@@ -1177,20 +1418,27 @@ export default {
           players: this.players,
           roles: this.roles,
         });
-        const seenText = info.seenTeams.length
-          ? info.seenTeams.map((t) => BALLOONIST_TEAM_LABELS[t] || t).join("、")
-          : "无";
-        const unseenText = info.unseenTeams.length
-          ? info.unseenTeams
+        const availableText = info.availableTeams.length
+          ? info.availableTeams
               .map((t) => BALLOONIST_TEAM_LABELS[t] || t)
               .join("、")
-          : "已全部得知";
+          : "无";
+        if (!info.lastSeen) {
+          return {
+            kind: "balloonist",
+            headline: `可选类型：${availableText}`,
+            detail: "首夜可任选一名玩家，并在其旁放置“得知”标记",
+            warnings: [],
+          };
+        }
+        const lastTeamLabel =
+          info.lastSeen.teamLabel ||
+          BALLOONIST_TEAM_LABELS[info.lastSeenTeam] ||
+          "未知类型";
         return {
           kind: "balloonist",
-          headline: info.exhausted
-            ? "气球驾驶员：场上所有角色类型已全部得知"
-            : `尚未得知的类型：${unseenText}`,
-          detail: `已得知：${seenText}`,
+          headline: `今晚须选非${lastTeamLabel}（${availableText}）`,
+          detail: `上晚得知：${info.lastSeen.label}（${lastTeamLabel}）`,
           warnings: [],
         };
       }
@@ -1630,6 +1878,80 @@ export default {
         night: this.storyteller.night || 2,
       });
     },
+    isAlHadikhiaStep() {
+      return (
+        this.currentStep?.action?.selectionMode === "alhadikhia" &&
+        this.currentStep?.roleId === "alhadikhia"
+      );
+    },
+    currentAlHadikhiaChoices() {
+      const choices = this.currentSelection.alhadikhiaChoices;
+      return Array.isArray(choices) && choices.length === 3
+        ? choices
+        : ["", "", ""];
+    },
+    alhadikhiaPreview() {
+      if (!this.isAlHadikhiaStep) return null;
+      return resolveAlHadikhiaOutcome({
+        players: this.players,
+        selectedPlayerIndexes: this.currentSelection.playerIndexes,
+        choices: this.currentAlHadikhiaChoices,
+        roles: this.roles,
+      });
+    },
+    isEngineerStep() {
+      return Boolean(this.currentStep?.action?.engineerMode);
+    },
+    engineerMinionSlots() {
+      return this.players
+        .map((p, idx) => (p.role?.team === "minion" ? idx : -1))
+        .filter((idx) => idx >= 0);
+    },
+    engineerMinionCount() {
+      return this.engineerMinionSlots.length;
+    },
+    engineerDemonRoles() {
+      return Array.from(this.roles.values()).filter((r) => r.team === "demon");
+    },
+    engineerMinionRoles() {
+      return Array.from(this.roles.values()).filter((r) => r.team === "minion");
+    },
+    huntsmanHitDamsel() {
+      if (
+        this.currentStep?.action?.characterOnHitRoleId !== "damsel" ||
+        !this.currentStep?.abilityActive
+      ) {
+        return false;
+      }
+      const idx = this.currentSelection.playerIndexes?.[0];
+      return idx !== undefined && this.players[idx]?.role?.id === "damsel";
+    },
+    notInPlayTownsfolkRoles() {
+      const inPlay = new Set(
+        this.players.map((p) => p.role?.id).filter(Boolean),
+      );
+      return Array.from(this.roles.values()).filter(
+        (r) => r.team === "townsfolk" && !inPlay.has(r.id),
+      );
+    },
+    isMezephelesStep() {
+      return Boolean(this.currentStep?.action?.mezephelesMode);
+    },
+    mezephelesSavedWord() {
+      const idx =
+        this.currentStep?.sourcePlayerIndex ??
+        this.currentStep?.actorIndexes?.[0] ??
+        -1;
+      const actor = idx >= 0 ? this.players[idx] : null;
+      const key = actor?.storytellerId || actor?.id || String(idx);
+      return this.storyteller.roleStates?.[key]?.secretWord || "";
+    },
+    isPitHagDamselJinx() {
+      return Boolean(
+        this.currentStep?.roleId === "pithag" &&
+          this.currentSelection.characterId === "damsel",
+      );
+    },
     impSpecialState() {
       if (
         !this.currentStep ||
@@ -1782,6 +2104,62 @@ export default {
     },
     onAmnesiacNoteInput(value) {
       this.$store.dispatch("storyteller/updateAmnesiacNote", value);
+    },
+    setAlHadikhiaChoice(slotIndex, choice) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionAlhadikhiaChoice", {
+        stepId: this.currentStep.id,
+        slotIndex,
+        choice,
+      });
+    },
+    setEngineerTargetTeam(team) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionEngineerTargetTeam", {
+        stepId: this.currentStep.id,
+        team,
+      });
+    },
+    setEngineerDemonRole(characterId) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionCharacter", {
+        stepId: this.currentStep.id,
+        characterId,
+      });
+    },
+    setEngineerMinionRole(slotIdx, characterId) {
+      if (!this.currentStep) return;
+      const next = Array.isArray(this.currentSelection.engineerCharacterIds)
+        ? [...this.currentSelection.engineerCharacterIds]
+        : [];
+      while (next.length < this.engineerMinionCount) next.push("");
+      next[slotIdx] = characterId || "";
+      this.$store.commit("storyteller/setSelectionEngineerCharacterIds", {
+        stepId: this.currentStep.id,
+        characterIds: next,
+      });
+    },
+    setHuntsmanReplacementRole(characterId) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionCharacter", {
+        stepId: this.currentStep.id,
+        characterId,
+      });
+    },
+    setMezephelesSecretWord(secretWord) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionSecretWord", {
+        stepId: this.currentStep.id,
+        secretWord,
+      });
+    },
+    setPitHagDamselTarget(rawValue) {
+      if (!this.currentStep) return;
+      const idx = rawValue === "" ? -1 : Number(rawValue);
+      this.$store.commit("storyteller/setSelectionDamselTargetIndex", {
+        stepId: this.currentStep.id,
+        playerIndex: Number.isInteger(idx) ? idx : -1,
+      });
     },
   },
 };
@@ -2084,6 +2462,127 @@ export default {
       );
       color: #180e04;
     }
+  }
+}
+
+.alhadikhia-order-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(236, 192, 98, 0.24);
+  border: 1px solid rgba(247, 215, 136, 0.65);
+  color: #f7d788;
+  font-size: 11px;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.alhadikhia-choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.alhadikhia-choice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(20, 16, 28, 0.6);
+  border: 1px solid rgba(247, 215, 136, 0.16);
+}
+
+.alhadikhia-player-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: #f1ead8;
+}
+
+.ybkh-sub-tag {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #aaa;
+}
+
+.alhadikhia-choice-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.ybkh-choice-btn {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(247, 215, 136, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dcdcdc;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgba(247, 215, 136, 0.6);
+    color: #f7d788;
+  }
+
+  &.active {
+    border-color: rgba(247, 215, 136, 0.9);
+    background: rgba(236, 192, 98, 0.24);
+    color: #f7d788;
+  }
+
+  &.danger.active {
+    border-color: rgba(224, 118, 108, 0.85);
+    background: rgba(160, 42, 42, 0.35);
+    color: #ffd4ce;
+  }
+}
+
+.ybkh-preview-banner {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  background: rgba(236, 192, 98, 0.12);
+  border: 1px solid rgba(247, 215, 136, 0.32);
+  color: #f3d999;
+
+  &.is-all-dead {
+    background: rgba(160, 42, 42, 0.28);
+    border-color: rgba(232, 128, 118, 0.6);
+    color: #ffe0da;
+    font-weight: 600;
+  }
+}
+
+.ybkh-role-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ybkh-select,
+.ybkh-text-input {
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(247, 215, 136, 0.28);
+  background: rgba(16, 12, 24, 0.86);
+  color: #f2ead8;
+  font-size: 12.5px;
+
+  &:focus {
+    outline: none;
+    border-color: rgba(247, 215, 136, 0.72);
   }
 }
 </style>

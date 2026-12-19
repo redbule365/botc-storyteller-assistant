@@ -544,6 +544,9 @@ export default {
       return (this.bluffs || []).filter((role) => role && role.id).length;
     },
     showDemonBluffs() {
+      const hasAtheist = this.players.some((p) => p.role?.id === "atheist");
+      const hasDemon = this.players.some((p) => p.role?.team === "demon");
+      if (hasAtheist && !hasDemon) return false;
       return hasDemonBluffs({
         players: this.players,
         edition: this.edition,

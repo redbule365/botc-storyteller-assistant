@@ -230,6 +230,54 @@
         <font-awesome-icon icon="question" />
         <span>艺术家</span>
       </button>
+
+      <button
+        v-if="showRightDockDamsel"
+        type="button"
+        class="hub-top-arbitrary-btn is-sweetheart"
+        :class="{
+          active: !storyteller.collapsed && isDamselPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isDamselPanelActive) &&
+            !damselGuessWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isDamselPanelActive &&
+            damselGuessWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isDamselPanelActive
+            ? '再次点击返回白天'
+            : damselGuessWindowInfo.handled
+            ? '落难少女（已猜测）'
+            : '落难少女（爪牙公开猜测）'
+        "
+        :aria-pressed="!storyteller.collapsed && isDamselPanelActive"
+        @click="$emit('toggle-damsel')"
+      >
+        <font-awesome-icon icon="crosshairs" />
+        <span>落难少女</span>
+      </button>
+
+      <button
+        v-if="showRightDockPsychopath"
+        type="button"
+        class="hub-top-arbitrary-btn is-madness"
+        :class="{
+          active: !storyteller.collapsed && isPsychopathPanelActive,
+          'is-standby': storyteller.collapsed || !isPsychopathPanelActive,
+        }"
+        :title="
+          !storyteller.collapsed && isPsychopathPanelActive
+            ? '再次点击返回白天'
+            : '精神病患者（提名开始前公开杀人）'
+        "
+        :aria-pressed="!storyteller.collapsed && isPsychopathPanelActive"
+        @click="$emit('toggle-psychopath')"
+      >
+        <font-awesome-icon icon="skull" />
+        <span>精神病患者</span>
+      </button>
     </div>
   </aside>
 </template>
@@ -272,6 +320,14 @@ export default {
       type: Boolean,
       default: false,
     },
+    showDamselEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showPsychopathEvent: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     ...mapState(["session"]),
@@ -288,6 +344,10 @@ export default {
       "madnessWindowInfo",
       "isArtistPanelActive",
       "artistWindowInfo",
+      "isDamselPanelActive",
+      "damselGuessWindowInfo",
+      "isPsychopathPanelActive",
+      "psychopathKillWindowInfo",
     ]),
     showRightDockArbitraryDeath() {
       return Boolean(
@@ -321,13 +381,24 @@ export default {
           (!this.storyteller.collapsed || !this.artistWindowInfo.handled),
       );
     },
+    showRightDockDamsel() {
+      return Boolean(
+        this.showDamselEvent &&
+          (!this.storyteller.collapsed || !this.damselGuessWindowInfo.handled),
+      );
+    },
+    showRightDockPsychopath() {
+      return Boolean(this.showPsychopathEvent);
+    },
     hasRightDockInstantEvents() {
       return Boolean(
         this.showRightDockArbitraryDeath ||
           this.showRightDockSweetheart ||
           this.showRightDockKlutz ||
           this.showRightDockMadness ||
-          this.showRightDockArtist,
+          this.showRightDockArtist ||
+          this.showRightDockDamsel ||
+          this.showRightDockPsychopath,
       );
     },
   },

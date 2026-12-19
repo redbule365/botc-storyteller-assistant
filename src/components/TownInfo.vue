@@ -66,12 +66,6 @@
           {{ teams.traveler }}<span class="role-label traveler">旅</span>
         </span>
       </li>
-      <li v-if="!edition.isOfficial" class="meta-row">
-        <span class="meta">
-          {{ edition.name }}
-          {{ edition.author ? "作者：" + edition.author : "" }}
-        </span>
-      </li>
       <li class="stats-row">
         <span class="stat-item">
           {{ players.length }}
@@ -208,13 +202,6 @@ export default {
       align-items: center;
       gap: 2px;
       font-variant-numeric: tabular-nums;
-    }
-
-    .meta {
-      text-align: left;
-      flex-basis: 100%;
-      font-family: PiratesBay, sans-serif;
-      font-weight: normal;
     }
 
     .players {

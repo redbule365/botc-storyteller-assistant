@@ -105,6 +105,10 @@ export default {
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
+      damselPanelOpen: false,
+      damselSelection: -1,
+      psychopathPanelOpen: false,
+      psychopathSelection: -1,
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
@@ -394,6 +398,10 @@ export default {
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
+      damselPanelOpen: false,
+      damselSelection: -1,
+      psychopathPanelOpen: false,
+      psychopathSelection: -1,
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
@@ -438,6 +446,10 @@ export default {
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
+      damselPanelOpen: false,
+      damselSelection: -1,
+      psychopathPanelOpen: false,
+      psychopathSelection: -1,
       roleChangeAnimationKeys: [],
       statusChangeAnimations: {},
       demonKillAnimations: {},
@@ -802,6 +814,82 @@ export default {
       state.selection = { ...emptySelection(), stepId };
     }
     state.selection.bmrSecondaryIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
+  },
+  setSelectionAlhadikhiaChoice(state, { stepId, slotIndex, choice }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    const next = Array.isArray(state.selection.alhadikhiaChoices)
+      ? [...state.selection.alhadikhiaChoices]
+      : ["", "", ""];
+    while (next.length < 3) next.push("");
+    if (slotIndex >= 0 && slotIndex < 3) {
+      next[slotIndex] = choice === "live" || choice === "die" ? choice : "";
+    }
+    state.selection.alhadikhiaChoices = next;
+  },
+  setSelectionEngineerTargetTeam(state, { stepId, team }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.engineerTargetTeam =
+      team === "demon" || team === "minion" ? team : "";
+    state.selection.characterId = "";
+    state.selection.engineerCharacterIds = [];
+  },
+  setSelectionEngineerCharacterIds(state, { stepId, characterIds }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.engineerCharacterIds = Array.isArray(characterIds)
+      ? [...characterIds]
+      : [];
+  },
+  setSelectionDamselTargetIndex(state, { stepId, playerIndex }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.damselTargetIndex = Number.isInteger(playerIndex)
+      ? playerIndex
+      : -1;
+  },
+  setSelectionSecretWord(state, { stepId, secretWord }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.secretWord = String(secretWord || "");
+  },
+  setDamselPanelOpen(state, open) {
+    state.damselPanelOpen = Boolean(open);
+    if (!open) state.damselSelection = -1;
+    if (open) {
+      state.arbitraryDeathPanelOpen = false;
+      state.sweetheartPanelOpen = false;
+      state.klutzPanelOpen = false;
+      state.madnessPanelOpen = false;
+      state.artistPanelOpen = false;
+      state.psychopathPanelOpen = false;
+    }
+  },
+  setDamselSelection(state, playerIndex) {
+    state.damselSelection = Number.isInteger(playerIndex) ? playerIndex : -1;
+  },
+  setPsychopathPanelOpen(state, open) {
+    state.psychopathPanelOpen = Boolean(open);
+    if (!open) state.psychopathSelection = -1;
+    if (open) {
+      state.arbitraryDeathPanelOpen = false;
+      state.sweetheartPanelOpen = false;
+      state.klutzPanelOpen = false;
+      state.madnessPanelOpen = false;
+      state.artistPanelOpen = false;
+      state.damselPanelOpen = false;
+    }
+  },
+  setPsychopathSelection(state, playerIndex) {
+    state.psychopathSelection = Number.isInteger(playerIndex)
       ? playerIndex
       : -1;
   },

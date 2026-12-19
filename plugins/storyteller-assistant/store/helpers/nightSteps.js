@@ -21,6 +21,7 @@ import {
 import { findSageKillerIndex } from "../../engine/roles/sage";
 import { getVigormortisPoisonCandidates } from "../../engine/roles/vigormortis";
 import { evaluateLunaticNight } from "../../engine/roles/lunatic";
+import { isPoppyGrowerBlockingRecognition } from "../../engine/roles/poppygrower";
 import { resolveRoleReminder, resolveSystemStepCopy } from "../../copy/storage";
 
 export const NON_NIGHT_KILLING_DEMONS = new Set(["leviathan", "riot"]);
@@ -129,6 +130,11 @@ export const emptySelection = () => ({
   librarianZeroOutsiders: false,
   bmrOption: "",
   bmrSecondaryIndex: -1,
+  alhadikhiaChoices: ["", "", ""],
+  engineerTargetTeam: "",
+  engineerCharacterIds: [],
+  damselTargetIndex: -1,
+  secretWord: "",
 });
 
 export const buildNightSteps = (state, rootState) => {
@@ -145,6 +151,10 @@ export const buildNightSteps = (state, rootState) => {
     edition: rootState.edition,
   };
   if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
+    const poppyBlocking = isPoppyGrowerBlockingRecognition(
+      rootState.players.players,
+      rootState.roles,
+    );
     const minionInfoCopy = resolveSystemStepCopy(
       state.copyOverrides,
       "minion-info",
@@ -153,8 +163,8 @@ export const buildNightSteps = (state, rootState) => {
       state.copyOverrides,
       "demon-info",
     );
-    steps.push(
-      {
+    if (!poppyBlocking) {
+      steps.push({
         id: "firstNight-minion-info",
         order: 5,
         roleId: "minion-info",
@@ -164,19 +174,27 @@ export const buildNightSteps = (state, rootState) => {
           .map((player, index) => (player.role.team === "minion" ? index : -1))
           .filter((index) => index >= 0),
         reminder: minionInfoCopy.reminder,
-      },
-      {
+      });
+    }
+    const demonIndexes = rootState.players.players
+      .map((player, index) => (player.role.team === "demon" ? index : -1))
+      .filter((index) => index >= 0);
+    if (demonIndexes.length || !poppyBlocking) {
+      steps.push({
         id: "firstNight-demon-info",
         order: 8,
         roleId: "demon-info",
-        roleName: demonInfoCopy.roleName,
+        roleName: poppyBlocking
+          ? `${demonInfoCopy.roleName}（仅伪装）`
+          : demonInfoCopy.roleName,
         team: "demon",
-        playerIndexes: rootState.players.players
-          .map((player, index) => (player.role.team === "demon" ? index : -1))
-          .filter((index) => index >= 0),
-        reminder: demonInfoCopy.reminder,
-      },
-    );
+        playerIndexes: demonIndexes,
+        reminder: poppyBlocking
+          ? "罂粟种植者在场：跳过恶魔与爪牙互认，仅向恶魔展示 3 个不在场善良角色作为伪装。"
+          : demonInfoCopy.reminder,
+        isPoppyGrowerMasked: poppyBlocking,
+      });
+    }
   }
 
   rootState.players.players.forEach((player, index) => {
@@ -233,6 +251,13 @@ export const buildNightSteps = (state, rootState) => {
       });
     }
     if (!role[orderKey]) return;
+    if (role.id === "damsel" && state.phase === "otherNight") return;
+    if (
+      role.id === "mezepheles" &&
+      state.phase === "otherNight" &&
+      runtime.used
+    )
+      return;
     const sourceBehavior = getRoleBehavior(sourceRoleId);
     const effectiveBehavior = getRoleBehavior(role.id);
     if (effectiveBehavior.instantDeathEvent || sourceBehavior.instantDeathEvent)
@@ -293,6 +318,12 @@ export const buildNightSteps = (state, rootState) => {
               candidate.role.team === "demon" && !candidate.isDead
                 ? candidateIndex
                 : -1,
+            )
+            .filter((candidateIndex) => candidateIndex >= 0)
+        : role.id === "damsel" && state.phase === "firstNight"
+        ? rootState.players.players
+            .map((candidate, candidateIndex) =>
+              candidate.role.team === "minion" ? candidateIndex : -1,
             )
             .filter((candidateIndex) => candidateIndex >= 0)
         : [index];

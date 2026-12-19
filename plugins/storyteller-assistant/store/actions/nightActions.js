@@ -377,6 +377,11 @@ export default {
         librarianZeroOutsiders: selection.librarianZeroOutsiders,
         bmrOption: selection.bmrOption,
         bmrSecondaryIndex: selection.bmrSecondaryIndex,
+        alhadikhiaChoices: selection.alhadikhiaChoices,
+        engineerTargetTeam: selection.engineerTargetTeam,
+        engineerCharacterIds: selection.engineerCharacterIds,
+        damselTargetIndex: selection.damselTargetIndex,
+        secretWord: selection.secretWord,
       });
     }
     if (step.team === "demon" && step.roleId !== "lunatic") {
@@ -978,6 +983,11 @@ export default {
       librarianZeroOutsiders = false,
       bmrOption = "",
       bmrSecondaryIndex = -1,
+      alhadikhiaChoices = [],
+      engineerTargetTeam = "",
+      engineerCharacterIds = [],
+      damselTargetIndex = -1,
+      secretWord = "",
     },
   ) {
     if (!step || !step.actorIndexes.length) return;
@@ -1066,6 +1076,17 @@ export default {
           librarianZeroOutsiders,
           bmrOption,
           bmrSecondaryIndex,
+          alhadikhiaChoices,
+          engineerTargetTeam,
+          engineerCharacterIds,
+          damselTargetIndex,
+          secretWord,
+          fabled: rootState.players.fabled || [],
+          initialEvilCount:
+            Array.isArray(state.setup?.initialAlignments) &&
+            state.setup.initialAlignments.length
+              ? state.setup.initialAlignments.filter((a) => a === "evil").length
+              : null,
           roleStates: state.roleStates,
         })
       : {};
@@ -1504,6 +1525,22 @@ export default {
       commit(
         "setKlutzSelection",
         state.klutzSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
+    if (getters.isDamselPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setDamselSelection",
+        state.damselSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
+    if (getters.isPsychopathPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setPsychopathSelection",
+        state.psychopathSelection === playerIndex ? -1 : playerIndex,
       );
       return;
     }

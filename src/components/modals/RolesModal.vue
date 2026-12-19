@@ -28,7 +28,9 @@
           v-for="item in activeVariableOffsetRoles"
           :key="item.role.id"
           class="role-offset-item"
+          :class="{ fabled: item.isFabled }"
         >
+          <span v-if="item.isFabled" class="role-offset-badge">传奇</span>
           <span class="role-offset-name" :class="item.role.team">
             {{ item.role.name }}
           </span>
@@ -337,34 +339,79 @@ export default {
       if (!this.hasStandardComposition) return {};
       return this.game[Math.min(this.nonTravelers, 15) - 5] || {};
     },
+    hasSentinelFabled() {
+      return this.fabled.some((role) => role?.id === "sentinel");
+    },
+    sentinelRole() {
+      return (
+        this.fabled.find((role) => role?.id === "sentinel") || {
+          id: "sentinel",
+          name: "哨兵",
+          team: "fabled",
+        }
+      );
+    },
+    compositionRoleCounts() {
+      if (!this.hasSentinelFabled) return this.selectedRoleCounts;
+      return {
+        ...this.selectedRoleCounts,
+        sentinel: 1,
+      };
+    },
     composition() {
       return adjustCompositionForRoles(
         this.baseComposition,
-        this.selectedRoleCounts,
+        this.compositionRoleCounts,
         this.roleOffsets,
       );
     },
     activeVariableOffsetRoles() {
       if (!this.hasStandardComposition) return [];
-      return VARIABLE_OUTSIDER_ROLE_IDS.filter(
+      const items = [];
+      if (this.hasSentinelFabled) {
+        items.push({
+          role: this.sentinelRole,
+          isFabled: true,
+          options: getRoleOffsetOptions("sentinel"),
+          legalOptions: getLegalRoleOffsets(
+            "sentinel",
+            this.baseComposition,
+            this.compositionRoleCounts,
+            this.roleOffsets,
+          ),
+          current: resolveRoleOffset(
+            "sentinel",
+            this.baseComposition,
+            this.compositionRoleCounts,
+            this.roleOffsets,
+          ),
+        });
+      }
+      VARIABLE_OUTSIDER_ROLE_IDS.filter(
         (roleId) =>
-          this.selectedRoleCount(roleId) > 0 && this.roles.has(roleId),
-      ).map((roleId) => ({
-        role: this.roles.get(roleId),
-        options: getRoleOffsetOptions(roleId),
-        legalOptions: getLegalRoleOffsets(
-          roleId,
-          this.baseComposition,
-          this.selectedRoleCounts,
-          this.roleOffsets,
-        ),
-        current: resolveRoleOffset(
-          roleId,
-          this.baseComposition,
-          this.selectedRoleCounts,
-          this.roleOffsets,
-        ),
-      }));
+          roleId !== "sentinel" &&
+          this.selectedRoleCount(roleId) > 0 &&
+          this.roles.has(roleId),
+      ).forEach((roleId) => {
+        items.push({
+          role: this.roles.get(roleId),
+          isFabled: false,
+          options: getRoleOffsetOptions(roleId),
+          legalOptions: getLegalRoleOffsets(
+            roleId,
+            this.baseComposition,
+            this.compositionRoleCounts,
+            this.roleOffsets,
+          ),
+          current: resolveRoleOffset(
+            roleId,
+            this.baseComposition,
+            this.compositionRoleCounts,
+            this.roleOffsets,
+          ),
+        });
+      });
+      return items;
     },
     hasStandardComposition() {
       return this.nonTravelers >= 5;
@@ -382,7 +429,7 @@ export default {
         : false;
     },
     ...mapState(["roles", "modals"]),
-    ...mapState("players", ["players"]),
+    ...mapState("players", ["players", "fabled"]),
   },
   methods: {
     resetModalDraft() {
@@ -519,8 +566,11 @@ export default {
     },
     inferInitialRoleOffsets(roleCounts) {
       if (!this.hasStandardComposition) return {};
+      const effectiveCounts = this.hasSentinelFabled
+        ? { ...roleCounts, sentinel: 1 }
+        : roleCounts;
       const activeIds = VARIABLE_OUTSIDER_ROLE_IDS.filter(
-        (roleId) => (roleCounts[roleId] || 0) > 0,
+        (roleId) => (effectiveCounts[roleId] || 0) > 0,
       );
       if (!activeIds.length) return {};
       const actualOutsiders = Object.entries(roleCounts).reduce(
@@ -529,7 +579,7 @@ export default {
         0,
       );
       const combos = [{}];
-      const orderedIds = ["balloonist", "godfather"].filter((id) =>
+      const orderedIds = ["balloonist", "sentinel", "godfather"].filter((id) =>
         activeIds.includes(id),
       );
       let candidates = combos;
@@ -539,7 +589,7 @@ export default {
           const legal = getLegalRoleOffsets(
             roleId,
             this.baseComposition,
-            roleCounts,
+            effectiveCounts,
             combo,
           );
           legal.forEach((delta) => {
@@ -550,8 +600,11 @@ export default {
       });
       const matched = candidates.find(
         (combo) =>
-          adjustCompositionForRoles(this.baseComposition, roleCounts, combo)
-            .outsider === actualOutsiders,
+          adjustCompositionForRoles(
+            this.baseComposition,
+            effectiveCounts,
+            combo,
+          ).outsider === actualOutsiders,
       );
       return matched || {};
     },
@@ -564,7 +617,7 @@ export default {
       const legal = getLegalRoleOffsets(
         roleId,
         this.baseComposition,
-        this.selectedRoleCounts,
+        this.compositionRoleCounts,
         this.roleOffsets,
       );
       if (!legal.includes(delta)) return;
@@ -580,14 +633,14 @@ export default {
       }
     },
     randomizeVariableOffsets(onlyMissing = false) {
-      const orderedIds = ["balloonist", "godfather"];
+      const orderedIds = ["balloonist", "sentinel", "godfather"];
       orderedIds.forEach((roleId) => {
-        if (!this.selectedRoleCount(roleId)) return;
+        if (!(this.compositionRoleCounts[roleId] || 0)) return;
         if (onlyMissing && typeof this.roleOffsets[roleId] === "number") return;
         const legal = getLegalRoleOffsets(
           roleId,
           this.baseComposition,
-          this.selectedRoleCounts,
+          this.compositionRoleCounts,
           this.roleOffsets,
         );
         if (legal.length) {
@@ -690,6 +743,21 @@ export default {
           }
         });
         if (!changed) break;
+      }
+      if (
+        this.selectedRoleCount("atheist") > 0 &&
+        this.selectedRoleTotal < this.nonTravelers
+      ) {
+        const outsiderGroup = this.roleGroups.find(
+          (candidate) => candidate.team === "outsider",
+        );
+        while (outsiderGroup && this.selectedRoleTotal < this.nonTravelers) {
+          const available = outsiderGroup.roles.filter(
+            (role) => !this.selectedRoleCount(role.id),
+          );
+          if (!available.length) break;
+          this.$set(this.selectedRoleCounts, randomElement(available).id, 1);
+        }
       }
     },
     selectStep2Role(role, event) {
@@ -904,6 +972,11 @@ export default {
       if (!this.modals.roles) return;
       this.resetModalDraft();
     },
+    hasSentinelFabled(active) {
+      if (!active && "sentinel" in this.roleOffsets) {
+        this.$delete(this.roleOffsets, "sentinel");
+      }
+    },
   },
 };
 </script>
@@ -1003,16 +1076,45 @@ export default {
   align-items: center;
   gap: 6px;
 
+  &.fabled {
+    padding: 3px 8px 3px 6px;
+    border: 1px solid rgba(255, 225, 139, 0.34);
+    border-radius: 9px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 225, 139, 0.14),
+      rgba(24, 18, 10, 0.62)
+    );
+    box-shadow: 0 0 10px rgba(255, 225, 139, 0.08);
+  }
+
   & + .role-offset-item {
     padding-left: 14px;
     border-left: 1px solid rgba(255, 225, 139, 0.16);
   }
 }
 
+.role-offset-badge {
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 225, 139, 0.36);
+  border-radius: 999px;
+  background: rgba(255, 225, 139, 0.16);
+  color: #ffe18b;
+  font-size: 62%;
+  font-weight: bold;
+  line-height: 1.25;
+  letter-spacing: 0.4px;
+}
+
 .role-offset-name {
   font-size: 76%;
   letter-spacing: 0.3px;
   color: rgba(243, 229, 200, 0.84);
+
+  &.fabled {
+    color: #ffe8a3;
+    font-weight: bold;
+  }
 }
 
 .role-offset-options {

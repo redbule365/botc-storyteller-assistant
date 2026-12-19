@@ -16,35 +16,34 @@ export const BALLOONIST_TEAM_LABELS = {
   traveler: "旅行者",
 };
 
-export const getBalloonistReminderIndexForTeam = (team) =>
-  BALLOONIST_TEAM_ORDER.indexOf(team);
-
-export const getBalloonistSeenTeams = (players = [], roles = null) => {
-  const balloonistRole =
-    roles && typeof roles.get === "function" ? roles.get("balloonist") : null;
-  const remindersList = balloonistRole?.reminders || [];
-  const seenTeams = new Set();
-
-  players.forEach((player) => {
-    (player.reminders || []).forEach((reminder) => {
-      if (reminder.role !== "balloonist") return;
-      const idx = remindersList.indexOf(reminder.name);
-      if (idx >= 0 && BALLOONIST_TEAM_ORDER[idx]) {
-        seenTeams.add(BALLOONIST_TEAM_ORDER[idx]);
-      } else if (
-        reminder.team &&
-        BALLOONIST_TEAM_ORDER.includes(reminder.team)
-      ) {
-        seenTeams.add(reminder.team);
-      }
-    });
-  });
-
-  return seenTeams;
+export const getBalloonistLastSeen = (players = [], roles = null) => {
+  for (let playerIndex = 0; playerIndex < players.length; playerIndex += 1) {
+    const player = players[playerIndex];
+    const reminder = (player?.reminders || []).find(
+      (item) => item.role === "balloonist",
+    );
+    if (!reminder) continue;
+    const realTeam =
+      getPlayerRealTeam(player, roles) || player?.role?.team || "";
+    const team = BALLOONIST_TEAM_ORDER.includes(realTeam)
+      ? realTeam
+      : BALLOONIST_TEAM_ORDER.includes(reminder.team)
+      ? reminder.team
+      : "";
+    return {
+      playerIndex,
+      label: formatPlayerLabel(player, playerIndex),
+      roleName: player?.role?.name || player?.role?.id || "",
+      team,
+      teamLabel: BALLOONIST_TEAM_LABELS[team] || team,
+    };
+  }
+  return null;
 };
 
 export const getBalloonistCandidates = ({ players = [], roles = null }) => {
-  const seenTeams = getBalloonistSeenTeams(players, roles);
+  const lastSeen = getBalloonistLastSeen(players, roles);
+  const lastSeenTeam = lastSeen?.team || null;
   const inPlayTeams = new Set();
   const byTeam = {};
 
@@ -62,15 +61,15 @@ export const getBalloonistCandidates = ({ players = [], roles = null }) => {
     });
   });
 
-  const unseenTeams = BALLOONIST_TEAM_ORDER.filter(
-    (team) => inPlayTeams.has(team) && !seenTeams.has(team),
+  const availableTeams = BALLOONIST_TEAM_ORDER.filter(
+    (team) => inPlayTeams.has(team) && team !== lastSeenTeam,
   );
 
   return {
-    seenTeams: Array.from(seenTeams),
-    unseenTeams,
+    lastSeen,
+    lastSeenTeam,
+    availableTeams,
     byTeam,
-    exhausted: unseenTeams.length === 0,
   };
 };
 
@@ -82,11 +81,7 @@ export default {
     excludeSelf: false,
   },
   reminders: {
-    0: { lifecycle: "continuous", effect: "balloonistSeen", team: "townsfolk" },
-    1: { lifecycle: "continuous", effect: "balloonistSeen", team: "outsider" },
-    2: { lifecycle: "continuous", effect: "balloonistSeen", team: "minion" },
-    3: { lifecycle: "continuous", effect: "balloonistSeen", team: "demon" },
-    4: { lifecycle: "continuous", effect: "balloonistSeen", team: "traveler" },
+    0: { lifecycle: "continuous", effect: "balloonistSeen" },
   },
   onUse({ players, roles, selectedPlayerIndexes = [] }) {
     const targetIndex = selectedPlayerIndexes[0];
@@ -94,13 +89,11 @@ export default {
     const target = players[targetIndex];
     if (!target) return {};
     const team = getPlayerRealTeam(target, roles) || target.role?.team || "";
-    const reminderIndex = getBalloonistReminderIndexForTeam(team);
-    if (reminderIndex < 0) return {};
     const balloonistRole =
       roles && typeof roles.get === "function" ? roles.get("balloonist") : null;
-    const reminderName = balloonistRole?.reminders?.[reminderIndex];
-    if (!reminderName) return {};
+    const reminderName = balloonistRole?.reminders?.[0] || "得知";
     return {
+      clearRoleReminders: [{ role: "balloonist" }],
       reminders: [
         {
           playerIndex: targetIndex,
@@ -111,7 +104,7 @@ export default {
             lifecycle: "continuous",
             effect: "balloonistSeen",
             team,
-            storytellerKey: `balloonist-seen-${team}`,
+            storytellerKey: "balloonist-seen",
           },
         },
       ],

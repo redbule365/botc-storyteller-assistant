@@ -317,6 +317,31 @@ export const DEFAULT_UI_ITEM_MAP = Object.freeze(
 
 const EDITION_ORDER = SUPPORTED_EDITIONS.map((edition) => edition.id);
 
+const engineerReminder = "可更换恶魔角色，或按爪牙人数更换全部爪牙角色。";
+const huntsmanReminder =
+  "可选一名存活玩家。若是落难少女，将其变为不在场的镇民。";
+const NIGHT_REMINDERS = {
+  noble: { first: "指向三名玩家，告知其中恰有一人邪恶。" },
+  engineer: { first: engineerReminder, other: engineerReminder },
+  huntsman: { first: huntsmanReminder, other: huntsmanReminder },
+  farmer: { other: "若农夫今夜死亡，选一名存活的善良玩家变为农夫。" },
+  poppygrower: {
+    first: "跳过邪恶互认，仅向恶魔展示伪装。",
+    other: "罂粟种植者死亡后，安排恶魔与爪牙互认。",
+  },
+  damsel: {
+    first: "分别告知各爪牙落难少女在场。",
+    other: "若新出现落难少女，分别告知各爪牙她在场。",
+  },
+  mezepheles: {
+    first: "记录关键词并展示给灵言师。",
+    other: "若有善良玩家说出关键词，将首位说出者转为邪恶并通知本人。",
+  },
+  alhadikhia: {
+    other: "选三人，依次公开点名并私下询问生死。若结算后三人全活，则全部死亡。",
+  },
+};
+
 export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
   .filter(
     (role) =>
@@ -324,6 +349,7 @@ export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
   )
   .map((rawRole) => {
     const localized = localizeRole(rawRole);
+    const reminders = NIGHT_REMINDERS[rawRole.id];
     const editions = getSupportedEditionsForRole(rawRole);
     const primaryEdition = getPrimarySupportedEditionId(rawRole);
     return {
@@ -342,9 +368,15 @@ export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
       hasFirstNight: Boolean(rawRole.firstNight),
       hasOtherNight: Boolean(rawRole.otherNight),
       defaultFirstNightReminder:
-        localized.firstNightReminder || rawRole.firstNightReminder || "",
+        reminders?.first ||
+        localized.firstNightReminder ||
+        rawRole.firstNightReminder ||
+        "",
       defaultOtherNightReminder:
-        localized.otherNightReminder || rawRole.otherNightReminder || "",
+        reminders?.other ||
+        localized.otherNightReminder ||
+        rawRole.otherNightReminder ||
+        "",
     };
   })
   .sort((a, b) => {

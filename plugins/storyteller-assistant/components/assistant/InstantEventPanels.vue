@@ -665,6 +665,124 @@
       </div>
     </div>
   </div>
+
+  <!-- INSTANT EVENT: DAMSEL GUESS -->
+  <div v-else-if="isDamselPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion outsider">
+        <div class="system-sigil">
+          <font-awesome-icon icon="crosshairs" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">落难少女</h2>
+          <span class="team-pill outsider">爪牙猜测</span>
+        </div>
+        <p class="instant-sub-meta">每局限一次，猜中邪恶直接获胜</p>
+      </div>
+    </div>
+
+    <div v-if="!damselGuessWindowInfo.handled" class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="hand-point-right" />
+        <span>点选爪牙公开猜测的目标玩家</span>
+      </div>
+      <div class="target-row">
+        <div
+          v-if="damselGuessWindowInfo.selectedIndex >= 0"
+          class="target-chips"
+        >
+          <span class="target-chip">
+            {{ formatPlayerLabel(damselGuessWindowInfo.selectedIndex) }}
+          </span>
+        </div>
+        <span v-else class="target-empty">请点击圆桌玩家</span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeDamselPanel"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            :disabled="damselGuessWindowInfo.selectedIndex < 0"
+            @click="confirmDamselGuess"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认猜测</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>本局落难少女已被猜测</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: PSYCHOPATH DAY KILL -->
+  <div v-else-if="isPsychopathPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion minion">
+        <div class="system-sigil">
+          <font-awesome-icon icon="skull" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">精神病患者</h2>
+          <span class="team-pill minion">提名开始前</span>
+        </div>
+        <p class="instant-sub-meta">公开选择一名存活玩家使其死亡</p>
+      </div>
+    </div>
+
+    <div class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="hand-point-right" />
+        <span>点选圆桌中一名存活玩家</span>
+      </div>
+      <div class="target-row">
+        <div
+          v-if="psychopathKillWindowInfo.selectedIndex >= 0"
+          class="target-chips"
+        >
+          <span class="target-chip">
+            {{ formatPlayerLabel(psychopathKillWindowInfo.selectedIndex) }}
+          </span>
+        </div>
+        <span v-else class="target-empty">请点击圆桌存活玩家</span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closePsychopathPanel"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn danger grow"
+            :disabled="psychopathKillWindowInfo.selectedIndex < 0"
+            @click="confirmPsychopathKill"
+          >
+            <font-awesome-icon icon="skull" />
+            <span>确认击杀</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -722,6 +840,10 @@ export default {
       "madnessWindowInfo",
       "isArtistPanelActive",
       "artistWindowInfo",
+      "isDamselPanelActive",
+      "damselGuessWindowInfo",
+      "isPsychopathPanelActive",
+      "psychopathKillWindowInfo",
     ]),
     evilTwinRole() {
       return this.roles.get("eviltwin") || null;
@@ -823,6 +945,18 @@ export default {
     },
     undoArtistAbility() {
       this.$store.dispatch("storyteller/undoArtistAbility");
+    },
+    closeDamselPanel() {
+      this.$store.dispatch("storyteller/closeDamselPanel");
+    },
+    confirmDamselGuess() {
+      this.$store.dispatch("storyteller/confirmDamselGuess");
+    },
+    closePsychopathPanel() {
+      this.$store.dispatch("storyteller/closePsychopathPanel");
+    },
+    confirmPsychopathKill() {
+      this.$store.dispatch("storyteller/confirmPsychopathKill");
     },
   },
 };

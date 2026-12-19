@@ -1445,9 +1445,14 @@ export const buildStepPresetCards = ({
         targetIdx !== undefined && targetIdx >= 0
           ? formatSeat(players, targetIdx)
           : "（请点选一名玩家）";
-      const unseenLabel = info.unseenTeams
+      const availableLabel = info.availableTeams
         .map((t) => BALLOONIST_TEAM_LABELS[t] || t)
         .join("、");
+      const balloonistHint = info.lastSeen
+        ? `上晚得知：${info.lastSeen.label}（${
+            info.lastSeen.teamLabel || "未知"
+          }）；今晚须选其他类型：${availableLabel}`
+        : `首夜可任选一名玩家（可选类型：${availableLabel}）`;
       cards.push(
         makePresetCard({
           id: "balloonist_point",
@@ -1455,14 +1460,7 @@ export const buildStepPresetCards = ({
           content: `今晚你得知的玩家是\n<span style="color: #4b7db4">${targetSeat}</span>`,
           icon: "🎈",
           fontSize: 50,
-          storytellerNote: [
-            unseenLabel
-              ? `尚未得知的类型：${unseenLabel}`
-              : "场上类型已全部得知",
-            note,
-          ]
-            .filter(Boolean)
-            .join("；"),
+          storytellerNote: [balloonistHint, note].filter(Boolean).join("；"),
           defaultActive: true,
         }),
       );

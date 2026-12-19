@@ -1,6 +1,8 @@
 import { COMMON_ROLE_ACTIONS } from "./actions";
+import alhadikhia from "./alhadikhia";
 import amnesiac from "./amnesiac";
 import artist from "./artist";
+import atheist from "./atheist";
 import balloonist from "./balloonist";
 import barber from "./barber";
 import {
@@ -38,20 +40,29 @@ import butler from "./butler";
 import cannibal from "./cannibal";
 import cerenovus from "./cerenovus";
 import chambermaid from "./chambermaid";
+import damsel from "./damsel";
 import drunk from "./drunk";
+import engineer from "./engineer";
 import fanggu from "./fanggu";
+import farmer from "./farmer";
 import fisherman from "./fisherman";
 import goblin from "./goblin";
+import golem from "./golem";
+import huntsman from "./huntsman";
 import imp from "./imp";
 import juggler from "./juggler";
 import klutz from "./klutz";
 import leviathan from "./leviathan";
 import lunatic from "./lunatic";
+import mezepheles from "./mezepheles";
 import monk from "./monk";
+import noble from "./noble";
 import nodashii from "./nodashii";
 import pithag from "./pithag";
 import philosopher from "./philosopher";
 import poisoner from "./poisoner";
+import poppygrower from "./poppygrower";
+import psychopath from "./psychopath";
 import ravenkeeper from "./ravenkeeper";
 import sage from "./sage";
 import scarletwoman from "./scarletwoman";
@@ -71,9 +82,11 @@ import widow from "./widow";
 import witch from "./witch";
 
 const getSpecialRoleBehaviors = () => ({
+  alhadikhia,
   amnesiac,
   artist,
   assassin: assassinBehavior,
+  atheist,
   balloonist,
   barber,
   butler,
@@ -81,19 +94,24 @@ const getSpecialRoleBehaviors = () => ({
   cerenovus,
   chambermaid,
   courtier: courtierBehavior,
+  damsel,
   devilsadvocate: devilsadvocateBehavior,
   drunk,
+  engineer,
   exorcist: exorcistBehavior,
   fanggu,
+  farmer,
   fisherman,
   fool: foolBehavior,
   fortuneteller: fortunetellerBehavior,
   gambler: gamblerBehavior,
   goblin,
   godfather: godfatherBehavior,
+  golem,
   goon: goonBehavior,
   gossip: gossipBehavior,
   grandmother: grandmotherBehavior,
+  huntsman,
   imp,
   innkeeper: innkeeperBehavior,
   investigator: investigatorBehavior,
@@ -103,16 +121,20 @@ const getSpecialRoleBehaviors = () => ({
   librarian: librarianBehavior,
   lunatic,
   mastermind: mastermindBehavior,
+  mezepheles,
   minstrel: minstrelBehavior,
   monk,
   moonchild: moonchildBehavior,
+  noble,
   nodashii,
   pacifist: pacifistBehavior,
   pithag,
   philosopher,
   po: poBehavior,
   poisoner,
+  poppygrower,
   professor: professorBehavior,
+  psychopath,
   pukka: pukkaBehavior,
   ravenkeeper,
   sage,
@@ -150,6 +172,7 @@ const getSpecialRoleBehaviors = () => ({
 });
 
 const INFORMATION_ROLES = new Set([
+  "noble",
   "clockmaker",
   "dreamer",
   "mathematician",

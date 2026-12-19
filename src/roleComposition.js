@@ -1,6 +1,7 @@
 const countRole = (roleCounts, roleId) => roleCounts[roleId] || 0;
 
 export const COMPOSITION_ROLE_IDS = new Set([
+  "atheist",
   "baron",
   "godfather",
   "fanggu",
@@ -11,6 +12,9 @@ export const COMPOSITION_ROLE_IDS = new Set([
 ]);
 
 export const VARIABLE_OUTSIDER_ROLES = {
+  sentinel: {
+    options: [-1, 0, 1],
+  },
   godfather: {
     options: [-1, 1],
   },
@@ -24,7 +28,7 @@ export const VARIABLE_OUTSIDER_ROLE_IDS = Object.keys(VARIABLE_OUTSIDER_ROLES);
 export const getRoleOffsetOptions = (roleId) =>
   VARIABLE_OUTSIDER_ROLES[roleId]?.options || [];
 
-const getNonGodfatherOutsiderCount = (
+const getPreSentinelOutsiderCount = (
   baseComposition,
   roleCounts = {},
   roleOffsets = {},
@@ -49,6 +53,22 @@ const getNonGodfatherOutsiderCount = (
   );
 };
 
+const getNonGodfatherOutsiderCount = (
+  baseComposition,
+  roleCounts = {},
+  roleOffsets = {},
+) => {
+  const sentinelCount = countRole(roleCounts, "sentinel");
+  const sentinelDelta = sentinelCount
+    ? resolveRoleOffset("sentinel", baseComposition, roleCounts, roleOffsets) *
+      sentinelCount
+    : 0;
+  return (
+    getPreSentinelOutsiderCount(baseComposition, roleCounts, roleOffsets) +
+    sentinelDelta
+  );
+};
+
 export const getLegalRoleOffsets = (
   roleId,
   baseComposition,
@@ -57,6 +77,15 @@ export const getLegalRoleOffsets = (
 ) => {
   const options = getRoleOffsetOptions(roleId);
   if (!options.length) return [];
+  if (roleId === "sentinel") {
+    const count = Math.max(1, countRole(roleCounts, "sentinel"));
+    const otherOutsiders = getPreSentinelOutsiderCount(
+      baseComposition,
+      roleCounts,
+      roleOffsets,
+    );
+    return options.filter((delta) => otherOutsiders + delta * count >= 0);
+  }
   if (roleId === "godfather") {
     const count = Math.max(1, countRole(roleCounts, "godfather"));
     const otherOutsiders = getNonGodfatherOutsiderCount(
@@ -82,6 +111,9 @@ export const getDefaultRoleOffset = (
     roleOffsets,
   );
   if (!legal.length) return 0;
+  if (roleId === "sentinel") {
+    return legal.includes(0) ? 0 : legal[0];
+  }
   if (roleId === "godfather") {
     return legal.includes(-1) ? -1 : legal[0];
   }
@@ -135,18 +167,23 @@ export const adjustCompositionForRoles = (
         godfatherDelta,
     ),
   );
+  const hasAtheist = countRole(roleCounts, "atheist") > 0;
   const minionDelta = countRole(roleCounts, "lilmonsta");
-  const minion = Math.max(
-    0,
-    Math.min(
-      totalPlayers - outsider,
-      (baseComposition.minion || 0) + minionDelta,
-    ),
-  );
-  const demon = Math.max(
-    0,
-    Math.min(totalPlayers - outsider - minion, baseComposition.demon || 0),
-  );
+  const minion = hasAtheist
+    ? 0
+    : Math.max(
+        0,
+        Math.min(
+          totalPlayers - outsider,
+          (baseComposition.minion || 0) + minionDelta,
+        ),
+      );
+  const demon = hasAtheist
+    ? 0
+    : Math.max(
+        0,
+        Math.min(totalPlayers - outsider - minion, baseComposition.demon || 0),
+      );
 
   return {
     townsfolk: Math.max(0, totalPlayers - outsider - minion - demon),

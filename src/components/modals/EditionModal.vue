@@ -37,37 +37,74 @@
     </div>
     <div v-else-if="!isCustom" class="edition-picker">
       <h3>选择剧本：</h3>
-      <ul class="editions">
-        <li
-          v-for="edition in editions"
-          class="edition"
-          :class="[
-            'edition-' + edition.id,
-            { active: isCurrentEdition(edition) },
-          ]"
-          :key="edition.id"
-          @click="selectEdition(edition)"
-        >
-          <div
-            class="edition-cover"
-            :style="{
-              backgroundImage: `url(${require(
-                '../../assets/editions/' + edition.id + '.png',
-              )})`,
-            }"
-          ></div>
-          <div class="edition-name">{{ edition.name }}</div>
-          <div class="edition-meta">{{ edition.playerRange }}</div>
-          <div class="edition-meta">难度：{{ edition.level }}</div>
-          <button
-            type="button"
-            class="edition-intro-btn"
-            @click.stop="introEdition = edition"
+      <div class="edition-group">
+        <div class="edition-group-title">官方剧本</div>
+        <ul class="editions">
+          <li
+            v-for="edition in officialEditions"
+            class="edition"
+            :class="[
+              'edition-' + edition.id,
+              { active: isCurrentEdition(edition) },
+            ]"
+            :key="edition.id"
+            @click="selectEdition(edition)"
           >
-            剧本简介&gt;&gt;
-          </button>
-        </li>
-      </ul>
+            <div
+              class="edition-cover"
+              :style="{
+                backgroundImage: `url(${require(
+                  '../../assets/editions/' + edition.id + '.png',
+                )})`,
+              }"
+            ></div>
+            <div class="edition-name">{{ edition.name }}</div>
+            <div class="edition-meta">{{ edition.playerRange }}</div>
+            <div class="edition-meta">难度：{{ edition.level }}</div>
+            <button
+              type="button"
+              class="edition-intro-btn"
+              @click.stop="introEdition = edition"
+            >
+              剧本简介&gt;&gt;
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div v-if="featuredEditions.length" class="edition-group">
+        <div class="edition-group-title">精选剧本</div>
+        <ul class="editions editions-featured">
+          <li
+            v-for="edition in featuredEditions"
+            class="edition"
+            :class="[
+              'edition-' + edition.id,
+              { active: isCurrentEdition(edition) },
+            ]"
+            :key="edition.id"
+            @click="selectEdition(edition)"
+          >
+            <div
+              class="edition-cover"
+              :style="{
+                backgroundImage: `url(${require(
+                  '../../assets/editions/' + edition.id + '.png',
+                )})`,
+              }"
+            ></div>
+            <div class="edition-name">{{ edition.name }}</div>
+            <div class="edition-meta">{{ edition.playerRange }}</div>
+            <div class="edition-meta">难度：{{ edition.level }}</div>
+            <button
+              type="button"
+              class="edition-intro-btn"
+              @click.stop="introEdition = edition"
+            >
+              剧本简介&gt;&gt;
+            </button>
+          </li>
+        </ul>
+      </div>
       <div
         class="custom-entry"
         :class="{ active: isCustomActive }"
@@ -176,6 +213,12 @@ export default {
   computed: {
     ...mapState(["modals"]),
     ...mapState({ currentEdition: "edition" }),
+    officialEditions() {
+      return this.editions.filter((edition) => edition.isOfficial);
+    },
+    featuredEditions() {
+      return this.editions.filter((edition) => !edition.isOfficial);
+    },
     isCustomActive() {
       return Boolean(
         this.currentEdition && this.currentEdition.id === "custom",
@@ -310,6 +353,21 @@ export default {
   }
 }
 
+.edition-group {
+  margin-bottom: 18px;
+}
+
+.edition-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbb88a;
+  letter-spacing: 1.2px;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(247, 215, 136, 0.16);
+  text-align: center;
+}
+
 ul.editions {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -318,6 +376,17 @@ ul.editions {
   margin: 0 auto;
   padding: 0 4px;
   align-items: start;
+
+  &.editions-featured {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px 24px;
+
+    .edition {
+      width: 176px;
+    }
+  }
 }
 
 ul.editions .edition {

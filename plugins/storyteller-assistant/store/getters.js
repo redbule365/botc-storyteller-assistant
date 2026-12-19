@@ -27,6 +27,12 @@ import {
 } from "../engine/roles/leviathan";
 import { resolveUiCopy } from "../copy/storage";
 import { isAbilitySpentForSeat } from "../engine/roles/tbDay";
+import { isAtheistInEdition } from "../engine/roles/atheist";
+import {
+  canUsePsychopathDayKill,
+  findAlivePsychopathIndex,
+} from "../engine/roles/psychopath";
+import { resolveAlHadikhiaOutcome } from "../engine/roles/alhadikhia";
 import {
   getPlayerKey,
   findPlayerIndexByKey,
@@ -258,6 +264,20 @@ export default {
         state.artistPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isDamselPanelActive: (state, getters) =>
+    Boolean(
+      getters.damselGuessWindowInfo.active &&
+        state.damselPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isPsychopathPanelActive: (state, getters) =>
+    Boolean(
+      getters.psychopathKillWindowInfo.active &&
+        state.psychopathPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isAtheistEdition: (_state, _getters, rootState) =>
+    isAtheistInEdition(rootState.edition, rootState.roles),
   selectedTargetPlayerIndexes: (state, getters, rootState) => {
     if (state.phase === "setup" && state.tbIntroDraft) {
       return state.tbIntroDraft.playerIndexes || [];
@@ -330,6 +350,12 @@ export default {
     }
     if (getters.isArtistPanelActive) {
       return [];
+    }
+    if (getters.isDamselPanelActive) {
+      return state.damselSelection >= 0 ? [state.damselSelection] : [];
+    }
+    if (getters.isPsychopathPanelActive) {
+      return state.psychopathSelection >= 0 ? [state.psychopathSelection] : [];
     }
     return getters.currentSelection.playerIndexes;
   },
@@ -432,13 +458,25 @@ export default {
     if (getters.isArtistPanelActive) {
       return false;
     }
+    if (getters.isDamselPanelActive) {
+      return Boolean(player && player.role?.team !== "traveler");
+    }
+    if (getters.isPsychopathPanelActive) {
+      return Boolean(player && !player.isDead);
+    }
     const step = getters.activeActionStep;
     const action = step && step.action;
-    if (!action || !action.players || !player) return false;
+    if (!action || !player) return false;
+    if (action.mezephelesMode) {
+      if (state.phase === "firstNight") return false;
+      return getPlayerAlignment(player) === "good";
+    }
+    if (!action.players) return false;
     if (action.confirmBeforeUse && !getters.currentSelection.abilityConfirmed)
       return false;
     if (action.aliveOnly && player.isDead) return false;
     if (action.deadOnly && !player.isDead) return false;
+    if (action.goodOnly && getPlayerAlignment(player) !== "good") return false;
     if (action.excludeTravelers && player.role.team === "traveler")
       return false;
     if (
@@ -913,6 +951,55 @@ export default {
       executedEntries,
     };
   },
+  damselGuessWindowInfo: (state, _getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      damselIndex: -1,
+      selectedIndex: -1,
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const damselIndex = players.findIndex((p) => p.role?.id === "damsel");
+    const hasMinion = players.some((p) => p.role?.team === "minion");
+    if (damselIndex < 0 || !hasMinion) return empty;
+    const damselRole = rootState.roles.get("damsel");
+    const usedReminderName = damselRole?.reminders?.[0] || "已被猜测";
+    const handled = players.some((p) =>
+      (p.reminders || []).some(
+        (r) => r.role === "damsel" && r.name === usedReminderName,
+      ),
+    );
+    return {
+      active: true,
+      panelOpen: Boolean(state.damselPanelOpen),
+      handled,
+      damselIndex,
+      selectedIndex: state.damselSelection,
+    };
+  },
+  psychopathKillWindowInfo: (state, _getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      psychopathIndex: -1,
+      selectedIndex: -1,
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const active = canUsePsychopathDayKill({
+      players,
+      dayNominations: state.dayNominations,
+    });
+    if (!active) return empty;
+    return {
+      active: true,
+      panelOpen: Boolean(state.psychopathPanelOpen),
+      psychopathIndex: findAlivePsychopathIndex(players),
+      selectedIndex: state.psychopathSelection,
+    };
+  },
   artistWindowInfo: (state, getters, rootState) => {
     const empty = {
       active: false,
@@ -982,6 +1069,42 @@ export default {
       !action.poCharged &&
       selection.bmrOption === "charge"
     ) {
+      return true;
+    }
+    if (action.selectionMode === "alhadikhia") {
+      return resolveAlHadikhiaOutcome({
+        players: rootState.players.players,
+        selectedPlayerIndexes: selection.playerIndexes,
+        choices: selection.alhadikhiaChoices,
+        roles: rootState.roles,
+      }).valid;
+    }
+    if (action.engineerMode) {
+      if (!selection.engineerTargetTeam) return true;
+      if (selection.engineerTargetTeam === "demon") {
+        return Boolean(selection.characterId);
+      }
+      if (selection.engineerTargetTeam === "minion") {
+        const minionCount = (rootState.players.players || []).filter(
+          (p) => p.role?.team === "minion",
+        ).length;
+        const chosen = (selection.engineerCharacterIds || []).filter(Boolean);
+        return minionCount > 0 && chosen.length === minionCount;
+      }
+      return true;
+    }
+    if (action.mezephelesMode) {
+      return true;
+    }
+    if (action.characterOnHitRoleId) {
+      if (!selection.playerIndexes.length) return Boolean(action.optional);
+      const hitTarget = rootState.players.players[selection.playerIndexes[0]];
+      if (
+        hitTarget?.role?.id === action.characterOnHitRoleId &&
+        step.abilityActive
+      ) {
+        return Boolean(selection.characterId);
+      }
       return true;
     }
     if (action.multiSelect) {
@@ -1097,6 +1220,14 @@ export default {
       const idx = getters.artistWindowInfo.artistIndex;
       return idx >= 0 ? [idx] : [];
     }
+    if (getters.isDamselPanelActive) {
+      const idx = getters.damselGuessWindowInfo.damselIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isPsychopathPanelActive) {
+      const idx = getters.psychopathKillWindowInfo.psychopathIndex;
+      return idx >= 0 ? [idx] : [];
+    }
     return getters.activeActionStep && !getters.activeActionStep.skipDead
       ? getters.activeActionStep.playerIndexes
       : [];
@@ -1108,7 +1239,9 @@ export default {
       getters.isSweetheartPanelActive ||
       getters.isKlutzPanelActive ||
       getters.isMadnessPanelActive ||
-      getters.isArtistPanelActive
+      getters.isArtistPanelActive ||
+      getters.isDamselPanelActive ||
+      getters.isPsychopathPanelActive
     ) {
       return { team: "", playerIndexes: [] };
     }

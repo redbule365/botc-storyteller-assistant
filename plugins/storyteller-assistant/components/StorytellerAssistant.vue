@@ -48,11 +48,15 @@
       :show-klutz-event="showKlutzEvent"
       :show-madness-event="showMadnessEvent"
       :show-artist-event="showArtistEvent"
+      :show-damsel-event="showDamselEvent"
+      :show-psychopath-event="showPsychopathEvent"
       @toggle-arbitrary-death="toggleArbitraryDeathPanel"
       @toggle-sweetheart="toggleSweetheartPanel"
       @toggle-klutz="toggleKlutzPanel"
       @toggle-madness="toggleMadnessPanel"
       @toggle-artist="toggleArtistPanel"
+      @toggle-damsel="toggleDamselPanel"
+      @toggle-psychopath="togglePsychopathPanel"
     />
 
     <!-- Centered Grimoire Hub (yields automatically during daytime voting) -->
@@ -352,7 +356,9 @@
             isSweetheartPanelActive ||
             isKlutzPanelActive ||
             isMadnessPanelActive ||
-            isArtistPanelActive
+            isArtistPanelActive ||
+            isDamselPanelActive ||
+            isPsychopathPanelActive
           "
           :is-midgame-evil-twin-task="isMidgameEvilTwinTask"
           :evil-twin-task-alignment="evilTwinTaskAlignment"
@@ -606,6 +612,10 @@ export default {
       "madnessWindowInfo",
       "isArtistPanelActive",
       "artistWindowInfo",
+      "isDamselPanelActive",
+      "damselGuessWindowInfo",
+      "isPsychopathPanelActive",
+      "psychopathKillWindowInfo",
       "canUndo",
       "nextUndoLabel",
     ]),
@@ -648,6 +658,12 @@ export default {
       }
       if (this.isArtistPanelActive) {
         return `${this.phaseTitle} · 艺术家`;
+      }
+      if (this.isDamselPanelActive) {
+        return `${this.phaseTitle} · 落难少女`;
+      }
+      if (this.isPsychopathPanelActive) {
+        return `${this.phaseTitle} · 精神病患者`;
       }
       if (this.isNight && this.currentStep) {
         return `${this.phaseTitle} ${this.progress.current}/${this.progress.total} · ${this.currentStep.roleName}`;
@@ -698,13 +714,29 @@ export default {
           !this.isMidgameEvilTwinTask,
       );
     },
+    showDamselEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.damselGuessWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    showPsychopathEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.psychopathKillWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
     hasTopInstantEvents() {
       return Boolean(
         this.showArbitraryDeathEvent ||
           this.showSweetheartEvent ||
           this.showKlutzEvent ||
           this.showMadnessEvent ||
-          this.showArtistEvent,
+          this.showArtistEvent ||
+          this.showDamselEvent ||
+          this.showPsychopathEvent,
       );
     },
     isMidgameEvilTwinTask() {
@@ -1203,6 +1235,34 @@ export default {
         this.$store.dispatch("storyteller/closeArtistPanel");
       } else {
         this.$store.dispatch("storyteller/openArtistPanel");
+      }
+    },
+    toggleDamselPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isDamselPanelActive) {
+          this.$store.dispatch("storyteller/openDamselPanel");
+        }
+        return;
+      }
+      if (this.isDamselPanelActive) {
+        this.$store.dispatch("storyteller/closeDamselPanel");
+      } else {
+        this.$store.dispatch("storyteller/openDamselPanel");
+      }
+    },
+    togglePsychopathPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isPsychopathPanelActive) {
+          this.$store.dispatch("storyteller/openPsychopathPanel");
+        }
+        return;
+      }
+      if (this.isPsychopathPanelActive) {
+        this.$store.dispatch("storyteller/closePsychopathPanel");
+      } else {
+        this.$store.dispatch("storyteller/openPsychopathPanel");
       }
     },
     selectPhilosopherSkip() {

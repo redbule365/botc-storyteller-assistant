@@ -194,6 +194,14 @@ const store = new Vuex.Store({
         edition: state.edition,
       });
       dispatch("players/clearRoles");
+      if (state.edition?.id !== "custom") {
+        const defaultFabled = Array.isArray(state.edition?.fabled)
+          ? state.edition.fabled
+              .map((id) => state.fabled.get(id))
+              .filter(Boolean)
+          : [];
+        commit("players/setFabled", { fabled: defaultFabled });
+      }
       commit("session/resetGameState");
       commit("toggleNight", false);
       pluginHost.notify("onAfterSwitchEdition", {

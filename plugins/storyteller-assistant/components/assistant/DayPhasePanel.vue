@@ -46,6 +46,38 @@
             <input v-model="pacifistSaves" type="checkbox" />
             <span>和平主义者发动：令该善良玩家免于处决死亡</span>
           </label>
+          <div
+            v-if="executionPreview.psychopathEligible"
+            class="psychopath-roshambo-row"
+          >
+            <span class="roshambo-label">猜拳结果</span>
+            <div class="roshambo-options">
+              <button
+                type="button"
+                class="roshambo-btn"
+                :class="{ active: psychopathRoshambo === 'win' }"
+                @click="psychopathRoshambo = 'win'"
+              >
+                赢（存活）
+              </button>
+              <button
+                type="button"
+                class="roshambo-btn"
+                :class="{ active: psychopathRoshambo === 'tie' }"
+                @click="psychopathRoshambo = 'tie'"
+              >
+                平（存活）
+              </button>
+              <button
+                type="button"
+                class="roshambo-btn"
+                :class="{ active: psychopathRoshambo === 'lose' }"
+                @click="psychopathRoshambo = 'lose'"
+              >
+                输（死亡）
+              </button>
+            </div>
+          </div>
         </div>
         <div class="hub-actions compact">
           <button
@@ -590,6 +622,45 @@
           >
             <span>执行处决</span>
           </button>
+          <button
+            v-if="isAtheistEdition"
+            type="button"
+            class="execution-pill storyteller-exec-pill"
+            @click="confirmStorytellerExecution = true"
+          >
+            <span>处决说书人</span>
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="confirmStorytellerExecution"
+        class="peaceful-confirm"
+        role="alert"
+      >
+        <div class="peaceful-confirm-head">
+          <font-awesome-icon icon="exclamation-triangle" />
+          <span>确认处决说书人</span>
+        </div>
+        <p class="peaceful-confirm-desc">
+          无神论者在场则善良阵营获胜；无神论者不在场则邪恶阵营获胜。
+        </p>
+        <div class="hub-actions compact">
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="confirmStorytellerExecution = false"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn cue grow"
+            @click="executeStoryteller"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认处决</span>
+          </button>
         </div>
       </div>
 
@@ -686,6 +757,7 @@ import {
   formatPlayerLabel,
   getPlayerAlignment,
   getPlayerRealTeam,
+  isPlayerAbilityActive,
   isPlayerPoisoned,
   isRoleAbilityActive,
   isZombuulFakeDead,
@@ -729,6 +801,8 @@ export default {
       virginRegisterSpy: false,
       slayerRegisterRecluse: false,
       pacifistSaves: false,
+      psychopathRoshambo: "lose",
+      confirmStorytellerExecution: false,
     };
   },
   computed: {
@@ -744,6 +818,7 @@ export default {
       "dayNominationEntries",
       "canExecuteAgain",
       "isExecutingDay",
+      "isAtheistEdition",
       "isNominatingDay",
       "markedExecutionCandidate",
       "canUndo",
@@ -1009,10 +1084,21 @@ export default {
         notes.push("处决爪牙将触发吟游诗人：全员醉酒至明日黄昏");
       }
 
-      if (!notes.length && !survival.pacifistEligible) return null;
+      const psychopathEligible = Boolean(
+        target.role?.id === "psychopath" &&
+          !target.isDead &&
+          isPlayerAbilityActive(target, this.roles),
+      );
+      if (psychopathEligible) {
+        notes.push("精神病患者被处决：需与提名者猜拳，仅输时死亡");
+      }
+
+      if (!notes.length && !survival.pacifistEligible && !psychopathEligible)
+        return null;
       return {
         notes,
         pacifistEligible: survival.pacifistEligible,
+        psychopathEligible,
       };
     },
     aliveGoblin() {
@@ -1215,8 +1301,14 @@ export default {
       if (!this.isExecutingDay || !this.isActionComplete) return;
       this.$store.dispatch("storyteller/confirmDayExecution", {
         pacifistSaves: this.pacifistSaves,
+        psychopathRoshambo: this.psychopathRoshambo,
       });
       this.pacifistSaves = false;
+      this.psychopathRoshambo = "lose";
+    },
+    executeStoryteller() {
+      this.confirmStorytellerExecution = false;
+      this.$store.dispatch("storyteller/executeStoryteller");
     },
     toggleGossipStatement() {
       this.$store.dispatch("storyteller/toggleGossipStatement");
@@ -1902,6 +1994,46 @@ select {
       );
       color: #fff;
     }
+  }
+}
+
+.psychopath-roshambo-row {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.roshambo-label {
+  font-size: 12px;
+  color: #cbb88a;
+}
+
+.roshambo-options {
+  display: flex;
+  gap: 6px;
+}
+
+.roshambo-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(247, 215, 136, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+  color: #dcdcdc;
+  font-size: 12px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgba(247, 215, 136, 0.55);
+    color: #f7d788;
+  }
+
+  &.active {
+    border-color: rgba(247, 215, 136, 0.85);
+    background: rgba(236, 192, 98, 0.22);
+    color: #f7d788;
   }
 }
 </style>

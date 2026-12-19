@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-18T14:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -695,6 +695,151 @@
       "fontSize": 56,
       "boundRoles": [
         "leviathan"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "noble_info",
+      "title": "贵族信息",
+      "content": "{{targetPlayers}}\n恰有一人是邪恶的",
+      "icon": "👑",
+      "fontSize": 48,
+      "boundRoles": [
+        "noble"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "engineer_choose",
+      "title": "工程师改角",
+      "content": "是否使用能力？\n更换恶魔或全部爪牙角色",
+      "icon": "⚙️",
+      "fontSize": 48,
+      "boundRoles": [
+        "engineer"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "huntsman_choose",
+      "title": "巡山人选择",
+      "content": "是否使用能力？\n选择一名存活玩家",
+      "icon": "🏹",
+      "fontSize": 48,
+      "boundRoles": [
+        "huntsman"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "farmer_change",
+      "title": "成为农夫",
+      "content": "你现在是农夫",
+      "icon": "🌾",
+      "fontSize": 48,
+      "boundRoles": [
+        "farmer"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "farmer"
+      ],
+      "isDefault": true
+    },
+    {
+      "id": "poppygrower_minions",
+      "title": "告知恶魔",
+      "content": "{{minionSeats}}是你的爪牙",
+      "icon": "🌺",
+      "fontSize": 48,
+      "boundRoles": [
+        "poppygrower"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "poppygrower_demon",
+      "title": "告知爪牙",
+      "content": "{{demonSeats}}是恶魔",
+      "icon": "🌺",
+      "fontSize": 48,
+      "boundRoles": [
+        "poppygrower"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "damsel_present",
+      "title": "落难少女在场",
+      "content": "落难少女在场",
+      "icon": "👒",
+      "fontSize": 48,
+      "boundRoles": [
+        "damsel"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "mezepheles_word",
+      "title": "灵言师关键词",
+      "content": "你的关键词是\n「　　　　」",
+      "icon": "📜",
+      "fontSize": 48,
+      "boundRoles": [
+        "mezepheles"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "mezepheles_evil",
+      "title": "转为邪恶",
+      "content": "你现在是<span style=\"color: #d64545\">邪恶</span>的",
+      "icon": "😈",
+      "fontSize": 48,
+      "boundRoles": [
+        "mezepheles"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "alhadikhia_choose",
+      "title": "哈迪寂亚选择",
+      "content": "依次选择三名玩家",
+      "icon": "🌙",
+      "fontSize": 48,
+      "boundRoles": [
+        "alhadikhia"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "alhadikhia_choice",
+      "title": "生死抉择",
+      "content": "请选择\n生　或　死\n三人全活则全部死亡",
+      "icon": "⚖️",
+      "fontSize": 48,
+      "boundRoles": [
+        "alhadikhia"
       ],
       "showTokens": false,
       "tokenRoles": [],

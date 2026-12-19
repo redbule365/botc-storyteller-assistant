@@ -2,6 +2,7 @@ import { getRoleBehavior } from "../../engine/roles";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
   snapshotPlayers,
 } from "../../engine/rules";
@@ -9,6 +10,7 @@ import {
   getPlayerKey,
   findPlayerIndexByKey,
   clearStorytellerReminder,
+  markDayDeathReminders,
 } from "../helpers/reminders";
 import { cloneState, getPhaseInstanceKey } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
@@ -643,5 +645,170 @@ export default {
       }),
     );
     commit("setApplyingTransaction", false);
+  },
+  openDamselPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.damselGuessWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setDamselPanelOpen", true);
+  },
+  closeDamselPanel({ commit }) {
+    commit("setDamselPanelOpen", false);
+  },
+  confirmDamselGuess({ state, rootState, getters, commit, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.damselGuessWindowInfo;
+    if (!info.active || info.handled) return false;
+    const targetIndex = state.damselSelection;
+    const players = rootState.players.players || [];
+    const target = players[targetIndex];
+    if (!target) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const damselRole = rootState.roles.get("damsel");
+    const usedReminderName = damselRole?.reminders?.[0] || "已被猜测";
+    const matched = Boolean(
+      target.role?.id === "damsel" &&
+        isPlayerAbilityActive(target, rootState.roles),
+    );
+    const damselSeatIndex =
+      info.damselIndex >= 0 ? info.damselIndex : targetIndex;
+
+    commit("setApplyingTransaction", true);
+    if (damselSeatIndex >= 0 && players[damselSeatIndex]) {
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex: damselSeatIndex,
+          reminder: {
+            role: "damsel",
+            imageAlt: "damsel",
+            name: usedReminderName,
+            lifecycle: "usage",
+            effect: "guessUsed",
+            storytellerKey: `damsel-guess-used`,
+          },
+        },
+        { root: true },
+      );
+    }
+    if (matched) {
+      commit("addSpecialWinCandidate", {
+        roleId: "damsel",
+        team: "evil",
+        condition: "damselGuessed",
+        reason: `爪牙公开猜中落难少女（${formatPlayerLabel(
+          target,
+          targetIndex,
+        )}），邪恶阵营获胜`,
+      });
+      commit("addEvent", {
+        type: "day",
+        text: `爪牙公开猜中落难少女（${formatPlayerLabel(
+          target,
+          targetIndex,
+        )}），邪恶阵营获胜`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "day",
+        text: `爪牙公开猜测 ${formatPlayerLabel(
+          target,
+          targetIndex,
+        )} 为落难少女失败，本局无法再次猜测`,
+      });
+    }
+    commit("setDamselPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmDamselGuess",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "damsel-guess",
+        label: `落难少女公开猜测：${formatPlayerLabel(target, targetIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  openPsychopathPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.psychopathKillWindowInfo.active)
+      return;
+    commit("setNominationMode", false);
+    commit("setPsychopathPanelOpen", true);
+  },
+  closePsychopathPanel({ commit }) {
+    commit("setPsychopathPanelOpen", false);
+  },
+  confirmPsychopathKill({ state, rootState, getters, commit, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.psychopathKillWindowInfo;
+    if (!info.active || info.psychopathIndex < 0) return false;
+    const targetIndex = state.psychopathSelection;
+    const players = rootState.players.players || [];
+    const psychopath = players[info.psychopathIndex];
+    const target = players[targetIndex];
+    if (!psychopath || !target) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const active = isPlayerAbilityActive(psychopath, rootState.roles);
+
+    commit("setApplyingTransaction", true);
+    if (active) {
+      if (!target.isDead) {
+        commit(
+          "players/update",
+          { player: target, property: "isDead", value: true },
+          { root: true },
+        );
+        markDayDeathReminders(commit, {
+          players,
+          targetIndex,
+          target,
+          roles: rootState.roles,
+          night: state.night,
+        });
+      }
+      commit("addEvent", {
+        type: "death",
+        text: `精神病患者公开选择 ${formatPlayerLabel(
+          target,
+          targetIndex,
+        )}，该玩家死亡`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "warning",
+        text: `精神病患者当前醉酒或中毒，公开选择 ${formatPlayerLabel(
+          target,
+          targetIndex,
+        )} 无效`,
+      });
+    }
+    commit("setPsychopathPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmPsychopathKill",
+      previousPlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "psychopath-kill",
+        label: `精神病患者公开杀人：${formatPlayerLabel(target, targetIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
   },
 };

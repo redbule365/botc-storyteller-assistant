@@ -125,7 +125,7 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   assert.ok(isSupportedEdition("luf"));
   assert.ok(isTeensyvilleEdition("ngj"));
   assert.ok(isTeensyvilleEdition("luf"));
-  assert.equal(SUPPORTED_EDITIONS.length, 5);
+  assert.equal(SUPPORTED_EDITIONS.length, 7);
 
   const ngj = editionJSON.find((e) => e.id === "ngj");
   const luf = editionJSON.find((e) => e.id === "luf");
@@ -246,7 +246,7 @@ test("2. Teensyville 5-6 players skips teensyville-info step and minion/demon in
   assert.equal(presets[0].defaultActive, true);
 });
 
-test("3. LUF Balloonist tracks seen character types and places Seen reminders", () => {
+test("3. LUF Balloonist moves single Seen reminder and requires different type than last night", () => {
   const store = createTestStore("luf", [
     "balloonist",
     "savant",
@@ -274,31 +274,77 @@ test("3. LUF Balloonist tracks seen character types and places Seen reminders", 
     players: store.state.players.players,
     roles: store.state.roles,
   });
-  assert.deepEqual(before.seenTeams, []);
-  assert.deepEqual(before.unseenTeams, [
+  assert.equal(before.lastSeen, null);
+  assert.equal(before.lastSeenTeam, null);
+  assert.deepEqual(before.availableTeams, [
     "townsfolk",
     "outsider",
     "minion",
     "demon",
   ]);
 
-  // Select mutant (idx 2, outsider)
+  // Night 1: select mutant (idx 2, outsider)
   store.dispatch("storyteller/selectPlayer", 2);
   store.dispatch(
     "storyteller/completeNightStep",
     store.getters["storyteller/currentStep"],
   );
 
-  const after = getBalloonistCandidates({
+  const afterNight1 = getBalloonistCandidates({
     players: store.state.players.players,
     roles: store.state.roles,
   });
-  assert.deepEqual(after.seenTeams, ["outsider"]);
-  assert.ok(!after.unseenTeams.includes("outsider"));
+  assert.equal(afterNight1.lastSeenTeam, "outsider");
+  assert.equal(afterNight1.lastSeen?.playerIndex, 2);
+  assert.ok(!afterNight1.availableTeams.includes("outsider"));
   assert.ok(
     store.state.players.players[2].reminders.some(
-      (r) => r.role === "balloonist" && r.name === "得知外来者",
+      (r) => r.role === "balloonist" && r.name === "得知",
     ),
+  );
+
+  // Advance to Night 2 and reach balloonist again
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  guard = 0;
+  while (
+    store.getters["storyteller/currentStep"] &&
+    store.getters["storyteller/currentStep"].roleId !== "balloonist" &&
+    guard < 10
+  ) {
+    store.dispatch("storyteller/skipNightStep", {
+      step: store.getters["storyteller/currentStep"],
+    });
+    guard += 1;
+  }
+  assert.equal(store.getters["storyteller/currentStep"]?.roleId, "balloonist");
+
+  // Night 2: select savant (idx 1, townsfolk) -> moves "得知" reminder from idx 2 to idx 1
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+
+  const afterNight2 = getBalloonistCandidates({
+    players: store.state.players.players,
+    roles: store.state.roles,
+  });
+  assert.equal(afterNight2.lastSeenTeam, "townsfolk");
+  assert.equal(afterNight2.lastSeen?.playerIndex, 1);
+  assert.ok(afterNight2.availableTeams.includes("outsider"));
+  assert.ok(!afterNight2.availableTeams.includes("townsfolk"));
+  assert.ok(
+    !store.state.players.players[2].reminders.some(
+      (r) => r.role === "balloonist",
+    ),
+    "Previous player's Seen reminder should be moved away",
+  );
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "balloonist" && r.name === "得知",
+    ),
+    "New target should hold the single Seen reminder",
   );
 });
 

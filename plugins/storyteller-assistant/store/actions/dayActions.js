@@ -25,6 +25,9 @@ import {
   evaluateGoblinExecution,
   hasGoblinClaimed,
 } from "../../engine/roles/goblin";
+import { evaluateStorytellerExecution } from "../../engine/roles/atheist";
+import { evaluateGolemNomination } from "../../engine/roles/golem";
+import { evaluatePsychopathExecution } from "../../engine/roles/psychopath";
 import {
   countLeviathanGoodExecutions,
   evaluateLeviathanExecution,
@@ -360,6 +363,7 @@ export default {
       closeManualRole = false,
       closeMadnessPanel = false,
       pacifistSaves = false,
+      psychopathRoshambo = "lose",
     },
   ) {
     if (!["firstNight", "otherNight", "day"].includes(state.phase))
@@ -384,6 +388,16 @@ export default {
       roleStates: state.roleStates,
       pacifistSaves,
     });
+    const psychopathEval = evaluatePsychopathExecution({
+      target,
+      targetIndex,
+      roles: rootState.roles,
+      roshamboOutcome: psychopathRoshambo,
+    });
+    if (psychopathEval.isPsychopath && psychopathEval.survives) {
+      survival.survives = true;
+      survival.reason = psychopathEval.note;
+    }
     const executionEntry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       playerIndex: targetIndex,
@@ -676,7 +690,7 @@ export default {
   },
   confirmDayExecution(
     { state, getters, dispatch },
-    { pacifistSaves = false } = {},
+    { pacifistSaves = false, psychopathRoshambo = "lose" } = {},
   ) {
     if (state.phase !== "day" || state.manualStep?.kind !== "execution") return;
     const targetIndex = getters.currentSelection.playerIndexes[0];
@@ -685,7 +699,44 @@ export default {
       source: "normal",
       closeManualRole: true,
       pacifistSaves: Boolean(pacifistSaves),
+      psychopathRoshambo,
     });
+  },
+  executeStoryteller({ state, rootState, commit, dispatch }) {
+    if (state.phase !== "day") return false;
+    const players = rootState.players.players || [];
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const result = evaluateStorytellerExecution(players);
+
+    commit("setApplyingTransaction", true);
+    commit("addSpecialWinCandidate", result);
+    commit("addEvent", {
+      type: "execution",
+      text: result.reason,
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/executeStoryteller",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "execution",
+        label: "处决说书人",
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
   },
   undoLastDayExecution({ state, rootState, commit, dispatch }) {
     if (
@@ -892,7 +943,7 @@ export default {
     return next;
   },
   submitDayNomination(
-    { state, rootState, getters, commit },
+    { state, rootState, getters, commit, dispatch },
     { nominatorIndex, nomineeIndex, deferOpen = false } = {},
   ) {
     if (state.phase !== "day") return null;
@@ -902,6 +953,18 @@ export default {
     if (!nominator || !nominee) return null;
 
     const blockReasons = [];
+    const nominatorKey = getPlayerKey(nominator, nominatorIndex);
+    const golemEval = evaluateGolemNomination({
+      nominator,
+      nominatorIndex,
+      nominee,
+      nomineeIndex,
+      roles: rootState.roles,
+      roleState: state.roleStates[nominatorKey],
+    });
+    if (golemEval.blocked) {
+      blockReasons.push(golemEval.reason);
+    }
     if (getters.dayNominatorIndexes.includes(nominatorIndex)) {
       blockReasons.push(
         `${formatPlayerLabel(nominator, nominatorIndex)} 今日已发起过提名`,
@@ -991,6 +1054,56 @@ export default {
         );
       }
 
+      if (golemEval.isGolem) {
+        const golemRole = rootState.roles.get("golem");
+        const golemReminderName = golemRole?.reminders?.[0] || "无法提名";
+        commit("useRoleAbility", {
+          playerIndex: nominatorIndex,
+          playerKey: nominatorKey,
+          roleId: "golem",
+          night: state.night,
+          scope: "base",
+        });
+        commit(
+          "players/setManagedReminder",
+          {
+            playerIndex: nominatorIndex,
+            reminder: {
+              role: "golem",
+              imageAlt: "golem",
+              name: golemReminderName,
+              lifecycle: "usage",
+              effect: "abilityUsed",
+              storytellerKey: `ability-used-${nominatorIndex}-golem`,
+            },
+          },
+          { root: true },
+        );
+        if (golemEval.killsNominee) {
+          commit(
+            "players/update",
+            { player: nominee, property: "isDead", value: true },
+            { root: true },
+          );
+          markDayDeathReminders(commit, {
+            players,
+            targetIndex: nomineeIndex,
+            target: nominee,
+            roles: rootState.roles,
+            night: state.night,
+          });
+          commit("addEvent", {
+            type: "death",
+            text: golemEval.reason,
+          });
+        } else if (golemEval.reason) {
+          commit("addEvent", {
+            type: "day",
+            text: golemEval.reason,
+          });
+        }
+      }
+
       commit(
         "pushUndoEntry",
         createUndoEntry({
@@ -1011,8 +1124,15 @@ export default {
       state.roleStates,
     );
     const triggeredVirgin = Boolean(
-      availableVirgin && availableVirgin.index === nomineeIndex,
+      !golemEval.endsNomination &&
+        availableVirgin &&
+        availableVirgin.index === nomineeIndex,
     );
+    if (witchKilled || golemEval.killsNominee) {
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/submitDayNomination",
+      });
+    }
     if (triggeredVirgin) {
       commit("beginDayVirginStep", {
         virginIndex: nomineeIndex,
@@ -1028,6 +1148,8 @@ export default {
       entry,
       warnings,
       witchKilled,
+      golemKilled: Boolean(golemEval.killsNominee),
+      endsNomination: Boolean(golemEval.endsNomination),
       triggeredVirgin,
     };
   },

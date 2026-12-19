@@ -112,3 +112,77 @@ test("huntsman always adds 1 outsider without variable offset", () => {
     demon: 1,
   });
 });
+
+test("atheist removes all evil roles and shifts those slots to townsfolk", () => {
+  assert.deepEqual(adjustCompositionForRoles(BASE_7, { atheist: 1 }), {
+    townsfolk: 7,
+    outsider: 0,
+    minion: 0,
+    demon: 0,
+  });
+  assert.deepEqual(adjustCompositionForRoles(BASE_8, { atheist: 1 }), {
+    townsfolk: 7,
+    outsider: 1,
+    minion: 0,
+    demon: 0,
+  });
+  assert.deepEqual(
+    adjustCompositionForRoles(BASE_8, { atheist: 1, huntsman: 1 }),
+    {
+      townsfolk: 6,
+      outsider: 2,
+      minion: 0,
+      demon: 0,
+    },
+  );
+});
+
+test("sentinel supports -1, 0, +1 offsets with 0 default and clamps negative outsiders", () => {
+  assert.deepEqual(getLegalRoleOffsets("sentinel", BASE_7, { sentinel: 1 }), [
+    0,
+    1,
+  ]);
+  assert.deepEqual(adjustCompositionForRoles(BASE_7, { sentinel: 1 }), {
+    townsfolk: 5,
+    outsider: 0,
+    minion: 1,
+    demon: 1,
+  });
+  assert.deepEqual(
+    adjustCompositionForRoles(BASE_7, { sentinel: 1 }, { sentinel: 1 }),
+    {
+      townsfolk: 4,
+      outsider: 1,
+      minion: 1,
+      demon: 1,
+    },
+  );
+
+  assert.deepEqual(getLegalRoleOffsets("sentinel", BASE_8, { sentinel: 1 }), [
+    -1,
+    0,
+    1,
+  ]);
+  assert.deepEqual(
+    adjustCompositionForRoles(BASE_8, { sentinel: 1 }, { sentinel: -1 }),
+    {
+      townsfolk: 6,
+      outsider: 0,
+      minion: 1,
+      demon: 1,
+    },
+  );
+  assert.deepEqual(
+    adjustCompositionForRoles(
+      BASE_8,
+      { sentinel: 1, godfather: 1 },
+      { sentinel: -1, godfather: -1 },
+    ),
+    {
+      townsfolk: 5,
+      outsider: 1,
+      minion: 1,
+      demon: 1,
+    },
+  );
+});

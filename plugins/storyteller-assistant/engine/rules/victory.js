@@ -63,8 +63,14 @@ export const evaluateVictory = ({
   const mastermindHold =
     Boolean(mastermindActive) &&
     isRoleAbilityActive(players, "mastermind", roles);
+  const atheistInPlay = players.some((player) => player.role?.id === "atheist");
   const normalCandidates = [];
-  if (!livingDemons.length && !goodBlocked && !mastermindHold) {
+  if (
+    !livingDemons.length &&
+    !goodBlocked &&
+    !mastermindHold &&
+    !atheistInPlay
+  ) {
     normalCandidates.push({
       team: GOOD,
       reason: "所有恶魔均已死亡",
