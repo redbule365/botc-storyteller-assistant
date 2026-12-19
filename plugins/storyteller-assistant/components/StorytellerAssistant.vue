@@ -302,6 +302,7 @@
           @open-bluffs="$emit('open-bluffs')"
           @open-drunk-disguise="openDrunkDisguiseChoice"
           @open-lunatic-demon="openLunaticDemonChoice"
+          @open-lunatic-bluffs="openLunaticBluffsChoice"
           @open-tb-intro-choice="openTbIntroCharacterChoice"
           @start-game="startGame"
         />
@@ -398,7 +399,10 @@
       :title="characterChoiceTitle"
       :roles="availableActionCharacters"
       :selected-id="pendingCharacterId"
-      @select="pendingCharacterId = $event"
+      :multi-select="characterChoiceMode === 'lunatic-bluffs-setup'"
+      :selected-ids="pendingCharacterIds"
+      :max-select="characterChoiceMode === 'lunatic-bluffs-setup' ? 3 : 0"
+      @select="onCharacterChoiceSelect"
       @close="closeCharacterChoice"
       @confirm="confirmCharacterChoice"
     />
@@ -430,15 +434,32 @@ import PhaseTransitionOverlay from "./assistant/PhaseTransitionOverlay";
 import SetupPhasePanel from "./assistant/SetupPhasePanel";
 import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 import { TB_INTRO_META } from "../engine/roles/tbInfo";
-import { resolveUiCopy } from "../copy/storage";
+import { resolveSystemStepCopy, resolveUiCopy } from "../copy/storage";
+import { isTeensyvilleGame } from "@/teensyville";
 
 const NOMINATION_HINT_SEEN_KEY = "storyteller_nomination_hint_seen";
 const HUB_COLLAPSE_MS = 220;
 const HUB_EXPAND_MS = 320;
 const HUB_EXPAND_OVERLAP_MS = 120;
 const FIRST_NIGHT_TRANSITION_MS = 1400;
+const TEENSY_BEAT1_MS = 1350;
+const TEENSY_BEAT2_MS = 2200;
+const TEENSY_BEAT_LEAVE_MS = 200;
 const STANDARD_TRANSITION_MS = 850;
 const REDUCED_MOTION_TRANSITION_MS = 520;
+const DEFAULT_TEENSYVILLE_RULES = ["邪恶阵营不互认", "恶魔无伪装"];
+
+const resolveTeensyvilleTransitionRules = (copyOverrides) => {
+  const copy = resolveSystemStepCopy(copyOverrides, "teensyville-info");
+  const raw = String(copy?.reminder || "");
+  const bulletLines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => /^[-•·]\s*/.test(line))
+    .map((line) => line.replace(/^[-•·]\s*/, "").trim())
+    .filter(Boolean);
+  return bulletLines.length ? bulletLines : DEFAULT_TEENSYVILLE_RULES;
+};
 
 const phaseNames = {
   setup: "对局准备",
@@ -477,6 +498,7 @@ export default {
       drunkSetupSeatIndex: -1,
       activeCharacterSlotKey: "",
       pendingCharacterId: "",
+      pendingCharacterIds: [],
       abilitySkipStepId: "",
       stepCueSummary: null,
       blankPointerDown: null,
@@ -490,6 +512,8 @@ export default {
       phaseTransitionSeq: 0,
       phaseCollapseTimer: null,
       phaseTransitionTimer: null,
+      phaseBeatTimer: null,
+      phaseBeatLeaveTimer: null,
       phaseExpandTriggerTimer: null,
       phaseExpandEndTimer: null,
       unsubscribePhaseTransition: null,
@@ -734,6 +758,9 @@ export default {
       if (this.characterChoiceMode === "lunatic-setup") {
         return "疯子认知覆盖";
       }
+      if (this.characterChoiceMode === "lunatic-bluffs-setup") {
+        return "疯子伪装（最多3个善良角色）";
+      }
       if (this.characterChoiceMode === "tb-intro-setup") {
         const draft =
           this.storyteller.phase === "setup"
@@ -775,6 +802,11 @@ export default {
       if (this.characterChoiceMode === "lunatic-setup") {
         return Array.from(this.roles.values()).filter(
           (role) => role.team === "demon",
+        );
+      }
+      if (this.characterChoiceMode === "lunatic-bluffs-setup") {
+        return Array.from(this.roles.values()).filter(
+          (role) => role.team === "townsfolk" || role.team === "outsider",
         );
       }
       if (this.characterChoiceMode === "tb-intro-setup") {
@@ -906,6 +938,30 @@ export default {
       this.activeCharacterSlotKey = "";
       this.pendingCharacterId = this.players[seatIdx]?.gainedRole?.id || "";
       this.showCharacterChoice = true;
+    },
+    openLunaticBluffsChoice() {
+      this.$store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+      this.characterChoiceMode = "lunatic-bluffs-setup";
+      this.activeCharacterSlotKey = "";
+      this.pendingCharacterId = "";
+      this.pendingCharacterIds = [
+        ...(this.storyteller.setup?.lunaticBluffIds || []),
+      ].filter((id) => this.roles.has(id));
+      this.showCharacterChoice = true;
+    },
+    onCharacterChoiceSelect(roleId) {
+      if (this.characterChoiceMode === "lunatic-bluffs-setup") {
+        const next = [...this.pendingCharacterIds];
+        const idx = next.indexOf(roleId);
+        if (idx >= 0) {
+          next.splice(idx, 1);
+        } else if (next.length < 3) {
+          next.push(roleId);
+        }
+        this.pendingCharacterIds = next;
+        return;
+      }
+      this.pendingCharacterId = roleId;
     },
     openTbIntroCharacterChoice() {
       const draft =
@@ -1130,8 +1186,17 @@ export default {
       this.showCharacterChoice = false;
       this.activeCharacterSlotKey = "";
       this.pendingCharacterId = "";
+      this.pendingCharacterIds = [];
     },
     confirmCharacterChoice() {
+      if (this.characterChoiceMode === "lunatic-bluffs-setup") {
+        this.$store.dispatch(
+          "storyteller/configureLunaticBluffs",
+          this.pendingCharacterIds,
+        );
+        this.closeCharacterChoice();
+        return;
+      }
       if (!this.pendingCharacterId) return;
       if (this.characterChoiceMode === "drunk-setup") {
         if (this.drunkSetupSeatIndex >= 0) {
@@ -1536,6 +1601,14 @@ export default {
         clearTimeout(this.phaseTransitionTimer);
         this.phaseTransitionTimer = null;
       }
+      if (this.phaseBeatTimer) {
+        clearTimeout(this.phaseBeatTimer);
+        this.phaseBeatTimer = null;
+      }
+      if (this.phaseBeatLeaveTimer) {
+        clearTimeout(this.phaseBeatLeaveTimer);
+        this.phaseBeatLeaveTimer = null;
+      }
       if (this.phaseExpandTriggerTimer) {
         clearTimeout(this.phaseExpandTriggerTimer);
         this.phaseExpandTriggerTimer = null;
@@ -1595,6 +1668,15 @@ export default {
       }
       const reducedMotion = this.isReducedOrStaticMotion();
       const isFirstNight = kind === "firstNight";
+      const isTeensyFirstNight =
+        isFirstNight &&
+        isTeensyvilleGame({
+          players: this.players,
+          edition: this.edition,
+        });
+      const teensyRules = isTeensyFirstNight
+        ? resolveTeensyvilleTransitionRules(this.storyteller.copyOverrides)
+        : [];
       const duration = reducedMotion
         ? REDUCED_MOTION_TRANSITION_MS
         : isFirstNight
@@ -1606,7 +1688,10 @@ export default {
       if (isFirstNight) {
         kicker = this.edition?.name || "";
         title = "首夜降临";
-        subtitle = "请所有玩家闭眼";
+        subtitle =
+          isTeensyFirstNight && reducedMotion
+            ? `请所有玩家闭眼 · ${teensyRules.join(" · ")}`
+            : "请所有玩家闭眼";
       } else if (kind === "otherNight") {
         kicker =
           this.storyteller.night > 1
@@ -1625,33 +1710,70 @@ export default {
       const seq = this.phaseTransitionSeq;
       this.phaseTransitionStage = "overlay";
       this.setStorePhaseTransitioning(true);
-      this.activePhaseTransition = {
-        id: `${kind}-${seq}`,
-        kind,
-        duration,
-        kicker,
-        title,
-        subtitle,
-      };
-      if (!reducedMotion) {
-        const expandDelay = Math.max(0, duration - HUB_EXPAND_OVERLAP_MS);
-        this.phaseExpandTriggerTimer = setTimeout(() => {
-          this.phaseExpandTriggerTimer = null;
-          if (this.phaseTransitionSeq !== seq) return;
-          if (!this.storyteller.collapsed) {
-            this.startHubExpand(seq);
-          }
-        }, expandDelay);
-      }
-      this.phaseTransitionTimer = setTimeout(() => {
-        this.phaseTransitionTimer = null;
-        if (this.phaseTransitionSeq !== seq) return;
-        this.activePhaseTransition = null;
-        if (this.phaseTransitionStage === "overlay") {
-          this.phaseTransitionStage = "idle";
-          this.setStorePhaseTransitioning(false);
+
+      if (isTeensyFirstNight && !reducedMotion) {
+        const beats = [
+          {
+            crest: "moon",
+            kicker,
+            title,
+            subtitle,
+            hint: "点击任意位置跳过",
+            duration: TEENSY_BEAT1_MS,
+          },
+          {
+            crest: "teensyville",
+            kicker,
+            title: "汀西维尔模式",
+            rules: teensyRules,
+            manualAdvance: true,
+            hint: "点击任意位置继续",
+          },
+        ];
+        this.activePhaseTransition = {
+          id: `${kind}-${seq}`,
+          kind,
+          duration: TEENSY_BEAT1_MS,
+          kicker,
+          title,
+          subtitle,
+          beats,
+          beatIndex: 0,
+          beatLeaving: false,
+        };
+        this.phaseBeatTimer = setTimeout(() => {
+          this.phaseBeatTimer = null;
+          this.advancePhaseTransitionBeat(seq);
+        }, TEENSY_BEAT1_MS);
+      } else {
+        this.activePhaseTransition = {
+          id: `${kind}-${seq}`,
+          kind,
+          duration,
+          kicker,
+          title,
+          subtitle,
+        };
+        if (!reducedMotion) {
+          const expandDelay = Math.max(0, duration - HUB_EXPAND_OVERLAP_MS);
+          this.phaseExpandTriggerTimer = setTimeout(() => {
+            this.phaseExpandTriggerTimer = null;
+            if (this.phaseTransitionSeq !== seq) return;
+            if (!this.storyteller.collapsed) {
+              this.startHubExpand(seq);
+            }
+          }, expandDelay);
         }
-      }, duration);
+        this.phaseTransitionTimer = setTimeout(() => {
+          this.phaseTransitionTimer = null;
+          if (this.phaseTransitionSeq !== seq) return;
+          this.activePhaseTransition = null;
+          if (this.phaseTransitionStage === "overlay") {
+            this.phaseTransitionStage = "idle";
+            this.setStorePhaseTransitioning(false);
+          }
+        }, duration);
+      }
       this.$nextTick(() => {
         if (this.phaseTransitionSeq !== seq) return;
         if (!this.storyteller.enabled || this.session.isSpectator) {
@@ -1660,6 +1782,75 @@ export default {
           this.handlePhaseTransitionInterruptedToEnd();
         }
       });
+    },
+    advancePhaseTransitionBeat(seq = this.phaseTransitionSeq, options = {}) {
+      const { immediate = false } = options;
+      if (this.phaseTransitionSeq !== seq) return;
+      const transition = this.activePhaseTransition;
+      if (!transition?.beats?.length) return;
+      const nextIndex = (Number(transition.beatIndex) || 0) + 1;
+      if (nextIndex >= transition.beats.length) return;
+      if (this.phaseBeatTimer) {
+        clearTimeout(this.phaseBeatTimer);
+        this.phaseBeatTimer = null;
+      }
+      if (this.phaseBeatLeaveTimer) {
+        clearTimeout(this.phaseBeatLeaveTimer);
+        this.phaseBeatLeaveTimer = null;
+      }
+      const enterNextBeat = () => {
+        if (this.phaseTransitionSeq !== seq || !this.activePhaseTransition) {
+          return;
+        }
+        const nextBeat = this.activePhaseTransition.beats[nextIndex];
+        this.activePhaseTransition = {
+          ...this.activePhaseTransition,
+          beatIndex: nextIndex,
+          beatLeaving: false,
+        };
+        if (nextBeat?.manualAdvance) {
+          return;
+        }
+        const beatDuration = nextBeat?.duration || TEENSY_BEAT2_MS;
+        const isLastBeat =
+          nextIndex >= this.activePhaseTransition.beats.length - 1;
+        if (isLastBeat) {
+          const expandDelay = Math.max(0, beatDuration - HUB_EXPAND_OVERLAP_MS);
+          this.phaseExpandTriggerTimer = setTimeout(() => {
+            this.phaseExpandTriggerTimer = null;
+            if (this.phaseTransitionSeq !== seq) return;
+            if (!this.storyteller.collapsed) {
+              this.startHubExpand(seq);
+            }
+          }, expandDelay);
+          this.phaseTransitionTimer = setTimeout(() => {
+            this.phaseTransitionTimer = null;
+            if (this.phaseTransitionSeq !== seq) return;
+            this.activePhaseTransition = null;
+            if (this.phaseTransitionStage === "overlay") {
+              this.phaseTransitionStage = "idle";
+              this.setStorePhaseTransitioning(false);
+            }
+          }, beatDuration);
+        } else {
+          this.phaseBeatTimer = setTimeout(() => {
+            this.phaseBeatTimer = null;
+            this.advancePhaseTransitionBeat(seq);
+          }, beatDuration);
+        }
+      };
+      if (immediate) {
+        enterNextBeat();
+      } else {
+        this.activePhaseTransition = {
+          ...transition,
+          beatLeaving: true,
+        };
+        this.phaseBeatLeaveTimer = setTimeout(() => {
+          this.phaseBeatLeaveTimer = null;
+          enterNextBeat();
+        }, TEENSY_BEAT_LEAVE_MS);
+      }
     },
     startHubExpand(seq = this.phaseTransitionSeq) {
       if (this.phaseExpandTriggerTimer) {
@@ -1696,9 +1887,27 @@ export default {
     },
     skipPhaseTransition() {
       if (!this.activePhaseTransition) return;
+      if (
+        Array.isArray(this.activePhaseTransition.beats) &&
+        (Number(this.activePhaseTransition.beatIndex) || 0) <
+          this.activePhaseTransition.beats.length - 1
+      ) {
+        this.advancePhaseTransitionBeat(this.phaseTransitionSeq, {
+          immediate: true,
+        });
+        return;
+      }
       if (this.phaseTransitionTimer) {
         clearTimeout(this.phaseTransitionTimer);
         this.phaseTransitionTimer = null;
+      }
+      if (this.phaseBeatTimer) {
+        clearTimeout(this.phaseBeatTimer);
+        this.phaseBeatTimer = null;
+      }
+      if (this.phaseBeatLeaveTimer) {
+        clearTimeout(this.phaseBeatLeaveTimer);
+        this.phaseBeatLeaveTimer = null;
       }
       if (this.phaseExpandTriggerTimer) {
         clearTimeout(this.phaseExpandTriggerTimer);

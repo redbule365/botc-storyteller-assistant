@@ -73,7 +73,8 @@ export default {
   .vote-history &,
   .night-reference &,
   .characters &,
-  .editions & {
+  .editions &,
+  .reminders-modal & {
     overflow-y: auto;
     overflow-x: hidden;
   }

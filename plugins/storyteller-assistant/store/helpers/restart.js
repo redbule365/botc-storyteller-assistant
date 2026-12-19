@@ -43,6 +43,7 @@ export const handleAfterRestartGame = ({ state, commit }) => {
       commit("players/restoreSnapshot", {
         snapshot: preStartSnapshot.players,
         roles: state.roles,
+        preserveNames: true,
       });
     }
     if (Array.isArray(preStartSnapshot.bluffs)) {

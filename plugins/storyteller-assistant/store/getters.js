@@ -270,6 +270,18 @@ export default {
       );
       return idx >= 0 ? [idx] : [];
     }
+    if (state.phase === "setup" && state.selectingLunaticMinions) {
+      const players = rootState.players.players || [];
+      const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
+      return (state.setup?.lunaticMinionIndexes || []).filter(
+        (idx) =>
+          Number.isInteger(idx) &&
+          idx >= 0 &&
+          idx < players.length &&
+          idx !== lunaticIdx &&
+          players[idx]?.role?.team !== "traveler",
+      );
+    }
     const task = getters.activeEvilTwinTask;
     if (task) {
       return task.stage !== "reconfigure" && task.twinPlayerIndex >= 0
@@ -362,6 +374,17 @@ export default {
           playerIndex !== gmIndex &&
           candidate.role?.team !== "traveler" &&
           (isDrunkGm || getPlayerAlignment(candidate) === "good"),
+      );
+    }
+    if (state.phase === "setup" && state.selectingLunaticMinions) {
+      const players = rootState.players.players || [];
+      const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
+      const candidate = players[playerIndex];
+      return Boolean(
+        lunaticIdx >= 0 &&
+          candidate &&
+          playerIndex !== lunaticIdx &&
+          candidate.role?.team !== "traveler",
       );
     }
     const task = getters.activeEvilTwinTask;

@@ -263,14 +263,10 @@ test("4. Poisoner poison active, switching target, sourceBound clear on death, a
   ]);
   store.dispatch("storyteller/startGame");
 
-  // 5-player TB starts with teensyville-info step before Poisoner
+  // 5-player TB skips minion/demon info and starts directly on Poisoner
   assert.equal(
     store.getters["storyteller/currentStep"]?.roleId,
-    "teensyville-info",
-  );
-  store.dispatch(
-    "storyteller/completeNightStep",
-    store.getters["storyteller/currentStep"],
+    "poisoner",
   );
 
   const poisonerStep = findStep(store, "poisoner");

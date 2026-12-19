@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-18T07:45:00.000Z",
+  "updatedAt": "2026-12-18T14:00:00.000Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -621,9 +621,9 @@
     {
       "id": "lunatic_to_demon",
       "title": "向疯子展示假爪牙",
-      "content": "他们是你的爪牙",
+      "content": "<span style=\"color: #d89454\">{{lunaticMinionSeats}}</span>是你的<span style=\"color: #d64545\">爪牙</span>",
       "icon": "😵",
-      "fontSize": 54,
+      "fontSize": 50,
       "boundRoles": [
         "lunatic"
       ],
@@ -642,6 +642,21 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "lunatic_reveal_to_demon",
+      "title": "告知真恶魔疯子",
+      "content": "<span style=\"color: #d89454\">{{lunaticSeat}}</span>\n是<span style=\"color: #4b7db4\">疯子</span>",
+      "icon": "😵",
+      "fontSize": 50,
+      "boundRoles": [
+        "lunatic"
+      ],
+      "showTokens": false,
+      "tokenRoles": [
+        "lunatic"
+      ],
       "isDefault": true
     },
     {

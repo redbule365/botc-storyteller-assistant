@@ -1473,6 +1473,9 @@ export default {
     if (state.phase === "setup" && state.selectingGrandchild) {
       return dispatch("configureGrandchildPlayer", playerIndex);
     }
+    if (state.phase === "setup" && state.selectingLunaticMinions) {
+      return dispatch("toggleLunaticMinionPlayer", playerIndex);
+    }
     if (state.pendingEvilTwinTask) {
       if (state.pendingEvilTwinTask.stage === "reconfigure") {
         return dispatch("configureEvilTwinPlayer", playerIndex);

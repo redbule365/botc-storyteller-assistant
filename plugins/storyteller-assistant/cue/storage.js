@@ -101,6 +101,16 @@ export const CUE_DYNAMIC_VARIABLES = [
     label: "镜像双子座位",
     desc: "镜像双子本人的座位号与昵称",
   },
+  {
+    token: "{{lunaticSeat}}",
+    label: "疯子座位",
+    desc: "当前在场疯子的座位号与昵称",
+  },
+  {
+    token: "{{lunaticMinionSeats}}",
+    label: "疯子假爪牙座位",
+    desc: "准备阶段为疯子配置的假爪牙座位号与昵称",
+  },
 ];
 
 const COLOR_HEX_TO_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {
@@ -319,6 +329,18 @@ export const DEFAULT_CUE_CARDS = [
     fontSize: 52,
     boundRoles: ["sage"],
     showTokens: false,
+    isDefault: true,
+  },
+  {
+    id: "lunatic_reveal_to_demon",
+    title: "告知真恶魔疯子",
+    content:
+      '<span style="color: #d89454">{{lunaticSeat}}</span>\n是<span style="color: #4b7db4">疯子</span>',
+    icon: "😵",
+    fontSize: 50,
+    boundRoles: ["lunatic"],
+    showTokens: false,
+    tokenRoles: ["lunatic"],
     isDefault: true,
   },
 ];

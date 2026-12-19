@@ -1218,6 +1218,35 @@ export default {
         const perceivedText = evalInfo.perceivedDemonName
           ? `（认知为${evalInfo.perceivedDemonName}）`
           : "";
+        const fakeMinionLabels = (
+          this.storyteller.setup?.lunaticMinionIndexes || []
+        )
+          .filter(
+            (idx) =>
+              Number.isInteger(idx) &&
+              idx >= 0 &&
+              idx < this.players.length &&
+              idx !== evalInfo.lunaticIndex &&
+              this.players[idx]?.role?.team !== "traveler",
+          )
+          .map((idx) => this.formatPlayerLabel(idx));
+        const fakeBluffNames = (this.storyteller.setup?.lunaticBluffIds || [])
+          .map((id) => this.roles.get(id)?.name)
+          .filter(Boolean);
+        const detailParts = [];
+        if (this.storyteller.phase === "firstNight" && !evalInfo.isTeensyville) {
+          if (fakeMinionLabels.length) {
+            detailParts.push(`假爪牙：${fakeMinionLabels.join("、")}`);
+          }
+          if (fakeBluffNames.length) {
+            detailParts.push(`假伪装：${fakeBluffNames.join(" / ")}`);
+          }
+        }
+        detailParts.push(
+          evalInfo.demonLabel
+            ? `请告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
+            : `疯子座位：${evalInfo.lunaticLabel}`,
+        );
         return {
           kind: "lunatic",
           headline:
@@ -1226,9 +1255,7 @@ export default {
               : evalInfo.isTeensyville
               ? `疯子${perceivedText}（6人及以下）：无需展示假爪牙与伪装`
               : `疯子${perceivedText}（7人+局）：展示假爪牙与 3 个善良伪装`,
-          detail: evalInfo.demonLabel
-            ? `请告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
-            : `疯子座位：${evalInfo.lunaticLabel}`,
+          detail: detailParts.join("；"),
           warnings: evalInfo.isNonNightKillingPerceived
             ? ["疯子认知的恶魔夜晚不杀人，他夜无需再唤醒疯子选择击杀目标。"]
             : evalInfo.needsFirstNightAttackChoice
@@ -1301,7 +1328,17 @@ export default {
         );
       }
 
-      // Real Demon step: show Lunatic attack targets if any
+      // Real Demon step: show Lunatic identity on demon-info and attack targets if any
+      if (step.roleId === "demon-info") {
+        const lunaticIdx = this.players.findIndex(
+          (p) => p.role?.id === "lunatic",
+        );
+        if (lunaticIdx >= 0) {
+          warnings.push(
+            `疯子在场：${this.formatPlayerLabel(lunaticIdx)}（请先亮牌告知真恶魔）`,
+          );
+        }
+      }
       if (step.team === "demon" && step.roleId !== "lunatic") {
         const lunaticAttacks = getLunaticAttackIndexes(
           this.players,

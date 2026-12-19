@@ -295,8 +295,23 @@ export default {
       }
     },
   },
+  mounted() {
+    this.menuOutsidePointerDown = null;
+    if (typeof document !== "undefined") {
+      document.addEventListener("pointerdown", this.onDocumentPointerDown, {
+        passive: true,
+      });
+      document.addEventListener("click", this.onDocumentClick);
+    }
+  },
   beforeDestroy() {
     this.unbindBluffsFullscreenKeys();
+    if (typeof document !== "undefined") {
+      document.removeEventListener("pointerdown", this.onDocumentPointerDown, {
+        passive: true,
+      });
+      document.removeEventListener("click", this.onDocumentClick);
+    }
   },
   methods: {
     getPluginStatusTransient(player, index) {
@@ -373,6 +388,42 @@ export default {
       if (playerIndex === undefined || this.openMenuIndex === playerIndex) {
         this.openMenuIndex = -1;
       }
+    },
+    isPlayerMenuTarget(target) {
+      return Boolean(
+        target &&
+          typeof target.closest === "function" &&
+          target.closest(".player .menu, .player .name"),
+      );
+    },
+    onDocumentPointerDown(event) {
+      if (this.openMenuIndex === -1) {
+        this.menuOutsidePointerDown = null;
+        return;
+      }
+      const valid =
+        (typeof event.button !== "number" || event.button === 0) &&
+        !this.isPlayerMenuTarget(event.target);
+      this.menuOutsidePointerDown = {
+        x: event.clientX,
+        y: event.clientY,
+        valid,
+      };
+    },
+    onDocumentClick(event) {
+      const down = this.menuOutsidePointerDown;
+      this.menuOutsidePointerDown = null;
+      if (this.openMenuIndex === -1 || event.defaultPrevented) return;
+      if (down && !down.valid) return;
+      if (this.isPlayerMenuTarget(event.target)) return;
+      if (down) {
+        const distance = Math.hypot(
+          event.clientX - down.x,
+          event.clientY - down.y,
+        );
+        if (distance > 8) return;
+      }
+      this.closeMenu();
     },
     claimSeat(playerIndex) {
       if (!this.session.isSpectator) return;

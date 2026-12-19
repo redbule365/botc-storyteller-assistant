@@ -36,6 +36,16 @@ export default {
           typeof saved.setup.tbIntroConfigs === "object"
             ? { ...saved.setup.tbIntroConfigs }
             : {},
+        lunaticMinionIndexes: Array.isArray(saved.setup?.lunaticMinionIndexes)
+          ? saved.setup.lunaticMinionIndexes.filter((idx) =>
+              Number.isInteger(idx),
+            )
+          : [],
+        lunaticBluffIds: Array.isArray(saved.setup?.lunaticBluffIds)
+          ? saved.setup.lunaticBluffIds.filter(
+              (id) => typeof id === "string" && id,
+            )
+          : [],
       },
       selection: {
         ...emptySelection(),
@@ -160,6 +170,21 @@ export default {
   },
   setSelectingGrandchild(state, value) {
     state.selectingGrandchild = Boolean(value);
+  },
+  setSelectingLunaticMinions(state, value) {
+    state.selectingLunaticMinions = Boolean(value);
+  },
+  setLunaticMinionIndexes(state, indexes) {
+    state.setup.lunaticMinionIndexes = Array.isArray(indexes)
+      ? indexes.filter((idx) => Number.isInteger(idx) && idx >= 0)
+      : [];
+  },
+  setLunaticBluffIds(state, roleIds) {
+    state.setup.lunaticBluffIds = Array.isArray(roleIds)
+      ? roleIds
+          .filter((id) => typeof id === "string" && id.trim())
+          .slice(0, 3)
+      : [];
   },
   setTbIntroDraft(state, draft) {
     state.tbIntroDraft = draft ? cloneState(draft) : null;
@@ -957,9 +982,11 @@ export default {
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = [];
     state.lastNightDeathIndexes = [];
+    state.lastNightRevivalIndexes = [];
     state.dayExecutions = [];
     state.dayNominations = [];
     state.nominationMode = false;
@@ -1007,6 +1034,7 @@ export default {
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
     state.dayNominations = [];
@@ -1032,7 +1060,15 @@ export default {
     state.gossipNote = "";
     state.mastermindState = null;
   },
-  beginDay(state, newDeathIndexes = []) {
+  beginDay(state, payload = []) {
+    const newDeathIndexes = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.deathIndexes)
+        ? payload.deathIndexes
+        : [];
+    const newRevivalIndexes = Array.isArray(payload?.revivalIndexes)
+      ? payload.revivalIndexes
+      : [];
     state.phase = "day";
     state.day += 1;
     state.stepIndex = 0;
@@ -1041,6 +1077,7 @@ export default {
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
     state.dayNominations = [];
@@ -1050,9 +1087,8 @@ export default {
     state.nightCursorOrder = 0;
     state.stepHistoryIds = [];
     state.stepTransactions = {};
-    state.lastNightDeathIndexes = Array.isArray(newDeathIndexes)
-      ? [...newDeathIndexes]
-      : [];
+    state.lastNightDeathIndexes = [...newDeathIndexes];
+    state.lastNightRevivalIndexes = [...newRevivalIndexes];
     state.arbitraryDeathsTonight = false;
     state.arbitraryDeathScenario = "";
     state.arbitraryDeathRecommendation = "";
@@ -1080,9 +1116,11 @@ export default {
     state.pendingEvilTwinTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;
     state.lastNightDeathIndexes = [];
+    state.lastNightRevivalIndexes = [];
     state.dayExecutions = [];
     state.dayNominations = [];
     state.nominationMode = false;

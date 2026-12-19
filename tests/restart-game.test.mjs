@@ -140,7 +140,12 @@ test("restartGame restores pre-game character, disguise, reminder, bluff, and se
   assert.equal(store.state.storyteller.phase, "firstNight");
   assert.equal(store.state.grimoire.isNight, true);
 
-  // Mutate in-game state: kill a player, star-pass Imp -> Scarlet Woman, add in-game reminder, vote state
+  // Mutate in-game state: rename a player, kill a player, star-pass Imp -> Scarlet Woman, add in-game reminder, vote state
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "name",
+    value: "Alice-Renamed",
+  });
   store.commit("players/update", {
     player: store.state.players.players[4],
     property: "isDead",
@@ -171,8 +176,9 @@ test("restartGame restores pre-game character, disguise, reminder, bluff, and se
   assert.equal(store.state.storyteller.preStartSnapshot, null);
   assert.equal(store.state.session.markedPlayer, -1);
 
-  // Original roles & alignments restored (Scarlet Woman is back to scarletwoman, Eve alive)
+  // Original roles & alignments restored (Scarlet Woman is back to scarletwoman, Eve alive), while player names are preserved
   const players = store.state.players.players;
+  assert.equal(players[0].name, "Alice-Renamed");
   assert.equal(players[0].role.id, "washerwoman");
   assert.equal(players[1].role.id, "fortuneteller");
   assert.equal(players[2].role.id, "drunk");

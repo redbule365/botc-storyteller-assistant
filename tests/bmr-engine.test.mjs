@@ -30,6 +30,7 @@ import {
 import { getLunaticAttackIndexes } from "../plugins/storyteller-assistant/engine/roles/lunatic";
 import { isPoCharged } from "../plugins/storyteller-assistant/engine/roles/bmrDemons";
 import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import { getProjectCueConfig } from "../plugins/storyteller-assistant/cue/storage";
 
 Vue.use(Vuex);
 
@@ -1025,4 +1026,117 @@ test("16. Lunatic cognitive override setup keeps Lunatic step (never executes re
     getLunaticAttackIndexes(store.state.players.players, store.state.roles),
     [1],
   );
+});
+
+test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue cards", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "lunatic",
+    "godfather",
+    "po",
+  ]);
+  const libraryCards = getProjectCueConfig().cards;
+
+  // Configure fake minions via board selection
+  store.dispatch("storyteller/beginLunaticMinionsConfiguration");
+  assert.equal(store.state.storyteller.selectingLunaticMinions, true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), false, "Lunatic cannot select self");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), true);
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.deepEqual(store.state.storyteller.setup.lunaticMinionIndexes, [1]);
+  store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+  assert.equal(store.state.storyteller.selectingLunaticMinions, false);
+
+  // Configure fake bluffs (up to 3 good roles; evil roles filtered out)
+  store.dispatch("storyteller/configureLunaticBluffs", [
+    "sailor",
+    "innkeeper",
+    "fool",
+    "po",
+  ]);
+  assert.deepEqual(store.state.storyteller.setup.lunaticBluffIds, [
+    "sailor",
+    "innkeeper",
+    "fool",
+  ]);
+
+  store.dispatch("storyteller/configureLunaticDemon", {
+    playerIndex: 4,
+    demonRoleId: "pukka",
+  });
+  store.dispatch("storyteller/startGame");
+
+  // 1) Lunatic First Night step: 3 cards (fake minions -> fake bluffs -> reveal to demon)
+  const lunaticStep = advanceUntilRole(store, "lunatic");
+  assert.ok(lunaticStep);
+  store.dispatch("storyteller/selectPlayer", 0);
+  const lunaticCards = buildStepPresetCards({
+    step: lunaticStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards,
+    edition: store.state.edition,
+    setup: store.state.storyteller.setup,
+  });
+  assert.equal(lunaticCards.length, 3);
+  assert.equal(lunaticCards[0].sourceCardId, "lunatic_to_demon");
+  assert.ok(lunaticCards[0].content.includes("玩家2"), "Fake minion seat should be interpolated");
+  assert.equal(lunaticCards[1].sourceCardId, "lunatic_fake_bluffs");
+  assert.deepEqual(
+    lunaticCards[1].roles.map((r) => r.id),
+    ["sailor", "innkeeper", "fool"],
+  );
+  assert.equal(lunaticCards[2].sourceCardId, "lunatic_reveal_to_demon");
+  assert.ok(lunaticCards[2].content.includes("玩家5"), "Reveal card should name Lunatic seat");
+  assert.ok(lunaticCards[2].content.includes("玩家1"), "Reveal card should include FN attack target");
+  assert.deepEqual(
+    lunaticCards[2].roles.map((r) => r.id),
+    ["lunatic"],
+  );
+  store.dispatch("storyteller/completeNightStep", lunaticStep);
+
+  // 2) Demon-info First Night step: reveal-to-demon card is prepended first & defaultActive
+  const demonInfoStep = advanceUntilRole(store, "demon-info");
+  assert.ok(demonInfoStep);
+  const demonInfoCards = buildStepPresetCards({
+    step: demonInfoStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards,
+    edition: store.state.edition,
+    setup: store.state.storyteller.setup,
+  });
+  assert.equal(demonInfoCards[0].sourceCardId, "lunatic_reveal_to_demon");
+  assert.equal(demonInfoCards[0].defaultActive, true);
+  assert.ok(demonInfoCards[0].content.includes("玩家5"));
+  assert.ok(demonInfoCards[0].content.includes("玩家1"));
+
+  // 3) 6-player (Teensyville) game: Lunatic First Night only shows reveal-to-demon card
+  const smallStore = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "lunatic",
+    "godfather",
+    "po",
+  ]);
+  smallStore.dispatch("storyteller/startGame");
+  const smallLunaticStep = advanceUntilRole(smallStore, "lunatic");
+  assert.ok(smallLunaticStep);
+  const smallLunaticCards = buildStepPresetCards({
+    step: smallLunaticStep,
+    players: smallStore.state.players.players,
+    roles: smallStore.state.roles,
+    selection: smallStore.getters["storyteller/currentSelection"],
+    libraryCards,
+    edition: smallStore.state.edition,
+    setup: smallStore.state.storyteller.setup,
+  });
+  assert.equal(smallLunaticCards.length, 1);
+  assert.equal(smallLunaticCards[0].sourceCardId, "lunatic_reveal_to_demon");
 });

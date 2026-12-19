@@ -203,6 +203,7 @@ export default {
       commit("players/initializeAlignments", null, { root: true });
       commit("setSelectingRedHerring", false);
       commit("setSelectingGrandchild", false);
+      commit("setSelectingLunaticMinions", false);
     }
     const players = rootState.players.players;
     const resolvedSourceIndex = resolveEvilTwinSourceIndex(
@@ -514,6 +515,117 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
+  beginLunaticMinionsConfiguration({ commit }) {
+    commit("setTbIntroDraft", null);
+    commit("setSelectingRedHerring", false);
+    commit("setSelectingGrandchild", false);
+    commit("setSelectingLunaticMinions", true);
+  },
+  cancelLunaticMinionsConfiguration({ commit }) {
+    commit("setSelectingLunaticMinions", false);
+  },
+  toggleLunaticMinionPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players || [];
+    const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
+    const target = players[playerIndex];
+    if (
+      lunaticIdx < 0 ||
+      !target ||
+      playerIndex === lunaticIdx ||
+      target.role?.team === "traveler"
+    ) {
+      return;
+    }
+    const nonTravelers = players.filter(
+      (p) => p.role?.team !== "traveler",
+    ).length;
+    const realMinionCount = players.filter(
+      (p) => p.role?.team === "minion",
+    ).length;
+    const maxMinions =
+      realMinionCount > 0
+        ? realMinionCount
+        : nonTravelers >= 13
+        ? 3
+        : nonTravelers >= 10
+        ? 2
+        : 1;
+    const current = (state.setup?.lunaticMinionIndexes || []).filter(
+      (idx) =>
+        Number.isInteger(idx) &&
+        idx >= 0 &&
+        idx < players.length &&
+        idx !== lunaticIdx &&
+        players[idx]?.role?.team !== "traveler",
+    );
+    const next = [...current];
+    const existing = next.indexOf(playerIndex);
+    if (existing >= 0) {
+      next.splice(existing, 1);
+    } else if (next.length < maxMinions) {
+      next.push(playerIndex);
+    } else if (maxMinions === 1) {
+      next.splice(0, 1, playerIndex);
+    } else {
+      next.shift();
+      next.push(playerIndex);
+    }
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      commit("setLunaticMinionIndexes", next);
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-lunatic-minions",
+          label: next.length
+            ? `疯子假爪牙：${next
+                .map((idx) => formatPlayerLabel(players[idx], idx))
+                .join("、")}`
+            : "清除疯子假爪牙",
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  configureLunaticBluffs({ state, rootState, commit }, roleIds = []) {
+    const validIds = (Array.isArray(roleIds) ? roleIds : [])
+      .filter((id) => {
+        const role = rootState.roles.get(id);
+        return Boolean(
+          role && (role.team === "townsfolk" || role.team === "outsider"),
+        );
+      })
+      .slice(0, 3);
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      commit("setLunaticBluffIds", validIds);
+      const names = validIds
+        .map((id) => rootState.roles.get(id)?.name || id)
+        .join(" / ");
+      commit("addEvent", {
+        type: "setup",
+        text: validIds.length
+          ? `疯子假伪装配置：${names}`
+          : "已清除疯子假伪装配置",
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-lunatic-bluffs",
+          label: validIds.length ? `疯子假伪装：${names}` : "清除疯子假伪装",
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
   beginTbIntroConfiguration({ state, rootState, commit }, { playerIndex }) {
     const players = rootState.players.players || [];
     const player = players[playerIndex];
@@ -529,6 +641,7 @@ export default {
     });
     commit("setSelectingRedHerring", false);
     commit("setSelectingGrandchild", false);
+    commit("setSelectingLunaticMinions", false);
     commit("setTbIntroDraft", {
       playerIndex,
       playerKey,
@@ -714,6 +827,7 @@ export default {
   beginRedHerringConfiguration({ commit }) {
     commit("setTbIntroDraft", null);
     commit("setSelectingGrandchild", false);
+    commit("setSelectingLunaticMinions", false);
     commit("players/initializeAlignments", null, { root: true });
     commit("setSelectingRedHerring", true);
   },
@@ -805,6 +919,7 @@ export default {
   beginGrandchildConfiguration({ commit }) {
     commit("setTbIntroDraft", null);
     commit("setSelectingRedHerring", false);
+    commit("setSelectingLunaticMinions", false);
     commit("players/initializeAlignments", null, { root: true });
     commit("setSelectingGrandchild", true);
   },

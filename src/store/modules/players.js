@@ -301,7 +301,7 @@ const mutations = {
     });
     state.players.splice(0, 0);
   },
-  restoreSnapshot(state, { snapshot, roles }) {
+  restoreSnapshot(state, { snapshot, roles, preserveNames = false }) {
     if (!Array.isArray(snapshot)) return;
     state.players = snapshot.map((saved, index) => {
       const existing =
@@ -323,7 +323,13 @@ const mutations = {
         id: saved.id !== undefined ? saved.id : existing.id || "",
         storytellerId:
           saved.storytellerId || existing.storytellerId || makeStorytellerId(),
-        name: saved.name !== undefined ? saved.name : existing.name || "",
+        name: preserveNames
+          ? existing.name !== undefined
+            ? existing.name
+            : saved.name || ""
+          : saved.name !== undefined
+            ? saved.name
+            : existing.name || "",
         pronouns:
           saved.pronouns !== undefined
             ? saved.pronouns

@@ -792,8 +792,16 @@ export default {
         player.isDead && !previouslyDead.has(index) ? index : -1,
       )
       .filter((index) => index >= 0);
+    const newRevivalIndexes = rootState.players.players
+      .map((player, index) =>
+        !player.isDead && previouslyDead.has(index) ? index : -1,
+      )
+      .filter((index) => index >= 0);
     commit("setApplyingTransaction", true);
-    commit("beginDay", newDeathIndexes);
+    commit("beginDay", {
+      deathIndexes: newDeathIndexes,
+      revivalIndexes: newRevivalIndexes,
+    });
     commit("expireSuspendedContinuousEffects", {
       timing: "dawn",
       night: state.night,

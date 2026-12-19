@@ -169,6 +169,7 @@ export default {
           isNominatingDay ||
           Boolean(store.state.storyteller?.selectingRedHerring) ||
           Boolean(store.state.storyteller?.selectingGrandchild) ||
+          Boolean(store.state.storyteller?.selectingLunaticMinions) ||
           store.getters["storyteller/activeEvilTwinTask"]?.stage ===
             "reconfigure" ||
           isVigormortisPoisonActive);
@@ -419,6 +420,7 @@ export default {
         isRoleEditLocked ||
         Boolean(storyteller?.selectingRedHerring) ||
         Boolean(storyteller?.selectingGrandchild) ||
+        Boolean(storyteller?.selectingLunaticMinions) ||
         activeEvilTwinTask?.stage === "reconfigure" ||
         isVigormortisPoisonActive
       ) {

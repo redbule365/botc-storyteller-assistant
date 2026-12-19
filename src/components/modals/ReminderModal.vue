@@ -1,5 +1,6 @@
 <template>
   <Modal
+    class="reminders-modal"
     v-if="modals.reminder && availableReminders.length && players[playerIndex]"
     @close="toggleModal('reminder')"
   >
@@ -165,10 +166,9 @@ export default {
 ul.reminders .reminder {
   background: url("../../assets/reminder-purple.svg") center center;
   background-size: 100%;
-  width: 14vh;
-  height: 14vh;
-  max-width: 100px;
-  max-height: 100px;
+  width: clamp(44px, min(14vh, 14vw), 100px);
+  height: clamp(44px, min(14vh, 14vw), 100px);
+  flex-shrink: 0;
   display: flex;
   justify-content: center;
   align-items: center;

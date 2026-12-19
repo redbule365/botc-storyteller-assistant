@@ -3,11 +3,7 @@ import {
   isRoleAbilitySpent,
   resolveNightRole,
 } from "../../engine/roles";
-import {
-  countNonTravelers,
-  hasEvilRecognition,
-  isTeensyvilleGame,
-} from "@/teensyville";
+import { countNonTravelers, hasEvilRecognition } from "@/teensyville";
 import {
   getEvilTwinPlayerIndex,
   getPlayerSourceRoleId,
@@ -148,21 +144,6 @@ export const buildNightSteps = (state, rootState) => {
     nonTravelers: nonTravelerCount,
     edition: rootState.edition,
   };
-  if (state.phase === "firstNight" && isTeensyvilleGame(teensyContext)) {
-    const teensyInfoCopy = resolveSystemStepCopy(
-      state.copyOverrides,
-      "teensyville-info",
-    );
-    steps.push({
-      id: "firstNight-teensyville-info",
-      order: 0.5,
-      roleId: "teensyville-info",
-      roleName: teensyInfoCopy.roleName,
-      team: "system",
-      playerIndexes: [],
-      reminder: teensyInfoCopy.reminder,
-    });
-  }
   if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
     const minionInfoCopy = resolveSystemStepCopy(
       state.copyOverrides,

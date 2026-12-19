@@ -122,6 +122,7 @@ export default (store) => {
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;
       delete persisted.selectingGrandchild;
+      delete persisted.selectingLunaticMinions;
       persistStorytellerState(persisted);
     }
   });

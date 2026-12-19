@@ -185,7 +185,7 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   assert.equal(teensySystemStep.team, "system");
 });
 
-test("2. Teensyville 5-6 players shows teensyville-info first and skips minion/demon info; Chambermaid counts tonight wakers", () => {
+test("2. Teensyville 5-6 players skips teensyville-info step and minion/demon info; Chambermaid counts tonight wakers", () => {
   const store = createTestStore("ngj", [
     "clockmaker",
     "empath",
@@ -197,23 +197,14 @@ test("2. Teensyville 5-6 players shows teensyville-info first and skips minion/d
   store.dispatch("storyteller/startGame");
   const steps = store.getters["storyteller/nightSteps"];
   const roleIds = steps.map((s) => s.roleId);
+  assert.ok(!roleIds.includes("teensyville-info"), "teensyville-info is shown in transition overlay, not nightSteps");
   assert.ok(!roleIds.includes("minion-info"), "6-player game skips minion-info");
   assert.ok(!roleIds.includes("demon-info"), "6-player game skips demon-info");
   assert.deepEqual(roleIds, [
-    "teensyville-info",
     "empath",
     "clockmaker",
     "chambermaid",
   ]);
-  assert.equal(steps[0].order, 0.5);
-  assert.deepEqual(steps[0].playerIndexes, []);
-  assert.equal(steps[0].team, "system");
-
-  // Complete teensyville-info -> should not count any player as woke
-  store.dispatch(
-    "storyteller/completeNightStep",
-    store.getters["storyteller/currentStep"],
-  );
   assert.deepEqual(store.getters["storyteller/wokeTonightPlayerIndexes"], []);
 
   // Complete Empath (idx 1) and Clockmaker (idx 0)
@@ -320,14 +311,6 @@ test("4. LUF Widow permanent sourceBound poison & Knows good player", () => {
     "leviathan",
   ]);
   store.dispatch("storyteller/startGame");
-  assert.equal(
-    store.getters["storyteller/currentStep"]?.roleId,
-    "teensyville-info",
-  );
-  store.dispatch(
-    "storyteller/completeNightStep",
-    store.getters["storyteller/currentStep"],
-  );
   const widowStep = store.getters["storyteller/currentStep"];
   assert.equal(widowStep.roleId, "widow");
 
@@ -442,15 +425,7 @@ test("7. LUF Leviathan day counter, 2nd good execution Evil win, and Day 5 dusk 
     "leviathan",
   ]);
   storeA.dispatch("storyteller/startGame");
-  // Complete teensyville-info first, then Leviathan first night step
-  assert.equal(
-    storeA.getters["storyteller/currentStep"]?.roleId,
-    "teensyville-info",
-  );
-  storeA.dispatch(
-    "storyteller/completeNightStep",
-    storeA.getters["storyteller/currentStep"],
-  );
+  // Starts directly on Leviathan first night step (teensyville-info is in transition overlay)
   assert.equal(storeA.getters["storyteller/currentStep"]?.roleId, "leviathan");
   storeA.dispatch(
     "storyteller/completeNightStep",
@@ -510,11 +485,6 @@ test("7. LUF Leviathan day counter, 2nd good execution Evil win, and Day 5 dusk 
     "leviathan",
   ]);
   storeB.dispatch("storyteller/startGame");
-  // Complete teensyville-info on Night 1
-  storeB.dispatch(
-    "storyteller/completeNightStep",
-    storeB.getters["storyteller/currentStep"],
-  );
   for (let d = 1; d <= 5; d += 1) {
     storeB.dispatch(
       "storyteller/completeNightStep",
@@ -644,7 +614,7 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
     assert.equal(hasEvilRecognition({ players: sevenPlayers, edition }), false);
   }
 
-  // Night steps on TB: 6 players shows teensyville-info first & skips recognition; 7 players includes recognition only
+  // Night steps on TB: 6 players skips teensyville-info & recognition; 7 players includes recognition only
   const tb6 = createTestStore("tb", [
     "washerwoman",
     "empath",
@@ -655,11 +625,12 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
   ]);
   tb6.dispatch("storyteller/startGame");
   const tb6Roles = tb6.getters["storyteller/nightSteps"].map((s) => s.roleId);
-  assert.equal(tb6Roles[0], "teensyville-info");
+  assert.ok(!tb6Roles.includes("teensyville-info"));
   assert.ok(!tb6Roles.includes("minion-info"));
   assert.ok(!tb6Roles.includes("demon-info"));
+  assert.equal(tb6Roles[0], "poisoner");
 
-  // Even with a traveler (firstNight: 1), teensyville-info (order: 0.5) stays first
+  // With a traveler (firstNight: 1), traveler wakes first directly
   const tb6WithTraveler = createTestStore("tb", [
     "bureaucrat",
     "washerwoman",
@@ -673,8 +644,8 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
   const tb6TravelerRoles = tb6WithTraveler.getters["storyteller/nightSteps"].map(
     (s) => s.roleId,
   );
-  assert.equal(tb6TravelerRoles[0], "teensyville-info");
-  assert.equal(tb6TravelerRoles[1], "bureaucrat");
+  assert.ok(!tb6TravelerRoles.includes("teensyville-info"));
+  assert.equal(tb6TravelerRoles[0], "bureaucrat");
 
   const tb7 = createTestStore("tb", [
     "washerwoman",
@@ -691,7 +662,7 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
   assert.ok(tb7Roles.includes("minion-info"));
   assert.ok(tb7Roles.includes("demon-info"));
 
-  // Teensyville edition even with 7 non-traveler seats emits teensyville-info and never minion/demon info
+  // Teensyville edition even with 7 non-traveler seats never emits minion/demon info or static teensyville-info
   const ngj7 = createTestStore("ngj", [
     "clockmaker",
     "empath",
@@ -703,7 +674,7 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
   ]);
   ngj7.dispatch("storyteller/startGame");
   const ngj7Roles = ngj7.getters["storyteller/nightSteps"].map((s) => s.roleId);
-  assert.equal(ngj7Roles[0], "teensyville-info");
+  assert.ok(!ngj7Roles.includes("teensyville-info"));
   assert.ok(!ngj7Roles.includes("minion-info"));
   assert.ok(!ngj7Roles.includes("demon-info"));
 

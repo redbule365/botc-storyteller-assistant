@@ -288,7 +288,13 @@
       <div
         v-if="!dayExecutionEntries.length"
         class="dawn-banner"
-        :class="lastNightDeaths.length ? 'deaths' : 'peaceful'"
+        :class="
+          lastNightDeaths.length
+            ? 'deaths'
+            : lastNightRevivals.length
+              ? 'revivals'
+              : 'peaceful'
+        "
       >
         <font-awesome-icon :icon="lastNightDeaths.length ? 'skull' : 'sun'" />
         <div class="dawn-content">
@@ -304,7 +310,29 @@
               </span>
             </div>
           </template>
-          <span v-else class="dawn-label">昨夜平安夜，无人死亡</span>
+          <template v-if="lastNightRevivals.length">
+            <span
+              class="dawn-label revival-label"
+              :class="{ 'has-deaths': lastNightDeaths.length }"
+            >
+              昨夜复活
+            </span>
+            <div class="death-chips">
+              <span
+                v-for="item in lastNightRevivals"
+                :key="`revive-${item.index}`"
+                class="revival-chip"
+              >
+                {{ item.label }}
+              </span>
+            </div>
+          </template>
+          <span
+            v-if="!lastNightDeaths.length && !lastNightRevivals.length"
+            class="dawn-label"
+          >
+            昨夜平安夜，无人死亡
+          </span>
         </div>
       </div>
 
@@ -740,6 +768,15 @@ export default {
     },
     lastNightDeaths() {
       const indexes = this.storyteller.lastNightDeathIndexes || [];
+      return indexes
+        .filter((idx) => this.players[idx])
+        .map((index) => ({
+          index,
+          label: this.formatPlayerLabel(index),
+        }));
+    },
+    lastNightRevivals() {
+      const indexes = this.storyteller.lastNightRevivalIndexes || [];
       return indexes
         .filter((idx) => this.players[idx])
         .map((index) => ({
@@ -1347,10 +1384,89 @@ export default {
 .tb-confirm-check {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: #f7c777;
+  gap: 8px;
+  padding: 5px 8px;
+  margin: 0 -2px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255, 244, 218, 0.03);
+  color: #f3dfba;
   font-size: 12px;
+  line-height: 1.4;
   cursor: pointer;
+  user-select: none;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+
+  &:hover {
+    background: rgba($gold, 0.1);
+    border-color: rgba($gold, 0.28);
+    color: $gold-bright;
+  }
+
+  &:has(input:checked) {
+    background: rgba($gold, 0.14);
+    border-color: rgba($gold, 0.44);
+    color: $gold-bright;
+  }
+
+  input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 4px;
+    border: 1.5px solid rgba($gold, 0.62);
+    background: rgba(10, 8, 15, 0.86);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    transition:
+      background 0.16s ease,
+      border-color 0.16s ease,
+      box-shadow 0.16s ease;
+
+    &::after {
+      content: "";
+      width: 9px;
+      height: 5px;
+      border-left: 2px solid #1a1206;
+      border-bottom: 2px solid #1a1206;
+      transform: rotate(-45deg) translate(0.5px, -0.5px) scale(0);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    &:hover {
+      border-color: $gold-bright;
+      box-shadow: 0 0 0 2px rgba($gold, 0.16);
+    }
+
+    &:checked {
+      border-color: $gold-bright;
+      background: linear-gradient(180deg, #f7d98c, $gold);
+      box-shadow: 0 0 8px rgba($gold, 0.36);
+
+      &::after {
+        transform: rotate(-45deg) translate(0.5px, -0.5px) scale(1);
+      }
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba($gold-bright, 0.45);
+    }
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 /* =========================================================
@@ -1369,7 +1485,8 @@ export default {
     font-size: 95%;
   }
 
-  &.peaceful {
+  &.peaceful,
+  &.revivals {
     border: 1px solid rgba($gold, 0.34);
     background: rgba($gold, 0.12);
     color: $gold-bright;
@@ -1408,6 +1525,21 @@ export default {
   background: rgba(#a81212, 0.55);
   border: 1px solid rgba(#ff9494, 0.55);
   color: #fff;
+  text-shadow: none;
+}
+
+.revival-label.has-deaths {
+  margin-left: 6px;
+}
+
+.revival-chip {
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 88%;
+  font-weight: 700;
+  background: rgba($gold, 0.24);
+  border: 1px solid rgba($gold-bright, 0.65);
+  color: $gold-bright;
   text-shadow: none;
 }
 
@@ -1747,7 +1879,7 @@ export default {
   gap: 6px;
 }
 
-input,
+input:not([type="checkbox"]),
 select {
   width: 100%;
   min-height: 34px;

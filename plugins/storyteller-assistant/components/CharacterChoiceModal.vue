@@ -5,7 +5,7 @@
       <li
         v-for="role in roles"
         :key="role.id"
-        :class="[role.team, { selected: role.id === selectedId }]"
+        :class="[role.team, { selected: isRoleSelected(role.id) }]"
         @click="$emit('select', role.id)"
       >
         <Token :role="role" />
@@ -15,10 +15,10 @@
       <span class="button" @click="$emit('close')">取消</span>
       <span
         class="button townsfolk"
-        :class="{ disabled: !selectedId }"
-        @click="selectedId && $emit('confirm')"
+        :class="{ disabled: !canConfirm }"
+        @click="canConfirm && $emit('confirm')"
       >
-        确认选择
+        {{ confirmLabel }}
       </span>
     </div>
   </Modal>
@@ -42,6 +42,41 @@ export default {
     selectedId: {
       type: String,
       default: "",
+    },
+    multiSelect: {
+      type: Boolean,
+      default: false,
+    },
+    selectedIds: {
+      type: Array,
+      default: () => [],
+    },
+    maxSelect: {
+      type: Number,
+      default: 0,
+    },
+  },
+  computed: {
+    canConfirm() {
+      return this.multiSelect ? true : Boolean(this.selectedId);
+    },
+    confirmLabel() {
+      if (!this.multiSelect) return "确认选择";
+      const count = Array.isArray(this.selectedIds)
+        ? this.selectedIds.length
+        : 0;
+      if (this.maxSelect > 0) {
+        return `确认 (${count}/${this.maxSelect})`;
+      }
+      return `确认 (${count})`;
+    },
+  },
+  methods: {
+    isRoleSelected(roleId) {
+      if (this.multiSelect) {
+        return Array.isArray(this.selectedIds) && this.selectedIds.includes(roleId);
+      }
+      return roleId === this.selectedId;
     },
   },
 };

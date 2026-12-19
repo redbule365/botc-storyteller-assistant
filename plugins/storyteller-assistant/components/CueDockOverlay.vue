@@ -135,6 +135,7 @@ export default {
         libraryCards: this.cueCards,
         wokeTonightPlayerIndexes: this.wokeTonightPlayerIndexes,
         edition: this.edition,
+        setup: this.storyteller?.setup || null,
       });
     },
     cueStepLabel() {
