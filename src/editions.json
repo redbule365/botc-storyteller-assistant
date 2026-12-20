@@ -156,5 +156,41 @@
     ],
     "fabled": ["sentinel", "spiritofivory", "djinn"],
     "isOfficial": false
+  },
+  {
+    "id": "jcj",
+    "name": "江城★决",
+    "author": "际尘",
+    "description": "信息、疯狂与伪装交织的高张力对决。变脸师借疯狂化形切换善良能力，洗脑师与畸形秀演员引爆疯狂博弈；祖母、赌徒、筑梦师与女裁缝多线追凶，直面寡妇、教父与四大恶魔的步步紧逼。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "grandmother",
+      "chef",
+      "investigator",
+      "seamstress",
+      "empath",
+      "fortuneteller",
+      "oracle",
+      "dreamer",
+      "monk",
+      "gambler",
+      "artist",
+      "virgin",
+      "bianlianshi",
+      "drunk",
+      "recluse",
+      "moonchild",
+      "mutant",
+      "scarletwoman",
+      "godfather",
+      "cerenovus",
+      "widow",
+      "imp",
+      "vigormortis",
+      "nodashii",
+      "vortox"
+    ],
+    "isOfficial": false
   }
 ]

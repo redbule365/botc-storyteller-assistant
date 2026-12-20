@@ -125,7 +125,7 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   assert.ok(isSupportedEdition("luf"));
   assert.ok(isTeensyvilleEdition("ngj"));
   assert.ok(isTeensyvilleEdition("luf"));
-  assert.equal(SUPPORTED_EDITIONS.length, 7);
+  assert.equal(SUPPORTED_EDITIONS.length, 8);
 
   const ngj = editionJSON.find((e) => e.id === "ngj");
   const luf = editionJSON.find((e) => e.id === "luf");

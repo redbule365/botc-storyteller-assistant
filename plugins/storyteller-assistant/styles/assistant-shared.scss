@@ -5,6 +5,30 @@ $gold-bright: #f5dfb0;
 $ink: #f6efe0;
 $ink-muted: rgba(246, 239, 224, 0.72);
 
+@mixin assistant-thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba($gold-bright, 0.32) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 4px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba($gold-bright, 0.28);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgba($gold-bright, 0.5);
+    }
+  }
+}
+
 .phase-content {
   display: flex;
   flex-direction: column;

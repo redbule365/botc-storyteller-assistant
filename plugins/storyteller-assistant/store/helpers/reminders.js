@@ -15,11 +15,19 @@ export const SUSPENDED_EFFECTS_KEY = "__suspendedContinuousEffects";
 export const keepDemonKillReminder = (reminder, roles) =>
   reminderHasEffect(reminder, "killedByDemon", roles);
 
-export const clearRoleReminder = (commit, { role, name = "" }) => {
+export const clearRoleReminder = (
+  commit,
+  { role, name = "", sourceKey = "", includeLegacy = true },
+) => {
   commit(
     "players/filterAllReminders",
     (reminder) =>
-      reminder.role !== role || (Boolean(name) && reminder.name !== name),
+      reminder.role !== role ||
+      (Boolean(name) && reminder.name !== name) ||
+      (sourceKey &&
+        (reminder.storytellerSourceKey
+          ? reminder.storytellerSourceKey !== sourceKey
+          : !includeLegacy)),
     { root: true },
   );
 };

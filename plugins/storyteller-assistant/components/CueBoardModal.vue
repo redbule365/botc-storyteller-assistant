@@ -1246,8 +1246,33 @@ $parchment-muted: rgba(239, 228, 204, 0.72);
   flex-direction: column;
   gap: 14px;
   overflow-y: auto;
+}
+
+.board-sidebar,
+.preview-body,
+.sub-modal,
+.export-list {
   scrollbar-width: thin;
-  scrollbar-color: rgba($gold, 0.35) transparent;
+  scrollbar-color: rgba($gold-bright, 0.32) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 4px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba($gold-bright, 0.28);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgba($gold-bright, 0.5);
+    }
+  }
 }
 
 .card-section {

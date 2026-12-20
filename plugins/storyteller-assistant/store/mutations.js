@@ -61,8 +61,26 @@ export default {
         ? saved.dayExecutions
         : [],
       dayNominations: Array.isArray(saved.dayNominations)
-        ? saved.dayNominations
+        ? saved.dayNominations.map((entry) => ({
+            isExile: false,
+            voteStatus: "skipped",
+            voterKeys: [],
+            voteCount: 0,
+            threshold: 0,
+            spentGhostVoterKeys: [],
+            ...entry,
+          }))
         : [],
+      previousDayNominations: Array.isArray(saved.previousDayNominations)
+        ? cloneState(saved.previousDayNominations)
+        : [],
+      activeVoteEntryId:
+        saved.phase === "day" && Array.isArray(saved.dayNominations)
+          ? saved.dayNominations.find(
+              (e) =>
+                e.id === saved.activeVoteEntryId && e.voteStatus === "voting",
+            )?.id || null
+          : null,
       nominationMode: false,
       nominationDrag: null,
       undoStack: Array.isArray(saved.undoStack) ? saved.undoStack : [],
@@ -114,6 +132,7 @@ export default {
       demonKillAnimations: {},
       fakeDeathAnimations: {},
       phaseTransitioning: false,
+      editionRevealActive: false,
       amnesiacNote:
         typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
       gossipStatementTrue: Boolean(saved.gossipStatementTrue),
@@ -255,6 +274,10 @@ export default {
   setPhaseTransitioning(state, active) {
     state.phaseTransitioning = Boolean(active);
   },
+  setEditionRevealActive(state, active) {
+    state.editionRevealActive = Boolean(active);
+  },
+  notifyEditionSwitched() {},
   setStatusChangeAnimations(state, entries = {}) {
     state.statusChangeAnimations = {
       ...state.statusChangeAnimations,
@@ -407,6 +430,7 @@ export default {
       demonKillAnimations: {},
       fakeDeathAnimations: {},
       phaseTransitioning: false,
+      editionRevealActive: false,
     });
   },
   pushUndoEntry(state, entry) {
@@ -431,6 +455,8 @@ export default {
     const transactions = state.stepTransactions;
     const nextRoleEditLocked =
       snapshot.phase === "setup" ? false : state.roleEditLocked;
+    state.activeVoteEntryId = null;
+    state.previousDayNominations = [];
     Object.assign(state, cloneState(snapshot), {
       undoStack,
       stepTransactions: transactions,
@@ -455,6 +481,7 @@ export default {
       demonKillAnimations: {},
       fakeDeathAnimations: {},
       phaseTransitioning: false,
+      editionRevealActive: false,
     });
   },
   restoreRoleStates(state, roleStates) {
@@ -1068,7 +1095,15 @@ export default {
     if (!entry) return;
     state.dayNominations = [...(state.dayNominations || []), entry];
   },
+  updateVote(state, { id, ...changes }) {
+    const entry = state.dayNominations.find((item) => item.id === id);
+    if (!entry) return;
+    Object.assign(entry, changes);
+    if (entry.voteStatus === "voting") state.activeVoteEntryId = id;
+    else if (state.activeVoteEntryId === id) state.activeVoteEntryId = null;
+  },
   removeDayNominationById(state, entryId) {
+    if (state.activeVoteEntryId === entryId) state.activeVoteEntryId = null;
     if (!entryId) return;
     state.dayNominations = (state.dayNominations || []).filter(
       (entry) => entry.id !== entryId,
@@ -1092,7 +1127,19 @@ export default {
       ? cloneState(executions)
       : [];
   },
-  finishManualRole(state) {
+  finishManualRole(state, { endsNomination = false } = {}) {
+    if (state.manualStep?.kind === "virgin") {
+      const entry = state.dayNominations.find(
+        (item) =>
+          item.voteStatus === "pending" &&
+          item.nomineeIndex === state.manualStep.actorIndexes[0],
+      );
+      if (entry) {
+        entry.endsNomination = endsNomination;
+        entry.voteStatus = endsNomination ? "skipped" : "voting";
+        state.activeVoteEntryId = endsNomination ? null : entry.id;
+      }
+    }
     state.manualStep = null;
     state.selection = emptySelection();
   },
@@ -1123,6 +1170,8 @@ export default {
     state.lastNightDeathIndexes = [];
     state.lastNightRevivalIndexes = [];
     state.dayExecutions = [];
+    state.activeVoteEntryId = null;
+    state.previousDayNominations = [];
     state.dayNominations = [];
     state.nominationMode = false;
     state.nominationDrag = null;
@@ -1175,6 +1224,8 @@ export default {
     state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
+    state.activeVoteEntryId = null;
+    state.previousDayNominations = [];
     state.dayNominations = [];
     state.nominationMode = false;
     state.nominationDrag = null;
@@ -1220,6 +1271,8 @@ export default {
     state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
+    state.activeVoteEntryId = null;
+    state.previousDayNominations = [];
     state.dayNominations = [];
     state.nominationMode = false;
     state.nominationDrag = null;
@@ -1264,6 +1317,8 @@ export default {
     state.lastNightDeathIndexes = [];
     state.lastNightRevivalIndexes = [];
     state.dayExecutions = [];
+    state.activeVoteEntryId = null;
+    state.previousDayNominations = cloneState(state.dayNominations);
     state.dayNominations = [];
     state.nominationMode = false;
     state.nominationDrag = null;
@@ -1331,6 +1386,7 @@ export default {
   },
   finish(state, { winner, reason, players, edition }) {
     state.phase = "ended";
+    state.activeVoteEntryId = null;
     state.winner = winner;
     state.resultReason = reason;
     state.pendingEvilTwinTask = null;

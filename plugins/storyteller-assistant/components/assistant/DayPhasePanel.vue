@@ -1,6 +1,232 @@
 <template>
   <div class="phase-content day">
-    <template v-if="isExecutingDay">
+    <template v-if="showDaySummary">
+      <div class="day-summary-view">
+        <!-- Dawn Announcement (hidden on peaceful Day 1) -->
+        <div
+          v-if="showDawnBannerInSummary"
+          class="dawn-banner"
+          :class="
+            lastNightDeaths.length
+              ? 'deaths'
+              : lastNightRevivals.length
+              ? 'revivals'
+              : 'peaceful'
+          "
+        >
+          <font-awesome-icon :icon="lastNightDeaths.length ? 'skull' : 'sun'" />
+          <div class="dawn-content">
+            <template v-if="lastNightDeaths.length">
+              <span class="dawn-label">昨夜死亡</span>
+              <div class="death-chips">
+                <span
+                  v-for="item in lastNightDeaths"
+                  :key="item.index"
+                  class="death-chip"
+                >
+                  {{ item.label }}
+                </span>
+              </div>
+            </template>
+            <template v-if="lastNightRevivals.length">
+              <span
+                class="dawn-label revival-label"
+                :class="{ 'has-deaths': lastNightDeaths.length }"
+              >
+                昨夜复活
+              </span>
+              <div class="death-chips">
+                <span
+                  v-for="item in lastNightRevivals"
+                  :key="`revive-${item.index}`"
+                  class="revival-chip"
+                >
+                  {{ item.label }}
+                </span>
+              </div>
+            </template>
+            <span
+              v-if="!lastNightDeaths.length && !lastNightRevivals.length"
+              class="dawn-label"
+            >
+              昨夜平安夜，无人死亡
+            </span>
+          </div>
+        </div>
+
+        <!-- Today's Nominations -->
+        <div v-if="dayNominationEntries.length" class="nomination-card">
+          <div class="nomination-card-head">
+            <span class="nomination-card-title">
+              <font-awesome-icon icon="hand-point-right" />
+              <span>今日提名（{{ dayNominationEntries.length }}）</span>
+            </span>
+          </div>
+          <ul class="nomination-list">
+            <li
+              v-for="(item, idx) in dayNominationEntries"
+              :key="item.id"
+              class="nomination-item"
+              :class="{
+                'is-latest': idx === dayNominationEntries.length - 1,
+                'is-marked': item.isMarked,
+              }"
+            >
+              <div class="nomination-item-row">
+                <div class="nomination-item-main">
+                  <span class="nomination-pair">
+                    <template v-if="item.isSelf">
+                      {{ formatPlayerLabel(item.resolvedNominatorIndex) }} ·
+                      自提
+                    </template>
+                    <template v-else>
+                      {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
+                      <span class="nomination-arrow-glyph">→</span>
+                      {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
+                    </template>
+                  </span>
+                </div>
+                <div class="nomination-item-actions">
+                  <button
+                    v-if="!activeVote && !item.endsNomination"
+                    type="button"
+                    class="mini-action"
+                    @click="
+                      $store.dispatch(
+                        'storyteller/reopenNominationVote',
+                        item.id,
+                      )
+                    "
+                  >
+                    {{ item.voteStatus === "locked" ? "重计" : "计票" }}
+                  </button>
+                  <button
+                    v-if="item.nominee.role.team !== 'traveler'"
+                    type="button"
+                    class="mini-action icon-only nomination-mark-btn"
+                    :class="{ 'is-active': item.isMarked }"
+                    @click="
+                      toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
+                    "
+                    :title="
+                      item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
+                    "
+                    :aria-label="
+                      item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
+                    "
+                  >
+                    <font-awesome-icon icon="skull" />
+                  </button>
+                  <button
+                    type="button"
+                    class="nomination-remove-btn"
+                    @click="removeDayNomination(item.id)"
+                    title="撤销此提名"
+                    aria-label="撤销此提名"
+                  >
+                    <font-awesome-icon icon="times" />
+                  </button>
+                </div>
+              </div>
+              <div
+                v-if="item.id !== storyteller.activeVoteEntryId"
+                class="vote-summary"
+              >
+                <span v-if="item.isExile">
+                  放逐{{
+                    item.voteStatus === "locked"
+                      ? item.voteCount >= item.threshold
+                        ? "通过"
+                        : "未通过"
+                      : ""
+                  }}
+                  ·
+                </span>
+                <span v-if="item.isMarked">待处决 · </span>
+                <span
+                  v-else-if="
+                    standing.isTied &&
+                    !item.isExile &&
+                    item.voteStatus === 'locked' &&
+                    item.voteCount >= item.threshold &&
+                    item.voteCount === standing.highest
+                  "
+                >
+                  平票 ·
+                </span>
+                <template v-if="item.voteStatus === 'locked'">
+                  {{ item.voteCount }}票{{
+                    item.voteCount
+                      ? " · " +
+                        item.voterIndexes.map((i) => i + 1 + "号").join("、")
+                      : ""
+                  }}
+                </template>
+                <template v-else>未计票</template>
+              </div>
+              <div
+                v-if="
+                  (item.warnings && item.warnings.length) || item.witchKilled
+                "
+                class="nomination-tags"
+              >
+                <span
+                  v-for="warn in item.warnings"
+                  :key="warn"
+                  class="nomination-tag warn"
+                >
+                  {{ warn }}
+                </span>
+                <span v-if="item.witchKilled" class="nomination-tag danger">
+                  女巫诅咒死亡
+                </span>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Today's Executions Summary -->
+        <div v-if="dayExecutionEntries.length" class="execution-card">
+          <div class="execution-card-head">
+            <span class="execution-card-title">
+              <font-awesome-icon icon="skull" />
+              <span>今日已处决</span>
+            </span>
+          </div>
+          <div class="death-chips">
+            <span
+              v-for="item in dayExecutionEntries"
+              :key="item.id"
+              class="death-chip"
+            >
+              {{ formatPlayerLabel(item.resolvedIndex)
+              }}{{ item.sourceLabel ? `（${item.sourceLabel}）` : "" }}
+            </span>
+          </div>
+        </div>
+
+        <div
+          v-if="
+            !showDawnBannerInSummary &&
+            !dayNominationEntries.length &&
+            !dayExecutionEntries.length
+          "
+          class="day-summary-empty"
+        >
+          今日暂无记录
+        </div>
+
+        <button
+          type="button"
+          class="hub-btn secondary full"
+          @click="$emit('close-day-summary')"
+        >
+          <span>收起</span>
+        </button>
+      </div>
+    </template>
+
+    <template v-else-if="isExecutingDay">
       <div class="interactive-zone execution-select">
         <div class="inline-prompt execution-prompt">
           <span class="execution-prompt-main">
@@ -316,55 +542,47 @@
     </template>
 
     <template v-else>
-      <!-- Dawn Announcement -->
-      <div
-        v-if="!dayExecutionEntries.length"
-        class="dawn-banner"
-        :class="
-          lastNightDeaths.length
-            ? 'deaths'
-            : lastNightRevivals.length
-            ? 'revivals'
-            : 'peaceful'
-        "
-      >
-        <font-awesome-icon :icon="lastNightDeaths.length ? 'skull' : 'sun'" />
-        <div class="dawn-content">
-          <template v-if="lastNightDeaths.length">
-            <span class="dawn-label">昨夜死亡</span>
-            <div class="death-chips">
-              <span
-                v-for="item in lastNightDeaths"
-                :key="item.index"
-                class="death-chip"
-              >
-                {{ item.label }}
-              </span>
-            </div>
-          </template>
-          <template v-if="lastNightRevivals.length">
-            <span
-              class="dawn-label revival-label"
-              :class="{ 'has-deaths': lastNightDeaths.length }"
-            >
-              昨夜复活
-            </span>
-            <div class="death-chips">
-              <span
-                v-for="item in lastNightRevivals"
-                :key="`revive-${item.index}`"
-                class="revival-chip"
-              >
-                {{ item.label }}
-              </span>
-            </div>
-          </template>
-          <span
-            v-if="!lastNightDeaths.length && !lastNightRevivals.length"
-            class="dawn-label"
+      <div v-if="activeVote" class="nomination-card vote-card">
+        <div class="nomination-card-title">
+          {{ activeVote.resolvedNominatorIndex + 1 }}号 →
+          {{ activeVote.resolvedNomineeIndex + 1 }}号 ·
+          {{ activeVote.isExile ? "放逐" : "计票" }}
+        </div>
+        <strong
+          >{{ activeVote.voteCount }} / {{ activeVote.threshold }} ·
+          {{ votePreview }}</strong
+        >
+        <div class="death-chips">
+          <button
+            v-for="i in activeVote.voterIndexes"
+            :key="i"
+            type="button"
+            class="mini-action"
+            @click="
+              $store.dispatch('storyteller/toggleVoteForActiveNomination', i)
+            "
           >
-            昨夜平安夜，无人死亡
-          </span>
+            {{ i + 1 }}号 ×
+          </button>
+          <span v-if="!activeVote.voteCount">点圆牌投票</span>
+        </div>
+        <div class="hub-actions compact">
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="
+              $store.dispatch('storyteller/cancelOrSkipActiveNominationVote')
+            "
+          >
+            跳过计票
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            @click="$store.dispatch('storyteller/confirmActiveNominationVote')"
+          >
+            完成计票
+          </button>
         </div>
       </div>
 
@@ -386,12 +604,13 @@
 
       <div
         v-if="
-          availableVirgin ||
-          availableSlayer ||
-          aliveGoblin ||
-          availableFisherman ||
-          aliveGossip ||
-          aliveTinker
+          !activeVote &&
+          (availableVirgin ||
+            availableSlayer ||
+            aliveGoblin ||
+            availableFisherman ||
+            aliveGossip ||
+            aliveTinker)
         "
         class="tb-day-skills"
       >
@@ -484,7 +703,7 @@
       </div>
 
       <button
-        v-if="deadMoonchild"
+        v-if="deadMoonchild && !activeVote"
         type="button"
         class="hub-btn cue full"
         @click="beginDayMoonchild"
@@ -494,84 +713,6 @@
       </button>
 
       <!-- Today's Execution Zone -->
-      <div v-if="dayNominationEntries.length" class="nomination-card">
-        <div class="nomination-card-head">
-          <span class="nomination-card-title">
-            <font-awesome-icon icon="hand-point-right" />
-            <span>今日提名（{{ dayNominationEntries.length }}）</span>
-          </span>
-        </div>
-        <ul class="nomination-list">
-          <li
-            v-for="(item, idx) in dayNominationEntries"
-            :key="item.id"
-            class="nomination-item"
-            :class="{
-              'is-latest': idx === dayNominationEntries.length - 1,
-              'is-marked': item.isMarked,
-            }"
-          >
-            <div class="nomination-item-row">
-              <div class="nomination-item-main">
-                <span class="nomination-pair">
-                  <template v-if="item.isSelf">
-                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }} · 自提
-                  </template>
-                  <template v-else>
-                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
-                    <span class="nomination-arrow-glyph">→</span>
-                    {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
-                  </template>
-                </span>
-              </div>
-              <div class="nomination-item-actions">
-                <button
-                  v-if="item.nominee.role.team !== 'traveler'"
-                  type="button"
-                  class="mini-action icon-only nomination-mark-btn"
-                  :class="{ 'is-active': item.isMarked }"
-                  @click="
-                    toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
-                  "
-                  :title="
-                    item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
-                  "
-                  :aria-label="
-                    item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
-                  "
-                >
-                  <font-awesome-icon icon="skull" />
-                </button>
-                <button
-                  type="button"
-                  class="nomination-remove-btn"
-                  @click="removeDayNomination(item.id)"
-                  title="撤销此提名"
-                  aria-label="撤销此提名"
-                >
-                  <font-awesome-icon icon="times" />
-                </button>
-              </div>
-            </div>
-            <div
-              v-if="(item.warnings && item.warnings.length) || item.witchKilled"
-              class="nomination-tags"
-            >
-              <span
-                v-for="warn in item.warnings"
-                :key="warn"
-                class="nomination-tag warn"
-              >
-                {{ warn }}
-              </span>
-              <span v-if="item.witchKilled" class="nomination-tag danger">
-                女巫诅咒死亡
-              </span>
-            </div>
-          </li>
-        </ul>
-      </div>
-
       <div v-if="dayExecutionEntries.length" class="execution-card">
         <div class="execution-card-head">
           <span class="execution-card-title">
@@ -602,7 +743,7 @@
         </div>
       </div>
 
-      <div v-else class="execution-action-wrap">
+      <div v-else-if="!activeVote" class="execution-action-wrap">
         <div class="execution-pill-row">
           <button
             type="button"
@@ -752,6 +893,7 @@
 </template>
 
 <script>
+import { executionStanding } from "../../engine/rules/voting";
 import { mapGetters, mapState } from "vuex";
 import {
   formatPlayerLabel,
@@ -791,6 +933,10 @@ export default {
       type: String,
       default: "撤销上一步 (Ctrl+Z)",
     },
+    showDaySummary: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
     return {
@@ -816,6 +962,7 @@ export default {
       "isActiveVortox",
       "dayExecutionEntries",
       "dayNominationEntries",
+      "activeVote",
       "canExecuteAgain",
       "isExecutingDay",
       "isAtheistEdition",
@@ -825,6 +972,19 @@ export default {
       "leviathanStatus",
       "isMastermindDay",
     ]),
+    standing() {
+      return executionStanding(this.dayNominationEntries);
+    },
+    votePreview() {
+      const entry = this.activeVote;
+      if (!entry) return "";
+      if (entry.voteCount < entry.threshold) return "未达门槛";
+      if (entry.isExile) return "放逐通过";
+      if (entry.voteCount === this.standing.highest) return "平票 · 无人待处决";
+      return entry.voteCount > this.standing.highest
+        ? "将标记待处决"
+        : "达标 · 未超最高票";
+    },
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
       return this.currentSelection.playerIndexes
@@ -848,6 +1008,12 @@ export default {
           index,
           label: this.formatPlayerLabel(index),
         }));
+    },
+    showDawnBannerInSummary() {
+      if (this.lastNightDeaths.length || this.lastNightRevivals.length) {
+        return true;
+      }
+      return (this.storyteller.day || 0) > 1;
     },
     availableVirgin() {
       if (this.storyteller.phase !== "day") return null;
@@ -1402,6 +1568,19 @@ export default {
 <style scoped lang="scss">
 @import "../../styles/assistant-shared.scss";
 
+.day-summary-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.day-summary-empty {
+  text-align: center;
+  padding: 12px 8px;
+  font-size: 74%;
+  color: $ink-muted;
+}
+
 .tb-day-badges {
   display: flex;
   flex-wrap: wrap;
@@ -1701,6 +1880,27 @@ export default {
   background: rgba(10, 12, 20, 0.42);
 }
 
+.vote-card {
+  text-align: center;
+  color: #ffe1a0;
+  .nomination-card-title,
+  .death-chips {
+    justify-content: center;
+  }
+  .death-chips {
+    flex-wrap: wrap;
+  }
+  .mini-action:hover {
+    color: #fff0c6;
+    border-color: #d6ac60;
+  }
+}
+.vote-summary {
+  color: #e4c890;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .nomination-card-head {
   display: flex;
   align-items: center;
@@ -1726,6 +1926,7 @@ export default {
   gap: 6px;
   max-height: 148px;
   overflow-y: auto;
+  @include assistant-thin-scrollbar;
 }
 
 .nomination-item {

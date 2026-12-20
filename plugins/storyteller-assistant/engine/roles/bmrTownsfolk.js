@@ -16,12 +16,13 @@ const getPlayerKey = (player, index) =>
    GRANDMOTHER (祖母)
    ========================================================= */
 
-export const findGrandchildIndex = (players = [], roles) => {
+export const findGrandchildIndex = (players = [], roles, sourceKey = "") => {
   const gmRole = roles?.get?.("grandmother");
   const reminderName = gmRole?.reminders?.[0] || "孙子";
   return findReminderHolderIndex(players, {
     roleId: "grandmother",
     reminderName,
+    sourceKey,
   });
 };
 
@@ -29,8 +30,9 @@ export const isGrandchildKilledByDemonTonight = ({
   players = [],
   roles,
   night = 1,
+  sourceKey = "",
 }) => {
-  const grandchildIdx = findGrandchildIndex(players, roles);
+  const grandchildIdx = findGrandchildIndex(players, roles, sourceKey);
   if (grandchildIdx < 0) return false;
   const grandchild = players[grandchildIdx];
   if (!grandchild || !grandchild.isDead) return false;
@@ -52,7 +54,7 @@ export const grandmotherBehavior = {
     },
     1: { lifecycle: "event", effect: "grandmotherDead" },
   },
-  getStepConfig({ phase, players, roles }) {
+  getStepConfig({ phase, players, roles, playerIndex, player }) {
     if (phase === "firstNight") {
       return {
         playerWoke: true,
@@ -64,18 +66,27 @@ export const grandmotherBehavior = {
         },
       };
     }
-    const grandchildIdx = findGrandchildIndex(players, roles);
+    const grandchildIdx = findGrandchildIndex(
+      players,
+      roles,
+      getPlayerKey(player, playerIndex),
+    );
     return {
       playerWoke: false,
       action: null,
       grandchildIndex: grandchildIdx,
     };
   },
-  shouldWake({ phase, player, players, roles, night }) {
+  shouldWake({ phase, player, playerIndex, players, roles, night }) {
     if (phase === "firstNight") return true;
     if (player.isDead) return false;
     if (!isPlayerAbilityActive(player, roles)) return false;
-    return isGrandchildKilledByDemonTonight({ players, roles, night });
+    return isGrandchildKilledByDemonTonight({
+      players,
+      roles,
+      night,
+      sourceKey: getPlayerKey(player, playerIndex),
+    });
   },
   onUse({
     players,
@@ -89,16 +100,27 @@ export const grandmotherBehavior = {
     const source = players[sourceIndex];
     const gmRole = roles?.get?.("grandmother");
     if (!source || !gmRole) return {};
+    const sourceKey = getPlayerKey(source, sourceIndex);
 
     // First Night: assign Grandchild reminder
-    if (night === 1 && selectedPlayerIndexes.length) {
+    const gainedGrandmother =
+      step.sourceRoleId === "bianlianshi" &&
+      step.action?.selectionMode === "grandmother";
+    if ((night === 1 || gainedGrandmother) && selectedPlayerIndexes.length) {
       const grandchildIndex = selectedPlayerIndexes[0];
       const grandchild = players[grandchildIndex];
       if (!grandchild) return {};
       const reminderName = gmRole.reminders?.[0] || "孙子";
       return {
         suppressGenericReminder: true,
-        clearRoleReminders: [{ role: "grandmother", name: reminderName }],
+        clearRoleReminders: [
+          {
+            role: "grandmother",
+            name: reminderName,
+            sourceKey,
+            includeLegacy: !gainedGrandmother,
+          },
+        ],
         reminders: [
           {
             playerIndex: grandchildIndex,
@@ -109,10 +131,8 @@ export const grandmotherBehavior = {
               lifecycle: "continuous",
               effect: "grandchild",
               sourceBound: true,
-              storytellerKey: `grandmother-grandchild-${getPlayerKey(
-                source,
-                sourceIndex,
-              )}`,
+              storytellerSourceKey: sourceKey,
+              storytellerKey: `grandmother-grandchild-${sourceKey}`,
             },
           },
         ],
@@ -128,7 +148,7 @@ export const grandmotherBehavior = {
     // Other Night: Grandchild was killed by Demon -> Grandmother dies (subject to protection)
     if (
       night > 1 &&
-      isGrandchildKilledByDemonTonight({ players, roles, night })
+      isGrandchildKilledByDemonTonight({ players, roles, night, sourceKey })
     ) {
       const protection = evaluateNightKillProtection({
         target: source,

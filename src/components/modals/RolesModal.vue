@@ -30,7 +30,13 @@
           class="role-offset-item"
           :class="{ fabled: item.isFabled }"
         >
-          <span v-if="item.isFabled" class="role-offset-badge">传奇</span>
+          <span
+            v-if="item.isFabled"
+            class="role-offset-star"
+            aria-hidden="true"
+          >
+            ✦
+          </span>
           <span class="role-offset-name" :class="item.role.team">
             {{ item.role.name }}
           </span>
@@ -1077,15 +1083,22 @@ export default {
   gap: 6px;
 
   &.fabled {
-    padding: 3px 8px 3px 6px;
+    padding: 3px 6px 3px 10px;
     border: 1px solid rgba(255, 225, 139, 0.34);
-    border-radius: 9px;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 225, 139, 0.14),
-      rgba(24, 18, 10, 0.62)
-    );
-    box-shadow: 0 0 10px rgba(255, 225, 139, 0.08);
+    border-radius: 999px;
+    background: rgba(255, 215, 110, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 235, 175, 0.14);
+
+    .role-offset-options {
+      border-color: rgba(255, 225, 139, 0.32);
+      border-radius: 999px;
+      background: rgba(34, 25, 12, 0.62);
+    }
+
+    .role-offset-option.active {
+      background: rgba(255, 225, 139, 0.28);
+      color: #fff2c2;
+    }
   }
 
   & + .role-offset-item {
@@ -1094,16 +1107,11 @@ export default {
   }
 }
 
-.role-offset-badge {
-  padding: 1px 5px;
-  border: 1px solid rgba(255, 225, 139, 0.36);
-  border-radius: 999px;
-  background: rgba(255, 225, 139, 0.16);
+.role-offset-star {
   color: #ffe18b;
-  font-size: 62%;
-  font-weight: bold;
-  line-height: 1.25;
-  letter-spacing: 0.4px;
+  font-size: 68%;
+  line-height: 1;
+  user-select: none;
 }
 
 .role-offset-name {

@@ -185,8 +185,13 @@ export const calculateFortuneTellerInfo = (
   players = [],
   selectedIndexes = [],
   roles = null,
+  actorIndex = -1,
 ) => {
-  const redHerringIndex = getRedHerringPlayerIndex(players, roles);
+  const actor = players[actorIndex];
+  const sourceKey = actor
+    ? actor.storytellerId || actor.id || String(actorIndex)
+    : "";
+  const redHerringIndex = getRedHerringPlayerIndex(players, roles, sourceKey);
   const validSelected = (selectedIndexes || []).filter(
     (idx) => idx >= 0 && idx < players.length,
   );
@@ -558,7 +563,12 @@ export const computeTbInfoHelper = ({
 
     case "fortuneteller": {
       const selected = selection?.playerIndexes || [];
-      const calc = calculateFortuneTellerInfo(players, selected, roles);
+      const calc = calculateFortuneTellerInfo(
+        players,
+        selected,
+        roles,
+        actorIndex,
+      );
       const allInterferences = [...interferences, ...calc.interferences];
       const rhLabel =
         calc.redHerringIndex >= 0

@@ -617,6 +617,27 @@ $gold-bright: #f3dca8;
   gap: clamp(18px, 3.6vmin, 42px);
   text-align: center;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba($gold-bright, 0.32) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 8px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba($gold-bright, 0.28);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgba($gold-bright, 0.5);
+    }
+  }
 
   .theme-parchment & {
     border: 4px solid #7a6b8e;
@@ -624,6 +645,15 @@ $gold-bright: #f3dca8;
     box-shadow:
       inset 0 0 24px rgba(122, 107, 142, 0.12),
       0 20px 60px rgba(68, 48, 24, 0.22);
+    scrollbar-color: rgba(122, 107, 142, 0.42) transparent;
+
+    &::-webkit-scrollbar-thumb {
+      background: rgba(122, 107, 142, 0.36);
+
+      &:hover {
+        background: rgba(122, 107, 142, 0.58);
+      }
+    }
   }
 }
 

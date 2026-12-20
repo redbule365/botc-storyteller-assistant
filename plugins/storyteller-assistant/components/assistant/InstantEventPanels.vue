@@ -783,6 +783,102 @@
       </div>
     </div>
   </div>
+
+  <!-- INSTANT EVENT: BIANLIANSHI DAY MADNESS -->
+  <div v-else-if="isBianlianshiPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <Token v-if="bianlianshiRole" :role="bianlianshiRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="theater-masks" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">变脸师</h2>
+          <span class="team-pill townsfolk">今晚生效</span>
+        </div>
+        <p class="instant-sub-meta">选择今晚获得的善良角色，至下个黄昏失效</p>
+      </div>
+    </div>
+
+    <div class="interactive-zone bianlianshi-zone">
+      <div
+        v-for="actor in bianlianshiWindowInfo.actors"
+        :key="actor.playerKey"
+        class="bianlianshi-actor-card"
+      >
+        <div class="bianlianshi-actor-head">
+          <span class="madness-player-name">
+            {{ formatPlayerLabel(actor.playerIndex) }}
+          </span>
+          <span
+            v-if="!actor.abilityActive"
+            class="bianlianshi-status-tag is-inactive"
+          >
+            {{ formatBianlianshiHealthStatus(actor.healthStatus) }}
+          </span>
+          <span
+            v-else-if="actor.pendingRoleName"
+            class="bianlianshi-status-tag is-pending"
+          >
+            今晚：{{ actor.pendingRoleName }}
+          </span>
+        </div>
+
+        <div v-if="actor.currentGainedRoleName" class="bianlianshi-meta-line">
+          当前能力：{{ actor.currentGainedRoleName }}（黄昏失效）
+        </div>
+
+        <div class="bianlianshi-role-grid">
+          <button
+            v-for="role in actor.availableRoles"
+            :key="role.id"
+            type="button"
+            class="bianlianshi-role-btn"
+            :class="{
+              'is-selected': actor.pendingRoleId === role.id,
+              'is-used': role.used,
+              'is-outsider': role.team === 'outsider',
+            }"
+            :disabled="role.used"
+            :title="role.used ? `${role.name}（此前已获得）` : role.name"
+            @click="
+              toggleBianlianshiRole(
+                actor.playerIndex,
+                role.id,
+                actor.pendingRoleId,
+              )
+            "
+          >
+            <span>{{ role.name }}</span>
+          </button>
+        </div>
+
+        <div v-if="actor.pendingRoleId" class="bianlianshi-actor-footer">
+          <button
+            type="button"
+            class="hub-btn secondary bianlianshi-clear-btn"
+            @click="clearBianlianshiRole(actor.playerIndex)"
+          >
+            <span>清除选择</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            @click="$emit('close-bianlianshi')"
+          >
+            <span>完成</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -825,6 +921,10 @@ export default {
       type: String,
       default: "",
     },
+    isBianlianshiPanelActive: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     ...mapState(["roles"]),
@@ -844,7 +944,11 @@ export default {
       "damselGuessWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
+      "bianlianshiWindowInfo",
     ]),
+    bianlianshiRole() {
+      return this.roles.get("bianlianshi") || null;
+    },
     evilTwinRole() {
       return this.roles.get("eviltwin") || null;
     },
@@ -957,6 +1061,25 @@ export default {
     },
     confirmPsychopathKill() {
       this.$store.dispatch("storyteller/confirmPsychopathKill");
+    },
+    toggleBianlianshiRole(playerIndex, roleId, currentPendingRoleId) {
+      const nextRoleId = currentPendingRoleId === roleId ? "" : roleId;
+      this.$store.dispatch("storyteller/setBianlianshiPendingRole", {
+        playerIndex,
+        roleId: nextRoleId,
+      });
+    },
+    clearBianlianshiRole(playerIndex) {
+      this.$store.dispatch("storyteller/setBianlianshiPendingRole", {
+        playerIndex,
+        roleId: "",
+      });
+    },
+    formatBianlianshiHealthStatus(status) {
+      if (status === "drunk") return "醉酒";
+      if (status === "poisoned") return "中毒";
+      if (status === "both") return "醉酒且中毒";
+      return "能力失效";
     },
   },
 };
@@ -1091,5 +1214,114 @@ export default {
   font-size: 72%;
   color: #fff6df;
   text-align: right;
+}
+
+.bianlianshi-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bianlianshi-actor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba($gold, 0.24);
+  background: rgba(16, 12, 24, 0.62);
+}
+
+.bianlianshi-actor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bianlianshi-status-tag {
+  font-size: 66%;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+
+  &.is-pending {
+    background: rgba($gold, 0.24);
+    border: 1px solid rgba($gold-bright, 0.62);
+    color: #fff3cf;
+  }
+
+  &.is-inactive {
+    background: rgba(180, 126, 48, 0.26);
+    border: 1px solid rgba(#f0c36d, 0.52);
+    color: #ffe2a8;
+  }
+}
+
+.bianlianshi-meta-line {
+  font-size: 72%;
+  color: $ink-muted;
+}
+
+.bianlianshi-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+
+.bianlianshi-role-btn {
+  padding: 6px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba($gold, 0.26);
+  background: rgba(24, 19, 36, 0.72);
+  color: $ink;
+  font-size: 74%;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: rgba($gold-bright, 0.65);
+    background: rgba($gold, 0.16);
+    color: #fff5d6;
+  }
+
+  &.is-outsider:not(.is-selected):not(:disabled) {
+    border-color: rgba($outsider, 0.4);
+  }
+
+  &.is-selected {
+    border-color: rgba($gold-bright, 0.92);
+    background: linear-gradient(
+      135deg,
+      rgba($gold, 0.34),
+      rgba(48, 34, 14, 0.86)
+    );
+    color: #fff7dc;
+    font-weight: 700;
+    box-shadow: 0 0 0 1px rgba($gold-bright, 0.36);
+  }
+
+  &.is-used,
+  &:disabled {
+    opacity: 0.42;
+    text-decoration: line-through;
+    cursor: not-allowed;
+  }
+}
+
+.bianlianshi-actor-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.bianlianshi-clear-btn {
+  padding: 4px 10px;
+  font-size: 70%;
 }
 </style>

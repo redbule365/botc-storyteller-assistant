@@ -143,9 +143,9 @@ export default {
       const isVigormortisPoisonActive = Boolean(
         store.getters["storyteller/vigormortisPoisonStepActive"],
       );
-      const isNominatingDay = Boolean(
-        store.getters["storyteller/isNominatingDay"],
-      );
+      const vote = store.getters["storyteller/activeVote"];
+      const isNominatingDay =
+        !vote && Boolean(store.getters["storyteller/isNominatingDay"]);
       const nominationDrag = isNominatingDay
         ? store.state.storyteller?.nominationDrag || null
         : null;
@@ -155,17 +155,30 @@ export default {
       const dayNomineeIndexes = isNominatingDay
         ? store.getters["storyteller/dayNomineeIndexes"] || []
         : [];
-      const isNomSource =
-        isNominatingDay && nominationDrag?.fromIndex === index;
+      const isNomDragging = isNominatingDay && Boolean(nominationDrag);
+      const isNomSource = isNomDragging && nominationDrag.fromIndex === index;
       const isNomTarget =
-        isNominatingDay &&
-        nominationDrag &&
+        isNomDragging &&
         nominationDrag.overIndex === index &&
         (nominationDrag.overIndex !== nominationDrag.fromIndex ||
           Boolean(nominationDrag.leftOrigin));
+      const isNomUsedNominator =
+        isNominatingDay && dayNominatorIndexes.includes(index);
+      const isNomUsedNominee =
+        isNominatingDay && dayNomineeIndexes.includes(index);
+      const canInitiateNomination =
+        isNominatingDay &&
+        !isNomDragging &&
+        !player?.isDead &&
+        !isNomUsedNominator;
+      const isNomEligibleTarget =
+        isNomDragging && !isNomSource && !isNomTarget && !isNomUsedNominee;
+      const isNomUsedTarget =
+        isNomDragging && !isNomSource && !isNomTarget && isNomUsedNominee;
       const isTokenLocked =
         !store.state.session?.isSpectator &&
         (isRoleEditLocked ||
+          vote ||
           isNominatingDay ||
           Boolean(store.state.storyteller?.selectingRedHerring) ||
           Boolean(store.state.storyteller?.selectingGrandchild) ||
@@ -218,13 +231,14 @@ export default {
       const hasActiveRoleChangeAnimation =
         (store.state.storyteller?.roleChangeAnimationKeys || []).length > 0;
       const deferStepHighlight =
+        Boolean(vote) ||
         hasActiveStatusAnimation ||
         hasActiveRoleChangeAnimation ||
         hasActiveDemonKillAnimation ||
         hasActiveFakeDeathAnimation ||
         isPhaseTransitioning;
       const isCurrent = !deferStepHighlight && highlighted.includes(index);
-      const isTarget = selectedTargets.includes(index);
+      const isTarget = !vote && selectedTargets.includes(index);
       const isRefDemon =
         !deferStepHighlight &&
         ((referenceHighlight.team === "demon" &&
@@ -263,13 +277,19 @@ export default {
         "storyteller-selectable": isSelectable,
         "storyteller-token-locked": isTokenLocked && !isSelectable,
         "storyteller-target": isTarget,
+        "storyteller-voted":
+          isStorytellerPrivate && !!vote && vote.voterKeys.includes(playerKey),
+        "storyteller-voteless":
+          isStorytellerPrivate && !!vote && player.isDead && player.isVoteless,
         "storyteller-nominating-mode": isNominatingDay,
+        "storyteller-nom-can-initiate": canInitiateNomination,
+        "storyteller-nom-dragging": isNomDragging,
         "storyteller-nom-source": isNomSource,
         "storyteller-nom-target": isNomTarget,
-        "storyteller-nom-used-nominator":
-          isNominatingDay && dayNominatorIndexes.includes(index),
-        "storyteller-nom-used-nominee":
-          isNominatingDay && dayNomineeIndexes.includes(index),
+        "storyteller-nom-eligible-target": isNomEligibleTarget,
+        "storyteller-nom-used-target": isNomUsedTarget,
+        "storyteller-nom-used-nominator": isNomUsedNominator,
+        "storyteller-nom-used-nominee": isNomUsedNominee,
         "storyteller-status-fx-poisoned": transient?.status === "poisoned",
         "storyteller-status-fx-drunk": transient?.status === "drunk",
         "storyteller-status-fx-both": transient?.status === "both",
@@ -406,6 +426,10 @@ export default {
       if (storyteller?.phaseTransitioning) {
         return true;
       }
+      if (store.getters["storyteller/activeVote"]) {
+        store.dispatch("storyteller/toggleVoteForActiveNomination", index);
+        return true;
+      }
       if (store.getters["storyteller/isNominatingDay"]) {
         return true;
       }
@@ -513,6 +537,10 @@ export default {
       commit("storyteller/restart");
     },
 
+    onAfterSwitchEdition({ commit, edition }) {
+      commit("storyteller/notifyEditionSwitched", edition);
+    },
+
     onBeforeBulkRoleChange({ state, commit, assignments }) {
       assignments.forEach(({ playerIndex }) => {
         const player = state.players.players[playerIndex];
@@ -539,6 +567,7 @@ export default {
     isCenterOccupied({ store }) {
       const st = store.state.storyteller;
       if (!st || !st.enabled || st.collapsed) return false;
+      if (st.editionRevealActive) return false;
       if (store.state.session?.isSpectator) return false;
       if (store.state.session?.nomination) return false;
       return true;
@@ -547,6 +576,7 @@ export default {
     canActivateCenter({ store }) {
       const st = store.state.storyteller;
       if (!st || !st.enabled || !st.collapsed) return false;
+      if (st.editionRevealActive) return false;
       if (store.state.session?.isSpectator) return false;
       if (store.state.session?.nomination) return false;
       return true;

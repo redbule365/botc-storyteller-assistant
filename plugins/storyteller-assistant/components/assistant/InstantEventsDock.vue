@@ -278,6 +278,34 @@
         <font-awesome-icon icon="skull" />
         <span>精神病患者</span>
       </button>
+
+      <button
+        v-if="showRightDockBianlianshi"
+        type="button"
+        class="hub-top-arbitrary-btn is-sweetheart"
+        :class="{
+          active: !storyteller.collapsed && isBianlianshiPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isBianlianshiPanelActive) &&
+            !bianlianshiWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isBianlianshiPanelActive &&
+            bianlianshiWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isBianlianshiPanelActive
+            ? '再次点击返回白天'
+            : bianlianshiWindowInfo.handled
+            ? '变脸师（已指定今晚能力）'
+            : '变脸师（指定今晚获得的善良能力）'
+        "
+        :aria-pressed="!storyteller.collapsed && isBianlianshiPanelActive"
+        @click="$emit('toggle-bianlianshi')"
+      >
+        <font-awesome-icon icon="theater-masks" />
+        <span>变脸师</span>
+      </button>
     </div>
   </aside>
 </template>
@@ -328,6 +356,14 @@ export default {
       type: Boolean,
       default: false,
     },
+    showBianlianshiEvent: {
+      type: Boolean,
+      default: false,
+    },
+    isBianlianshiPanelActive: {
+      type: Boolean,
+      default: false,
+    },
   },
   computed: {
     ...mapState(["session"]),
@@ -348,6 +384,7 @@ export default {
       "damselGuessWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
+      "bianlianshiWindowInfo",
     ]),
     showRightDockArbitraryDeath() {
       return Boolean(
@@ -390,6 +427,9 @@ export default {
     showRightDockPsychopath() {
       return Boolean(this.showPsychopathEvent);
     },
+    showRightDockBianlianshi() {
+      return Boolean(this.showBianlianshiEvent);
+    },
     hasRightDockInstantEvents() {
       return Boolean(
         this.showRightDockArbitraryDeath ||
@@ -398,7 +438,8 @@ export default {
           this.showRightDockMadness ||
           this.showRightDockArtist ||
           this.showRightDockDamsel ||
-          this.showRightDockPsychopath,
+          this.showRightDockPsychopath ||
+          this.showRightDockBianlianshi,
       );
     },
   },

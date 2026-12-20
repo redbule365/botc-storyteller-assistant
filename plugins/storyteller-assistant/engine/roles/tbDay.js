@@ -7,7 +7,7 @@ import {
   isPlayerSoberAndHealthy,
   isPlayerTheDrunk,
 } from "../rules";
-import { hasRoleReminder } from "../grimoire";
+import { getPlayerSourceRoleId, hasRoleReminder } from "../grimoire";
 
 export const isAbilitySpentForSeat = ({
   player,
@@ -33,10 +33,14 @@ export const findAvailableVirginSeat = (
   players = [],
   roles = null,
   roleStates = {},
+  nomineeIndex = null,
 ) => {
   const index = players.findIndex(
     (player, idx) =>
-      player.role?.id === "virgin" &&
+      (nomineeIndex === null || idx === nomineeIndex) &&
+      (player.role?.id === "virgin" ||
+        (getPlayerSourceRoleId(player, roles) === "bianlianshi" &&
+          player.gainedRole?.id === "virgin")) &&
       !player.isDead &&
       !isAbilitySpentForSeat({
         player,

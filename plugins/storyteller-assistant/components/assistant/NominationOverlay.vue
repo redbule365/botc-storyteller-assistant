@@ -11,10 +11,75 @@
         <font-awesome-icon
           :icon="nominationNotice ? 'exclamation-triangle' : 'hand-point-right'"
         />
-        <span>{{
-          nominationNotice ||
-          "按住玩家圆牌拖向目标发起提名（单击或拖回自身可自提）"
-        }}</span>
+        <span>{{ nominationNotice || "按住圆牌拖向目标提名 · 单击自提" }}</span>
+      </div>
+    </transition>
+
+    <transition name="nomination-guide-fade">
+      <div
+        v-if="ghostGuide && isNominatingDay && !nominationDragSession.active"
+        :key="ghostGuide.key"
+        class="nomination-ghost-guide"
+        aria-hidden="true"
+      >
+        <svg class="nomination-arrow-svg">
+          <defs>
+            <marker
+              id="nom-guide-arrow"
+              viewBox="0 0 12 12"
+              refX="8.5"
+              refY="6"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1 1.5 L 10.5 6 L 1 10.5 z" fill="#f5cf74" />
+            </marker>
+          </defs>
+          <circle
+            class="nomination-guide-origin-ring"
+            :cx="ghostGuide.startX"
+            :cy="ghostGuide.startY"
+            r="16"
+          />
+          <circle
+            class="nomination-guide-origin-dot"
+            :cx="ghostGuide.startX"
+            :cy="ghostGuide.startY"
+            r="5"
+          />
+          <circle
+            class="nomination-guide-target-ring"
+            :cx="ghostGuide.endX"
+            :cy="ghostGuide.endY"
+            r="18"
+          />
+          <path
+            class="nomination-guide-glow"
+            :d="ghostGuide.pathD"
+            pathLength="100"
+          />
+          <path
+            class="nomination-guide-line"
+            :d="ghostGuide.pathD"
+            pathLength="100"
+            marker-end="url(#nom-guide-arrow)"
+          />
+          <g class="nomination-guide-cursor">
+            <circle class="nomination-guide-cursor-halo" r="13" />
+            <circle class="nomination-guide-cursor-core" r="5.5" />
+            <animateMotion
+              dur="1.65s"
+              repeatCount="2"
+              fill="freeze"
+              keyPoints="0;0;1;1"
+              keyTimes="0;0.14;0.78;1"
+              calcMode="spline"
+              keySplines="0 0 1 1;0.22 1 0.36 1;0 0 1 1"
+              :path="ghostGuide.pathD"
+            />
+          </g>
+        </svg>
       </div>
     </transition>
 
@@ -102,6 +167,10 @@ export default {
       type: Boolean,
       default: false,
     },
+    showNominationGuide: {
+      type: Boolean,
+      default: false,
+    },
     nominationNotice: {
       type: String,
       default: "",
@@ -110,6 +179,11 @@ export default {
       type: Object,
       required: true,
     },
+  },
+  data() {
+    return {
+      ghostGuide: null,
+    };
   },
   computed: {
     ...mapState("players", ["players"]),
@@ -177,6 +251,105 @@ export default {
       };
     },
   },
+  watch: {
+    showNominationGuide(active) {
+      if (!active) {
+        this.ghostGuide = null;
+        return;
+      }
+      this.$nextTick(() => {
+        if (!this.showNominationGuide || !this.isNominatingDay) {
+          this.ghostGuide = null;
+          return;
+        }
+        this.ghostGuide = this.computeGhostGuide();
+      });
+    },
+  },
+  methods: {
+    computeGhostGuide() {
+      if (typeof document === "undefined") return null;
+      const nodes = document.querySelectorAll(
+        "#townsquare .circle:not(.status-fx-layer) .player[data-player-index] .token",
+      );
+      const items = [];
+      nodes.forEach((tokenEl) => {
+        const playerEl = tokenEl.closest(".player[data-player-index]");
+        const idx = Number(playerEl?.dataset?.playerIndex);
+        if (!Number.isInteger(idx) || idx < 0) return;
+        const rect = tokenEl.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        items.push({
+          index: idx,
+          cx: rect.left + rect.width / 2,
+          cy: rect.top + rect.height / 2,
+        });
+      });
+      if (items.length < 2) return null;
+
+      let sumX = 0;
+      let sumY = 0;
+      items.forEach((item) => {
+        sumX += item.cx;
+        sumY += item.cy;
+      });
+      const centerX = sumX / items.length;
+      const centerY = sumY / items.length;
+
+      const originPos = items.findIndex(
+        (item) =>
+          this.players[item.index] &&
+          !this.players[item.index].isDead &&
+          !this.dayNominatorIndexes.includes(item.index),
+      );
+      const startPos = originPos >= 0 ? originPos : 0;
+      const origin = items[startPos];
+
+      const preferredOffsets = items.length >= 4 ? [2, 1, 3] : [1];
+      let target = null;
+      for (const offset of preferredOffsets) {
+        const candidate = items[(startPos + offset) % items.length];
+        if (
+          candidate &&
+          candidate.index !== origin.index &&
+          !this.dayNomineeIndexes.includes(candidate.index)
+        ) {
+          target = candidate;
+          break;
+        }
+      }
+      if (!target) {
+        target = items[(startPos + 1) % items.length];
+      }
+      if (!target || target.index === origin.index) return null;
+
+      const endX = target.cx;
+      const endY = target.cy;
+      const midX = (origin.cx + endX) / 2;
+      const midY = (origin.cy + endY) / 2;
+      const toCenterX = centerX - midX;
+      const toCenterY = centerY - midY;
+      const toCenterDist = Math.hypot(toCenterX, toCenterY);
+      const bend = Math.min(34, Math.max(14, toCenterDist * 0.18));
+      const ctrlX =
+        toCenterDist > 8 ? midX + (toCenterX / toCenterDist) * bend : midX;
+      const ctrlY =
+        toCenterDist > 8 ? midY + (toCenterY / toCenterDist) * bend : midY;
+
+      return {
+        key: Date.now(),
+        startX: origin.cx,
+        startY: origin.cy,
+        endX,
+        endY,
+        pathD: `M ${origin.cx.toFixed(1)} ${origin.cy.toFixed(
+          1,
+        )} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${endX.toFixed(
+          1,
+        )} ${endY.toFixed(1)}`,
+      };
+    },
+  },
 };
 </script>
 
@@ -236,6 +409,160 @@ $gold-bright: #f5dfb0;
 .nomination-hint-fade-leave-to {
   opacity: 0;
   transform: translate(-50%, -10px);
+}
+
+.nomination-ghost-guide {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 88;
+}
+
+.nomination-guide-fade-enter-active,
+.nomination-guide-fade-leave-active {
+  transition: opacity 240ms ease;
+}
+
+.nomination-guide-fade-enter,
+.nomination-guide-fade-leave-to {
+  opacity: 0;
+}
+
+.nomination-guide-origin-ring {
+  fill: rgba(245, 207, 116, 0.14);
+  stroke: rgba(245, 207, 116, 0.85);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nomination-guide-origin 1.65s ease-out 2 both;
+}
+
+.nomination-guide-origin-dot {
+  fill: #ffe8ad;
+  stroke: rgba(0, 0, 0, 0.65);
+  stroke-width: 1.5;
+  animation: nomination-guide-cursor-fade 1.65s ease-in-out 2 both;
+}
+
+.nomination-guide-target-ring {
+  fill: rgba(110, 231, 183, 0.14);
+  stroke: rgba(110, 231, 183, 0.88);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: nomination-guide-target 1.65s ease-out 2 both;
+}
+
+.nomination-guide-glow {
+  fill: none;
+  stroke: rgba(245, 207, 116, 0.28);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: nomination-guide-draw 1.65s ease-in-out 2 both;
+}
+
+.nomination-guide-line {
+  fill: none;
+  stroke: #f5cf74;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: nomination-guide-draw 1.65s ease-in-out 2 both;
+}
+
+.nomination-guide-cursor {
+  animation: nomination-guide-cursor-fade 1.65s ease-in-out 2 both;
+}
+
+.nomination-guide-cursor-halo {
+  fill: rgba(245, 207, 116, 0.28);
+  stroke: rgba(245, 207, 116, 0.72);
+  stroke-width: 1.5;
+}
+
+.nomination-guide-cursor-core {
+  fill: #fff3d1;
+  stroke: rgba(20, 16, 12, 0.75);
+  stroke-width: 1.5;
+}
+
+@keyframes nomination-guide-origin {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  16% {
+    opacity: 0.92;
+    transform: scale(1.06);
+  }
+  42% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes nomination-guide-target {
+  0%,
+  66% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  80% {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+@keyframes nomination-guide-draw {
+  0%,
+  12% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.92;
+  }
+  76% {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+  92%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes nomination-guide-cursor-fade {
+  0% {
+    opacity: 0;
+  }
+  14%,
+  78% {
+    opacity: 0.96;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nomination-ghost-guide {
+    display: none;
+  }
 }
 
 .nomination-drag-overlay {

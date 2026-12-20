@@ -85,7 +85,14 @@ export const tinkerBehavior = {
 export const findPendingMoonchildSeat = (players = [], roleStates = {}) => {
   const index = players.findIndex((player, idx) => {
     if (!player || !player.isDead) return false;
-    if (player.role?.id !== "moonchild") return false;
+    if (
+      player.role?.id !== "moonchild" &&
+      !(
+        player.role?.id === "bianlianshi" &&
+        player.gainedRole?.id === "moonchild"
+      )
+    )
+      return false;
     const key = getPlayerKey(player, idx);
     const runtime = roleStates?.[key] || {};
     return !runtime.moonchildChosen && !runtime.deathHandled;

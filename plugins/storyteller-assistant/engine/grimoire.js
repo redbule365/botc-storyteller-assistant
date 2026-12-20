@@ -1,13 +1,25 @@
 export const findReminderHolderIndex = (
   players,
-  { roleId, reminderName = "" },
+  { roleId, reminderName = "", sourceKey = "" },
 ) => {
+  if (sourceKey) {
+    const owned = players.findIndex((player) =>
+      (player.reminders || []).some(
+        (reminder) =>
+          reminder.role === roleId &&
+          (!reminderName || reminder.name === reminderName) &&
+          reminder.storytellerSourceKey === sourceKey,
+      ),
+    );
+    if (owned >= 0) return owned;
+  }
   const matches = players
     .map((player, playerIndex) => ({
       playerIndex,
       reminder: (player.reminders || []).find(
         (reminder) =>
           reminder.role === roleId &&
+          (!sourceKey || !reminder.storytellerSourceKey) &&
           (!reminderName || reminder.name === reminderName),
       ),
     }))
@@ -33,14 +45,21 @@ export const getEvilTwinPlayerIndex = (players) => {
   });
 };
 
-export const getRedHerringPlayerIndex = (players = [], roles = null) => {
+export const getRedHerringPlayerIndex = (
+  players = [],
+  roles = null,
+  sourceKey = "",
+) => {
   const ftRole =
     (roles && typeof roles.get === "function" && roles.get("fortuneteller")) ||
-    players.find((player) => player.role?.id === "fortuneteller")?.role;
+    players.find((player) => player.role?.id === "fortuneteller")?.role ||
+    players.find((player) => player.gainedRole?.id === "fortuneteller")
+      ?.gainedRole;
   const reminderName = ftRole?.reminders?.[0] || "";
   return findReminderHolderIndex(players, {
     roleId: "fortuneteller",
     reminderName,
+    sourceKey,
   });
 };
 

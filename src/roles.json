@@ -1734,6 +1734,20 @@
     "reminders": [],
     "setup": false,
     "ability": "Once per day, you may choose to kill an alive neighbour, if your other alive neighbour agrees."
+  },
+  {
+    "id": "bianlianshi",
+    "name": "Bianlianshi",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "remindersGlobal": ["Is the Bianlianshi"],
+    "setup": false,
+    "ability": "Each day, if you are mad about being a good character (different from before), you might gain that character's ability tonight until the next dusk."
   }
 ]
 

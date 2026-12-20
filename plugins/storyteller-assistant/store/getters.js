@@ -8,8 +8,14 @@ import {
   isPlayerTheDrunk,
   reminderHasEffect,
 } from "../engine/rules";
+import { voteThreshold } from "../engine/rules/voting";
+import { evaluateVotingInfo } from "../engine/roles/votingInfo";
 import { TB_INTRO_META, findAliveNeighbors } from "../engine/roles/tbInfo";
-import { getRedHerringPlayerIndex } from "../engine/grimoire";
+import {
+  getPlayerSourceRoleId,
+  getRedHerringPlayerIndex,
+} from "../engine/grimoire";
+import { isBianlianshiChoice } from "../engine/roles/bianlianshi";
 import { findGrandchildIndex } from "../engine/roles/bmrTownsfolk";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
@@ -70,6 +76,18 @@ export default {
     ),
   currentStep: (state, getters) =>
     state.reviewStep || getters.remainingNightSteps[0] || null,
+  votingInfo: (state, getters, rootState) => {
+    const step = getters.currentStep;
+    if (state.phase !== "otherNight" || !step) return null;
+    const players = rootState.players.players;
+    return evaluateVotingInfo({
+      roleId: step.roleId,
+      actor: players[step.actorIndexes?.[0]],
+      players,
+      roles: rootState.roles,
+      previousDayNominations: state.previousDayNominations,
+    });
+  },
   activeActionStep: (state, getters) => getters.currentStep || state.manualStep,
   currentSelection: (state, getters, rootState) => {
     const step = getters.activeActionStep;
@@ -115,6 +133,7 @@ export default {
       const grandchildIdx = findGrandchildIndex(
         rootState.players.players,
         rootState.roles,
+        getPlayerKey(rootState.players.players[actorIndex], actorIndex),
       );
       if (grandchildIdx >= 0 && grandchildIdx !== actorIndex) {
         base = {
@@ -278,14 +297,46 @@ export default {
     ),
   isAtheistEdition: (_state, _getters, rootState) =>
     isAtheistInEdition(rootState.edition, rootState.roles),
+  redHerringSourceIndex: (state, getters, rootState) => {
+    const {
+      roles,
+      players: { players },
+    } = rootState;
+    const step = getters.activeActionStep;
+    if (
+      step?.roleId === "fortuneteller" &&
+      ["fortuneteller", "drunk", "bianlianshi"].includes(step.sourceRoleId)
+    ) {
+      const index = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
+      if (players[index]) return index;
+    }
+    const gained = players.findIndex(
+      (player) =>
+        getPlayerSourceRoleId(player, roles) === "bianlianshi" &&
+        player.gainedRole?.id === "fortuneteller",
+    );
+    if (gained >= 0) return gained;
+    const native = players.findIndex(
+      (p) => p.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+    );
+    return native >= 0
+      ? native
+      : players.findIndex(
+          (p) =>
+            p.role?.id === "fortuneteller" ||
+            (p.role?.id === "drunk" && p.gainedRole?.id === "fortuneteller"),
+        );
+  },
   selectedTargetPlayerIndexes: (state, getters, rootState) => {
     if (state.phase === "setup" && state.tbIntroDraft) {
       return state.tbIntroDraft.playerIndexes || [];
     }
-    if (state.phase === "setup" && state.selectingRedHerring) {
+    if (state.selectingRedHerring) {
+      const source = getters.redHerringSourceIndex;
       const idx = getRedHerringPlayerIndex(
         rootState.players.players,
         rootState.roles,
+        getPlayerKey(rootState.players.players[source], source),
       );
       return idx >= 0 ? [idx] : [];
     }
@@ -1000,6 +1051,52 @@ export default {
       selectedIndex: state.psychopathSelection,
     };
   },
+  bianlianshiWindowInfo: (state, _getters, rootState) => {
+    const { roles, edition } = rootState;
+    const actors = [];
+    const roleName = (id) => roles.get(id)?.name || "";
+    rootState.players.players.forEach((player, playerIndex) => {
+      if (
+        player.isDead ||
+        getPlayerSourceRoleId(player, roles) !== "bianlianshi"
+      )
+        return;
+      const playerKey = getPlayerKey(player, playerIndex);
+      const runtime = state.roleStates[playerKey] || {};
+      const currentGainedRoleId = player.gainedRole?.id || "";
+      const pendingRoleId = runtime.bianlianshiPendingRoleId || "";
+      const usedRoleIds = runtime.bianlianshiUsedRoleIds || [];
+      actors.push({
+        playerIndex,
+        playerKey,
+        playerName: player.name,
+        abilityActive: isPlayerAbilityActive(player, roles),
+        healthStatus: getPlayerHealthStatus(player, roles),
+        currentGainedRoleId,
+        currentGainedRoleName: roleName(currentGainedRoleId),
+        pendingRoleId,
+        pendingRoleName: roleName(pendingRoleId),
+        usedRoleIds: [...usedRoleIds],
+        usedRoleNames: usedRoleIds.map(roleName),
+        availableRoles: (edition?.roles || [])
+          .map((id) => roles.get(id))
+          .filter((role) => isBianlianshiChoice(role, edition))
+          .map(({ id, name, team }) => ({
+            id,
+            name,
+            team,
+            used: usedRoleIds.includes(id),
+          })),
+      });
+    });
+    const pendingCount = actors.filter((actor) => actor.pendingRoleId).length;
+    return {
+      available: state.phase === "day" && actors.length > 0,
+      actors,
+      pendingCount,
+      handled: pendingCount > 0,
+    };
+  },
   artistWindowInfo: (state, getters, rootState) => {
     const empty = {
       active: false,
@@ -1018,7 +1115,14 @@ export default {
 
     players.forEach((player, index) => {
       if (!player || player.isDead) return;
-      if (player.role?.id !== "artist") return;
+      if (
+        player.role?.id !== "artist" &&
+        !(
+          getPlayerSourceRoleId(player, roles) === "bianlianshi" &&
+          player.gainedRole?.id === "artist"
+        )
+      )
+        return;
       const playerKey = getPlayerKey(player, index);
       const spent = isAbilitySpentForSeat({
         player,
@@ -1435,6 +1539,15 @@ export default {
   },
   isExecutingDay: (state) =>
     Boolean(state.phase === "day" && state.manualStep?.kind === "execution"),
+  activeVote: (state, getters, rootState) =>
+    state.phase === "day" &&
+    !state.manualStep &&
+    !rootState.session?.nomination &&
+    state.activeVoteEntryId
+      ? getters.dayNominationEntries.find(
+          (entry) => entry.id === state.activeVoteEntryId,
+        )
+      : null,
   isNominatingDay: (state, getters, rootState) =>
     Boolean(
       state.phase === "day" &&
@@ -1457,6 +1570,13 @@ export default {
         });
         return {
           ...entry,
+          threshold:
+            entry.voteStatus === "voting"
+              ? voteThreshold(players, entry.isExile)
+              : entry.threshold,
+          voterIndexes: (entry.voterKeys || [])
+            .map((key) => findPlayerIndexByKey(players, key))
+            .filter((i) => i >= 0),
           resolvedNominatorIndex,
           resolvedNomineeIndex,
           nominator:

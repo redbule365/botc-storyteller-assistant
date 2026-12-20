@@ -3,6 +3,7 @@ import {
   formatPlayerLabel,
   getPlayerAlignment,
   getPlayerRealTeam,
+  getPlayerRealRoleId,
   hydratePlayerSnapshot,
   isRoleAbilityActive,
   isPlayerAbilityActive,
@@ -48,7 +49,138 @@ import {
 import { cloneState } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 
+import {
+  canVote,
+  countVotes,
+  executionStanding,
+  voteThreshold,
+} from "../../engine/rules/voting";
+
+const identity = (player, index, roles) => ({
+  key: getPlayerKey(player, index),
+  index,
+  team: getPlayerRealTeam(player, roles),
+  roleId: getPlayerRealRoleId(player, roles),
+});
+
+function setGhostVotes({ rootState, commit }, keys, value) {
+  rootState.players.players.forEach((player, index) => {
+    if (keys?.includes(getPlayerKey(player, index))) {
+      commit(
+        "players/update",
+        { player, property: "isVoteless", value },
+        { root: true },
+      );
+    }
+  });
+}
+
+function syncStanding({ getters, commit }) {
+  const { markedPlayer } = executionStanding(getters.dayNominationEntries);
+  commit("session/setMarkedPlayer", markedPlayer, { root: true });
+}
+
+function changeVote(context, entry, changes, label) {
+  const { state, rootState, commit } = context;
+  const before = captureUndoSnapshot(state, rootState);
+  commit("setApplyingTransaction", true);
+  try {
+    setGhostVotes(context, entry.spentGhostVoterKeys, false);
+    setGhostVotes(context, changes.spentGhostVoterKeys, true);
+    commit("updateVote", { id: entry.id, ...changes });
+    if (!entry.isExile && changes.voteStatus !== "skipped")
+      syncStanding(context);
+    const text =
+      formatPlayerLabel(entry.nominee, entry.resolvedNomineeIndex) +
+      " · " +
+      label;
+    commit("addEvent", {
+      type: "nomination",
+      text,
+      details: { entryId: entry.id, ...changes },
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({ kind: "vote", label: text, before }),
+    );
+  } finally {
+    commit("setApplyingTransaction", false);
+  }
+}
+
 export default {
+  toggleVoteForActiveNomination({ getters, rootState, commit }, index) {
+    const entry = getters.activeVote;
+    const player = rootState.players.players[index];
+    if (!entry || !canVote(player)) return;
+    const key = getPlayerKey(player, index);
+    const voterKeys = entry.voterKeys.includes(key)
+      ? entry.voterKeys.filter((item) => item !== key)
+      : [...entry.voterKeys, key];
+    commit("updateVote", {
+      id: entry.id,
+      voterKeys,
+      voteCount: voterKeys.length,
+    });
+  },
+  confirmActiveNominationVote(context) {
+    const entry = context.getters.activeVote;
+    if (!entry) return;
+    const { players, roles } = context.rootState;
+    const seats = players.players.map((player, index) => ({
+      ...identity(player, index, roles),
+      isDead: player.isDead,
+      isVoteless: player.isVoteless,
+    }));
+    const result = countVotes(entry, seats, entry.voterKeys);
+    const voters = seats.filter((seat) => result.voterKeys.includes(seat.key));
+    changeVote(
+      context,
+      entry,
+      { ...result, voters, voteStatus: "locked" },
+      (entry.isExile ? "放逐 " : "计票 ") +
+        result.voteCount +
+        " / " +
+        result.threshold,
+    );
+  },
+  cancelOrSkipActiveNominationVote(context) {
+    const entry = context.getters.activeVote;
+    if (!entry) return;
+    changeVote(
+      context,
+      entry,
+      {
+        voteStatus: "skipped",
+        voterKeys: [],
+        voters: [],
+        spentGhostVoterKeys: [],
+        voteCount: 0,
+      },
+      "跳过计票",
+    );
+  },
+  reopenNominationVote(context, id) {
+    const { state, getters, rootState } = context;
+    if (state.phase !== "day" || state.manualStep || state.activeVoteEntryId)
+      return;
+    const entry = getters.dayNominationEntries.find((item) => item.id === id);
+    if (!entry || entry.endsNomination) return;
+    const voterKeys = entry.voterKeys || [];
+    changeVote(
+      context,
+      entry,
+      {
+        voteStatus: "voting",
+        spentGhostVoterKeys: [],
+        voters: [],
+        voterKeys,
+        voteCount: voterKeys.length,
+        threshold: voteThreshold(rootState.players.players, entry.isExile),
+      },
+      "重新计票",
+    );
+  },
   beginDayExecution({ state, getters, commit }) {
     if (state.phase !== "day") return;
     const preselected = getters.markedExecutionCandidate?.index ?? -1;
@@ -223,7 +355,9 @@ export default {
       });
     }
 
-    commit("finishManualRole");
+    commit("finishManualRole", {
+      endsNomination: evaluation.triggersExecution,
+    });
     dispatch("reconcileGameState", {
       mutationType: "storyteller/confirmDayVirgin",
       previousPlayers,
@@ -1015,6 +1149,15 @@ export default {
 
     const entry = {
       id: entryId,
+      isExile: isTravelerNominee,
+      nominatorIdentity: identity(nominator, nominatorIndex, rootState.roles),
+      voteStatus: "pending",
+      endsNomination: Boolean(golemEval.endsNomination),
+      voterKeys: [],
+      voters: [],
+      voteCount: 0,
+      threshold: 0,
+      spentGhostVoterKeys: [],
       day: state.day,
       nominatorIndex,
       nominatorKey: getPlayerKey(nominator, nominatorIndex),
@@ -1028,6 +1171,14 @@ export default {
 
     commit("setApplyingTransaction", true);
     try {
+      if (state.activeVoteEntryId) {
+        commit("updateVote", {
+          id: state.activeVoteEntryId,
+          voteStatus: "skipped",
+          voterKeys: [],
+          voteCount: 0,
+        });
+      }
       commit("addDayNomination", entry);
       commit("addEvent", {
         type: "nomination",
@@ -1122,11 +1273,10 @@ export default {
       players,
       rootState.roles,
       state.roleStates,
+      nomineeIndex,
     );
     const triggeredVirgin = Boolean(
-      !golemEval.endsNomination &&
-        availableVirgin &&
-        availableVirgin.index === nomineeIndex,
+      !golemEval.endsNomination && availableVirgin,
     );
     if (witchKilled || golemEval.killsNominee) {
       dispatch("reconcileGameState", {
@@ -1139,6 +1289,15 @@ export default {
         preselectedNominatorIndex: nominatorIndex,
       });
     }
+    commit("updateVote", {
+      id: entryId,
+      threshold: voteThreshold(players, entry.isExile),
+      voteStatus: triggeredVirgin
+        ? "pending"
+        : entry.endsNomination
+        ? "skipped"
+        : "voting",
+    });
     if (!deferOpen) {
       commit("setCollapsed", false);
     }
@@ -1181,7 +1340,9 @@ export default {
     );
     commit("setApplyingTransaction", true);
     try {
+      setGhostVotes({ rootState, commit }, target.spentGhostVoterKeys, false);
       commit("removeDayNominationById", entryId);
+      if (!target.isExile) syncStanding({ getters, commit });
       commit("addEvent", {
         type: "status",
         text: target.isSelf

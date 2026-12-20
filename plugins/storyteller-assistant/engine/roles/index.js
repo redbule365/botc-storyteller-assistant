@@ -37,6 +37,7 @@ import {
   zombuulBehavior,
 } from "./bmrDemons";
 import butler from "./butler";
+import bianlianshi from "./bianlianshi";
 import cannibal from "./cannibal";
 import cerenovus from "./cerenovus";
 import chambermaid from "./chambermaid";
@@ -90,6 +91,7 @@ const getSpecialRoleBehaviors = () => ({
   balloonist,
   barber,
   butler,
+  bianlianshi,
   cannibal,
   cerenovus,
   chambermaid,

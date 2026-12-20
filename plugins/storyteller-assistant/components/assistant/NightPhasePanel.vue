@@ -197,9 +197,29 @@
         </div>
       </div>
 
+      <div v-if="votingInfo" class="tb-info-helper">
+        <div class="tb-info-headline">
+          {{ currentStep.roleId === "flowergirl" ? "恶魔投票" : "爪牙提名" }} ·
+          客观结果 {{ votingInfo.result }}
+        </div>
+        <div
+          v-for="line in votingInfo.details"
+          :key="line"
+          class="tb-info-detail"
+        >
+          {{ line }}
+        </div>
+        <div
+          v-for="warning in votingInfo.warnings"
+          :key="warning"
+          class="tb-info-warning"
+        >
+          <font-awesome-icon icon="exclamation-triangle" /> {{ warning }}
+        </div>
+      </div>
       <!-- Concise Status Badges -->
       <div
-        v-if="currentStep.informationPolicy === 'false'"
+        v-else-if="currentStep.informationPolicy === 'false'"
         class="alert-pill danger compact"
       >
         <font-awesome-icon icon="exclamation-triangle" />
@@ -1220,6 +1240,7 @@ export default {
     ...mapState("storyteller", { storyteller: (state) => state }),
     ...mapGetters("storyteller", [
       "currentStep",
+      "votingInfo",
       "currentSelection",
       "isCurrentArbitraryDemonKillStep",
       "vigormortisPoisonStepActive",
@@ -1607,7 +1628,10 @@ export default {
 
       // Role-specific concise guidance
       if (step.roleId === "grandmother") {
-        if (this.storyteller.phase === "firstNight") {
+        if (
+          this.storyteller.phase === "firstNight" ||
+          step.action?.players === 1
+        ) {
           const goodList = this.players
             .map((p, idx) => ({ p, idx }))
             .filter(
@@ -1620,7 +1644,10 @@ export default {
               ({ p, idx }) =>
                 `${this.formatPlayerLabel(idx)}·${p.role?.name || ""}`,
             );
-          headline = "祖母首夜：点选一名善良玩家作为孙子";
+          headline =
+            step.sourceRoleId === "bianlianshi"
+              ? "变脸师（祖母）：点选一名善良玩家作为孙子"
+              : "祖母首夜：点选一名善良玩家作为孙子";
           if (goodList.length) detail = `善良座位：${goodList.join("、")}`;
           if (selected.length) {
             const target = this.players[selected[0]];

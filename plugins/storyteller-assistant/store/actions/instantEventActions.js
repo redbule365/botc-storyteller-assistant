@@ -16,6 +16,30 @@ import { cloneState, getPhaseInstanceKey } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 
 export default {
+  setBianlianshiPendingRole(
+    { state, rootState, getters, commit },
+    { playerIndex, roleId = "" },
+  ) {
+    const info = getters.bianlianshiWindowInfo;
+    const actor = info.actors.find((item) => item.playerIndex === playerIndex);
+    if (!info.available || !actor) return false;
+    const choice = actor.availableRoles.find((role) => role.id === roleId);
+    if (roleId !== "" && (!choice || choice.used)) return false;
+    const before = captureUndoSnapshot(state, rootState);
+    const label = `变脸师（${actor.playerName}）${
+      choice ? "预选" + choice.name : "取消预选"
+    }`;
+    commit("patchRoleState", {
+      playerKey: actor.playerKey,
+      patch: { bianlianshiPendingRoleId: roleId },
+    });
+    commit("addEvent", { type: "day", text: label });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({ kind: "bianlianshi", label, before }),
+    );
+    return true;
+  },
   openArbitraryDeathPanel({ state, commit }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
     commit("setArbitraryDeathPanelOpen", true);

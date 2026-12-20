@@ -183,7 +183,11 @@ export const isRoleAbilityActive = (players, roleId, roles) =>
 
 export const canRegisterAsEvil = (player, roles) =>
   Boolean(
-    player?.role?.id === "recluse" && isPlayerSoberAndHealthy(player, roles),
+    (player?.role?.id === "recluse" &&
+      isPlayerSoberAndHealthy(player, roles)) ||
+      (player?.role?.id === "bianlianshi" &&
+        player.gainedRole?.id === "recluse" &&
+        isPlayerAbilityActive(player, roles)),
   );
 
 export const canRegisterAsGood = (player, roles) =>

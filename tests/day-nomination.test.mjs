@@ -220,3 +220,170 @@ test("3. Witch cursed nominator dies on drag nomination and revives when undone"
   assert.equal(store.state.players.players[0].isDead, false);
   assert.equal(store.getters["storyteller/dayNominationEntries"].length, 0);
 });
+
+const votingStore = () =>
+  createTestStore("tb", ["washerwoman", "chef", "imp", "spy", "monk"]);
+const nominate = async (store, index) =>
+  (
+    await store.dispatch("storyteller/submitDayNomination", {
+      nominatorIndex: index,
+      nomineeIndex: index,
+    })
+  ).entry;
+const toggle = (store, index) =>
+  store.dispatch("storyteller/toggleVoteForActiveNomination", index);
+const lock = async (store, indexes) => {
+  for (const index of indexes) await toggle(store, index);
+  await store.dispatch("storyteller/confirmActiveNominationVote");
+};
+
+test("过半、平票、超票与移除后重算", async () => {
+  const store = votingStore();
+  const mark = () => store.state.session.markedPlayer;
+  const a = await nominate(store, 0);
+  assert.equal(a.threshold, 3);
+  await lock(store, [0, 1]);
+  assert.equal(mark(), -1);
+  await nominate(store, 1);
+  await lock(store, [0, 1, 2]);
+  assert.equal(mark(), 1);
+  const tied = await nominate(store, 2);
+  await lock(store, [0, 1, 2]);
+  assert.equal(mark(), -1);
+  const winner = await nominate(store, 3);
+  await lock(store, [0, 1, 2, 3]);
+  assert.equal(mark(), 3);
+  await store.dispatch("storyteller/removeDayNomination", winner.id);
+  assert.equal(mark(), -1);
+  await store.dispatch("storyteller/removeDayNomination", tied.id);
+  assert.equal(mark(), 1);
+});
+
+test("死人票锁定、禁投、重计、跳过、撤销与 undo", async () => {
+  const store = votingStore();
+  const ghost = () => store.state.players.players[4];
+  store.commit("players/update", {
+    player: ghost(),
+    property: "isDead",
+    value: true,
+  });
+  const a = await nominate(store, 0);
+  assert.equal(a.threshold, 2);
+  await lock(store, [4, 0]);
+  assert.equal(a.spentGhostVoterKeys[0], ghost().storytellerId);
+  assert.ok(ghost().isVoteless);
+  const b = await nominate(store, 1);
+  await toggle(store, 4);
+  assert.equal(b.voteCount, 0);
+  await store.dispatch("storyteller/cancelOrSkipActiveNominationVote");
+  assert.equal(b.voteStatus, "skipped");
+  await store.dispatch("storyteller/reopenNominationVote", a.id);
+  assert.equal(ghost().isVoteless, false);
+  assert.equal(store.state.session.markedPlayer, -1);
+  await lock(store, []);
+  assert.ok(ghost().isVoteless);
+  await store.dispatch("storyteller/removeDayNomination", a.id);
+  assert.equal(ghost().isVoteless, false);
+  await store.dispatch("storyteller/undoLastAction");
+  assert.ok(ghost().isVoteless);
+  assert.equal(store.state.session.markedPlayer, 0);
+  await store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.storyteller.activeVoteEntryId, a.id);
+  assert.equal(ghost().isVoteless, false);
+});
+
+test("旅行者按全场人数过半，放逐不占处决位", async () => {
+  const store = votingStore();
+  const players = store.state.players.players;
+  store.commit("players/update", {
+    player: players[4],
+    property: "isDead",
+    value: true,
+  });
+  store.commit("players/update", {
+    player: players[3],
+    property: "role",
+    value: { id: "thief", team: "traveler" },
+  });
+  await nominate(store, 0);
+  await lock(store, [0, 1]);
+  const exile = await nominate(store, 3);
+  assert.ok(exile.isExile);
+  assert.equal(exile.threshold, 3);
+  await lock(store, [0, 1, 2, 3]);
+  assert.equal(store.state.session.markedPlayer, 0);
+});
+
+test("恢复计票、入夜深拷贝、切本 restart 与重新开局清理", async () => {
+  const store = votingStore();
+  const state = store.state.storyteller;
+  const a = await nominate(store, 0);
+  await toggle(store, 2);
+  store.commit("storyteller/restore", JSON.parse(JSON.stringify(state)));
+  assert.equal(state.activeVoteEntryId, a.id);
+  await lock(store, []);
+  const old = state.dayNominations[0];
+  store.commit("storyteller/beginNight");
+  old.voterKeys.pop();
+  assert.equal(state.previousDayNominations[0].voterKeys.length, 1);
+  assert.equal(state.previousDayNominations[0].voters[0].team, "demon");
+  assert.equal(state.dayNominations.length, 0);
+  assert.equal(state.activeVoteEntryId, null);
+  store.commit("storyteller/restart");
+  assert.equal(state.previousDayNominations.length, 0);
+  store.commit("storyteller/beginDay");
+  await nominate(store, 1);
+  store.commit("storyteller/start");
+  assert.equal(state.activeVoteEntryId, null);
+  assert.equal(state.dayNominations.length, 0);
+});
+
+test("贞洁者结算后只在未处决时进入计票", async () => {
+  for (const index of [0, 2]) {
+    const store = createTestStore("tb", [
+      "chef",
+      "virgin",
+      "poisoner",
+      "imp",
+      "monk",
+    ]);
+    const { entry } = await store.dispatch("storyteller/submitDayNomination", {
+      nominatorIndex: index,
+      nomineeIndex: 1,
+    });
+    assert.equal(entry.voteStatus, "pending");
+    await store.dispatch("storyteller/confirmDayVirgin");
+    assert.equal(entry.voteStatus, index === 0 ? "skipped" : "voting");
+    assert.equal(
+      store.state.storyteller.activeVoteEntryId,
+      index === 0 ? null : entry.id,
+    );
+  }
+});
+
+test("次夜步骤使用白天真实身份快照", async () => {
+  const store = createTestStore("snv", [
+    "flowergirl",
+    "towncrier",
+    "witch",
+    "fanggu",
+    "sage",
+  ]);
+  await nominate(store, 2);
+  await lock(store, [3]);
+  store.commit("storyteller/beginNight");
+  for (const index of [2, 3]) {
+    store.commit("players/update", {
+      player: store.state.players.players[index],
+      property: "role",
+      value: store.state.roles.get("clockmaker"),
+    });
+  }
+  const steps = store.getters["storyteller/nightSteps"];
+  for (const roleId of ["flowergirl", "towncrier"]) {
+    const step = steps.find((item) => item.roleId === roleId);
+    assert.ok(step);
+    store.state.storyteller.reviewStep = step;
+    assert.equal(store.getters["storyteller/votingInfo"].result, "是");
+  }
+});

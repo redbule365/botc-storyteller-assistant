@@ -824,32 +824,31 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
-  beginRedHerringConfiguration({ commit }) {
+  beginRedHerringConfiguration({ state, commit }) {
     commit("setTbIntroDraft", null);
     commit("setSelectingGrandchild", false);
     commit("setSelectingLunaticMinions", false);
-    commit("players/initializeAlignments", null, { root: true });
+    if (state.phase === "setup") {
+      commit("players/initializeAlignments", null, { root: true });
+    }
     commit("setSelectingRedHerring", true);
   },
   cancelRedHerringConfiguration({ commit }) {
     commit("setSelectingRedHerring", false);
   },
-  configureRedHerringPlayer({ state, rootState, commit }, playerIndex) {
+  configureRedHerringPlayer(
+    { state, rootState, getters, commit },
+    playerIndex,
+  ) {
     const players = rootState.players.players || [];
     const roles = rootState.roles;
-    const realFtIdx = players.findIndex(
-      (p) => p.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
-    );
-    const drunkFtIdx =
-      realFtIdx >= 0
-        ? -1
-        : players.findIndex(
-            (p) =>
-              (p.role?.id === "fortuneteller" && isPlayerTheDrunk(p, roles)) ||
-              (p.role?.id === "drunk" && p.gainedRole?.id === "fortuneteller"),
-          );
-    if (realFtIdx < 0 && drunkFtIdx < 0) return;
-    const isDrunkFt = realFtIdx < 0 && drunkFtIdx >= 0;
+    const sourceIndex = getters.redHerringSourceIndex;
+    const source = players[sourceIndex];
+    if (!source) return;
+    const sourceKey = getPlayerKey(source, sourceIndex);
+    const gained = source.role?.id === "bianlianshi";
+    const isDrunkFt =
+      source.role?.id === "drunk" || isPlayerTheDrunk(source, roles);
     const target = players[playerIndex];
     if (
       !target ||
@@ -860,12 +859,17 @@ export default {
     }
     const ftRole = roles.get("fortuneteller");
     const reminderName = ftRole?.reminders?.[0] || "宿敌";
-    const currentIdx = getRedHerringPlayerIndex(players, roles);
+    const currentIdx = getRedHerringPlayerIndex(players, roles, sourceKey);
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
     try {
-      clearRoleReminder(commit, { role: "fortuneteller", name: reminderName });
+      clearRoleReminder(commit, {
+        role: "fortuneteller",
+        name: reminderName,
+        sourceKey,
+        includeLegacy: !gained,
+      });
       if (isDrunkFt && currentIdx === playerIndex) {
         commit("setSelectingRedHerring", false);
         commit("addEvent", {
@@ -892,7 +896,10 @@ export default {
             name: reminderName,
             lifecycle: "identity",
             effect: "redHerring",
-            storytellerKey: "fortuneteller-red-herring",
+            storytellerSourceKey: sourceKey,
+            storytellerKey: gained
+              ? `fortuneteller-red-herring-${sourceKey}`
+              : "fortuneteller-red-herring",
           },
         },
         { root: true },
@@ -955,12 +962,17 @@ export default {
     }
     const gmRole = roles.get("grandmother");
     const reminderName = gmRole?.reminders?.[0] || "孙子";
-    const currentIdx = findGrandchildIndex(players, roles);
+    const sourceKey = getPlayerKey(gmPlayer, gmIndex);
+    const currentIdx = findGrandchildIndex(players, roles, sourceKey);
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
     try {
-      clearRoleReminder(commit, { role: "grandmother", name: reminderName });
+      clearRoleReminder(commit, {
+        role: "grandmother",
+        name: reminderName,
+        sourceKey,
+      });
       if (isDrunkGm && currentIdx === playerIndex) {
         commit("setSelectingGrandchild", false);
         commit("addEvent", {
@@ -988,10 +1000,8 @@ export default {
             lifecycle: "continuous",
             effect: "grandchild",
             sourceBound: true,
-            storytellerKey: `grandmother-grandchild-${getPlayerKey(
-              gmPlayer,
-              gmIndex,
-            )}`,
+            storytellerSourceKey: sourceKey,
+            storytellerKey: `grandmother-grandchild-${sourceKey}`,
           },
         },
         { root: true },

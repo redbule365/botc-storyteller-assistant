@@ -1,4 +1,5 @@
 import { getRoleBehavior } from "../../engine/roles";
+import { isBianlianshiChoice } from "../../engine/roles/bianlianshi";
 import {
   getEvilTwinPlayerIndex,
   getPlayerSourceRoleId,
@@ -60,6 +61,93 @@ import {
   captureUndoSnapshot,
   createUndoEntry,
 } from "../helpers/undo";
+
+function expireBianlianshiRoles(state, rootState, commit) {
+  const pending = [];
+  rootState.players.players.forEach((player, playerIndex) => {
+    if (getPlayerSourceRoleId(player, rootState.roles) !== "bianlianshi")
+      return;
+    const playerKey = getPlayerKey(player, playerIndex);
+    const runtime = state.roleStates[playerKey] || {};
+    const roleId = runtime.bianlianshiPendingRoleId;
+    const used = runtime.bianlianshiUsedRoleIds || [];
+    if (roleId) pending.push({ playerIndex, playerKey, roleId, used });
+    const previous = player.gainedRole?.id || runtime.bianlianshiGainedRoleId;
+    if (!previous && !roleId) return;
+    if (previous) {
+      commit(
+        "players/setGainedRole",
+        { playerIndex, role: {} },
+        { root: true },
+      );
+      clearStorytellerReminder(commit, {
+        key: `ability-used-${playerIndex}-${previous}`,
+      });
+      if (previous === "grandmother") {
+        clearStorytellerReminder(commit, {
+          key: `grandmother-grandchild-${playerKey}`,
+        });
+      }
+      if (previous === "fortuneteller") {
+        clearStorytellerReminder(commit, {
+          key: `fortuneteller-red-herring-${playerKey}`,
+        });
+      }
+    }
+    commit("patchRoleState", {
+      playerKey,
+      patch: {
+        bianlianshiGainedNight: 0,
+        bianlianshiGainedRoleId: "",
+        bianlianshiMoonchildNight:
+          previous === "moonchild" &&
+          player.isDead &&
+          runtime.moonchildChosen &&
+          runtime.moonchildTargetKey &&
+          !runtime.deathHandled
+            ? state.night + 1
+            : 0,
+        used: false,
+        usedNight: 0,
+        gainedAbilityUsed: false,
+        gainedAbilityUsedNight: 0,
+        deathHandled: previous === "moonchild" && Boolean(runtime.deathHandled),
+      },
+    });
+  });
+  return pending;
+}
+
+function grantBianlianshiRoles(state, rootState, commit, pending) {
+  pending.forEach(({ playerIndex, playerKey, roleId, used }) => {
+    const player = rootState.players.players[playerIndex];
+    const role = rootState.roles.get(roleId);
+    const label = `变脸师（${formatPlayerLabel(player, playerIndex)}）`;
+    const patch = { bianlianshiPendingRoleId: "" };
+    let reason = "";
+    if (player.isDead) reason = "已死亡";
+    else if (!isPlayerAbilityActive(player, rootState.roles))
+      reason = "醉酒或中毒";
+    else if (
+      used.includes(roleId) ||
+      !isBianlianshiChoice(role, rootState.edition)
+    )
+      reason = "角色不可用";
+    if (!reason) {
+      commit("players/setGainedRole", { playerIndex, role }, { root: true });
+      patch.bianlianshiUsedRoleIds = [...used, roleId];
+      patch.bianlianshiGainedNight = state.night;
+      patch.bianlianshiGainedRoleId = roleId;
+    }
+    commit("patchRoleState", { playerKey, patch });
+    commit("addEvent", {
+      type: "night",
+      text: reason
+        ? `${label}${reason}，变脸未生效`
+        : `${label}获得${role.name}能力`,
+    });
+  });
+}
 
 export default {
   beginNight({ state, rootState, commit, dispatch }, deadPlayerIndexes = []) {
@@ -152,6 +240,7 @@ export default {
         text: "今日平安日，无人被处决",
       });
     }
+    const pending = expireBianlianshiRoles(state, rootState, commit);
     commit("beginNight", payload.deadPlayerIndexes || []);
     commit("session/setMarkedPlayer", -1, { root: true });
     commit("expireSuspendedContinuousEffects", {
@@ -168,6 +257,7 @@ export default {
       roles: rootState.roles,
       night: state.night,
     });
+    grantBianlianshiRoles(state, rootState, commit, pending);
     dispatch("reconcileGameState", {
       mutationType: "storyteller/beginNight",
       previousPlayers,
@@ -683,21 +773,20 @@ export default {
     Object.keys(suspended).forEach((roleId) => sourceRoleIds.add(roleId));
 
     const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
+    const isSource = (player, roleId) => {
+      const source = getPlayerSourceRoleId(player, rootState.roles);
+      if (roleId === "philosopher") return source === roleId;
+      return (
+        player.role?.id === roleId ||
+        (source === "bianlianshi" && player.gainedRole?.id === roleId)
+      );
+    };
     const sourcePlayersFor = (roleId, list = players) =>
-      roleId === "philosopher"
-        ? list.filter(
-            (player) =>
-              getPlayerSourceRoleId(player, rootState.roles) === "philosopher",
-          )
-        : list.filter((player) => player.role?.id === roleId);
+      list.filter((player) => isSource(player, roleId));
     const sourcePlayerKeysFor = (roleId, list = players) =>
       list
         .map((player, index) => ({ player, key: getPlayerKey(player, index) }))
-        .filter(({ player }) =>
-          roleId === "philosopher"
-            ? getPlayerSourceRoleId(player, rootState.roles) === "philosopher"
-            : player.role?.id === roleId,
-        )
+        .filter(({ player }) => isSource(player, roleId))
         .map(({ key }) => key);
     const sourceIsActive = (roleId) =>
       sourcePlayersFor(roleId).some((source) =>
@@ -1136,8 +1225,15 @@ export default {
       const definition = getRoleBehavior(step.roleId).reminders?.[
         action.reminderIndex
       ];
+      const sourceKey =
+        step.roleId === "monk" ? getPlayerKey(player, playerIndex) : "";
       if (action.uniqueReminder && reminderName) {
-        clearRoleReminder(commit, { role: step.roleId, name: reminderName });
+        clearRoleReminder(commit, {
+          role: step.roleId,
+          name: reminderName,
+          sourceKey,
+          includeLegacy: step.sourceRoleId !== "bianlianshi",
+        });
       }
       if (reminderName) {
         const reminderTargets =
@@ -1154,6 +1250,7 @@ export default {
                 imageAlt: step.roleId,
                 name: reminderName,
                 storytellerKey: step.id,
+                ...(sourceKey ? { storytellerSourceKey: sourceKey } : {}),
                 storytellerNight: state.night,
                 ...(characterId ? { storytellerCharacterId: characterId } : {}),
                 ...(definition || {}),
@@ -1488,7 +1585,7 @@ export default {
     if (state.phase === "setup" && state.tbIntroDraft) {
       return dispatch("toggleTbIntroDraftPlayer", playerIndex);
     }
-    if (state.phase === "setup" && state.selectingRedHerring) {
+    if (state.selectingRedHerring) {
       return dispatch("configureRedHerringPlayer", playerIndex);
     }
     if (state.phase === "setup" && state.selectingGrandchild) {

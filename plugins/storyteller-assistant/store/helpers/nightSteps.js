@@ -250,7 +250,15 @@ export const buildNightSteps = (state, rootState) => {
         isScarletWomanNotify: true,
       });
     }
-    if (!role[orderKey]) return;
+    const firstWake =
+      sourceRoleId === "bianlianshi" &&
+      runtime.bianlianshiGainedNight === state.night &&
+      player.gainedRole?.id &&
+      role.firstNight &&
+      (!role.otherNight ||
+        ["grandmother", "chef", "investigator"].includes(role.id));
+    const wakePhase = firstWake ? "firstNight" : state.phase;
+    if (!role[wakePhase]) return;
     if (role.id === "damsel" && state.phase === "otherNight") return;
     if (
       role.id === "mezepheles" &&
@@ -353,7 +361,7 @@ export const buildNightSteps = (state, rootState) => {
     if (
       effectiveBehavior.shouldWake &&
       !effectiveBehavior.shouldWake({
-        phase: state.phase,
+        phase: wakePhase,
         player,
         playerIndex: index,
         players: rootState.players.players,
@@ -367,7 +375,7 @@ export const buildNightSteps = (state, rootState) => {
       return;
     const stepConfig = effectiveBehavior.getStepConfig
       ? effectiveBehavior.getStepConfig({
-          phase: state.phase,
+          phase: wakePhase,
           player,
           playerIndex: index,
           players: rootState.players.players,
@@ -406,7 +414,7 @@ export const buildNightSteps = (state, rootState) => {
     const stepOrder =
       state.phase === "firstNight" && role.id === "lunatic"
         ? 7.5
-        : role[orderKey];
+        : role[wakePhase];
     steps.push({
       id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}`,
       order: stepOrder,
@@ -415,6 +423,8 @@ export const buildNightSteps = (state, rootState) => {
       roleName: isGainedAbility
         ? sourceRoleId === "drunk"
           ? `${role.name}（${sourceRole.name}）`
+          : sourceRoleId === "bianlianshi"
+          ? `${sourceRole.name}（${role.name}）`
           : `${sourceRole.name}（${role.name}能力）`
         : role.id === "lunatic" &&
           player.gainedRole?.team === "demon" &&
@@ -438,8 +448,8 @@ export const buildNightSteps = (state, rootState) => {
       reminder: resolveRoleReminder(
         state.copyOverrides,
         role.id,
-        state.phase,
-        role[reminderKey] || "",
+        wakePhase,
+        role[`${wakePhase}Reminder`] || "",
       ),
       actorIndexes,
       sourcePlayerIndex: index,

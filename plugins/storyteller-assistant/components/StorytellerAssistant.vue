@@ -50,6 +50,8 @@
       :show-artist-event="showArtistEvent"
       :show-damsel-event="showDamselEvent"
       :show-psychopath-event="showPsychopathEvent"
+      :show-bianlianshi-event="showBianlianshiEvent"
+      :is-bianlianshi-panel-active="isBianlianshiPanelActive"
       @toggle-arbitrary-death="toggleArbitraryDeathPanel"
       @toggle-sweetheart="toggleSweetheartPanel"
       @toggle-klutz="toggleKlutzPanel"
@@ -57,6 +59,7 @@
       @toggle-artist="toggleArtistPanel"
       @toggle-damsel="toggleDamselPanel"
       @toggle-psychopath="togglePsychopathPanel"
+      @toggle-bianlianshi="toggleBianlianshiPanel"
     />
 
     <!-- Centered Grimoire Hub (yields automatically during daytime voting) -->
@@ -85,15 +88,44 @@
       <!-- Minimal Top Utility Bar -->
       <header class="hub-top">
         <div class="hub-phase">
-          <span class="phase-dot" aria-hidden="true">
-            <font-awesome-icon :icon="phaseIcon" />
-          </span>
-          <strong class="phase-label">{{ phaseTitle }}</strong>
-          <span v-if="isNight && progress.total" class="phase-count">
-            {{ progress.current }}/{{ progress.total }}
-          </span>
+          <button
+            v-if="canToggleDaySummary"
+            type="button"
+            class="phase-toggle-btn"
+            :class="{ 'is-open': daySummaryOpen }"
+            :aria-expanded="String(daySummaryOpen)"
+            :title="daySummaryOpen ? '收起今日记录' : '查看今日记录'"
+            @click="toggleDaySummary"
+          >
+            <span class="phase-dot" aria-hidden="true">
+              <font-awesome-icon :icon="phaseIcon" />
+            </span>
+            <strong class="phase-label">{{ phaseTitle }}</strong>
+            <span
+              v-if="daySummaryBadgeCount > 0"
+              class="phase-count"
+              aria-hidden="true"
+            >
+              {{ daySummaryBadgeCount }}
+            </span>
+            <span
+              v-else-if="hasDawnChanges"
+              class="phase-summary-dot"
+              aria-hidden="true"
+            ></span>
+            <span class="phase-caret" aria-hidden="true">▾</span>
+          </button>
+          <template v-else>
+            <span class="phase-dot" aria-hidden="true">
+              <font-awesome-icon :icon="phaseIcon" />
+            </span>
+            <strong class="phase-label">{{ phaseTitle }}</strong>
+            <span v-if="isNight && progress.total" class="phase-count">
+              {{ progress.current }}/{{ progress.total }}
+            </span>
+          </template>
           <span
-            v-else-if="storyteller.phase === 'day' && isActiveVortox"
+            v-if="storyteller.phase === 'day' && isActiveVortox"
             class="phase-vortox-tag"
             :class="{ 'is-satisfied': dayExecutionEntries.length > 0 }"
             :title="
@@ -309,6 +341,39 @@
             />
             <span v-if="!isArtistPanelActive">艺术家</span>
           </button>
+
+          <button
+            v-if="showBianlianshiEvent"
+            type="button"
+            class="hub-top-arbitrary-btn is-sweetheart"
+            :class="{
+              active: isBianlianshiPanelActive,
+              'is-standby':
+                !isBianlianshiPanelActive && !bianlianshiWindowInfo.handled,
+              'is-handled':
+                !isBianlianshiPanelActive && bianlianshiWindowInfo.handled,
+            }"
+            :title="
+              isBianlianshiPanelActive
+                ? '返回白天'
+                : bianlianshiWindowInfo.handled
+                ? '变脸师（已指定今晚能力）'
+                : '变脸师（指定今晚获得的善良能力）'
+            "
+            :aria-label="
+              isBianlianshiPanelActive
+                ? '返回白天'
+                : bianlianshiWindowInfo.handled
+                ? '变脸师（已指定今晚能力）'
+                : '变脸师（指定今晚获得的善良能力）'
+            "
+            @click="toggleBianlianshiPanel"
+          >
+            <font-awesome-icon
+              :icon="isBianlianshiPanelActive ? 'undo' : 'theater-masks'"
+            />
+            <span v-if="!isBianlianshiPanelActive">变脸师</span>
+          </button>
         </div>
       </header>
 
@@ -358,7 +423,8 @@
             isMadnessPanelActive ||
             isArtistPanelActive ||
             isDamselPanelActive ||
-            isPsychopathPanelActive
+            isPsychopathPanelActive ||
+            isBianlianshiPanelActive
           "
           :is-midgame-evil-twin-task="isMidgameEvilTwinTask"
           :evil-twin-task-alignment="evilTwinTaskAlignment"
@@ -367,7 +433,9 @@
           :is-night="isNight"
           :step-cue-summary="stepCueSummary"
           :undo-tooltip="undoTooltip"
+          :is-bianlianshi-panel-active="isBianlianshiPanelActive"
           @launch-step-cue="launchStepCue"
+          @close-bianlianshi="closeBianlianshiPanel"
           @undo-evil-twin-trigger="undoEvilTwinTrigger"
           @undo-last-day-execution="undoLastDayExecution"
         />
@@ -398,6 +466,8 @@
           ref="dayPhasePanel"
           v-else-if="storyteller.phase === 'day'"
           :undo-tooltip="undoTooltip"
+          :show-day-summary="daySummaryOpen"
+          @close-day-summary="closeDaySummary"
           @previous="previous"
           @begin-night="beginNight"
         />
@@ -455,6 +525,7 @@
 
     <NominationOverlay
       :show-nomination-hint="showNominationHint"
+      :show-nomination-guide="showNominationGuide"
       :nomination-notice="nominationNotice"
       :nomination-drag-session="nominationDragSession"
     />
@@ -483,7 +554,6 @@ import { TB_INTRO_META } from "../engine/roles/tbInfo";
 import { resolveSystemStepCopy, resolveUiCopy } from "../copy/storage";
 import { isTeensyvilleGame } from "@/teensyville";
 
-const NOMINATION_HINT_SEEN_KEY = "storyteller_nomination_hint_seen";
 const HUB_COLLAPSE_MS = 220;
 const HUB_EXPAND_MS = 320;
 const HUB_EXPAND_OVERLAP_MS = 120;
@@ -492,6 +562,8 @@ const TEENSY_BEAT1_MS = 1350;
 const TEENSY_BEAT2_MS = 2200;
 const TEENSY_BEAT_LEAVE_MS = 200;
 const STANDARD_TRANSITION_MS = 850;
+const EDITION_REVEAL_HOLD_MS = 950;
+const EDITION_REVEAL_RETRACT_MS = 180;
 const REDUCED_MOTION_TRANSITION_MS = 520;
 const DEFAULT_TEENSYVILLE_RULES = ["邪恶阵营不互认", "恶魔无伪装"];
 
@@ -540,6 +612,8 @@ export default {
   data() {
     return {
       showCharacterChoice: false,
+      bianlianshiPanelOpen: false,
+      daySummaryOpen: false,
       characterChoiceMode: "action",
       drunkSetupSeatIndex: -1,
       activeCharacterSlotKey: "",
@@ -550,11 +624,15 @@ export default {
       blankPointerDown: null,
       showNominationHint: false,
       nominationHintTimer: null,
+      showNominationGuide: false,
+      nominationGuideDelayTimer: null,
+      nominationGuideTimer: null,
       nominationNotice: "",
       nominationNoticeTimer: null,
       nominationSettleTimer: null,
       activePhaseTransition: null,
       phaseTransitionStage: "idle",
+      pendingTransitionKind: "",
       phaseTransitionSeq: 0,
       phaseCollapseTimer: null,
       phaseTransitionTimer: null,
@@ -600,6 +678,7 @@ export default {
       "progress",
       "isActiveVortox",
       "dayExecutionEntries",
+      "dayNominationEntries",
       "isExecutingDay",
       "isNominatingDay",
       "isArbitraryDeathPanelActive",
@@ -616,6 +695,7 @@ export default {
       "damselGuessWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
+      "bianlianshiWindowInfo",
       "canUndo",
       "nextUndoLabel",
     ]),
@@ -665,11 +745,16 @@ export default {
       if (this.isPsychopathPanelActive) {
         return `${this.phaseTitle} · 精神病患者`;
       }
+      if (this.isBianlianshiPanelActive) {
+        return `${this.phaseTitle} · 变脸师`;
+      }
       if (this.isNight && this.currentStep) {
         return `${this.phaseTitle} ${this.progress.current}/${this.progress.total} · ${this.currentStep.roleName}`;
       }
       if (this.storyteller.phase === "day") {
         if (this.isExecutingDay) return `${this.phaseTitle} · 执行处决中`;
+        if (this.storyteller.activeVoteEntryId && !this.storyteller.manualStep)
+          return this.phaseTitle + " · 计票中";
         if (this.isNominatingDay) return `${this.phaseTitle} · 提名中`;
         if (this.dayExecutionEntries.length) {
           const labels = this.dayExecutionEntries
@@ -728,6 +813,48 @@ export default {
           !this.isMidgameEvilTwinTask,
       );
     },
+    showBianlianshiEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.bianlianshiWindowInfo?.available &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    isBianlianshiPanelActive() {
+      return Boolean(
+        this.bianlianshiPanelOpen &&
+          this.showBianlianshiEvent &&
+          !this.hasOtherInstantPanelActive,
+      );
+    },
+    hasOtherInstantPanelActive() {
+      return Boolean(
+        this.isMidgameEvilTwinTask ||
+          this.isArbitraryDeathPanelActive ||
+          this.isSweetheartPanelActive ||
+          this.isKlutzPanelActive ||
+          this.isMadnessPanelActive ||
+          this.isArtistPanelActive ||
+          this.isDamselPanelActive ||
+          this.isPsychopathPanelActive,
+      );
+    },
+    canToggleDaySummary() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          !this.hasOtherInstantPanelActive &&
+          !this.isBianlianshiPanelActive,
+      );
+    },
+    daySummaryBadgeCount() {
+      return this.dayNominationEntries.length;
+    },
+    hasDawnChanges() {
+      return Boolean(
+        (this.storyteller.lastNightDeathIndexes || []).length ||
+          (this.storyteller.lastNightRevivalIndexes || []).length,
+      );
+    },
     hasTopInstantEvents() {
       return Boolean(
         this.showArbitraryDeathEvent ||
@@ -736,7 +863,8 @@ export default {
           this.showMadnessEvent ||
           this.showArtistEvent ||
           this.showDamselEvent ||
-          this.showPsychopathEvent,
+          this.showPsychopathEvent ||
+          this.showBianlianshiEvent,
       );
     },
     isMidgameEvilTwinTask() {
@@ -1265,6 +1393,46 @@ export default {
         this.$store.dispatch("storyteller/openPsychopathPanel");
       }
     },
+    closeOtherInstantEventPanelsForBianlianshi() {
+      if (this.isArbitraryDeathPanelActive) {
+        this.$store.dispatch("storyteller/closeArbitraryDeathPanel");
+      }
+      if (this.isSweetheartPanelActive) {
+        this.$store.dispatch("storyteller/closeSweetheartPanel");
+      }
+      if (this.isKlutzPanelActive) {
+        this.$store.dispatch("storyteller/closeKlutzPanel");
+      }
+      if (this.isMadnessPanelActive) {
+        this.$store.dispatch("storyteller/closeMadnessPanel");
+      }
+      if (this.isArtistPanelActive) {
+        this.$store.dispatch("storyteller/closeArtistPanel");
+      }
+      if (this.isDamselPanelActive) {
+        this.$store.dispatch("storyteller/closeDamselPanel");
+      }
+      if (this.isPsychopathPanelActive) {
+        this.$store.dispatch("storyteller/closePsychopathPanel");
+      }
+    },
+    toggleBianlianshiPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        this.closeOtherInstantEventPanelsForBianlianshi();
+        this.bianlianshiPanelOpen = true;
+        return;
+      }
+      if (this.isBianlianshiPanelActive) {
+        this.bianlianshiPanelOpen = false;
+      } else {
+        this.closeOtherInstantEventPanelsForBianlianshi();
+        this.bianlianshiPanelOpen = true;
+      }
+    },
+    closeBianlianshiPanel() {
+      this.bianlianshiPanelOpen = false;
+    },
     selectPhilosopherSkip() {
       if (this.currentStep?.roleId !== "philosopher") return;
       this.selectActionCharacter("");
@@ -1383,18 +1551,22 @@ export default {
     },
     triggerFirstTimeNominationHint() {
       if (typeof window === "undefined") return;
-      try {
-        if (window.localStorage.getItem(NOMINATION_HINT_SEEN_KEY)) return;
-        window.localStorage.setItem(NOMINATION_HINT_SEEN_KEY, "1");
-      } catch (e) {
-        // Ignore storage errors and still show once in this session
-      }
       this.dismissNominationHint();
+      this.dismissNominationGuide();
       this.showNominationHint = true;
       this.nominationHintTimer = window.setTimeout(() => {
         this.showNominationHint = false;
         this.nominationHintTimer = null;
-      }, 4200);
+      }, 3800);
+      this.nominationGuideDelayTimer = window.setTimeout(() => {
+        this.nominationGuideDelayTimer = null;
+        if (!this.isNominatingDay || this.nominationDragSession.active) return;
+        this.showNominationGuide = true;
+        this.nominationGuideTimer = window.setTimeout(() => {
+          this.showNominationGuide = false;
+          this.nominationGuideTimer = null;
+        }, 3400);
+      }, 360);
     },
     dismissNominationHint() {
       if (this.nominationHintTimer) {
@@ -1402,6 +1574,17 @@ export default {
         this.nominationHintTimer = null;
       }
       this.showNominationHint = false;
+    },
+    dismissNominationGuide() {
+      if (this.nominationGuideDelayTimer) {
+        clearTimeout(this.nominationGuideDelayTimer);
+        this.nominationGuideDelayTimer = null;
+      }
+      if (this.nominationGuideTimer) {
+        clearTimeout(this.nominationGuideTimer);
+        this.nominationGuideTimer = null;
+      }
+      this.showNominationGuide = false;
     },
     showNominationBlockedNotice(message) {
       if (!message) return;
@@ -1449,8 +1632,13 @@ export default {
       });
       return best;
     },
+    suppressNominationClick(event) {
+      // A pointerup that submits a self-nomination may also emit a token click.
+      if (event.target.closest?.(".player .token")) event.stopPropagation();
+    },
     handleNominationPointerDown(event) {
-      if (!this.isNominatingDay) return;
+      document.removeEventListener("click", this.suppressNominationClick, true);
+      if (!this.isNominatingDay || this.storyteller.activeVoteEntryId) return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
       const target = event.target;
       if (!target || typeof target.closest !== "function") return;
@@ -1465,7 +1653,13 @@ export default {
       if (this.nominationSettleTimer) {
         this.cleanupNominationDrag();
       }
+      this.dismissNominationHint();
+      this.dismissNominationGuide();
       event.preventDefault();
+      document.addEventListener("click", this.suppressNominationClick, {
+        capture: true,
+        once: true,
+      });
       const rect = tokenEl.getBoundingClientRect();
       const startX = rect.left + rect.width / 2;
       const startY = rect.top + rect.height / 2;
@@ -1695,8 +1889,35 @@ export default {
       this.$store.dispatch("setNight", { isNight: false });
       this.resetLocalUiState();
     },
-    resetLocalUiState() {
-      this.clearPhaseTransition();
+    toggleDaySummary() {
+      if (!this.canToggleDaySummary) return;
+      this.daySummaryOpen = !this.daySummaryOpen;
+      this.resetAssistantScroll();
+    },
+    closeDaySummary() {
+      this.daySummaryOpen = false;
+    },
+    isEditionTransitionPendingOrActive() {
+      return (
+        this.pendingTransitionKind === "edition" ||
+        Boolean(this.storyteller?.editionRevealActive)
+      );
+    },
+    setStoreEditionRevealActive(active) {
+      const next = Boolean(active);
+      if (Boolean(this.storyteller?.editionRevealActive) !== next) {
+        this.$store.commit("storyteller/setEditionRevealActive", next);
+      }
+    },
+    resetLocalUiState({ keepEditionTransition = false } = {}) {
+      if (
+        !keepEditionTransition ||
+        !this.isEditionTransitionPendingOrActive()
+      ) {
+        this.clearPhaseTransition();
+      }
+      this.bianlianshiPanelOpen = false;
+      this.daySummaryOpen = false;
       this.abilitySkipStepId = "";
       this.$refs.dayPhasePanel?.resetLocalUiState?.();
       this.closeCharacterChoice();
@@ -2041,6 +2262,7 @@ export default {
         this.phaseExpandTriggerTimer = null;
       }
       this.activePhaseTransition = null;
+      this.pendingTransitionKind = "";
       if (this.phaseTransitionStage === "expanding") {
         return;
       }
@@ -2056,8 +2278,75 @@ export default {
       this.phaseTransitionSeq += 1;
       this.clearPhaseTransitionTimers();
       this.activePhaseTransition = null;
+      this.pendingTransitionKind = "";
       this.phaseTransitionStage = "idle";
+      this.setStoreEditionRevealActive(false);
       this.setStorePhaseTransitioning(false);
+    },
+    startEditionTransition(edition) {
+      if (this.session.isSpectator) return;
+      if (this.isReducedOrStaticMotion()) {
+        this.clearPhaseTransition();
+        return;
+      }
+      const targetEdition = edition || this.edition;
+      if (!targetEdition) return;
+      const hasOpenHub =
+        this.storyteller.enabled &&
+        !this.storyteller.collapsed &&
+        !this.isVoting;
+
+      this.clearPhaseTransitionTimers();
+      this.activePhaseTransition = null;
+      this.closeCharacterChoice();
+      this.phaseTransitionSeq += 1;
+      const seq = this.phaseTransitionSeq;
+      this.pendingTransitionKind = "edition";
+      this.setStoreEditionRevealActive(false);
+      this.setStorePhaseTransitioning(true);
+
+      const revealEditionCover = () => {
+        if (this.phaseTransitionSeq !== seq) return;
+        this.phaseTransitionStage = "overlay";
+        this.setStoreEditionRevealActive(true);
+
+        this.phaseTransitionTimer = setTimeout(() => {
+          this.phaseTransitionTimer = null;
+          if (this.phaseTransitionSeq !== seq) return;
+          this.setStoreEditionRevealActive(false);
+          if (hasOpenHub) {
+            this.phaseExpandTriggerTimer = setTimeout(() => {
+              this.phaseExpandTriggerTimer = null;
+              if (this.phaseTransitionSeq !== seq) return;
+              this.pendingTransitionKind = "";
+              if (
+                !this.storyteller.collapsed &&
+                this.storyteller.enabled &&
+                !this.session.isSpectator
+              ) {
+                this.startHubExpand(seq);
+              } else {
+                this.phaseTransitionStage = "idle";
+                this.setStorePhaseTransitioning(false);
+              }
+            }, EDITION_REVEAL_RETRACT_MS);
+          } else {
+            this.pendingTransitionKind = "";
+            this.phaseTransitionStage = "idle";
+            this.setStorePhaseTransitioning(false);
+          }
+        }, EDITION_REVEAL_HOLD_MS);
+      };
+
+      if (hasOpenHub) {
+        this.phaseTransitionStage = "collapsing";
+        this.phaseCollapseTimer = setTimeout(() => {
+          this.phaseCollapseTimer = null;
+          revealEditionCover();
+        }, HUB_COLLAPSE_MS);
+      } else {
+        revealEditionCover();
+      }
     },
     undoGameEnd() {
       this.abilitySkipStepId = "";
@@ -2073,10 +2362,40 @@ export default {
   },
   watch: {
     edition() {
-      this.resetLocalUiState();
+      this.resetLocalUiState({ keepEditionTransition: true });
     },
-    "storyteller.phase"() {
+    "storyteller.phase"(phase) {
+      if (phase !== "day") {
+        this.bianlianshiPanelOpen = false;
+        this.daySummaryOpen = false;
+      }
       this.resetAssistantScroll();
+    },
+    hasOtherInstantPanelActive(active) {
+      if (active) {
+        this.bianlianshiPanelOpen = false;
+        this.daySummaryOpen = false;
+      }
+    },
+    isBianlianshiPanelActive(active) {
+      if (active) {
+        this.daySummaryOpen = false;
+      }
+    },
+    "storyteller.activeVoteEntryId"(entryId) {
+      if (entryId) {
+        this.daySummaryOpen = false;
+      }
+    },
+    isExecutingDay(active) {
+      if (active) {
+        this.daySummaryOpen = false;
+      }
+    },
+    "storyteller.manualStep"(step) {
+      if (step) {
+        this.daySummaryOpen = false;
+      }
     },
     "storyteller.stepIndex": "resetAssistantScroll",
     isMidgameEvilTwinTask(active) {
@@ -2092,9 +2411,11 @@ export default {
     currentStepSkipDead: "skipDeadCurrentStep",
     isNominatingDay(active) {
       if (active) {
+        this.daySummaryOpen = false;
         this.triggerFirstTimeNominationHint();
       } else {
         this.dismissNominationHint();
+        this.dismissNominationGuide();
         this.cleanupNominationDrag();
       }
     },
@@ -2107,6 +2428,9 @@ export default {
         } else if (mutation.type === "storyteller/beginNight") {
           this.startPhaseTransition("otherNight");
         } else if (mutation.type === "storyteller/beginDay") {
+          const isFirstDayPeaceful =
+            this.storyteller.day <= 1 && !this.hasDawnChanges;
+          this.daySummaryOpen = !isFirstDayPeaceful;
           this.startPhaseTransition("day");
         } else if (mutation.type === "storyteller/finish") {
           if (
@@ -2123,6 +2447,8 @@ export default {
           !this.storyteller.enabled
         ) {
           this.clearPhaseTransition();
+        } else if (mutation.type === "storyteller/notifyEditionSwitched") {
+          this.startEditionTransition(mutation.payload || this.edition);
         } else if (
           mutation.type === "storyteller/restore" ||
           mutation.type === "storyteller/restoreUndoSnapshot" ||
@@ -2155,6 +2481,7 @@ export default {
       this.unsubscribePhaseTransition = null;
     }
     this.dismissNominationHint();
+    this.dismissNominationGuide();
     this.dismissNominationNotice();
     this.cleanupNominationDrag();
     if (typeof document !== "undefined") {
@@ -2168,6 +2495,7 @@ export default {
         this.handleNominationPointerDown,
         { capture: true },
       );
+      document.removeEventListener("click", this.suppressNominationClick, true);
       document.removeEventListener("click", this.handleDocumentClick);
       document.removeEventListener("keydown", this.handleDocumentKeydown);
     }
@@ -2413,6 +2741,54 @@ export default {
   align-items: center;
   gap: 7px;
   min-width: 0;
+
+  .phase-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: opacity 160ms ease;
+
+    &:hover {
+      .phase-label {
+        color: $gold-bright;
+      }
+
+      .phase-caret {
+        color: $gold-bright;
+      }
+    }
+
+    &.is-open {
+      .phase-caret {
+        transform: rotate(180deg);
+        color: $gold-bright;
+      }
+    }
+  }
+
+  .phase-caret {
+    font-size: 62%;
+    line-height: 1;
+    color: rgba($gold-bright, 0.8);
+    transition:
+      transform 180ms ease,
+      color 160ms ease;
+  }
+
+  .phase-summary-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: $gold-bright;
+    box-shadow: 0 0 6px rgba($gold-bright, 0.75);
+    flex-shrink: 0;
+  }
 
   .phase-dot {
     font-size: 72%;
@@ -2742,8 +3118,7 @@ export default {
 .hub-body {
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: rgba($gold, 0.3) transparent;
+  @include assistant-thin-scrollbar;
 }
 
 .grimoire-hub.team-minion ::v-deep .hub-btn.primary,
