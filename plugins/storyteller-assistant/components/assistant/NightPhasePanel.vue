@@ -1178,9 +1178,7 @@ import {
 import {
   defaultSailorDrunkMode,
   evaluateGamblerGuess,
-  findGrandchildIndex,
 } from "../../engine/roles/bmrTownsfolk";
-import { getInPlayOutsiders } from "../../engine/roles/bmrOutsidersMinions";
 import { resolveAlHadikhiaOutcome } from "../../engine/roles/alhadikhia";
 import {
   getPukkaPoisonedIndexes,
@@ -1627,46 +1625,7 @@ export default {
       }
 
       // Role-specific concise guidance
-      if (step.roleId === "grandmother") {
-        if (
-          this.storyteller.phase === "firstNight" ||
-          step.action?.players === 1
-        ) {
-          const goodList = this.players
-            .map((p, idx) => ({ p, idx }))
-            .filter(
-              ({ p, idx }) =>
-                idx !== step.sourcePlayerIndex &&
-                p.role?.team !== "traveler" &&
-                getPlayerAlignment(p) === "good",
-            )
-            .map(
-              ({ p, idx }) =>
-                `${this.formatPlayerLabel(idx)}·${p.role?.name || ""}`,
-            );
-          headline =
-            step.sourceRoleId === "bianlianshi"
-              ? "变脸师（祖母）：点选一名善良玩家作为孙子"
-              : "祖母首夜：点选一名善良玩家作为孙子";
-          if (goodList.length) detail = `善良座位：${goodList.join("、")}`;
-          if (selected.length) {
-            const target = this.players[selected[0]];
-            if (target && getPlayerAlignment(target) !== "good") {
-              warnings.push("所选目标为邪恶玩家（仅醉酒/中毒时可给假信息）");
-            }
-          }
-        } else {
-          const gmIdx =
-            step.grandchildIndex >= 0
-              ? step.grandchildIndex
-              : findGrandchildIndex(this.players, this.roles);
-          headline =
-            gmIdx >= 0
-              ? `孙子 ${this.formatPlayerLabel(gmIdx)} 今夜被恶魔杀害`
-              : "孙子今夜被恶魔杀害";
-          detail = "确认后祖母将一同死亡（受保护除外）";
-        }
-      } else if (step.roleId === "exorcist") {
+      if (step.roleId === "exorcist") {
         if (step.lastTargetKey) {
           const prevIdx = this.players.findIndex(
             (p, idx) =>
@@ -1765,18 +1724,6 @@ export default {
           detail = isGood
             ? "确认后该善良玩家将死亡（受保护除外）"
             : "目标为邪恶阵营，今晚无人死亡";
-        }
-      } else if (step.roleId === "godfather") {
-        if (this.storyteller.phase === "firstNight") {
-          const outsiders = getInPlayOutsiders(this.players, this.roles);
-          headline = outsiders.length
-            ? `在场外来者（${outsiders.length}）`
-            : "本局无外来者在场";
-          detail = outsiders.length
-            ? outsiders.map((o) => `${o.roleName}（${o.label}）`).join("、")
-            : "向教父展示「无外来者在场」";
-        } else {
-          headline = "今日有外来者死亡 · 教父选择一名玩家死亡";
         }
       } else if (step.roleId === "zombuul") {
         const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;

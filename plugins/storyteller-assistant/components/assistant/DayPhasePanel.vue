@@ -90,15 +90,25 @@
                   <button
                     v-if="!activeVote && !item.endsNomination"
                     type="button"
-                    class="mini-action"
+                    class="nomination-recount-btn"
                     @click="
                       $store.dispatch(
                         'storyteller/reopenNominationVote',
                         item.id,
                       )
                     "
+                    :title="
+                      item.voteStatus === 'locked' ? '重新计票' : '开始计票'
+                    "
+                    :aria-label="
+                      item.voteStatus === 'locked' ? '重新计票' : '开始计票'
+                    "
                   >
-                    {{ item.voteStatus === "locked" ? "重计" : "计票" }}
+                    <font-awesome-icon
+                      :icon="
+                        item.voteStatus === 'locked' ? 'redo-alt' : 'vote-yea'
+                      "
+                    />
                   </button>
                   <button
                     v-if="item.nominee.role.team !== 'traveler'"
@@ -711,6 +721,146 @@
         <font-awesome-icon icon="hand-point-right" />
         <span>触发月之子公开选择</span>
       </button>
+
+      <!-- Today's Nominations (visible in main panel during nomination mode) -->
+      <div
+        v-if="isNominatingDay && !activeVote && dayNominationEntries.length"
+        class="nomination-card"
+      >
+        <div class="nomination-card-head">
+          <span class="nomination-card-title">
+            <font-awesome-icon icon="hand-point-right" />
+            <span>今日提名（{{ dayNominationEntries.length }}）</span>
+          </span>
+        </div>
+        <ul class="nomination-list">
+          <li
+            v-for="(item, idx) in dayNominationEntries"
+            :key="item.id"
+            class="nomination-item"
+            :class="{
+              'is-latest': idx === dayNominationEntries.length - 1,
+              'is-marked': item.isMarked,
+            }"
+          >
+            <div class="nomination-item-row">
+              <div class="nomination-item-main">
+                <span class="nomination-pair">
+                  <template v-if="item.isSelf">
+                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }} · 自提
+                  </template>
+                  <template v-else>
+                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
+                    <span class="nomination-arrow-glyph">→</span>
+                    {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
+                  </template>
+                </span>
+              </div>
+              <div class="nomination-item-actions">
+                <button
+                  v-if="!activeVote && !item.endsNomination"
+                  type="button"
+                  class="nomination-recount-btn"
+                  @click="
+                    $store.dispatch(
+                      'storyteller/reopenNominationVote',
+                      item.id,
+                    )
+                  "
+                  :title="
+                    item.voteStatus === 'locked' ? '重新计票' : '开始计票'
+                  "
+                  :aria-label="
+                    item.voteStatus === 'locked' ? '重新计票' : '开始计票'
+                  "
+                >
+                  <font-awesome-icon
+                    :icon="
+                      item.voteStatus === 'locked' ? 'redo-alt' : 'vote-yea'
+                    "
+                  />
+                </button>
+                <button
+                  v-if="item.nominee.role.team !== 'traveler'"
+                  type="button"
+                  class="mini-action icon-only nomination-mark-btn"
+                  :class="{ 'is-active': item.isMarked }"
+                  @click="
+                    toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
+                  "
+                  :title="
+                    item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
+                  "
+                  :aria-label="
+                    item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
+                  "
+                >
+                  <font-awesome-icon icon="skull" />
+                </button>
+                <button
+                  type="button"
+                  class="nomination-remove-btn"
+                  @click="removeDayNomination(item.id)"
+                  title="撤销此提名"
+                  aria-label="撤销此提名"
+                >
+                  <font-awesome-icon icon="times" />
+                </button>
+              </div>
+            </div>
+            <div
+              v-if="item.id !== storyteller.activeVoteEntryId"
+              class="vote-summary"
+            >
+              <span v-if="item.isExile">
+                放逐{{
+                  item.voteStatus === "locked"
+                    ? item.voteCount >= item.threshold
+                      ? "通过"
+                      : "未通过"
+                    : ""
+                }}
+                ·
+              </span>
+              <span v-if="item.isMarked">待处决 · </span>
+              <span
+                v-else-if="
+                  standing.isTied &&
+                  !item.isExile &&
+                  item.voteStatus === 'locked' &&
+                  item.voteCount >= item.threshold &&
+                  item.voteCount === standing.highest
+                "
+              >
+                平票 ·
+              </span>
+              <template v-if="item.voteStatus === 'locked'">
+                {{ item.voteCount }}票{{
+                  item.voteCount
+                    ? " · " + item.voterIndexes.map((i) => i + 1 + "号").join("、")
+                    : ""
+                }}
+              </template>
+              <template v-else>未计票</template>
+            </div>
+            <div
+              v-if="(item.warnings && item.warnings.length) || item.witchKilled"
+              class="nomination-tags"
+            >
+              <span
+                v-for="warn in item.warnings"
+                :key="warn"
+                class="nomination-tag warn"
+              >
+                {{ warn }}
+              </span>
+              <span v-if="item.witchKilled" class="nomination-tag danger">
+                女巫诅咒死亡
+              </span>
+            </div>
+          </li>
+        </ul>
+      </div>
 
       <!-- Today's Execution Zone -->
       <div v-if="dayExecutionEntries.length" class="execution-card">
@@ -2029,6 +2179,7 @@ export default {
   color: #ffe1e1;
 }
 
+.nomination-recount-btn,
 .nomination-remove-btn {
   width: 22px;
   height: 22px;

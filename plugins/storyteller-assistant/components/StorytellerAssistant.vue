@@ -562,8 +562,7 @@ const TEENSY_BEAT1_MS = 1350;
 const TEENSY_BEAT2_MS = 2200;
 const TEENSY_BEAT_LEAVE_MS = 200;
 const STANDARD_TRANSITION_MS = 850;
-const EDITION_REVEAL_HOLD_MS = 950;
-const EDITION_REVEAL_RETRACT_MS = 180;
+const EDITION_REVEAL_HOLD_MS = 650;
 const REDUCED_MOTION_TRANSITION_MS = 520;
 const DEFAULT_TEENSYVILLE_RULES = ["邪恶阵营不互认", "恶魔无伪装"];
 
@@ -2285,16 +2284,19 @@ export default {
     },
     startEditionTransition(edition) {
       if (this.session.isSpectator) return;
-      if (this.isReducedOrStaticMotion()) {
-        this.clearPhaseTransition();
-        return;
-      }
       const targetEdition = edition || this.edition;
       if (!targetEdition) return;
       const hasOpenHub =
         this.storyteller.enabled &&
         !this.storyteller.collapsed &&
         !this.isVoting;
+      if (this.isReducedOrStaticMotion()) {
+        if (hasOpenHub) {
+          this.setCollapsed(true);
+        }
+        this.clearPhaseTransition();
+        return;
+      }
 
       this.clearPhaseTransitionTimers();
       this.activePhaseTransition = null;
@@ -2307,6 +2309,13 @@ export default {
 
       const revealEditionCover = () => {
         if (this.phaseTransitionSeq !== seq) return;
+        if (
+          hasOpenHub &&
+          this.storyteller.enabled &&
+          !this.storyteller.collapsed
+        ) {
+          this.setCollapsed(true);
+        }
         this.phaseTransitionStage = "overlay";
         this.setStoreEditionRevealActive(true);
 
@@ -2314,27 +2323,9 @@ export default {
           this.phaseTransitionTimer = null;
           if (this.phaseTransitionSeq !== seq) return;
           this.setStoreEditionRevealActive(false);
-          if (hasOpenHub) {
-            this.phaseExpandTriggerTimer = setTimeout(() => {
-              this.phaseExpandTriggerTimer = null;
-              if (this.phaseTransitionSeq !== seq) return;
-              this.pendingTransitionKind = "";
-              if (
-                !this.storyteller.collapsed &&
-                this.storyteller.enabled &&
-                !this.session.isSpectator
-              ) {
-                this.startHubExpand(seq);
-              } else {
-                this.phaseTransitionStage = "idle";
-                this.setStorePhaseTransitioning(false);
-              }
-            }, EDITION_REVEAL_RETRACT_MS);
-          } else {
-            this.pendingTransitionKind = "";
-            this.phaseTransitionStage = "idle";
-            this.setStorePhaseTransitioning(false);
-          }
+          this.pendingTransitionKind = "";
+          this.phaseTransitionStage = "idle";
+          this.setStorePhaseTransitioning(false);
         }, EDITION_REVEAL_HOLD_MS);
       };
 
