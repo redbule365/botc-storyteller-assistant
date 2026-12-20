@@ -608,7 +608,7 @@
     {
       "id": "godfather_outsiders",
       "title": "教父得知在场外来者",
-      "content": "在场外来者：\n<span style=\"color: #4b7db4\">{{targetRole}}</span>",
+      "content": "在场外来者：\n<span style=\"color: #4b7db4\">{{outsiderRoles}}</span>",
       "icon": "🎩",
       "fontSize": 46,
       "boundRoles": [

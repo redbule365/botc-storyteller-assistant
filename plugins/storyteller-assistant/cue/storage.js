@@ -111,6 +111,11 @@ export const CUE_DYNAMIC_VARIABLES = [
     label: "疯子假爪牙座位",
     desc: "准备阶段为疯子配置的假爪牙座位号与昵称",
   },
+  {
+    token: "{{outsiderRoles}}",
+    label: "在场外来者角色",
+    desc: "当前在场的外来者角色名称（如教父首夜得知）",
+  },
 ];
 
 const COLOR_HEX_TO_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {

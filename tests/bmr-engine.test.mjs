@@ -539,6 +539,25 @@ test("9. Tinker day/night death, Moonchild public choice -> good target dies ton
     selection: store.getters["storyteller/currentSelection"],
   });
   assert.equal(gfCues[0].roles.length, 2);
+  const gfBoundCues = buildStepPresetCards({
+    step: gfFN,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: [
+      {
+        id: "godfather_outsiders",
+        title: "教父得知在场外来者",
+        content: "在场外来者：\n{{outsiderRoles}}",
+        boundRoles: ["godfather"],
+        showTokens: true,
+        tokenRoles: [],
+      },
+    ],
+  });
+  assert.equal(gfBoundCues[0].roles.length, 2);
+  assert.match(gfBoundCues[0].content, /修补匠/);
+  assert.match(gfBoundCues[0].content, /月之子/);
   store.dispatch("storyteller/completeNightStep", gfFN);
 
   // Day 1: Tinker dies during Day -> triggers Godfather's 死于今日!

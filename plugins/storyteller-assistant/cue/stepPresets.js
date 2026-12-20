@@ -250,6 +250,16 @@ const buildStepRuntimeContext = ({
   const lunaticBluffs = configuredLunaticBluffs.length
     ? configuredLunaticBluffs
     : validBluffs;
+  const inPlayOutsiders = getInPlayOutsiders(players, roles);
+  const inPlayOutsiderRoles = mergeUniqueRoles(
+    inPlayOutsiders.map((o) => o.role).filter(Boolean),
+  );
+  const inPlayOutsiderNames = Array.from(
+    new Set(inPlayOutsiders.map((o) => o.roleName).filter(Boolean)),
+  );
+  const outsiderRoles = inPlayOutsiderNames.length
+    ? inPlayOutsiderNames.join(" / ")
+    : "无";
 
   let contextRoles = [];
   if (step?.roleId === "demon-info") {
@@ -281,6 +291,8 @@ const buildStepRuntimeContext = ({
     contextRoles = selectedPlayers
       .map((idx) => players[idx]?.role)
       .filter((role) => role && role.id);
+  } else if (step?.roleId === "godfather") {
+    contextRoles = inPlayOutsiderRoles;
   }
 
   const targetRoleText =
@@ -326,6 +338,7 @@ const buildStepRuntimeContext = ({
     evilTwinSeat,
     lunaticSeat,
     lunaticMinionSeats,
+    outsiderRoles,
     answer,
   };
 
@@ -370,6 +383,13 @@ const buildStepRuntimeContext = ({
       .map((idx) => formatSeat(players, idx))
       .join(" / ");
     noteParts.push(`已选展示：${sortedPlayers}`);
+  }
+  if (step?.roleId === "godfather") {
+    noteParts.push(
+      inPlayOutsiderNames.length
+        ? `在场外来者：${inPlayOutsiderNames.join(" / ")}`
+        : "本局无外来者在场",
+    );
   }
   const pNote = policyNote(step);
   if (pNote) noteParts.push(pNote);
