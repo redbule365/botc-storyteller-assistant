@@ -932,6 +932,7 @@ export default {
       activeTeam: "all",
       onlyModified: false,
       selectedUid: "",
+      emptyDrafts: {},
       previewPhase: "firstNight",
       showImportModal: false,
       importText: "",
@@ -1120,15 +1121,25 @@ export default {
       }
       const role = this.selectedItem.raw;
       const custom = this.overrides.roles[role.id] || {};
+      const fnKey = `role:${role.id}:firstNightReminder`;
+      const onKey = `role:${role.id}:otherNightReminder`;
       return {
-        firstNightReminder:
-          custom.firstNightReminder !== undefined
-            ? custom.firstNightReminder
-            : role.defaultFirstNightReminder,
-        otherNightReminder:
-          custom.otherNightReminder !== undefined
-            ? custom.otherNightReminder
-            : role.defaultOtherNightReminder,
+        firstNightReminder: Object.prototype.hasOwnProperty.call(
+          this.emptyDrafts,
+          fnKey,
+        )
+          ? this.emptyDrafts[fnKey]
+          : custom.firstNightReminder !== undefined
+          ? custom.firstNightReminder
+          : role.defaultFirstNightReminder,
+        otherNightReminder: Object.prototype.hasOwnProperty.call(
+          this.emptyDrafts,
+          onKey,
+        )
+          ? this.emptyDrafts[onKey]
+          : custom.otherNightReminder !== undefined
+          ? custom.otherNightReminder
+          : role.defaultOtherNightReminder,
       };
     },
     systemDraft() {
@@ -1137,20 +1148,34 @@ export default {
       }
       const step = this.selectedItem.raw;
       const custom = this.overrides.system[step.id] || {};
+      const nameKey = `system:${step.id}:roleName`;
+      const reminderKey = `system:${step.id}:reminder`;
       return {
-        roleName:
-          custom.roleName !== undefined
-            ? custom.roleName
-            : step.defaultRoleName,
-        reminder:
-          custom.reminder !== undefined
-            ? custom.reminder
-            : step.defaultReminder,
+        roleName: Object.prototype.hasOwnProperty.call(
+          this.emptyDrafts,
+          nameKey,
+        )
+          ? this.emptyDrafts[nameKey]
+          : custom.roleName !== undefined
+          ? custom.roleName
+          : step.defaultRoleName,
+        reminder: Object.prototype.hasOwnProperty.call(
+          this.emptyDrafts,
+          reminderKey,
+        )
+          ? this.emptyDrafts[reminderKey]
+          : custom.reminder !== undefined
+          ? custom.reminder
+          : step.defaultReminder,
       };
     },
     uiDraft() {
       if (!this.selectedItem || this.selectedItem.kind !== "ui") return "";
       const item = this.selectedItem.raw;
+      const key = `ui:${item.key}`;
+      if (Object.prototype.hasOwnProperty.call(this.emptyDrafts, key)) {
+        return this.emptyDrafts[key];
+      }
       return this.overrides.ui[item.key] !== undefined
         ? this.overrides.ui[item.key]
         : item.defaultText;
@@ -1246,6 +1271,7 @@ export default {
         if (!item) return;
         if (this.selectedUid !== item.uid) {
           this.selectedUid = item.uid;
+          this.emptyDrafts = {};
         }
         if (item.kind === "role") {
           this.previewPhase = item.raw.hasFirstNight
@@ -1372,6 +1398,9 @@ export default {
       return Boolean(this.overrides.ui[item.raw.key]);
     },
     selectItem(uid) {
+      if (this.selectedUid !== uid) {
+        this.emptyDrafts = {};
+      }
       this.selectedUid = uid;
       if (this.hasAppliedDeepLink && this.activeWorkspace === "copy") {
         this.syncUrlParams();
@@ -1387,13 +1416,24 @@ export default {
     commitOverrides(next) {
       this.overrides = saveCopyOverrides(next);
     },
+    setEmptyDraft(draftKey, value) {
+      if (typeof value === "string" && !value.trim()) {
+        this.$set(this.emptyDrafts, draftKey, value);
+      } else if (
+        Object.prototype.hasOwnProperty.call(this.emptyDrafts, draftKey)
+      ) {
+        this.$delete(this.emptyDrafts, draftKey);
+      }
+    },
     updateRoleField(roleId, field, value) {
+      this.setEmptyDraft(`role:${roleId}:${field}`, value);
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (!next.roles[roleId]) next.roles[roleId] = {};
       next.roles[roleId][field] = value;
       this.commitOverrides(next);
     },
     resetRoleField(roleId, field) {
+      this.$delete(this.emptyDrafts, `role:${roleId}:${field}`);
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (next.roles[roleId]) {
         delete next.roles[roleId][field];
@@ -1402,12 +1442,14 @@ export default {
       this.showToast("已恢复该字段默认文案");
     },
     updateSystemField(stepId, field, value) {
+      this.setEmptyDraft(`system:${stepId}:${field}`, value);
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (!next.system[stepId]) next.system[stepId] = {};
       next.system[stepId][field] = value;
       this.commitOverrides(next);
     },
     resetSystemField(stepId, field) {
+      this.$delete(this.emptyDrafts, `system:${stepId}:${field}`);
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (next.system[stepId]) {
         delete next.system[stepId][field];
@@ -1416,11 +1458,13 @@ export default {
       this.showToast("已恢复该字段默认文案");
     },
     updateUiField(key, value) {
+      this.setEmptyDraft(`ui:${key}`, value);
       const next = JSON.parse(JSON.stringify(this.overrides));
       next.ui[key] = value;
       this.commitOverrides(next);
     },
     resetUiField(key) {
+      this.$delete(this.emptyDrafts, `ui:${key}`);
       const next = JSON.parse(JSON.stringify(this.overrides));
       delete next.ui[key];
       this.commitOverrides(next);
@@ -1428,6 +1472,7 @@ export default {
     },
     resetSelectedItem() {
       if (!this.selectedItem) return;
+      this.emptyDrafts = {};
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (this.selectedItem.kind === "role") {
         delete next.roles[this.selectedItem.raw.id];
@@ -1447,6 +1492,7 @@ export default {
       ) {
         return;
       }
+      this.emptyDrafts = {};
       this.overrides = clearCopyOverrides();
       this.showToast("已恢复全部默认文案");
     },
@@ -1496,6 +1542,7 @@ export default {
     applyImportText() {
       try {
         const { overrides, stats } = parseCopyImport(this.importText);
+        this.emptyDrafts = {};
         this.commitOverrides(overrides);
         this.closeImportModal();
         this.showToast(

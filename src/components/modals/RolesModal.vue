@@ -56,7 +56,7 @@
         </div>
       </section>
 
-      <section v-if="step === 2" class="seat-ribbon" aria-label="玩家座位">
+      <section v-if="showSeatRibbon" class="seat-ribbon" aria-label="玩家座位">
         <button
           v-for="(player, index) in players"
           :key="player.storytellerId || player.id || index"
@@ -139,7 +139,7 @@
             <Token :role="role" />
             <font-awesome-icon icon="exclamation-triangle" v-if="role.setup" />
             <span
-              v-if="step === 2 && assignedSeatNumbers(role.id).length"
+              v-if="showAssignedBadges && assignedSeatNumbers(role.id).length"
               class="assigned-seats"
             >
               {{ assignedSeatNumbers(role.id).join("、") }}
@@ -147,12 +147,12 @@
             <div class="role-count-buttons" v-if="step === 1 && allowMultiple">
               <font-awesome-icon
                 icon="minus-circle"
-                @click.stop="adjustSelectedRole(role.id, -1)"
+                @click.stop="adjustSelectedRole(role.id, -1, $event)"
               />
               <span>{{ selectedRoleCount(role.id) || "" }}</span>
               <font-awesome-icon
                 icon="plus-circle"
-                @click.stop="adjustSelectedRole(role.id, 1)"
+                @click.stop="adjustSelectedRole(role.id, 1, $event)"
               />
             </div>
           </li>
@@ -160,21 +160,28 @@
       </section>
 
       <footer class="role-config-actions">
-        <label
-          v-if="step === 1"
-          class="multiple"
-          :class="{ checked: allowMultiple }"
-        >
-          <input
-            type="checkbox"
-            :checked="allowMultiple"
-            @change="setAllowMultiple($event.target.checked)"
-          />
-          <font-awesome-icon
-            :icon="allowMultiple ? 'check-square' : 'square'"
-          />
-          允许重复角色
-        </label>
+        <div v-if="step === 1" class="role-config-toggles">
+          <label class="multiple" :class="{ checked: syncSeat }">
+            <input
+              type="checkbox"
+              :checked="syncSeat"
+              @change="setSyncSeat($event.target.checked)"
+            />
+            <font-awesome-icon :icon="syncSeat ? 'check-square' : 'square'" />
+            同步入座
+          </label>
+          <label class="multiple" :class="{ checked: allowMultiple }">
+            <input
+              type="checkbox"
+              :checked="allowMultiple"
+              @change="setAllowMultiple($event.target.checked)"
+            />
+            <font-awesome-icon
+              :icon="allowMultiple ? 'check-square' : 'square'"
+            />
+            允许重复角色
+          </label>
+        </div>
         <button v-else class="button" type="button" @click="goToStep1">
           <font-awesome-icon icon="undo" />
           上一步
@@ -191,11 +198,32 @@
             <font-awesome-icon icon="random" />
             随机选角
           </button>
+          <button
+            v-if="syncSeat"
+            class="button"
+            type="button"
+            :disabled="!selectedRoleTotal"
+            @click="shuffleSeatsFromSelected"
+          >
+            <font-awesome-icon icon="people-arrows" />
+            随机排座
+          </button>
           <button class="button" type="button" @click="clearSelectedRoles">
             <font-awesome-icon icon="trash-alt" />
             清空
           </button>
           <button
+            v-if="syncSeat"
+            class="button primary-action"
+            type="button"
+            :disabled="!canSaveSyncEntry"
+            @click="saveEntry"
+          >
+            <font-awesome-icon icon="check" />
+            保存配置
+          </button>
+          <button
+            v-else
             class="button primary-action"
             type="button"
             :disabled="!canProceedToStep2"
@@ -280,6 +308,7 @@ export default {
       selectedRoleCounts: {},
       roleOffsets: {},
       allowMultiple: false,
+      syncSeat: true,
       flyingTokens: [],
       game: gameJSON,
     };
@@ -319,6 +348,18 @@ export default {
     },
     isCompactScript() {
       return this.totalAvailableRoles > 0 && this.totalAvailableRoles <= 14;
+    },
+    isSyncMode() {
+      return this.step === 1 && this.syncSeat;
+    },
+    showSeatRibbon() {
+      return this.step === 2 || this.isSyncMode;
+    },
+    showAssignedBadges() {
+      return this.step === 2 || this.isSyncMode;
+    },
+    canSaveSyncEntry() {
+      return this.entryComplete && this.selectedRoleTotal === this.nonTravelers;
     },
     canProceedToStep2() {
       return (
@@ -565,9 +606,112 @@ export default {
     },
     selectRole(role, event) {
       if (this.step === 1) {
-        this.toggleSelectedRole(role.id);
+        if (this.isSyncMode) {
+          this.selectSyncRole(role, event);
+        } else {
+          this.toggleSelectedRole(role.id);
+        }
       } else {
         this.selectStep2Role(role, event);
+      }
+    },
+    syncDraftWithSelection() {
+      this.reconcileDraftWithSelection();
+      const remaining = {};
+      Object.entries(this.selectedRoleCounts).forEach(([roleId, count]) => {
+        if (count > 0) remaining[roleId] = count;
+      });
+      this.targetPlayerIndexes.forEach((index) => {
+        const roleId = this.draftRoleIds[index];
+        if (roleId && remaining[roleId] > 0) {
+          remaining[roleId] -= 1;
+        }
+      });
+      Object.entries(remaining).forEach(([roleId, count]) => {
+        for (let i = 0; i < count; i += 1) {
+          const emptyIndex = this.targetPlayerIndexes.find(
+            (index) => !this.draftRoleIds[index],
+          );
+          if (emptyIndex === undefined) return;
+          this.$set(this.draftRoleIds, emptyIndex, roleId);
+        }
+      });
+      this.activePlayerIndex =
+        this.targetPlayerIndexes.find((index) => !this.draftRoleIds[index]) ??
+        this.targetPlayerIndexes[0] ??
+        -1;
+    },
+    preferredEmptySeatIndex() {
+      if (
+        this.activePlayerIndex >= 0 &&
+        !this.isTraveler(this.activePlayerIndex) &&
+        !this.draftRoleIds[this.activePlayerIndex]
+      ) {
+        return this.activePlayerIndex;
+      }
+      const firstEmpty = this.targetPlayerIndexes.find(
+        (index) => !this.draftRoleIds[index],
+      );
+      return firstEmpty === undefined ? -1 : firstEmpty;
+    },
+    assignRoleToNextEmptySeat(role, event = null) {
+      if (!role || !role.id) return -1;
+      const targetIndex = this.preferredEmptySeatIndex();
+      if (targetIndex < 0) return -1;
+      this.launchTokenFlight(role, targetIndex, event);
+      this.$set(this.draftRoleIds, targetIndex, role.id);
+      const nextIndex = this.nextEmptyPlayerIndex(targetIndex);
+      if (nextIndex >= 0) this.activePlayerIndex = nextIndex;
+      return targetIndex;
+    },
+    selectSyncRole(role, event) {
+      if (this.allowMultiple) {
+        this.adjustSyncRole(role.id, 1, event);
+        return;
+      }
+      if (this.selectedRoleCount(role.id) > 0) {
+        this.$set(this.selectedRoleCounts, role.id, 0);
+        if (role.id in this.roleOffsets) {
+          this.$delete(this.roleOffsets, role.id);
+        }
+        const removedSeat = this.targetPlayerIndexes.find(
+          (index) => this.draftRoleIds[index] === role.id,
+        );
+        if (removedSeat !== undefined) {
+          this.$set(this.draftRoleIds, removedSeat, "");
+          this.activePlayerIndex = removedSeat;
+        }
+        return;
+      }
+      this.$set(this.selectedRoleCounts, role.id, 1);
+      this.assignRoleToNextEmptySeat(role, event);
+      if (role.id === "huntsman") {
+        this.syncHuntsmanDamsel(true);
+      }
+    },
+    adjustSyncRole(roleId, amount, event = null) {
+      const previousCount = this.selectedRoleCount(roleId);
+      const nextCount = Math.max(0, previousCount + amount);
+      if (nextCount === previousCount) return;
+      this.$set(this.selectedRoleCounts, roleId, nextCount);
+      if (amount > 0) {
+        const role = this.roles.get(roleId);
+        this.assignRoleToNextEmptySeat(role, event);
+        if (previousCount === 0 && roleId === "huntsman") {
+          this.syncHuntsmanDamsel(true);
+        }
+      } else {
+        if (nextCount === 0 && roleId in this.roleOffsets) {
+          this.$delete(this.roleOffsets, roleId);
+        }
+        const reversed = [...this.targetPlayerIndexes].reverse();
+        const removedSeat = reversed.find(
+          (index) => this.draftRoleIds[index] === roleId,
+        );
+        if (removedSeat !== undefined) {
+          this.$set(this.draftRoleIds, removedSeat, "");
+          this.activePlayerIndex = removedSeat;
+        }
       }
     },
     inferInitialRoleOffsets(roleCounts) {
@@ -629,13 +773,16 @@ export default {
       if (!legal.includes(delta)) return;
       this.$set(this.roleOffsets, roleId, delta);
     },
-    syncHuntsmanDamsel() {
+    syncHuntsmanDamsel(seatDamsel = false) {
       if (
         this.selectedRoleCount("huntsman") > 0 &&
         this.roles.has("damsel") &&
         this.selectedRoleCount("damsel") === 0
       ) {
         this.$set(this.selectedRoleCounts, "damsel", 1);
+        if (seatDamsel) {
+          this.assignRoleToNextEmptySeat(this.roles.get("damsel"));
+        }
       }
     },
     randomizeVariableOffsets(onlyMissing = false) {
@@ -663,7 +810,11 @@ export default {
         this.$delete(this.roleOffsets, roleId);
       }
     },
-    adjustSelectedRole(roleId, amount) {
+    adjustSelectedRole(roleId, amount, event = null) {
+      if (this.isSyncMode) {
+        this.adjustSyncRole(roleId, amount, event);
+        return;
+      }
       const previousCount = this.selectedRoleCount(roleId);
       const nextCount = Math.max(0, previousCount + amount);
       this.$set(this.selectedRoleCounts, roleId, nextCount);
@@ -693,6 +844,9 @@ export default {
       this.syncHuntsmanDamsel();
       this.randomizeVariableOffsets(false);
       this.balanceSelectedRoles();
+      if (this.isSyncMode) {
+        this.shuffleSeatsFromSelected();
+      }
     },
     balanceSelectedRoles() {
       for (let pass = 0; pass < 12; pass += 1) {
@@ -916,6 +1070,12 @@ export default {
       );
       return earlier === undefined ? -1 : earlier;
     },
+    setSyncSeat(value) {
+      this.syncSeat = value;
+      if (value && this.step === 1) {
+        this.syncDraftWithSelection();
+      }
+    },
     setAllowMultiple(value) {
       this.allowMultiple = value;
       if (value) return;
@@ -924,10 +1084,16 @@ export default {
           this.$set(this.selectedRoleCounts, roleId, 1);
         }
       });
+      if (this.isSyncMode) {
+        this.reconcileDraftWithSelection();
+      }
     },
     clearSelectedRoles() {
       this.selectedRoleCounts = {};
       this.roleOffsets = {};
+      if (this.syncSeat) {
+        this.clearSeatOrder();
+      }
     },
     clearSeatOrder() {
       this.clearFlights();
@@ -945,7 +1111,10 @@ export default {
       );
     },
     async saveEntry() {
-      if (!this.entryComplete || !this.confirmBulkChange()) return;
+      const canSave = this.isSyncMode
+        ? this.canSaveSyncEntry
+        : this.entryComplete;
+      if (!canSave || !this.confirmBulkChange()) return;
       const assignments = this.targetPlayerIndexes.map((playerIndex) => ({
         playerIndex,
         roleId: this.draftRoleIds[playerIndex],
@@ -1454,6 +1623,13 @@ export default {
 .role-config-actions {
   padding-top: 4px;
   border-top: 1px solid rgba(255, 225, 139, 0.2);
+
+  .role-config-toggles {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
 
   .multiple {
     cursor: pointer;

@@ -49,6 +49,11 @@
           })`,
         }"
       ></li>
+      <li v-if="edition && !edition.isOfficial && edition.name" class="meta-row">
+        <span class="meta">
+          {{ edition.name }}{{ edition.author ? " by " + edition.author : "" }}
+        </span>
+      </li>
       <li v-if="players.length - teams.traveler < 5">请添加更多玩家！</li>
       <li v-if="players.length - teams.traveler >= 5" class="stats-row">
         <span class="stat-item">
@@ -209,6 +214,13 @@ export default {
       align-items: center;
       gap: 2px;
       font-variant-numeric: tabular-nums;
+    }
+
+    .meta {
+      text-align: left;
+      flex-basis: 100%;
+      font-family: PiratesBay, sans-serif;
+      font-weight: normal;
     }
 
     .players {

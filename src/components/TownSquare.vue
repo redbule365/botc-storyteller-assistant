@@ -75,7 +75,7 @@
     >
       <h3>
         <span v-if="session.isSpectator">其他角色</span>
-        <span v-else>恶魔伪装</span>
+        <span v-else>恶魔的伪装</span>
         <font-awesome-icon
           v-if="!session.isSpectator"
           icon="expand"
