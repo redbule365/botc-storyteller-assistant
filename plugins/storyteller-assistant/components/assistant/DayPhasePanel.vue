@@ -96,7 +96,9 @@
                     :class="{
                       'is-expanded': Boolean(expandedNominationIds[item.id]),
                     }"
-                    :aria-expanded="String(Boolean(expandedNominationIds[item.id]))"
+                    :aria-expanded="
+                      String(Boolean(expandedNominationIds[item.id]))
+                    "
                     :title="
                       expandedNominationIds[item.id]
                         ? '收起投票名单'
@@ -849,7 +851,9 @@
                   :class="{
                     'is-expanded': Boolean(expandedNominationIds[item.id]),
                   }"
-                  :aria-expanded="String(Boolean(expandedNominationIds[item.id]))"
+                  :aria-expanded="
+                    String(Boolean(expandedNominationIds[item.id]))
+                  "
                   :title="
                     expandedNominationIds[item.id]
                       ? '收起投票名单'
@@ -915,10 +919,7 @@
                   type="button"
                   class="nomination-recount-btn"
                   @click="
-                    $store.dispatch(
-                      'storyteller/reopenNominationVote',
-                      item.id,
-                    )
+                    $store.dispatch('storyteller/reopenNominationVote', item.id)
                   "
                   :title="
                     item.voteStatus === 'locked' ? '重新计票' : '开始计票'
@@ -998,7 +999,10 @@
             <font-awesome-icon icon="gavel" />
             <span>今日已处决</span>
           </span>
-          <div v-if="canExecuteAgain || (hasAliveTraveler && !activeVote)" class="execution-card-tools">
+          <div
+            v-if="canExecuteAgain || (hasAliveTraveler && !activeVote)"
+            class="execution-card-tools"
+          >
             <button
               v-if="hasAliveTraveler && !activeVote"
               type="button"
@@ -1041,9 +1045,7 @@
             :class="{ 'is-active': isNominatingDay }"
             @click="toggleNominationMode"
           >
-            <font-awesome-icon
-              :icon="isNominatingDay ? 'times' : 'bullhorn'"
-            />
+            <font-awesome-icon :icon="isNominatingDay ? 'times' : 'bullhorn'" />
             <span>{{ isNominatingDay ? "结束提名" : "开始提名" }}</span>
           </button>
           <button

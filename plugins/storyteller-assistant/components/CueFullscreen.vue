@@ -283,7 +283,9 @@ export default {
     },
     trackStyle() {
       return {
-        transform: `translate3d(calc(${-this.activeIndex * 100}% + ${this.dragOffsetPx}px), 0, 0)`,
+        transform: `translate3d(calc(${-this.activeIndex * 100}% + ${
+          this.dragOffsetPx
+        }px), 0, 0)`,
         transition: this.isDragging
           ? "none"
           : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",

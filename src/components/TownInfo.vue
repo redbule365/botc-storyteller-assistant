@@ -49,7 +49,10 @@
           })`,
         }"
       ></li>
-      <li v-if="edition && !edition.isOfficial && edition.name" class="meta-row">
+      <li
+        v-if="edition && !edition.isOfficial && edition.name"
+        class="meta-row"
+      >
         <span class="meta">
           {{ edition.name }}{{ edition.author ? " by " + edition.author : "" }}
         </span>

@@ -38,10 +38,9 @@
       <font-awesome-icon
         :icon="grimoire.isRemindersHidden ? 'eye-slash' : 'tags'"
       />
-      <span
-        v-if="grimoire.isRemindersHidden && reminderCount"
-        class="badge"
-      >{{ reminderCount }}</span>
+      <span v-if="grimoire.isRemindersHidden && reminderCount" class="badge">{{
+        reminderCount
+      }}</span>
     </span>
     <div class="menu" :class="{ open: grimoire.isMenuOpen }">
       <font-awesome-icon icon="cog" @click="toggleMenu" />
