@@ -85,6 +85,76 @@
                       {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
                     </template>
                   </span>
+                  <button
+                    v-if="
+                      item.id !== storyteller.activeVoteEntryId &&
+                      item.voteStatus === 'locked' &&
+                      item.voteCount > 0
+                    "
+                    type="button"
+                    class="nomination-vote-toggle"
+                    :class="{
+                      'is-expanded': Boolean(expandedNominationIds[item.id]),
+                    }"
+                    :aria-expanded="String(Boolean(expandedNominationIds[item.id]))"
+                    :title="
+                      expandedNominationIds[item.id]
+                        ? '收起投票名单'
+                        : '展开投票名单'
+                    "
+                    @click="toggleNominationVoters(item.id)"
+                  >
+                    <span v-if="item.isExile">
+                      放逐{{
+                        item.voteCount >= item.threshold ? "通过" : "未通过"
+                      }}
+                      ·
+                    </span>
+                    <span
+                      v-else-if="
+                        standing.isTied &&
+                        !item.isMarked &&
+                        item.voteCount >= item.threshold &&
+                        item.voteCount === standing.highest
+                      "
+                    >
+                      平票 ·
+                    </span>
+                    <span>{{ item.voteCount }}票</span>
+                    <svg
+                      class="vote-summary-chevron"
+                      viewBox="0 0 10 10"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M2 3.25L5 6.5L8 3.25"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <span
+                    v-else-if="item.id !== storyteller.activeVoteEntryId"
+                    class="nomination-vote-meta"
+                  >
+                    <span v-if="item.isExile">
+                      放逐{{
+                        item.voteStatus === "locked"
+                          ? item.voteCount >= item.threshold
+                            ? "通过"
+                            : "未通过"
+                          : ""
+                      }}
+                      ·
+                    </span>
+                    <template v-if="item.voteStatus === 'locked'">
+                      {{ item.voteCount }}票
+                    </template>
+                    <template v-else>未计票</template>
+                  </span>
                 </div>
                 <div class="nomination-item-actions">
                   <button
@@ -139,40 +209,15 @@
                 </div>
               </div>
               <div
-                v-if="item.id !== storyteller.activeVoteEntryId"
-                class="vote-summary"
+                v-if="
+                  item.id !== storyteller.activeVoteEntryId &&
+                  item.voteStatus === 'locked' &&
+                  item.voteCount > 0 &&
+                  expandedNominationIds[item.id]
+                "
+                class="vote-voters-detail"
               >
-                <span v-if="item.isExile">
-                  放逐{{
-                    item.voteStatus === "locked"
-                      ? item.voteCount >= item.threshold
-                        ? "通过"
-                        : "未通过"
-                      : ""
-                  }}
-                  ·
-                </span>
-                <span v-if="item.isMarked">待处决 · </span>
-                <span
-                  v-else-if="
-                    standing.isTied &&
-                    !item.isExile &&
-                    item.voteStatus === 'locked' &&
-                    item.voteCount >= item.threshold &&
-                    item.voteCount === standing.highest
-                  "
-                >
-                  平票 ·
-                </span>
-                <template v-if="item.voteStatus === 'locked'">
-                  {{ item.voteCount }}票{{
-                    item.voteCount
-                      ? " · " +
-                        item.voterIndexes.map((i) => i + 1 + "号").join("、")
-                      : ""
-                  }}
-                </template>
-                <template v-else>未计票</template>
+                {{ item.voterIndexes.map((i) => i + 1 + "号").join("、") }}
               </div>
               <div
                 v-if="
@@ -553,42 +598,55 @@
 
     <template v-else>
       <div v-if="activeVote" class="nomination-card vote-card">
-        <div class="nomination-card-title">
-          {{ activeVote.resolvedNominatorIndex + 1 }}号 →
-          {{ activeVote.resolvedNomineeIndex + 1 }}号 ·
-          {{ activeVote.isExile ? "放逐" : "计票" }}
+        <div class="vote-card-head">
+          <span class="vote-card-pair">
+            {{ activeVote.resolvedNominatorIndex + 1 }}号<span
+              class="nomination-arrow-glyph"
+              >→</span
+            >{{ activeVote.resolvedNomineeIndex + 1 }}号
+            <span v-if="activeVote.isExile" class="vote-exile-tag">放逐</span>
+          </span>
+          <span
+            class="vote-count-ratio"
+            :class="
+              activeVote.voteCount >= activeVote.threshold
+                ? 'is-valid'
+                : 'is-invalid'
+            "
+          >
+            {{ activeVote.voteCount }} / {{ activeVote.threshold }}
+          </span>
         </div>
-        <strong
-          >{{ activeVote.voteCount }} / {{ activeVote.threshold }} ·
-          {{ votePreview }}</strong
-        >
-        <div class="death-chips">
+        <div class="vote-chips">
           <button
             v-for="i in activeVote.voterIndexes"
             :key="i"
             type="button"
-            class="mini-action"
+            class="vote-chip"
             @click="
               $store.dispatch('storyteller/toggleVoteForActiveNomination', i)
             "
           >
-            {{ i + 1 }}号 ×
+            <span class="vote-chip-label">{{ i + 1 }}号</span>
+            <span class="vote-chip-x" aria-hidden="true">×</span>
           </button>
-          <span v-if="!activeVote.voteCount">点圆牌投票</span>
+          <span v-if="!activeVote.voteCount" class="vote-chips-empty"
+            >点圆牌投票</span
+          >
         </div>
-        <div class="hub-actions compact">
+        <div class="vote-card-footer">
           <button
             type="button"
-            class="hub-btn secondary grow"
+            class="vote-footer-btn is-skip"
             @click="
               $store.dispatch('storyteller/cancelOrSkipActiveNominationVote')
             "
           >
-            跳过计票
+            跳过
           </button>
           <button
             type="button"
-            class="hub-btn primary grow"
+            class="vote-footer-btn is-confirm"
             @click="$store.dispatch('storyteller/confirmActiveNominationVote')"
           >
             完成计票
@@ -755,6 +813,76 @@
                     {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
                   </template>
                 </span>
+                <button
+                  v-if="
+                    item.id !== storyteller.activeVoteEntryId &&
+                    item.voteStatus === 'locked' &&
+                    item.voteCount > 0
+                  "
+                  type="button"
+                  class="nomination-vote-toggle"
+                  :class="{
+                    'is-expanded': Boolean(expandedNominationIds[item.id]),
+                  }"
+                  :aria-expanded="String(Boolean(expandedNominationIds[item.id]))"
+                  :title="
+                    expandedNominationIds[item.id]
+                      ? '收起投票名单'
+                      : '展开投票名单'
+                  "
+                  @click="toggleNominationVoters(item.id)"
+                >
+                  <span v-if="item.isExile">
+                    放逐{{
+                      item.voteCount >= item.threshold ? "通过" : "未通过"
+                    }}
+                    ·
+                  </span>
+                  <span
+                    v-else-if="
+                      standing.isTied &&
+                      !item.isMarked &&
+                      item.voteCount >= item.threshold &&
+                      item.voteCount === standing.highest
+                    "
+                  >
+                    平票 ·
+                  </span>
+                  <span>{{ item.voteCount }}票</span>
+                  <svg
+                    class="vote-summary-chevron"
+                    viewBox="0 0 10 10"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 3.25L5 6.5L8 3.25"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+                <span
+                  v-else-if="item.id !== storyteller.activeVoteEntryId"
+                  class="nomination-vote-meta"
+                >
+                  <span v-if="item.isExile">
+                    放逐{{
+                      item.voteStatus === "locked"
+                        ? item.voteCount >= item.threshold
+                          ? "通过"
+                          : "未通过"
+                        : ""
+                    }}
+                    ·
+                  </span>
+                  <template v-if="item.voteStatus === 'locked'">
+                    {{ item.voteCount }}票
+                  </template>
+                  <template v-else>未计票</template>
+                </span>
               </div>
               <div class="nomination-item-actions">
                 <button
@@ -809,39 +937,15 @@
               </div>
             </div>
             <div
-              v-if="item.id !== storyteller.activeVoteEntryId"
-              class="vote-summary"
+              v-if="
+                item.id !== storyteller.activeVoteEntryId &&
+                item.voteStatus === 'locked' &&
+                item.voteCount > 0 &&
+                expandedNominationIds[item.id]
+              "
+              class="vote-voters-detail"
             >
-              <span v-if="item.isExile">
-                放逐{{
-                  item.voteStatus === "locked"
-                    ? item.voteCount >= item.threshold
-                      ? "通过"
-                      : "未通过"
-                    : ""
-                }}
-                ·
-              </span>
-              <span v-if="item.isMarked">待处决 · </span>
-              <span
-                v-else-if="
-                  standing.isTied &&
-                  !item.isExile &&
-                  item.voteStatus === 'locked' &&
-                  item.voteCount >= item.threshold &&
-                  item.voteCount === standing.highest
-                "
-              >
-                平票 ·
-              </span>
-              <template v-if="item.voteStatus === 'locked'">
-                {{ item.voteCount }}票{{
-                  item.voteCount
-                    ? " · " + item.voterIndexes.map((i) => i + 1 + "号").join("、")
-                    : ""
-                }}
-              </template>
-              <template v-else>未计票</template>
+              {{ item.voterIndexes.map((i) => i + 1 + "号").join("、") }}
             </div>
             <div
               v-if="(item.warnings && item.warnings.length) || item.witchKilled"
@@ -1099,6 +1203,7 @@ export default {
       pacifistSaves: false,
       psychopathRoshambo: "lose",
       confirmStorytellerExecution: false,
+      expandedNominationIds: {},
     };
   },
   computed: {
@@ -1124,16 +1229,6 @@ export default {
     ]),
     standing() {
       return executionStanding(this.dayNominationEntries);
-    },
-    votePreview() {
-      const entry = this.activeVote;
-      if (!entry) return "";
-      if (entry.voteCount < entry.threshold) return "未达门槛";
-      if (entry.isExile) return "放逐通过";
-      if (entry.voteCount === this.standing.highest) return "平票 · 无人待处决";
-      return entry.voteCount > this.standing.highest
-        ? "将标记待处决"
-        : "达标 · 未超最高票";
     },
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
@@ -1530,6 +1625,7 @@ export default {
       this.virginRegisterSpy = false;
       this.slayerRegisterRecluse = false;
       this.pacifistSaves = false;
+      this.expandedNominationIds = {};
     },
     beginDayExecution() {
       this.confirmPeacefulNight = false;
@@ -1549,7 +1645,16 @@ export default {
       );
     },
     removeDayNomination(entryId) {
+      this.$delete(this.expandedNominationIds, entryId);
       this.$store.dispatch("storyteller/removeDayNomination", entryId);
+    },
+    toggleNominationVoters(entryId) {
+      if (!entryId) return;
+      this.$set(
+        this.expandedNominationIds,
+        entryId,
+        !this.expandedNominationIds[entryId],
+      );
     },
     beginDayVirgin() {
       if (!this.availableVirgin) return;
@@ -1866,27 +1971,51 @@ export default {
 .dawn-banner {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 11px;
-  border-radius: 10px;
+  gap: 8px;
+  padding: 4px 2px;
   font-size: 72%;
 
   > svg {
     flex-shrink: 0;
     font-size: 95%;
+    opacity: 0.85;
   }
 
   &.peaceful,
   &.revivals {
-    border: 1px solid rgba($gold, 0.34);
-    background: rgba($gold, 0.12);
     color: $gold-bright;
   }
 
   &.deaths {
-    border: 1px solid rgba(#ff7a7a, 0.45);
-    background: rgba(#6e0e14, 0.34);
-    color: #ffd5d5;
+    color: rgba(#f2ede6, 0.92);
+  }
+
+  .death-chips {
+    gap: 0;
+  }
+
+  .death-chip,
+  .revival-chip {
+    padding: 0;
+    border-radius: 0;
+    border: none;
+    background: none;
+    font-size: 100%;
+    font-weight: 600;
+    text-shadow: none;
+
+    &:not(:last-child)::after {
+      content: "、";
+      opacity: 0.6;
+    }
+  }
+
+  .death-chip {
+    color: rgba(#f2ede6, 0.95);
+  }
+
+  .revival-chip {
+    color: $gold-bright;
   }
 }
 
@@ -2031,23 +2160,227 @@ export default {
 }
 
 .vote-card {
-  text-align: center;
-  color: #ffe1a0;
-  .nomination-card-title,
-  .death-chips {
-    justify-content: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid rgba($gold, 0.34);
+  background: linear-gradient(
+    180deg,
+    rgba(20, 18, 28, 0.86),
+    rgba(11, 11, 18, 0.92)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba($gold-bright, 0.14),
+    0 8px 22px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+
+.vote-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px 7px;
+  border-bottom: 1px solid rgba($gold, 0.14);
+}
+
+.vote-card-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 72%;
+  font-weight: 700;
+  color: $ink;
+  line-height: 1.2;
+}
+
+.vote-exile-tag {
+  margin-left: 5px;
+  color: $gold-bright;
+  font-size: 80%;
+  font-weight: 600;
+}
+
+.vote-count-ratio {
+  font-size: 74%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  transition: color 180ms ease;
+
+  &.is-invalid {
+    color: #9e988d;
   }
-  .death-chips {
-    flex-wrap: wrap;
-  }
-  .mini-action:hover {
-    color: #fff0c6;
-    border-color: #d6ac60;
+
+  &.is-valid {
+    color: #6ee7b7;
   }
 }
-.vote-summary {
+
+.vote-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+.vote-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 22px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: rgba(246, 239, 224, 0.68);
+  font-size: 56%;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+
+  .vote-chip-label {
+    transition: transform 140ms ease;
+  }
+
+  .vote-chip-x {
+    position: absolute;
+    right: 3px;
+    opacity: 0;
+    font-size: 112%;
+    line-height: 1;
+    color: rgba($gold-bright, 0.85);
+    pointer-events: none;
+    transition: opacity 140ms ease;
+  }
+
+  &:hover {
+    background: rgba($gold, 0.14);
+    color: #fff8e7;
+
+    .vote-chip-label {
+      transform: translateX(-4px);
+    }
+
+    .vote-chip-x {
+      opacity: 1;
+    }
+  }
+}
+
+.vote-chips-empty {
+  font-size: 60%;
+  color: rgba(246, 239, 224, 0.45);
+  letter-spacing: 0.04em;
+}
+
+.vote-card-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid rgba($gold, 0.22);
+}
+
+.vote-footer-btn {
+  height: 33px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 64%;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+
+  &.is-skip {
+    color: rgba(246, 239, 224, 0.68);
+    border-right: 1px solid rgba($gold, 0.18);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: $ink;
+    }
+  }
+
+  &.is-confirm {
+    background: rgba($gold, 0.14);
+    color: $gold-bright;
+
+    &:hover {
+      background: rgba($gold, 0.26);
+      color: #fff8e7;
+    }
+  }
+
+  &:active {
+    filter: brightness(0.92);
+  }
+}
+.nomination-vote-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
   color: #e4c890;
-  font-size: 12px;
+  font-size: 86%;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+
+  &:hover {
+    background: rgba($gold, 0.14);
+    color: #fff2cf;
+  }
+
+  &.is-expanded .vote-summary-chevron {
+    transform: rotate(180deg);
+  }
+}
+
+.nomination-vote-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: rgba(228, 200, 144, 0.72);
+  font-size: 86%;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.vote-summary-chevron {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  color: rgba($gold-bright, 0.85);
+  transition: transform 160ms ease;
+}
+
+.vote-voters-detail {
+  padding-top: 4px;
+  border-top: 1px solid rgba($gold, 0.14);
+  color: rgba(246, 239, 224, 0.84);
+  font-size: 11.5px;
+  line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
@@ -2109,6 +2442,7 @@ export default {
 .nomination-item-main {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
   flex: 1;

@@ -130,7 +130,7 @@ test("1. Day nomination mode toggles, records nominations, marks execution, and 
   assert.equal(store.getters["storyteller/dayNominationEntries"].length, 1);
   assert.equal(store.state.storyteller.collapsed, true);
 
-  // Dead nominator warning on an eligible nomination
+  // Dead nominator is blocked on a normal nomination
   store.commit("players/update", {
     player: store.state.players.players[5],
     property: "isDead",
@@ -140,9 +140,9 @@ test("1. Day nomination mode toggles, records nominations, marks execution, and 
     nominatorIndex: 5,
     nomineeIndex: 6,
   });
-  assert.equal(second.blocked, false);
-  assert.ok(second.warnings.includes("已死亡玩家发起提名"));
-  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 2);
+  assert.equal(second.blocked, true);
+  assert.match(second.reason, /已死亡，无法发起提名/);
+  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 1);
 
   // Self-nomination
   const selfNom = await store.dispatch("storyteller/submitDayNomination", {
@@ -150,11 +150,11 @@ test("1. Day nomination mode toggles, records nominations, marks execution, and 
     nomineeIndex: 2,
   });
   assert.equal(selfNom.entry.isSelf, true);
-  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 3);
+  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 2);
 
   // Undo latest nomination
   await store.dispatch("storyteller/removeDayNomination", selfNom.entry.id);
-  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 2);
+  assert.equal(store.getters["storyteller/dayNominationEntries"].length, 1);
 
   // Canceling nomination mode re-opens assistant; entering execution auto-exits nomination mode
   await store.dispatch("storyteller/toggleNominationMode", true);

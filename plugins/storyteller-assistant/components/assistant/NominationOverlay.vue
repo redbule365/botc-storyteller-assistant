@@ -1,8 +1,58 @@
 <template>
   <div class="nomination-overlay-root">
-    <transition name="nomination-hint-fade">
+    <transition name="nomination-hint-fade" mode="out-in">
       <div
-        v-if="nominationNotice || (isNominatingDay && showNominationHint)"
+        v-if="dawnAnnouncement"
+        key="dawn"
+        class="nomination-mode-toast is-dawn"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="dawn-toast-text">
+          <template v-if="dawnAnnouncement.kind === 'execution'">
+            <span>今天 </span>
+            <span class="dawn-toast-names">{{ dawnAnnouncement.name }}</span>
+            <span> 被</span>
+            <span class="dawn-toast-word is-death">处决</span>
+            <span>了</span>
+            <template v-if="dawnAnnouncement.survived">
+              <span class="dawn-toast-sep">，</span>
+              <span>但没有死亡</span>
+            </template>
+          </template>
+          <template
+            v-else-if="
+              dawnAnnouncement.deaths.length || dawnAnnouncement.revivals.length
+            "
+          >
+            <span>昨夜 </span>
+            <template v-if="dawnAnnouncement.deaths.length">
+              <span class="dawn-toast-names">{{
+                dawnAnnouncement.deaths.join("、")
+              }}</span>
+              <span class="dawn-toast-word is-death"> 死亡</span>
+            </template>
+            <span
+              v-if="
+                dawnAnnouncement.deaths.length &&
+                dawnAnnouncement.revivals.length
+              "
+              class="dawn-toast-sep"
+              >，</span
+            >
+            <template v-if="dawnAnnouncement.revivals.length">
+              <span class="dawn-toast-names">{{
+                dawnAnnouncement.revivals.join("、")
+              }}</span>
+              <span class="dawn-toast-word is-revival"> 复活</span>
+            </template>
+          </template>
+          <span v-else class="dawn-toast-label">昨夜平安夜，无人死亡</span>
+        </span>
+      </div>
+      <div
+        v-else-if="nominationNotice || (isNominatingDay && showNominationHint)"
+        key="nomination"
         class="nomination-mode-toast"
         :class="{ 'is-warn': Boolean(nominationNotice) }"
         role="status"
@@ -179,6 +229,10 @@ export default {
       type: Object,
       required: true,
     },
+    dawnAnnouncement: {
+      type: Object,
+      default: null,
+    },
   },
   data() {
     return {
@@ -221,14 +275,16 @@ export default {
         } else {
           label = `${fromShort} → ${drag.overIndex + 1}号`;
         }
-        if (fromPlayer?.isDead && toPlayer?.role?.team !== "traveler") {
-          warnings.push("已死亡发起");
-        }
-        if (this.dayNominatorIndexes.includes(fromIndex)) {
-          warnings.push("今日已提名");
-        }
-        if (this.dayNomineeIndexes.includes(drag.overIndex)) {
-          warnings.push("今日已被提");
+        if (!drag.settled) {
+          if (fromPlayer?.isDead && toPlayer?.role?.team !== "traveler") {
+            warnings.push("已死亡无法提名");
+          }
+          if (this.dayNominatorIndexes.includes(fromIndex)) {
+            warnings.push("今日已提名");
+          }
+          if (this.dayNomineeIndexes.includes(drag.overIndex)) {
+            warnings.push("今日已被提");
+          }
         }
       }
 
@@ -287,15 +343,6 @@ export default {
       });
       if (items.length < 2) return null;
 
-      let sumX = 0;
-      let sumY = 0;
-      items.forEach((item) => {
-        sumX += item.cx;
-        sumY += item.cy;
-      });
-      const centerX = sumX / items.length;
-      const centerY = sumY / items.length;
-
       const originPos = items.findIndex(
         (item) =>
           this.players[item.index] &&
@@ -325,16 +372,6 @@ export default {
 
       const endX = target.cx;
       const endY = target.cy;
-      const midX = (origin.cx + endX) / 2;
-      const midY = (origin.cy + endY) / 2;
-      const toCenterX = centerX - midX;
-      const toCenterY = centerY - midY;
-      const toCenterDist = Math.hypot(toCenterX, toCenterY);
-      const bend = Math.min(34, Math.max(14, toCenterDist * 0.18));
-      const ctrlX =
-        toCenterDist > 8 ? midX + (toCenterX / toCenterDist) * bend : midX;
-      const ctrlY =
-        toCenterDist > 8 ? midY + (toCenterY / toCenterDist) * bend : midY;
 
       return {
         key: Date.now(),
@@ -344,9 +381,7 @@ export default {
         endY,
         pathD: `M ${origin.cx.toFixed(1)} ${origin.cy.toFixed(
           1,
-        )} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${endX.toFixed(
-          1,
-        )} ${endY.toFixed(1)}`,
+        )} L ${endX.toFixed(1)} ${endY.toFixed(1)}`,
       };
     },
   },
@@ -396,6 +431,41 @@ $gold-bright: #f5dfb0;
       0 0 18px rgba(#f59e0b, 0.28);
     color: #fde68a;
   }
+}
+
+.dawn-toast-text {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0;
+  white-space: pre-wrap;
+  color: rgba(#f2ede6, 0.92);
+}
+
+.dawn-toast-label {
+  font-weight: 700;
+}
+
+.dawn-toast-names {
+  font-weight: 700;
+  color: $gold-bright;
+}
+
+.dawn-toast-word {
+  font-weight: 700;
+
+  &.is-death {
+    color: #f87171;
+  }
+
+  &.is-revival {
+    color: #6ee7b7;
+  }
+}
+
+.dawn-toast-sep {
+  opacity: 0.78;
 }
 
 .nomination-hint-fade-enter-active,

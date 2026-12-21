@@ -9,7 +9,10 @@ import {
   TB_INTRO_META,
   buildTbIntroReminders,
 } from "../../engine/roles/tbInfo";
-import { getRedHerringPlayerIndex } from "../../engine/grimoire";
+import {
+  getEvilTwinPlayerIndex,
+  getRedHerringPlayerIndex,
+} from "../../engine/grimoire";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import {
   clearRoleReminder,
@@ -31,6 +34,22 @@ import {
   pendingFakeDeathTimers,
 } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
+import {
+  findFortuneTellerSetupSeat,
+  findGrandmotherSetupSeat,
+  getLunaticExpectedMinionCount,
+  getSetupAutoStatus,
+  pickBluffRoles,
+  pickDrunkDisguiseRole,
+  pickEvilTwinIndex,
+  pickGrandchildIndex,
+  pickLunaticDemonRole,
+  pickLunaticMinionIndexes,
+  pickRedHerringIndex,
+  pickTbIntroConfig,
+  rollRandomRoleAssignments,
+  shouldShowDemonBluffs,
+} from "../helpers/autoSetup";
 
 const DEMON_KILL_SHROUD_DELAY_MS = 550;
 const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
@@ -42,7 +61,12 @@ let demonKillAnimationSeq = 0;
 let fakeDeathAnimationSeq = 0;
 
 export default {
-  animateDemonKills({ rootState, commit }, playerIndexes = []) {
+  animateDemonKills({ rootState, commit }, payload = []) {
+    const isArrayPayload = Array.isArray(payload);
+    const playerIndexes = isArrayPayload
+      ? payload
+      : payload?.playerIndexes || [];
+    const variant = isArrayPayload ? "claw" : payload?.variant || "claw";
     const playerKeys = [...new Set(playerIndexes)]
       .map((playerIndex) => {
         const player = rootState.players.players[playerIndex];
@@ -57,6 +81,7 @@ export default {
       entries[playerKey] = {
         seq: demonKillAnimationSeq,
         stage: "slash",
+        variant,
       };
       seqMap[playerKey] = demonKillAnimationSeq;
     });
@@ -1023,6 +1048,390 @@ export default {
           before: beforeUndo,
         }),
       );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  autoConfigureSetup({ state, rootState, getters, commit }, options = {}) {
+    const random =
+      typeof options?.random === "function" ? options.random : Math.random;
+    const status = getSetupAutoStatus({ state, getters, rootState });
+    if (!status.canAutoSetup) return false;
+
+    const isReroll =
+      typeof options?.reroll === "boolean"
+        ? options.reroll
+        : status.isFullyConfigured;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      commit("setTbIntroDraft", null);
+      commit("setSelectingRedHerring", false);
+      commit("setSelectingGrandchild", false);
+      commit("setSelectingLunaticMinions", false);
+      if (state.pendingEvilTwinTask) {
+        commit("finishEvilTwinTask");
+      }
+
+      const roles = rootState.roles;
+      const edition = rootState.edition;
+      const fabled = rootState.players.fabled || [];
+      let players = rootState.players.players || [];
+
+      const hasUnassignedRole = players.some((p) => !p?.role?.id);
+      const shouldRollRoles = isReroll || hasUnassignedRole;
+
+      if (shouldRollRoles) {
+        commit("setEvilTwinPlayer", -1);
+        commit("clearTbIntroConfigs");
+        commit("setLunaticMinionIndexes", []);
+        commit("setLunaticBluffIds", []);
+        commit("players/setBluff", undefined, { root: true });
+        commit("players/resetGameState", null, { root: true });
+
+        const assignments = rollRandomRoleAssignments({
+          players,
+          roles,
+          fabled,
+          random,
+        });
+        const resolvedAssignments = assignments
+          .map(({ playerIndex, roleId }) => ({
+            playerIndex,
+            role: roles.get(roleId),
+          }))
+          .filter(({ role }) => Boolean(role));
+        commit(
+          "players/bulkChangeRoles",
+          {
+            assignments: resolvedAssignments,
+            preserveAlignment: false,
+            roles,
+            shouldKeepReminder: () => false,
+          },
+          { root: true },
+        );
+      }
+
+      commit("players/initializeAlignments", null, { root: true });
+      players = rootState.players.players || [];
+
+      // 1. Drunk disguise
+      players.forEach((player, playerIndex) => {
+        if (player?.role?.id === "drunk" && !player.gainedRole?.id) {
+          const disguiseRole = pickDrunkDisguiseRole({
+            players,
+            roles,
+            random,
+          });
+          if (disguiseRole) {
+            commit(
+              "players/setGainedRole",
+              { playerIndex, role: disguiseRole },
+              { root: true },
+            );
+          }
+        }
+      });
+
+      // 2. Lunatic demon disguise
+      players.forEach((player, playerIndex) => {
+        if (
+          player?.role?.id === "lunatic" &&
+          player.gainedRole?.team !== "demon"
+        ) {
+          const demonRole = pickLunaticDemonRole({ players, roles, random });
+          if (demonRole) {
+            commit(
+              "players/setGainedRole",
+              { playerIndex, role: demonRole },
+              { root: true },
+            );
+          }
+        }
+      });
+
+      // 3. Demon bluffs
+      const showBluffs = shouldShowDemonBluffs(players, edition);
+      if (showBluffs) {
+        const existingBluffs = (rootState.players.bluffs || []).filter(
+          (role) => role && role.id,
+        );
+        if (existingBluffs.length < 3) {
+          const nextBluffs = pickBluffRoles({
+            players,
+            roles,
+            existingBluffs,
+            count: 3,
+            random,
+          });
+          commit("players/setBluff", undefined, { root: true });
+          nextBluffs.forEach((role, index) => {
+            commit("players/setBluff", { index, role }, { root: true });
+          });
+        }
+      }
+
+      // 4. Evil Twin
+      const evilTwinSourceIdx = resolveEvilTwinSourceIndex(players);
+      if (evilTwinSourceIdx >= 0) {
+        const candidates = getEvilTwinCandidateIndexes(
+          players,
+          evilTwinSourceIdx,
+          "setup",
+        );
+        const currentTwinIdx = getEvilTwinPlayerIndex(players);
+        if (candidates.length > 0 && !candidates.includes(currentTwinIdx)) {
+          const twinIdx = pickEvilTwinIndex({
+            players,
+            sourceIndex: evilTwinSourceIdx,
+            random,
+          });
+          const source = players[evilTwinSourceIdx];
+          const etRole = roles.get("eviltwin") || source?.role;
+          if (twinIdx >= 0 && etRole?.reminders?.[0]) {
+            clearRoleReminder(commit, {
+              role: "eviltwin",
+              name: etRole.reminders[0],
+            });
+            commit(
+              "players/setManagedReminder",
+              {
+                playerIndex: twinIdx,
+                reminder: {
+                  role: "eviltwin",
+                  imageAlt: "eviltwin",
+                  name: etRole.reminders[0],
+                  storytellerKey: `evil-twin-${
+                    source.storytellerId || evilTwinSourceIdx
+                  }`,
+                },
+              },
+              { root: true },
+            );
+            commit("setEvilTwinPlayer", twinIdx);
+          }
+        }
+      }
+
+      // 5. TB Intro roles (real + drunk disguise)
+      players.forEach((player, playerIndex) => {
+        const roleId = resolveTbIntroSeatRoleId(player);
+        if (!roleId) return;
+        const playerKey = getPlayerKey(player, playerIndex);
+        const saved = state.setup?.tbIntroConfigs?.[playerKey];
+        const resolved = resolveSavedTbIntroConfig(saved, {
+          players,
+          actorIndex: playerIndex,
+          roleId,
+        });
+        if (resolved?.valid) return;
+
+        const isDrunkDisguise = isPlayerTheDrunk(player, roles);
+        const picked = pickTbIntroConfig({
+          roleId,
+          actorIndex: playerIndex,
+          isDrunkDisguise,
+          players,
+          roles,
+          random,
+        });
+        if (!picked) return;
+
+        clearRemindersByKeyPrefix(commit, `tb-intro-${playerKey}-`);
+        if (!picked.zeroOutsiders) {
+          const reminders = buildTbIntroReminders({
+            roleId,
+            players,
+            roles,
+            characterId: picked.characterId,
+            selectedPlayerIndexes: picked.playerIndexes,
+            keyPrefix: `tb-intro-${playerKey}-${roleId}`,
+          });
+          reminders.forEach(({ playerIndex: targetIdx, reminder }) => {
+            commit(
+              "players/setManagedReminder",
+              { playerIndex: targetIdx, reminder },
+              { root: true },
+            );
+          });
+        }
+        commit("setTbIntroConfig", {
+          playerKey,
+          config: {
+            roleId,
+            playerIndexes: picked.zeroOutsiders
+              ? []
+              : [...picked.playerIndexes],
+            playerKeys: picked.zeroOutsiders
+              ? []
+              : picked.playerIndexes.map((idx) =>
+                  getPlayerKey(players[idx], idx),
+                ),
+            characterId: picked.zeroOutsiders ? "" : picked.characterId,
+            zeroOutsiders: Boolean(picked.zeroOutsiders),
+          },
+        });
+      });
+
+      // 6. Fortune Teller Red Herring (real + drunk disguise)
+      const ftInfo = findFortuneTellerSetupSeat(players, roles);
+      if (ftInfo.seatIndex >= 0) {
+        const currentRhIdx = getRedHerringPlayerIndex(players, roles);
+        const validRh =
+          currentRhIdx >= 0 &&
+          currentRhIdx < players.length &&
+          players[currentRhIdx]?.role?.team !== "traveler" &&
+          (ftInfo.isDrunkDisguise ||
+            getPlayerAlignment(players[currentRhIdx]) === "good");
+        if (!validRh) {
+          const rhIdx = pickRedHerringIndex({
+            players,
+            isDrunkDisguise: ftInfo.isDrunkDisguise,
+            random,
+          });
+          if (rhIdx >= 0) {
+            const ftSource = players[ftInfo.seatIndex];
+            const sourceKey = getPlayerKey(ftSource, ftInfo.seatIndex);
+            const ftRole = roles.get("fortuneteller");
+            const reminderName = ftRole?.reminders?.[0] || "宿敌";
+            clearRoleReminder(commit, {
+              role: "fortuneteller",
+              name: reminderName,
+              sourceKey,
+              includeLegacy: true,
+            });
+            commit(
+              "players/setManagedReminder",
+              {
+                playerIndex: rhIdx,
+                reminder: {
+                  role: "fortuneteller",
+                  imageAlt: "fortuneteller",
+                  name: reminderName,
+                  lifecycle: "identity",
+                  effect: "redHerring",
+                  storytellerSourceKey: sourceKey,
+                  storytellerKey: "fortuneteller-red-herring",
+                },
+              },
+              { root: true },
+            );
+          }
+        }
+      }
+
+      // 7. Grandmother Grandchild (real + drunk disguise)
+      const gmInfo = findGrandmotherSetupSeat(players, roles);
+      if (gmInfo.seatIndex >= 0) {
+        const currentGcIdx = findGrandchildIndex(players, roles);
+        const validGc =
+          currentGcIdx >= 0 &&
+          currentGcIdx < players.length &&
+          currentGcIdx !== gmInfo.seatIndex &&
+          players[currentGcIdx]?.role?.team !== "traveler" &&
+          (gmInfo.isDrunkDisguise ||
+            getPlayerAlignment(players[currentGcIdx]) === "good");
+        if (!validGc) {
+          const gcIdx = pickGrandchildIndex({
+            players,
+            gmIndex: gmInfo.seatIndex,
+            isDrunkDisguise: gmInfo.isDrunkDisguise,
+            random,
+          });
+          if (gcIdx >= 0) {
+            const gmSource = players[gmInfo.seatIndex];
+            const sourceKey = getPlayerKey(gmSource, gmInfo.seatIndex);
+            const gmRole = roles.get("grandmother");
+            const reminderName = gmRole?.reminders?.[0] || "孙子";
+            clearRoleReminder(commit, {
+              role: "grandmother",
+              name: reminderName,
+              sourceKey,
+            });
+            commit(
+              "players/setManagedReminder",
+              {
+                playerIndex: gcIdx,
+                reminder: {
+                  role: "grandmother",
+                  imageAlt: "grandmother",
+                  name: reminderName,
+                  lifecycle: "continuous",
+                  effect: "grandchild",
+                  sourceBound: true,
+                  storytellerSourceKey: sourceKey,
+                  storytellerKey: `grandmother-grandchild-${sourceKey}`,
+                },
+              },
+              { root: true },
+            );
+          }
+        }
+      }
+
+      // 8. Lunatic fake minions & fake bluffs
+      const lunaticIdx = players.findIndex((p) => p?.role?.id === "lunatic");
+      if (lunaticIdx >= 0 && showBluffs) {
+        const expectedMinions = getLunaticExpectedMinionCount(players);
+        const currentMinions = (state.setup?.lunaticMinionIndexes || []).filter(
+          (idx) =>
+            Number.isInteger(idx) &&
+            idx >= 0 &&
+            idx < players.length &&
+            idx !== lunaticIdx &&
+            players[idx]?.role?.team !== "traveler",
+        );
+        if (currentMinions.length < expectedMinions) {
+          const nextMinions = pickLunaticMinionIndexes({
+            players,
+            lunaticIndex: lunaticIdx,
+            existingIndexes: currentMinions,
+            random,
+          });
+          commit("setLunaticMinionIndexes", nextMinions);
+        }
+
+        const currentLunaticBluffs = (state.setup?.lunaticBluffIds || [])
+          .map((id) => roles.get(id))
+          .filter(
+            (role) =>
+              role && (role.team === "townsfolk" || role.team === "outsider"),
+          );
+        if (currentLunaticBluffs.length < 3) {
+          const nextLunaticBluffs = pickBluffRoles({
+            players,
+            roles,
+            existingBluffs: currentLunaticBluffs,
+            count: 3,
+            allowInPlayFallback: true,
+            random,
+          });
+          commit(
+            "setLunaticBluffIds",
+            nextLunaticBluffs.map((role) => role.id),
+          );
+        }
+      }
+
+      const actionLabel = isReroll ? "重随配置" : "一键配置";
+      commit("addEvent", {
+        type: "setup",
+        text: isReroll
+          ? "已重新随机整局角色与准备配置"
+          : "已自动补齐准备阶段配置",
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-auto",
+          label: actionLabel,
+          before: beforeUndo,
+        }),
+      );
+      return true;
     } finally {
       commit("setApplyingTransaction", wasApplying);
     }

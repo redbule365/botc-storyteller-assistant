@@ -64,6 +64,7 @@ import {
   buildNightSteps,
 } from "./helpers/nightSteps";
 import { getPhaseInstanceKey } from "./helpers/state";
+import { getSetupAutoStatus } from "./helpers/autoSetup";
 
 export default {
   nightSteps: (state, getters, rootState) => buildNightSteps(state, rootState),
@@ -197,6 +198,8 @@ export default {
     getters.tbIntroSetupItems.every(
       (item) => item.isDrunkDisguise || item.configured,
     ),
+  setupAutoStatus: (state, getters, rootState) =>
+    getSetupAutoStatus({ state, getters, rootState }),
   activeEvilTwinTask: (state, getters, rootState) => {
     const task = state.pendingEvilTwinTask;
     if (!task) return null;

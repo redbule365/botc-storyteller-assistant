@@ -233,6 +233,9 @@ export default {
     delete next[playerKey];
     state.setup.tbIntroConfigs = next;
   },
+  clearTbIntroConfigs(state) {
+    state.setup.tbIntroConfigs = {};
+  },
   setScarletWomanNotifyPending(state, { playerKey, pending }) {
     if (!playerKey) return;
     const current = state.roleStates[playerKey] || {};

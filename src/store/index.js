@@ -108,6 +108,7 @@ const store = new Vuex.Store({
     grimoire: {
       isNight: false,
       isNightOrder: false,
+      isRemindersHidden: false,
       isPublic: true,
       isMenuOpen: false,
       isStatic: false,
@@ -177,6 +178,7 @@ const store = new Vuex.Store({
       commit("session/resetGameState");
       pluginHost.notify("onAfterRestartGame", { state, commit });
       commit("toggleNight", false);
+      commit("toggleRemindersHidden", false);
     },
     switchEdition({ state, commit, dispatch }, edition) {
       if (!edition || !edition.id) return false;
@@ -204,6 +206,7 @@ const store = new Vuex.Store({
       }
       commit("session/resetGameState");
       commit("toggleNight", false);
+      commit("toggleRemindersHidden", false);
       pluginHost.notify("onAfterSwitchEdition", {
         state,
         commit,
@@ -286,6 +289,7 @@ const store = new Vuex.Store({
     toggleMuted: toggle("isMuted"),
     toggleMenu: toggle("isMenuOpen"),
     toggleNightOrder: toggle("isNightOrder"),
+    toggleRemindersHidden: toggle("isRemindersHidden"),
     toggleStatic: toggle("isStatic"),
     toggleNight: toggle("isNight"),
     toggleGrimoire: toggle("isPublic"),

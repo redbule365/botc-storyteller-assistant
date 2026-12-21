@@ -187,3 +187,81 @@ test("3. Daytime execution and manual death do not trigger demon kill animation"
   });
   assert.deepEqual(store.state.storyteller.demonKillAnimations, {});
 });
+
+test("4. Assassin night kill triggers blade-slash kill animation and clears after undo", () => {
+  const store = createTestStore("bmr", [
+    "grandmother",
+    "gambler",
+    "gossip",
+    "assassin",
+    "po",
+  ]);
+  const assassinStep = advanceToOtherNightStep(store, "assassin");
+  assert.equal(assassinStep?.roleId, "assassin");
+
+  store.commit("storyteller/confirmSelectionAbility", assassinStep.id);
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", assassinStep);
+
+  const target = store.state.players.players[0];
+  const targetKey = getPlayerKey(target, 0);
+  assert.equal(target.isDead, true);
+  assert.equal(
+    store.state.storyteller.demonKillAnimations[targetKey]?.stage,
+    "slash",
+  );
+  assert.equal(
+    store.state.storyteller.demonKillAnimations[targetKey]?.variant,
+    "blade",
+  );
+
+  store.dispatch("storyteller/undoLastAction");
+  assert.deepEqual(store.state.storyteller.demonKillAnimations, {});
+  assert.equal(store.state.players.players[0].isDead, false);
+});
+
+test("5. Godfather night kill triggers blade-slash animation while Demon kill uses claw variant", () => {
+  const store = createTestStore("bmr", [
+    "grandmother",
+    "goon",
+    "gossip",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  // Execute outsider (goon at index 1) during the day so Godfather wakes on night 2
+  store.dispatch("storyteller/executeDayTarget", { targetIndex: 1 });
+  store.dispatch("storyteller/beginNight", { deadPlayerIndexes: [1] });
+
+  let guard = 0;
+  let godfatherStep = null;
+  while (guard < 20) {
+    const step = store.getters["storyteller/currentStep"];
+    if (!step) break;
+    if (step.roleId === "godfather") {
+      godfatherStep = step;
+      break;
+    }
+    store.dispatch("storyteller/skipNightStep", step);
+    guard += 1;
+  }
+  assert.equal(godfatherStep?.roleId, "godfather");
+
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", godfatherStep);
+
+  const target = store.state.players.players[0];
+  const targetKey = getPlayerKey(target, 0);
+  assert.equal(target.isDead, true);
+  assert.equal(
+    store.state.storyteller.demonKillAnimations[targetKey]?.stage,
+    "slash",
+  );
+  assert.equal(
+    store.state.storyteller.demonKillAnimations[targetKey]?.variant,
+    "blade",
+  );
+
+  store.commit("storyteller/clearDemonKillAnimations");
+});

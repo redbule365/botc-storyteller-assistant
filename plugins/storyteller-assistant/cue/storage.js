@@ -116,6 +116,11 @@ export const CUE_DYNAMIC_VARIABLES = [
     label: "在场外来者角色",
     desc: "当前在场的外来者角色名称（如教父首夜得知）",
   },
+  {
+    token: "{{currentDemon}}",
+    label: "当前恶魔种类",
+    desc: "当前在场恶魔的角色名称（如红唇女郎接班时展示）",
+  },
 ];
 
 const COLOR_HEX_TO_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {

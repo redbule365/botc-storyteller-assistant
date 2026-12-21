@@ -261,6 +261,17 @@ const buildStepRuntimeContext = ({
     ? inPlayOutsiderNames.join(" / ")
     : "无";
 
+  const sourcePlayer =
+    step?.sourcePlayerIndex >= 0 ? players[step.sourcePlayerIndex] : null;
+  const currentDemonRole =
+    (step?.roleId === "scarletwoman" && sourcePlayer?.role?.team === "demon"
+      ? sourcePlayer.role
+      : null) ||
+    players.find((player) => !player?.isDead && player?.role?.team === "demon")
+      ?.role ||
+    players.find((player) => player?.role?.team === "demon")?.role ||
+    null;
+
   let contextRoles = [];
   if (step?.roleId === "demon-info") {
     contextRoles = validBluffs;
@@ -293,6 +304,8 @@ const buildStepRuntimeContext = ({
       .filter((role) => role && role.id);
   } else if (step?.roleId === "godfather") {
     contextRoles = inPlayOutsiderRoles;
+  } else if (step?.roleId === "scarletwoman" && currentDemonRole) {
+    contextRoles = [currentDemonRole];
   }
 
   const targetRoleText =
@@ -339,6 +352,7 @@ const buildStepRuntimeContext = ({
     lunaticSeat,
     lunaticMinionSeats,
     outsiderRoles,
+    currentDemon: currentDemonRole?.name || "（未找到恶魔）",
     answer,
   };
 

@@ -24,6 +24,25 @@
       <font-awesome-icon icon="broadcast-tower" />
       {{ session.playerCount }}
     </span>
+    <span
+      class="reminders-toggle"
+      :class="{ hidden: grimoire.isRemindersHidden }"
+      v-if="players.length && !session.isSpectator && !grimoire.isPublic"
+      @click="toggleRemindersHidden"
+      :title="
+        grimoire.isRemindersHidden
+          ? `展开提醒标记（已收起 ${reminderCount} 个）[M]`
+          : '收起提醒标记 [M]'
+      "
+    >
+      <font-awesome-icon
+        :icon="grimoire.isRemindersHidden ? 'eye-slash' : 'tags'"
+      />
+      <span
+        v-if="grimoire.isRemindersHidden && reminderCount"
+        class="badge"
+      >{{ reminderCount }}</span>
+    </span>
     <div class="menu" :class="{ open: grimoire.isMenuOpen }">
       <font-awesome-icon icon="cog" @click="toggleMenu" />
       <ul>
@@ -81,6 +100,21 @@
                 :icon="[
                   'fas',
                   grimoire.isNightOrder ? 'check-square' : 'square',
+                ]"
+              />
+            </em>
+          </li>
+          <li
+            @click="toggleRemindersHidden"
+            v-if="players.length && !session.isSpectator && !grimoire.isPublic"
+          >
+            提醒标记
+            <em>
+              [M]
+              <font-awesome-icon
+                :icon="[
+                  'fas',
+                  grimoire.isRemindersHidden ? 'square' : 'check-square',
                 ]"
               />
             </em>
@@ -268,6 +302,12 @@ export default {
   computed: {
     ...mapState(["grimoire", "session", "edition"]),
     ...mapState("players", ["players"]),
+    reminderCount() {
+      return this.players.reduce(
+        (sum, player) => sum + (player.reminders ? player.reminders.length : 0),
+        0,
+      );
+    },
     maxPlayers() {
       return getEditionMaxPlayers(this.edition);
     },
@@ -470,6 +510,7 @@ export default {
       "toggleImageOptIn",
       "toggleMuted",
       "toggleNightOrder",
+      "toggleRemindersHidden",
       "toggleStatic",
       "setZoom",
       "toggleModal",
@@ -527,6 +568,48 @@ export default {
     }
     &.reconnecting {
       animation: blink 1s infinite;
+    }
+  }
+
+  span.reminders-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    min-width: 24px;
+    padding: 0 6px;
+    gap: 3px;
+    margin-top: 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(8, 10, 16, 0.55);
+    color: #d8dee9;
+    font-size: 66%;
+    vertical-align: top;
+    transition:
+      color 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 180ms ease;
+
+    &:hover {
+      color: #f4d692;
+      border-color: rgba(244, 214, 146, 0.55);
+      background: rgba(24, 18, 12, 0.78);
+    }
+
+    &.hidden {
+      color: #f5d68e;
+      border-color: rgba(235, 193, 104, 0.78);
+      background: rgba(58, 40, 14, 0.78);
+      box-shadow: 0 0 8px rgba(235, 193, 104, 0.28);
+    }
+
+    .badge {
+      font-size: 86%;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
     }
   }
 }

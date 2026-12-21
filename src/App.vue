@@ -140,6 +140,10 @@ export default {
           if (this.session.isSpectator) return;
           this.$refs.menu.toggleNight();
           break;
+        case "m":
+          if (this.session.isSpectator || this.grimoire.isPublic) return;
+          this.$store.commit("toggleRemindersHidden");
+          break;
         case "escape":
           this.$store.commit("toggleModal");
       }

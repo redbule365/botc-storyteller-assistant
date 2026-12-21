@@ -1099,6 +1099,12 @@ export default {
     if (golemEval.blocked) {
       blockReasons.push(golemEval.reason);
     }
+    const isTravelerNominee = nominee.role?.team === "traveler";
+    if (nominator.isDead && !isTravelerNominee) {
+      blockReasons.push(
+        `${formatPlayerLabel(nominator, nominatorIndex)} 已死亡，无法发起提名`,
+      );
+    }
     if (getters.dayNominatorIndexes.includes(nominatorIndex)) {
       blockReasons.push(
         `${formatPlayerLabel(nominator, nominatorIndex)} 今日已发起过提名`,
@@ -1121,10 +1127,6 @@ export default {
     }
 
     const warnings = [];
-    const isTravelerNominee = nominee.role?.team === "traveler";
-    if (nominator.isDead && !isTravelerNominee) {
-      warnings.push("已死亡玩家发起提名");
-    }
 
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const entryId = `day-nom-${state.day}-${Date.now()}-${Math.random()

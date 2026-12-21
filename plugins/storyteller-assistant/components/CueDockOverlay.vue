@@ -1,26 +1,5 @@
 <template>
   <div class="cue-dock-root">
-    <!-- Compact Top-Right Floating Entry (beside Menu cog, never overlaps TownInfo) -->
-    <div
-      class="cue-floating-bar"
-      :class="{
-        'is-night': isNightMode,
-        'has-session': Boolean(session.sessionId),
-      }"
-    >
-      <button
-        type="button"
-        class="cue-dock-btn main"
-        :class="{ active: showCueBoard }"
-        @click="openCueBoard"
-        title="打开夜间亮牌板（卡库 / 手写牌 / 防窥全屏）"
-        aria-label="打开夜间亮牌板"
-      >
-        <font-awesome-icon icon="address-card" />
-        <span class="cue-label">亮牌</span>
-      </button>
-    </div>
-
     <CueBoardModal
       v-if="showCueBoard"
       :library-cards="cueCards"
@@ -253,90 +232,7 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "@/vars.scss";
-
-$gold: #d8b26e;
-$gold-bright: #f3dca8;
-
 .cue-dock-root {
   position: static;
-}
-
-.cue-floating-bar {
-  position: fixed;
-  top: 10px;
-  right: 58px;
-  z-index: 74;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-
-  &.has-session {
-    top: 56px;
-    right: 10px;
-  }
-}
-
-.cue-dock-btn {
-  min-height: 36px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid rgba($gold, 0.36);
-  background: rgba(12, 10, 15, 0.76);
-  backdrop-filter: blur(8px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 244, 218, 0.14),
-    0 4px 14px rgba(0, 0, 0, 0.5);
-  color: #efe4cc;
-  font: inherit;
-  font-size: 70%;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    color 160ms ease,
-    transform 120ms ease;
-
-  &:hover {
-    border-color: $gold-bright;
-    color: #fff;
-    background: rgba(24, 19, 30, 0.9);
-  }
-
-  &:active {
-    transform: translateY(1px);
-  }
-
-  &.active {
-    border-color: $gold-bright;
-    background: rgba($gold, 0.22);
-    color: #fff8e7;
-  }
-}
-
-.cue-floating-bar.is-night .cue-dock-btn.main {
-  border-color: rgba(#92b4ff, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(190, 215, 255, 0.18),
-    0 4px 16px rgba(0, 0, 0, 0.62);
-}
-
-@media (max-width: 560px) {
-  .cue-floating-bar {
-    top: 8px;
-    right: 52px;
-  }
-
-  .cue-dock-btn {
-    min-height: 34px;
-    padding: 5px 9px;
-    font-size: 66%;
-  }
 }
 </style>

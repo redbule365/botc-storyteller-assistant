@@ -295,6 +295,9 @@ export default {
         "storyteller-status-fx-both": transient?.status === "both",
         "storyteller-status-fx-healthy": transient?.status === "healthy",
         "storyteller-demon-kill-slash": demonKillAnim?.stage === "slash",
+        "storyteller-blade-kill-slash":
+          demonKillAnim?.stage === "slash" &&
+          demonKillAnim?.variant === "blade",
         "storyteller-demon-kill-shroud": demonKillAnim?.stage === "shroud",
         "storyteller-fake-dead": fakeDead,
         "storyteller-fake-dead-good":
@@ -379,6 +382,7 @@ export default {
       return {
         seq: entry.seq,
         stage: entry.stage,
+        variant: entry.variant || "claw",
       };
     },
 

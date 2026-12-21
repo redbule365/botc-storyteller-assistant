@@ -1283,7 +1283,9 @@ export default {
         );
       }
     }
-    if (step.team === "demon" && effectiveAbilityActive) {
+    const isBladeKillStep =
+      step.roleId === "godfather" || step.roleId === "assassin";
+    if ((step.team === "demon" || isBladeKillStep) && effectiveAbilityActive) {
       (effects.deaths || []).forEach((deadPlayerIndex) => {
         const deadPlayer = rootState.players.players[deadPlayerIndex];
         if (deadPlayer && !deadPlayer.isDead) {
@@ -1307,7 +1309,12 @@ export default {
       });
     }
     if (demonKillAnimatedIndexes.length) {
-      dispatch("animateDemonKills", demonKillAnimatedIndexes);
+      dispatch(
+        "animateDemonKills",
+        isBladeKillStep
+          ? { playerIndexes: demonKillAnimatedIndexes, variant: "blade" }
+          : demonKillAnimatedIndexes,
+      );
     }
 
     if (step.oncePerGame) {

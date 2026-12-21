@@ -528,7 +528,7 @@
     {
       "id": "scarletwoman_new_demon",
       "title": "红唇女郎接班",
-      "content": "恶魔已死亡\n你现在是<span style=\"color: #d64545\">新恶魔</span>",
+      "content": "恶魔已死亡\n你现在是<span style=\"color: #d64545\">{{currentDemon}}</span>",
       "icon": "💋",
       "fontSize": 48,
       "boundRoles": [

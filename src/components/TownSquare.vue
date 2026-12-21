@@ -4,6 +4,7 @@
     class="square"
     :class="{
       public: grimoire.isPublic,
+      'reminders-hidden': grimoire.isRemindersHidden,
       spectator: session.isSpectator,
       vote: session.nomination,
     }"

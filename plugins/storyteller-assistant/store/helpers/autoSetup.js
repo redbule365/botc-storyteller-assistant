@@ -1,0 +1,650 @@
+import gameJSON from "@/game.json";
+import {
+  adjustCompositionForRoles,
+  COMPOSITION_ROLE_IDS,
+  getLegalRoleOffsets,
+  VARIABLE_OUTSIDER_ROLE_IDS,
+} from "@/roleComposition";
+import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
+import { isSupportedEdition } from "../../editions";
+import {
+  getEvilTwinPlayerIndex,
+  getRedHerringPlayerIndex,
+} from "../../engine/grimoire";
+import {
+  getPlayerAlignment,
+  getPlayerRealRoleId,
+  getPlayerRealTeam,
+  isPlayerTheDrunk,
+} from "../../engine/rules";
+import { TB_INTRO_META } from "../../engine/roles/tbInfo";
+import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
+import {
+  getEvilTwinCandidateIndexes,
+  resolveEvilTwinSourceIndex,
+} from "./evilTwin";
+
+const TEAM_ORDER = ["townsfolk", "outsider", "minion", "demon"];
+
+const pickRandom = (items = [], random = Math.random) => {
+  if (!items.length) return undefined;
+  const idx = Math.min(
+    items.length - 1,
+    Math.max(0, Math.floor(random() * items.length)),
+  );
+  return items[idx];
+};
+
+const shuffleList = (items = [], random = Math.random) => {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.max(0, Math.floor(random() * (i + 1))));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+};
+
+export const shouldShowDemonBluffs = (players = [], edition = null) => {
+  const hasAtheist = players.some((p) => p?.role?.id === "atheist");
+  const hasDemon = players.some((p) => p?.role?.team === "demon");
+  if (hasAtheist && !hasDemon) return false;
+  return hasDemonBluffs({ players, edition });
+};
+
+export const getLunaticExpectedMinionCount = (players = []) => {
+  const nonTravelers = players.filter(
+    (p) => p?.role?.team !== "traveler",
+  ).length;
+  const realMinionCount = players.filter(
+    (p) => p?.role?.team === "minion",
+  ).length;
+  if (realMinionCount > 0) return realMinionCount;
+  if (nonTravelers >= 13) return 3;
+  if (nonTravelers >= 10) return 2;
+  return 1;
+};
+
+export const findFortuneTellerSetupSeat = (players = [], roles) => {
+  const realIdx = players.findIndex(
+    (p) => p?.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+  );
+  if (realIdx >= 0) {
+    return { seatIndex: realIdx, isDrunkDisguise: false };
+  }
+  const drunkIdx = players.findIndex(
+    (p) =>
+      (p?.role?.id === "fortuneteller" && isPlayerTheDrunk(p, roles)) ||
+      (p?.role?.id === "drunk" && p?.gainedRole?.id === "fortuneteller"),
+  );
+  if (drunkIdx >= 0) {
+    return { seatIndex: drunkIdx, isDrunkDisguise: true };
+  }
+  return { seatIndex: -1, isDrunkDisguise: false };
+};
+
+export const findGrandmotherSetupSeat = (players = [], roles) => {
+  const realIdx = players.findIndex(
+    (p) => p?.role?.id === "grandmother" && !isPlayerTheDrunk(p, roles),
+  );
+  if (realIdx >= 0) {
+    return { seatIndex: realIdx, isDrunkDisguise: false };
+  }
+  const drunkIdx = players.findIndex(
+    (p) =>
+      (p?.role?.id === "grandmother" && isPlayerTheDrunk(p, roles)) ||
+      (p?.role?.id === "drunk" && p?.gainedRole?.id === "grandmother"),
+  );
+  if (drunkIdx >= 0) {
+    return { seatIndex: drunkIdx, isDrunkDisguise: true };
+  }
+  return { seatIndex: -1, isDrunkDisguise: false };
+};
+
+export const getSetupAutoStatus = ({ state, getters, rootState }) => {
+  const players = rootState.players?.players || [];
+  const bluffs = rootState.players?.bluffs || [];
+  const roles = rootState.roles;
+  const edition = rootState.edition;
+  const maxPlayers = getEditionMaxPlayers(edition);
+  const nonTravelerCount = players.filter(
+    (p) => p?.role?.team !== "traveler",
+  ).length;
+
+  const canAutoSetup = Boolean(
+    state.phase === "setup" &&
+      isSupportedEdition(edition) &&
+      players.length >= 5 &&
+      players.length <= maxPlayers &&
+      nonTravelerCount >= 5,
+  );
+
+  if (!canAutoSetup) {
+    return { canAutoSetup: false, isFullyConfigured: false };
+  }
+
+  const assignedCount = players.filter((p) => p?.role?.id).length;
+  if (assignedCount !== players.length) {
+    return { canAutoSetup: true, isFullyConfigured: false };
+  }
+
+  const showBluffs = shouldShowDemonBluffs(players, edition);
+  if (showBluffs) {
+    const validBluffsCount = bluffs.filter((role) => role && role.id).length;
+    if (validBluffsCount < 3) {
+      return { canAutoSetup: true, isFullyConfigured: false };
+    }
+  }
+
+  // Drunk disguise
+  const hasUnconfiguredDrunk = players.some(
+    (p) => p?.role?.id === "drunk" && !p?.gainedRole?.id,
+  );
+  if (hasUnconfiguredDrunk) {
+    return { canAutoSetup: true, isFullyConfigured: false };
+  }
+
+  // Lunatic disguise & optional extras (fake minions + fake bluffs)
+  const lunaticIndex = players.findIndex((p) => p?.role?.id === "lunatic");
+  if (lunaticIndex >= 0) {
+    const lunatic = players[lunaticIndex];
+    if (lunatic?.gainedRole?.team !== "demon") {
+      return { canAutoSetup: true, isFullyConfigured: false };
+    }
+    if (showBluffs) {
+      const expectedMinions = getLunaticExpectedMinionCount(players);
+      const validMinions = (state.setup?.lunaticMinionIndexes || []).filter(
+        (idx) =>
+          Number.isInteger(idx) &&
+          idx >= 0 &&
+          idx < players.length &&
+          idx !== lunaticIndex &&
+          players[idx]?.role?.team !== "traveler",
+      );
+      if (validMinions.length < expectedMinions) {
+        return { canAutoSetup: true, isFullyConfigured: false };
+      }
+      const validLunaticBluffs = (state.setup?.lunaticBluffIds || []).filter(
+        (id) => {
+          const role = roles?.get(id);
+          return Boolean(
+            role && (role.team === "townsfolk" || role.team === "outsider"),
+          );
+        },
+      );
+      if (validLunaticBluffs.length < 3) {
+        return { canAutoSetup: true, isFullyConfigured: false };
+      }
+    }
+  }
+
+  // Evil Twin
+  const evilTwinSourceIdx = resolveEvilTwinSourceIndex(players);
+  if (evilTwinSourceIdx >= 0) {
+    const candidates = getEvilTwinCandidateIndexes(
+      players,
+      evilTwinSourceIdx,
+      "setup",
+    );
+    if (candidates.length > 0) {
+      const twinIdx = getEvilTwinPlayerIndex(players);
+      if (!candidates.includes(twinIdx)) {
+        return { canAutoSetup: true, isFullyConfigured: false };
+      }
+    }
+  }
+
+  // TB Intro items (both real and drunk disguise)
+  const tbIntroItems = getters?.tbIntroSetupItems || [];
+  if (tbIntroItems.some((item) => !item.configured)) {
+    return { canAutoSetup: true, isFullyConfigured: false };
+  }
+
+  // Fortune Teller Red Herring (both real and drunk disguise)
+  const ftInfo = findFortuneTellerSetupSeat(players, roles);
+  if (ftInfo.seatIndex >= 0) {
+    const rhIdx = getRedHerringPlayerIndex(players, roles);
+    const validRh =
+      rhIdx >= 0 &&
+      rhIdx < players.length &&
+      players[rhIdx]?.role?.team !== "traveler" &&
+      (ftInfo.isDrunkDisguise || getPlayerAlignment(players[rhIdx]) === "good");
+    if (!validRh) {
+      return { canAutoSetup: true, isFullyConfigured: false };
+    }
+  }
+
+  // Grandmother Grandchild (both real and drunk disguise)
+  const gmInfo = findGrandmotherSetupSeat(players, roles);
+  if (gmInfo.seatIndex >= 0) {
+    const gcIdx = findGrandchildIndex(players, roles);
+    const validGc =
+      gcIdx >= 0 &&
+      gcIdx < players.length &&
+      gcIdx !== gmInfo.seatIndex &&
+      players[gcIdx]?.role?.team !== "traveler" &&
+      (gmInfo.isDrunkDisguise || getPlayerAlignment(players[gcIdx]) === "good");
+    if (!validGc) {
+      return { canAutoSetup: true, isFullyConfigured: false };
+    }
+  }
+
+  return { canAutoSetup: true, isFullyConfigured: true };
+};
+
+export const rollRandomRoleAssignments = ({
+  players = [],
+  roles,
+  fabled = [],
+  random = Math.random,
+}) => {
+  const targetPlayerIndexes = players
+    .map((player, index) => (player?.role?.team === "traveler" ? -1 : index))
+    .filter((index) => index >= 0);
+  const nonTravelers = targetPlayerIndexes.length;
+  if (nonTravelers < 5 || !roles) return [];
+
+  const baseComposition = gameJSON[Math.min(nonTravelers, 15) - 5] || {};
+  const availableRoles = Array.from(roles.values()).filter((role) =>
+    TEAM_ORDER.includes(role.team),
+  );
+  const roleGroups = TEAM_ORDER.map((team) => ({
+    team,
+    roles: availableRoles.filter((role) => role.team === team),
+  })).filter(({ roles: teamRoles }) => teamRoles.length);
+
+  const hasSentinelFabled = (fabled || []).some(
+    (role) => role?.id === "sentinel",
+  );
+  const selectedRoleCounts = {};
+  const roleOffsets = {};
+
+  const getCount = (roleId) => selectedRoleCounts[roleId] || 0;
+  const getCompositionRoleCounts = () =>
+    hasSentinelFabled
+      ? { ...selectedRoleCounts, sentinel: 1 }
+      : selectedRoleCounts;
+  const getComposition = () =>
+    adjustCompositionForRoles(
+      baseComposition,
+      getCompositionRoleCounts(),
+      roleOffsets,
+    );
+  const getSelectedTeamCount = (team) => {
+    const group = roleGroups.find((g) => g.team === team);
+    if (!group) return 0;
+    return group.roles.reduce((sum, role) => sum + getCount(role.id), 0);
+  };
+  const getSelectedTotal = () =>
+    Object.values(selectedRoleCounts).reduce((sum, c) => sum + c, 0);
+
+  const syncHuntsmanDamsel = () => {
+    if (
+      getCount("huntsman") > 0 &&
+      roles.has("damsel") &&
+      getCount("damsel") === 0
+    ) {
+      selectedRoleCounts.damsel = 1;
+    }
+  };
+
+  const randomizeVariableOffsets = (onlyMissing = false) => {
+    const orderedIds = ["balloonist", "sentinel", "godfather"];
+    orderedIds.forEach((roleId) => {
+      const compCounts = getCompositionRoleCounts();
+      if (!(compCounts[roleId] || 0)) return;
+      if (onlyMissing && typeof roleOffsets[roleId] === "number") return;
+      const legal = getLegalRoleOffsets(
+        roleId,
+        baseComposition,
+        compCounts,
+        roleOffsets,
+      );
+      if (legal.length) {
+        roleOffsets[roleId] = pickRandom(legal, random);
+      }
+    });
+  };
+
+  Object.entries(baseComposition).forEach(([team, count]) => {
+    const group = roleGroups.find((g) => g.team === team);
+    const available = group ? group.roles : [];
+    for (let i = 0; i < count; i += 1) {
+      const candidates = available.filter((role) => !getCount(role.id));
+      if (!candidates.length) break;
+      const picked = pickRandom(candidates, random);
+      selectedRoleCounts[picked.id] = 1;
+    }
+  });
+
+  syncHuntsmanDamsel();
+  randomizeVariableOffsets(false);
+
+  for (let pass = 0; pass < 12; pass += 1) {
+    let changed = false;
+    if (
+      getCount("huntsman") > 0 &&
+      roles.has("damsel") &&
+      getCount("damsel") === 0
+    ) {
+      selectedRoleCounts.damsel = 1;
+      changed = true;
+    }
+    TEAM_ORDER.forEach((team) => {
+      const group = roleGroups.find((g) => g.team === team);
+      if (!group) return;
+      const target = getComposition()[team] || 0;
+      while (getSelectedTeamCount(team) > target) {
+        const selected = group.roles.filter((role) => getCount(role.id) > 0);
+        const nonComposition = selected.filter(
+          (role) =>
+            !COMPOSITION_ROLE_IDS.has(role.id) &&
+            !(role.id === "damsel" && getCount("huntsman") > 0),
+        );
+        const removable = nonComposition.length
+          ? pickRandom(nonComposition, random)
+          : pickRandom(selected, random);
+        if (!removable) break;
+        selectedRoleCounts[removable.id] = 0;
+        if (removable.id in roleOffsets) {
+          delete roleOffsets[removable.id];
+        }
+        changed = true;
+      }
+      while (getSelectedTeamCount(team) < target) {
+        const available = group.roles.filter((role) => !getCount(role.id));
+        if (!available.length) break;
+        const picked = pickRandom(available, random);
+        selectedRoleCounts[picked.id] = 1;
+        if (picked.id === "huntsman") {
+          syncHuntsmanDamsel();
+        }
+        if (VARIABLE_OUTSIDER_ROLE_IDS.includes(picked.id)) {
+          randomizeVariableOffsets(true);
+        }
+        changed = true;
+      }
+    });
+    if (!changed) break;
+  }
+
+  if (getCount("atheist") > 0 && getSelectedTotal() < nonTravelers) {
+    const outsiderGroup = roleGroups.find((g) => g.team === "outsider");
+    while (outsiderGroup && getSelectedTotal() < nonTravelers) {
+      const available = outsiderGroup.roles.filter(
+        (role) => !getCount(role.id),
+      );
+      if (!available.length) break;
+      const picked = pickRandom(available, random);
+      selectedRoleCounts[picked.id] = 1;
+    }
+  }
+
+  const chosenRoleIds = roleGroups.flatMap(({ roles: teamRoles }) =>
+    teamRoles.flatMap((role) => Array(getCount(role.id)).fill(role.id)),
+  );
+  const shuffledRoleIds = shuffleList(chosenRoleIds, random);
+
+  return targetPlayerIndexes
+    .map((playerIndex, idx) => ({
+      playerIndex,
+      roleId: shuffledRoleIds[idx] || "",
+    }))
+    .filter((entry) => Boolean(entry.roleId));
+};
+
+export const pickDrunkDisguiseRole = ({
+  players = [],
+  roles,
+  random = Math.random,
+}) => {
+  if (!roles) return null;
+  const inPlayIds = new Set(
+    players.map((p) => p?.role?.id).filter(Boolean),
+  );
+  const townsfolk = Array.from(roles.values()).filter(
+    (role) => role?.team === "townsfolk",
+  );
+  const notInPlay = townsfolk.filter((role) => !inPlayIds.has(role.id));
+  return pickRandom(notInPlay.length ? notInPlay : townsfolk, random) || null;
+};
+
+export const pickLunaticDemonRole = ({
+  players = [],
+  roles,
+  random = Math.random,
+}) => {
+  if (!roles) return null;
+  const inPlayDemons = players
+    .map((p) => p?.role)
+    .filter((role) => role && role.id && role.team === "demon");
+  if (inPlayDemons.length) {
+    return pickRandom(inPlayDemons, random);
+  }
+  const allDemons = Array.from(roles.values()).filter(
+    (role) => role?.team === "demon",
+  );
+  return pickRandom(allDemons, random) || null;
+};
+
+export const pickBluffRoles = ({
+  players = [],
+  roles,
+  existingBluffs = [],
+  excludedRoleIds = new Set(),
+  count = 3,
+  allowInPlayFallback = false,
+  random = Math.random,
+}) => {
+  if (!roles) return [];
+  const inPlayIds = new Set();
+  players.forEach((p) => {
+    if (p?.role?.id) inPlayIds.add(p.role.id);
+    if (p?.gainedRole?.id) inPlayIds.add(p.gainedRole.id);
+  });
+
+  const kept = [];
+  const usedIds = new Set();
+  (existingBluffs || []).forEach((role) => {
+    if (
+      role &&
+      role.id &&
+      (role.team === "townsfolk" || role.team === "outsider") &&
+      !usedIds.has(role.id) &&
+      !excludedRoleIds.has(role.id) &&
+      (allowInPlayFallback || !inPlayIds.has(role.id))
+    ) {
+      kept.push(role);
+      usedIds.add(role.id);
+    }
+  });
+
+  const goodRoles = Array.from(roles.values()).filter(
+    (role) =>
+      role &&
+      role.id &&
+      (role.team === "townsfolk" || role.team === "outsider"),
+  );
+  const primaryPool = shuffleList(
+    goodRoles.filter(
+      (role) =>
+        !usedIds.has(role.id) &&
+        !inPlayIds.has(role.id) &&
+        !excludedRoleIds.has(role.id),
+    ),
+    random,
+  );
+
+  const result = kept.slice(0, count);
+  for (const role of primaryPool) {
+    if (result.length >= count) break;
+    result.push(role);
+    usedIds.add(role.id);
+  }
+
+  if (result.length < count && allowInPlayFallback) {
+    const fallbackPool = shuffleList(
+      goodRoles.filter(
+        (role) => !usedIds.has(role.id) && !excludedRoleIds.has(role.id),
+      ),
+      random,
+    );
+    for (const role of fallbackPool) {
+      if (result.length >= count) break;
+      result.push(role);
+      usedIds.add(role.id);
+    }
+  }
+
+  return result;
+};
+
+export const pickLunaticMinionIndexes = ({
+  players = [],
+  lunaticIndex = -1,
+  existingIndexes = [],
+  random = Math.random,
+}) => {
+  if (lunaticIndex < 0) return [];
+  const expected = getLunaticExpectedMinionCount(players);
+  const eligible = players
+    .map((p, idx) => ({ p, idx }))
+    .filter(
+      ({ p, idx }) => idx !== lunaticIndex && p?.role?.team !== "traveler",
+    )
+    .map(({ idx }) => idx);
+
+  const result = [];
+  (existingIndexes || []).forEach((idx) => {
+    if (eligible.includes(idx) && !result.includes(idx)) {
+      result.push(idx);
+    }
+  });
+
+  const remaining = shuffleList(
+    eligible.filter((idx) => !result.includes(idx)),
+    random,
+  );
+  for (const idx of remaining) {
+    if (result.length >= expected) break;
+    result.push(idx);
+  }
+  return result.slice(0, expected);
+};
+
+export const pickEvilTwinIndex = ({
+  players = [],
+  sourceIndex = -1,
+  random = Math.random,
+}) => {
+  const candidates = getEvilTwinCandidateIndexes(players, sourceIndex, "setup");
+  if (!candidates.length) return -1;
+  return pickRandom(candidates, random);
+};
+
+export const pickTbIntroConfig = ({
+  roleId,
+  actorIndex,
+  isDrunkDisguise = false,
+  players = [],
+  roles,
+  random = Math.random,
+}) => {
+  const meta = TB_INTRO_META[roleId];
+  if (!meta || !roles) return null;
+
+  const otherIndexes = players
+    .map((p, idx) => ({ p, idx }))
+    .filter(({ p, idx }) => idx !== actorIndex && Boolean(p))
+    .map(({ idx }) => idx);
+
+  const teamRoles = Array.from(roles.values()).filter(
+    (role) => role && role.id && role.team === meta.teamTarget,
+  );
+
+  if (!isDrunkDisguise) {
+    const realMatches = otherIndexes
+      .map((idx) => {
+        const player = players[idx];
+        const realTeam = getPlayerRealTeam(player, roles);
+        const realRoleId = getPlayerRealRoleId(player, roles);
+        if (realTeam !== meta.teamTarget || !realRoleId) return null;
+        return { idx, roleId: realRoleId };
+      })
+      .filter(Boolean);
+
+    if (roleId === "librarian" && realMatches.length === 0) {
+      return {
+        zeroOutsiders: true,
+        playerIndexes: [],
+        characterId: "",
+      };
+    }
+
+    if (realMatches.length > 0 && otherIndexes.length >= 2) {
+      const chosen = pickRandom(realMatches, random);
+      const decoys = otherIndexes.filter((idx) => idx !== chosen.idx);
+      const decoyIdx = pickRandom(decoys, random);
+      return {
+        zeroOutsiders: false,
+        playerIndexes: shuffleList([chosen.idx, decoyIdx], random),
+        characterId: chosen.roleId,
+      };
+    }
+  }
+
+  // Drunk disguise or fallback when no real match exists
+  if (roleId === "librarian" && (!teamRoles.length || otherIndexes.length < 2)) {
+    return {
+      zeroOutsiders: true,
+      playerIndexes: [],
+      characterId: "",
+    };
+  }
+  if (otherIndexes.length < 2 || !teamRoles.length) return null;
+
+  const pickedPair = shuffleList(otherIndexes, random).slice(0, 2);
+  const pickedRole = pickRandom(teamRoles, random);
+  return {
+    zeroOutsiders: false,
+    playerIndexes: pickedPair,
+    characterId: pickedRole.id,
+  };
+};
+
+export const pickRedHerringIndex = ({
+  players = [],
+  isDrunkDisguise = false,
+  random = Math.random,
+}) => {
+  const candidates = players
+    .map((p, idx) => ({ p, idx }))
+    .filter(
+      ({ p }) =>
+        Boolean(p) &&
+        p.role?.team !== "traveler" &&
+        (isDrunkDisguise || getPlayerAlignment(p) === "good"),
+    )
+    .map(({ idx }) => idx);
+  if (!candidates.length) return -1;
+  return pickRandom(candidates, random);
+};
+
+export const pickGrandchildIndex = ({
+  players = [],
+  gmIndex = -1,
+  isDrunkDisguise = false,
+  random = Math.random,
+}) => {
+  const candidates = players
+    .map((p, idx) => ({ p, idx }))
+    .filter(
+      ({ p, idx }) =>
+        Boolean(p) &&
+        idx !== gmIndex &&
+        p.role?.team !== "traveler" &&
+        (isDrunkDisguise || getPlayerAlignment(p) === "good"),
+    )
+    .map(({ idx }) => idx);
+  if (!candidates.length) return -1;
+  return pickRandom(candidates, random);
+};

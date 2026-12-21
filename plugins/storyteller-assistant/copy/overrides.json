@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-20T18:24:54.051Z",
+  "updatedAt": "2026-12-21T08:33:53.205Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -73,6 +73,16 @@
     },
     "washerwoman": {
       "firstNightReminder": "确定玩家和角色后，展示卡片"
+    },
+    "fortuneteller": {
+      "firstNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“宿敌”，点头示意。",
+      "otherNightReminder": "让占卜师选择两名玩家。如果其中有恶魔或“宿敌”，点头示意。"
+    },
+    "scarletwoman": {
+      "otherNightReminder": "如果红唇女郎继承了恶魔，唤醒并亮牌。"
+    },
+    "godfather": {
+      "otherNightReminder": "如果有外来者在今天白天死亡，让教父出刀一名玩家。"
     }
   },
   "system": {
@@ -94,6 +104,7 @@
     "arbitraryDeathsRecGoodDemon": "创造善良恶魔，建议善良恶魔死亡",
     "selectTargetEmptyHint": "请点选玩家座位",
     "arbitraryDeathsPanelPrompt": "额外死亡",
-    "nightCompleteDesc": "核对玩家状态，唤醒众人迎来黎明。"
+    "nightCompleteDesc": "核对玩家状态，唤醒众人迎来黎明。",
+    "vortoxAlert": "涡流生效 · 镇民信息必错"
   }
 }
