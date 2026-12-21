@@ -48,7 +48,7 @@ export const evaluateGolemNomination = ({
     abilityActive: active,
     nomineeIsDemon,
     killsNominee,
-    endsNomination: killsNominee,
+    endsNomination: false,
     reason: !active
       ? `${formatPlayerLabel(
           nominator,

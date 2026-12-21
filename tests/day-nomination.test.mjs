@@ -387,3 +387,149 @@ test("次夜步骤使用白天真实身份快照", async () => {
     assert.equal(store.getters["storyteller/votingInfo"].result, "是");
   }
 });
+
+test("女巫或魔像在提名中致死后提名仍继续计票", async () => {
+  // Witch kills nominator
+  {
+    const store = createTestStore("snv", [
+      "clockmaker",
+      "witch",
+      "sage",
+      "fanggu",
+      "seamstress",
+    ]);
+    const witchRole = store.state.roles.get("witch");
+    const cursedName = witchRole.reminders[0];
+    store.commit("players/update", {
+      player: store.state.players.players[0],
+      property: "reminders",
+      value: [{ role: "witch", name: cursedName }],
+    });
+    const res = await store.dispatch("storyteller/submitDayNomination", {
+      nominatorIndex: 0,
+      nomineeIndex: 2,
+    });
+    assert.equal(res.witchKilled, true);
+    assert.equal(res.endsNomination, false);
+    assert.equal(store.state.players.players[0].isDead, true);
+    assert.equal(res.entry.voteStatus, "voting");
+    assert.equal(store.state.storyteller.activeVoteEntryId, res.entry.id);
+    assert.equal(store.getters["storyteller/isNominatingDay"], false);
+  }
+
+  // Golem kills non-demon nominee
+  {
+    const store = createTestStore("tb", [
+      "butler",
+      "chef",
+      "empath",
+      "imp",
+      "monk",
+    ]);
+    const golemRaw = rolesJSON.find((r) => r.id === "golem");
+    const golemRole = localizeRole(golemRaw);
+    store.state.roles.set("golem", golemRole);
+    store.commit("players/update", {
+      player: store.state.players.players[0],
+      property: "role",
+      value: golemRole,
+    });
+    const res = await store.dispatch("storyteller/submitDayNomination", {
+      nominatorIndex: 0,
+      nomineeIndex: 1,
+    });
+    assert.equal(res.golemKilled, true);
+    assert.equal(res.endsNomination, false);
+    assert.equal(store.state.players.players[1].isDead, true);
+    assert.equal(res.entry.voteStatus, "voting");
+    assert.equal(store.state.storyteller.activeVoteEntryId, res.entry.id);
+    assert.equal(store.getters["storyteller/isNominatingDay"], false);
+  }
+});
+
+test("发起流放：仅在有存活旅行者时出现，仅可选存活旅行者，不占处决位且支持撤销", async () => {
+  const store = createTestStore("tb", [
+    "washerwoman",
+    "chef",
+    "imp",
+    "spy",
+    "monk",
+  ]);
+  const players = store.state.players.players;
+
+  // No travelers yet
+  assert.equal(store.getters["storyteller/hasAliveTraveler"], false);
+  await store.dispatch("storyteller/beginDayExile");
+  assert.equal(store.getters["storyteller/isExilingDay"], false);
+
+  // Register traveler roles in store.state.roles so undo restoreSnapshot preserves team
+  const thiefRole = { id: "thief", name: "窃贼", team: "traveler" };
+  const beggarRole = { id: "beggar", name: "乞丐", team: "traveler" };
+  store.state.roles.set("thief", thiefRole);
+  store.state.roles.set("beggar", beggarRole);
+
+  // Add one alive traveler at index 3
+  store.commit("players/update", {
+    player: store.state.players.players[3],
+    property: "role",
+    value: thiefRole,
+  });
+  assert.equal(store.getters["storyteller/hasAliveTraveler"], true);
+
+  // Set a marked player for execution to ensure exile does not clear it
+  store.commit("session/setMarkedPlayer", 0);
+
+  // Enter nomination mode first, then begin exile -> exits nomination mode & preselects single traveler
+  await store.dispatch("storyteller/toggleNominationMode", true);
+  assert.equal(store.getters["storyteller/isNominatingDay"], true);
+  await store.dispatch("storyteller/beginDayExile");
+  assert.equal(store.getters["storyteller/isExilingDay"], true);
+  assert.equal(store.getters["storyteller/isNominatingDay"], false);
+  assert.deepEqual(store.getters["storyteller/currentSelection"].playerIndexes, [3]);
+
+  // Only alive travelers are selectable
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](3), true);
+
+  // Cancel exits cleanly without killing
+  await store.dispatch("storyteller/cancelDayExile");
+  assert.equal(store.getters["storyteller/isExilingDay"], false);
+  assert.equal(store.state.players.players[3].isDead, false);
+
+  // Add a second alive traveler at index 4 -> should not preselect
+  store.commit("players/update", {
+    player: store.state.players.players[4],
+    property: "role",
+    value: beggarRole,
+  });
+  await store.dispatch("storyteller/beginDayExile");
+  assert.equal(store.getters["storyteller/isExilingDay"], true);
+  assert.deepEqual(store.getters["storyteller/currentSelection"].playerIndexes, []);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](3), true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), true);
+
+  // Select traveler 3 and confirm exile
+  await store.dispatch("storyteller/selectPlayer", 3);
+  const ok = await store.dispatch("storyteller/confirmDayExile");
+  assert.equal(ok, true);
+  assert.equal(store.getters["storyteller/isExilingDay"], false);
+  assert.equal(store.state.players.players[3].isDead, true);
+  assert.equal(store.state.storyteller.dayExecutions.length, 0);
+  assert.equal(store.state.session.markedPlayer, 0);
+  assert.equal(store.getters["storyteller/hasAliveTraveler"], true);
+
+  // Undo revives exiled traveler
+  await store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.players.players[3].isDead, false);
+
+  // Exile traveler 3 again, then kill traveler 4 -> hasAliveTraveler becomes false
+  await store.dispatch("storyteller/beginDayExile");
+  await store.dispatch("storyteller/selectPlayer", 3);
+  await store.dispatch("storyteller/confirmDayExile");
+  store.commit("players/update", {
+    player: store.state.players.players[4],
+    property: "isDead",
+    value: true,
+  });
+  assert.equal(store.getters["storyteller/hasAliveTraveler"], false);
+});

@@ -1,3 +1,4 @@
+import projectCards from "./cards.json";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { computeTbInfoHelper } from "../engine/roles/tbInfo";
 import { isImpSelfTarget } from "../engine/roles/imp";
@@ -272,6 +273,10 @@ const buildStepRuntimeContext = ({
     players.find((player) => player?.role?.team === "demon")?.role ||
     null;
 
+  const tbInfo = step?.roleId
+    ? computeTbInfoHelper({ step, players, roles, selection })
+    : null;
+
   let contextRoles = [];
   if (step?.roleId === "demon-info") {
     contextRoles = validBluffs;
@@ -290,9 +295,15 @@ const buildStepRuntimeContext = ({
       const realRole = players[selectedPlayers[0]]?.role;
       if (realRole && realRole.id) contextRoles = [realRole];
     }
-  } else if (step?.roleId === "snakecharmer" && selectedPlayers.length) {
-    const targetRole = players[selectedPlayers[0]]?.role;
-    if (targetRole && targetRole.team === "demon") contextRoles = [targetRole];
+  } else if (step?.roleId === "snakecharmer") {
+    const resolved = selection?.snakeCharmerResolved;
+    if (resolved?.newDemonRoleId) {
+      const demonRole = getRoleFromMap(roles, resolved.newDemonRoleId);
+      if (demonRole) contextRoles = [demonRole];
+    } else if (step.abilityActive && selectedPlayers.length) {
+      const targetRole = players[selectedPlayers[0]]?.role;
+      if (targetRole && targetRole.team === "demon") contextRoles = [targetRole];
+    }
   } else if (step?.roleId === "fanggu") {
     const fangguRole = getRoleFromMap(roles, "fanggu");
     if (fangguRole) {
@@ -304,14 +315,20 @@ const buildStepRuntimeContext = ({
       .filter((role) => role && role.id);
   } else if (step?.roleId === "godfather") {
     contextRoles = inPlayOutsiderRoles;
+  } else if (step?.roleId === "ravenkeeper" && tbInfo?.targetRole) {
+    contextRoles = [tbInfo.targetRole];
   } else if (step?.roleId === "scarletwoman" && currentDemonRole) {
     contextRoles = [currentDemonRole];
+  }
+
+  if (step?.isRoleChangeNotify && sourcePlayer?.role) {
+    contextRoles = [sourcePlayer.role];
   }
 
   const targetRoleText =
     selectedRole?.name ||
     (contextRoles.length === 1 ? contextRoles[0].name : "") ||
-    "（请填写角色）";
+    (step?.roleId === "ravenkeeper" ? "（请先点选目标）" : "（请填写角色）");
 
   const formatSageSeatPair = (indexes = []) => {
     if (!Array.isArray(indexes) || indexes.length !== 2) return "";
@@ -324,9 +341,6 @@ const buildStepRuntimeContext = ({
   const sageSeats =
     step?.roleId === "sage" ? formatSageSeatPair(selectedPlayers) : "";
 
-  const tbInfo = step?.roleId
-    ? computeTbInfoHelper({ step, players, roles, selection })
-    : null;
   let answer = "0";
   if (typeof tbInfo?.referenceNumber === "number") {
     answer = String(Math.max(0, tbInfo.referenceNumber));
@@ -351,6 +365,9 @@ const buildStepRuntimeContext = ({
     evilTwinSeat,
     lunaticSeat,
     lunaticMinionSeats,
+    lunaticAttackSeats: getLunaticAttackIndexes(players, roles)
+      .map((idx) => formatSeat(players, idx))
+      .join("、"),
     outsiderRoles,
     currentDemon: currentDemonRole?.name || "（未找到恶魔）",
     answer,
@@ -404,6 +421,9 @@ const buildStepRuntimeContext = ({
         ? `在场外来者：${inPlayOutsiderNames.join(" / ")}`
         : "本局无外来者在场",
     );
+  }
+  if (step?.roleId === "ravenkeeper" && tbInfo?.headline) {
+    noteParts.push(tbInfo.headline);
   }
   const pNote = policyNote(step);
   if (pNote) noteParts.push(pNote);
@@ -517,7 +537,6 @@ export const buildStepPresetCards = ({
 
   const buildLunaticRevealToDemonCard = ({
     templateCard = null,
-    attackSeats = "",
     defaultActive = false,
   } = {}) => {
     const lunaticRole = getRoleFromMap(roles, "lunatic");
@@ -528,16 +547,11 @@ export const buildStepPresetCards = ({
       fixedRoles,
       lunaticRole ? [lunaticRole] : [],
     );
-    const baseContent = templateCard?.content
+    const content = templateCard?.content
       ? interpolateCueContent(templateCard.content, ctx.variables)
       : `<span style="color: #d89454">${ctx.lunaticSeat}</span>\n是<span style="color: #4b7db4">疯子</span>`;
-    const content = attackSeats
-      ? `${baseContent}\n今晚选择了 <span style="color: #d64545">${attackSeats}</span>`
-      : baseContent;
     const note = ctx.demonSeats.length
-      ? `唤醒真恶魔（${ctx.demonSeats.join("、")}）告知疯子是 ${
-          ctx.lunaticSeat
-        }${attackSeats ? `，且今晚选择了 ${attackSeats}` : ""}`
+      ? `唤醒真恶魔（${ctx.demonSeats.join("、")}）告知疯子是 ${ctx.lunaticSeat}`
       : `告知真恶魔疯子是 ${ctx.lunaticSeat}`;
     return makePresetCard({
       id: templateCard?.id || "lunatic_reveal_to_demon",
@@ -545,14 +559,111 @@ export const buildStepPresetCards = ({
       title: templateCard?.title || "告知真恶魔疯子",
       content,
       icon: templateCard?.icon || "😵",
-      fontSize: attackSeats
-        ? Math.min(templateCard?.fontSize || 50, 44)
-        : templateCard?.fontSize || 50,
+      fontSize: templateCard?.fontSize || 50,
       roles: cardRoles,
       storytellerNote: note,
       badge: templateCard ? "角色绑定" : "本步推荐",
       defaultActive,
     });
+  };
+
+  const buildLunaticAttackToDemonCard = ({
+    stepRoleId = step.roleId,
+    attackSeats = "",
+    defaultActive = true,
+  } = {}) => {
+    const templateCard = (libraryCards || []).find(
+      (card) => card && card.id === "lunatic_attack_to_demon",
+    );
+    const lunaticRole = getRoleFromMap(roles, "lunatic");
+    const fixedRoles = templateCard
+      ? resolveCueTokenRoles(templateCard.tokenRoles, roles)
+      : [];
+    const cardRoles = mergeUniqueRoles(
+      fixedRoles,
+      lunaticRole ? [lunaticRole] : [],
+    );
+    const content = templateCard?.content
+      ? interpolateCueContent(templateCard.content, {
+          ...ctx.variables,
+          lunaticAttackSeats: attackSeats,
+        })
+      : `疯子选择了\n<span style="color: #d64545">${attackSeats}</span>`;
+    return makePresetCard({
+      id: `${stepRoleId}_lunatic_attacks`,
+      sourceCardId: templateCard?.id || "lunatic_attack_to_demon",
+      title: templateCard?.title || "告知恶魔疯子目标",
+      content,
+      icon: templateCard?.icon || "🤪",
+      fontSize: templateCard?.fontSize || 48,
+      roles: cardRoles,
+      storytellerNote: `先向真恶魔展示疯子今晚的选择（${attackSeats}），再让真恶魔行动`,
+      badge: templateCard ? "角色绑定" : "本步推荐",
+      defaultActive,
+    });
+  };
+
+  const appendDemonStepLunaticAttackCard = (targetCards) => {
+    if (
+      step.team !== "demon" ||
+      step.roleId === "demon-info" ||
+      step.roleId === "lunatic" ||
+      step.isRoleChangeNotify
+    ) {
+      return;
+    }
+    const alreadyHasCard = targetCards.some(
+      (c) =>
+        c &&
+        (c.id === `preset_${step.roleId}_lunatic_attacks` ||
+          c.id === `bound_${step.roleId}_lunatic_attacks`),
+    );
+    if (alreadyHasCard) return;
+    const lunaticAttacks = getLunaticAttackIndexes(players, roles);
+    if (!lunaticAttacks.length) return;
+    const seats = lunaticAttacks
+      .map((idx) => formatSeat(players, idx))
+      .join("、");
+    targetCards.push(
+      buildLunaticAttackToDemonCard({
+        stepRoleId: step.roleId,
+        attackSeats: seats,
+        defaultActive: true,
+      }),
+    );
+  };
+
+  const appendDemonInfoLunaticCards = (targetCards, revealTemplate = null) => {
+    if (ctx.lunaticIndex < 0) return;
+    targetCards.push(
+      buildLunaticRevealToDemonCard({
+        templateCard: revealTemplate || null,
+        defaultActive: false,
+      }),
+    );
+    const nonTravelers = players.filter(
+      (p) => p.role?.team !== "traveler",
+    ).length;
+    const evalInfo = evaluateLunaticNight({
+      players,
+      night: 1,
+      nonTravelers,
+      edition,
+      roles,
+    });
+    const lunaticAttacks = getLunaticAttackIndexes(players, roles);
+    if (evalInfo.perceivedDemonId === "pukka" && lunaticAttacks.length) {
+      const attackSeats = lunaticAttacks
+        .map((idx) => formatSeat(players, idx))
+        .join("、");
+      targetCards.push(
+        buildLunaticAttackToDemonCard({
+          stepRoleId: "demon-info",
+          attackSeats,
+          defaultActive: false,
+        }),
+      );
+    }
   };
 
   // 1) Check configured cards bound to this role/step
@@ -565,7 +676,131 @@ export const buildStepPresetCards = ({
       card.boundRoles.some((roleId) => matchRoleIds.has(roleId)),
   );
 
+  // Older saved cue libraries may predate these steps.
+  if (
+    !boundCards.length &&
+    (step.isRoleChangeNotify || step.roleId === "noble")
+  ) {
+    const fallback = projectCards.cards.find((card) =>
+      card.boundRoles?.includes(step.roleId),
+    );
+    if (fallback) boundCards.push(fallback);
+  }
+
+  const buildSnakeCharmerPresetCards = (matchedBoundCards = []) => {
+    const resolved = selection?.snakeCharmerResolved || null;
+    const isPhilosopher = step.sourceRoleId === "philosopher";
+    let actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+    let targetIndex = -1;
+    let newDemonRole = null;
+    let newDemonAlignment = "evil";
+    let newCharmerRole = null;
+    let newCharmerAlignment = "good";
+
+    if (resolved) {
+      actorIndex =
+        typeof resolved.actorIndex === "number"
+          ? resolved.actorIndex
+          : actorIndex;
+      targetIndex =
+        typeof resolved.targetIndex === "number" ? resolved.targetIndex : -1;
+      newDemonRole =
+        getRoleFromMap(roles, resolved.newDemonRoleId) ||
+        players[actorIndex]?.role ||
+        null;
+      newDemonAlignment = resolved.newDemonAlignment || "evil";
+      newCharmerRole =
+        getRoleFromMap(
+          roles,
+          resolved.newCharmerRoleId ||
+            (isPhilosopher ? "philosopher" : "snakecharmer"),
+        ) ||
+        players[targetIndex]?.role ||
+        null;
+      newCharmerAlignment = resolved.newCharmerAlignment || "good";
+    } else if (step.abilityActive && ctx.selectedPlayers.length === 1) {
+      targetIndex = ctx.selectedPlayers[0];
+      const targetPlayer = players[targetIndex];
+      if (targetPlayer?.role?.team !== "demon") return [];
+      const actorPlayer = actorIndex >= 0 ? players[actorIndex] : null;
+      newDemonRole = targetPlayer.role;
+      newDemonAlignment = getPlayerAlignment(targetPlayer);
+      newCharmerRole =
+        getRoleFromMap(
+          roles,
+          isPhilosopher ? "philosopher" : "snakecharmer",
+        ) ||
+        actorPlayer?.role ||
+        null;
+      newCharmerAlignment = actorPlayer
+        ? getPlayerAlignment(actorPlayer)
+        : "good";
+    } else {
+      return [];
+    }
+
+    if (!newDemonRole?.id) return [];
+
+    const demonTemplate =
+      matchedBoundCards.find(
+        (card) => card.id === "you_are" || card.showTokens,
+      ) || null;
+    const charmerTemplate =
+      matchedBoundCards.find(
+        (card) =>
+          card !== demonTemplate &&
+          (Array.isArray(card.tokenRoles) &&
+            card.tokenRoles.includes("snakecharmer")),
+      ) ||
+      matchedBoundCards.find((card) => card !== demonTemplate) ||
+      null;
+
+    const demonAlignText = newDemonAlignment === "good" ? "善良" : "邪恶";
+    const demonAlignColor = getAlignmentColor(newDemonAlignment);
+    const charmerAlignText = newCharmerAlignment === "evil" ? "邪恶" : "善良";
+    const charmerAlignColor = getAlignmentColor(newCharmerAlignment);
+    const charmerRoleName =
+      newCharmerRole?.name || (isPhilosopher ? "哲学家" : "舞蛇人");
+    const actorSeat =
+      actorIndex >= 0 ? formatSeat(players, actorIndex) : "原舞蛇人";
+    const targetSeat =
+      targetIndex >= 0 ? formatSeat(players, targetIndex) : "原恶魔";
+    const sourceLabel = isPhilosopher ? "哲学家" : "舞蛇人";
+    const badge = matchedBoundCards.length ? "角色绑定" : "本步推荐";
+
+    return [
+      makePresetCard({
+        id: demonTemplate?.id || "snakecharmer_new_demon",
+        sourceCardId: demonTemplate?.id || "",
+        title: demonTemplate?.title || "新恶魔通知",
+        content: `你现在是<span style="color: ${demonAlignColor}">${demonAlignText}</span>的\n<span style="color: ${demonAlignColor}">${newDemonRole.name}</span>`,
+        icon: demonTemplate?.icon || "🎭",
+        fontSize: demonTemplate?.fontSize || 52,
+        roles: [newDemonRole],
+        storytellerNote: `展示给原${sourceLabel}（${actorSeat}），现为${demonAlignText}的${newDemonRole.name}`,
+        badge,
+        defaultActive: true,
+      }),
+      makePresetCard({
+        id: charmerTemplate?.id || "snakecharmer_old_demon",
+        sourceCardId: charmerTemplate?.id || "",
+        title: isPhilosopher
+          ? "中毒的哲学家"
+          : charmerTemplate?.title || "中毒的舞蛇人",
+        content: `你现在是<span style="color: ${charmerAlignColor}">${charmerAlignText}</span>的\n<span style="color: ${charmerAlignColor}">${charmerRoleName}</span>`,
+        icon: charmerTemplate?.icon || "🐍",
+        fontSize: charmerTemplate?.fontSize || 48,
+        roles: newCharmerRole ? [newCharmerRole] : [],
+        storytellerNote: `唤醒原恶魔（${targetSeat}）展示，现为${charmerAlignText}且中毒的${charmerRoleName}`,
+        badge,
+      }),
+    ];
+  };
+
   if (boundCards.length) {
+    if (step.roleId === "snakecharmer") {
+      return buildSnakeCharmerPresetCards(boundCards);
+    }
     if (step.roleId === "barber") {
       const wakeCards = boundCards.filter(
         (card) => !isBarberSwapTemplateCard(card),
@@ -664,10 +899,13 @@ export const buildStepPresetCards = ({
         edition,
         roles,
       });
-      const attackSeats = ctx.selectedPlayers.length
-        ? ctx.selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
-        : "";
       const filteredCards = orderedCards.filter((card) => {
+        if (
+          card.id === "lunatic_reveal_to_demon" ||
+          card.id === "lunatic_attack_to_demon"
+        ) {
+          return false;
+        }
         if (
           (card.id === "lunatic_to_demon" ||
             card.id === "lunatic_fake_bluffs") &&
@@ -678,19 +916,7 @@ export const buildStepPresetCards = ({
         return true;
       });
       const result = [];
-      let hasRevealCard = false;
       filteredCards.forEach((card) => {
-        if (card.id === "lunatic_reveal_to_demon") {
-          hasRevealCard = true;
-          result.push(
-            buildLunaticRevealToDemonCard({
-              templateCard: card,
-              attackSeats,
-              defaultActive: !evalInfo.showFakeMinionsAndBluffs,
-            }),
-          );
-          return;
-        }
         const dynamicRoles = card.showTokens ? ctx.contextRoles : [];
         const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
         const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
@@ -718,14 +944,6 @@ export const buildStepPresetCards = ({
           }),
         );
       });
-      if (!hasRevealCard && ctx.lunaticIndex >= 0) {
-        result.push(
-          buildLunaticRevealToDemonCard({
-            attackSeats,
-            defaultActive: !evalInfo.showFakeMinionsAndBluffs,
-          }),
-        );
-      }
       return result;
     }
 
@@ -785,18 +1003,10 @@ export const buildStepPresetCards = ({
       const revealTemplate = (libraryCards || []).find(
         (card) => card && card.id === "lunatic_reveal_to_demon",
       );
-      const lunaticAttacks = getLunaticAttackIndexes(players, roles);
-      const attackSeats = lunaticAttacks.length
-        ? lunaticAttacks.map((idx) => formatSeat(players, idx)).join("、")
-        : "";
-      builtBoundCards.unshift(
-        buildLunaticRevealToDemonCard({
-          templateCard: revealTemplate || null,
-          attackSeats,
-          defaultActive: true,
-        }),
-      );
+      appendDemonInfoLunaticCards(builtBoundCards, revealTemplate || null);
     }
+
+    appendDemonStepLunaticAttackCard(builtBoundCards);
 
     return builtBoundCards;
   }
@@ -845,18 +1055,6 @@ export const buildStepPresetCards = ({
 
     case "demon-info": {
       const bluffNames = validBluffs.map((role) => role.name).join(" / ");
-      if (ctx.lunaticIndex >= 0) {
-        const lunaticAttacks = getLunaticAttackIndexes(players, roles);
-        const attackSeats = lunaticAttacks.length
-          ? lunaticAttacks.map((idx) => formatSeat(players, idx)).join("、")
-          : "";
-        cards.push(
-          buildLunaticRevealToDemonCard({
-            attackSeats,
-            defaultActive: true,
-          }),
-        );
-      }
       cards.push(
         makePresetCard({
           id: "demon_info_minions",
@@ -886,6 +1084,7 @@ export const buildStepPresetCards = ({
             : "可在魔典左下角先选好 3 个恶魔伪装角色，此处会自动展示圆牌",
         }),
       );
+      appendDemonInfoLunaticCards(cards, null);
       break;
     }
 
@@ -988,50 +1187,7 @@ export const buildStepPresetCards = ({
     }
 
     case "snakecharmer": {
-      const targetPlayer = selectedPlayers.length
-        ? players[selectedPlayers[0]]
-        : null;
-      const isHitDemon = targetPlayer?.role?.team === "demon";
-      if (isHitDemon) {
-        cards.push(
-          makePresetCard({
-            id: "snakecharmer_new_demon",
-            title: "新恶魔通知",
-            content: `你是\n<span style="color: #d64545">${targetPlayer.role.name}</span>\n你是邪恶的`,
-            icon: "🐍",
-            fontSize: 48,
-            roles: [targetPlayer.role],
-            storytellerNote: "展示给原耍蛇人（现在成为新恶魔）",
-          }),
-        );
-        const snakeRole = getRoleFromMap(roles, "snakecharmer");
-        cards.push(
-          makePresetCard({
-            id: "snakecharmer_old_demon",
-            title: "原恶魔通知",
-            content: `你是\n<span style="color: #4b7db4">耍蛇人</span>\n你是善良的`,
-            icon: "🐍",
-            fontSize: 48,
-            roles: snakeRole ? [snakeRole] : [],
-            storytellerNote: `唤醒原恶魔（${formatSeat(
-              players,
-              selectedPlayers[0],
-            )}）并告知其已变为善良且中毒的耍蛇人`,
-          }),
-        );
-      } else {
-        cards.push(
-          makePresetCard({
-            id: "snakecharmer_template",
-            title: "角色与阵营变更",
-            content: "你的角色与阵营已交换",
-            icon: "🐍",
-            fontSize: 52,
-            storytellerNote:
-              "若耍蛇人指中恶魔，点选目标后此处会自动生成双方亮牌卡",
-          }),
-        );
-      }
+      cards.push(...buildSnakeCharmerPresetCards([]));
       break;
     }
 
@@ -1604,32 +1760,6 @@ export const buildStepPresetCards = ({
       break;
     }
 
-    case "zombuul":
-    case "pukka":
-    case "shabaloth":
-    case "po": {
-      const lunaticAttacks = getLunaticAttackIndexes(players, roles);
-      const lunaticRole = getRoleFromMap(roles, "lunatic");
-      if (lunaticAttacks.length) {
-        const seats = lunaticAttacks
-          .map((idx) => formatSeat(players, idx))
-          .join("、");
-        cards.push(
-          makePresetCard({
-            id: `${step.roleId}_lunatic_attacks`,
-            title: "告知恶魔疯子目标",
-            content: `疯子今晚选择了\n<span style="color: #d89454">${seats}</span>`,
-            icon: "🤪",
-            fontSize: 48,
-            roles: lunaticRole ? [lunaticRole] : [],
-            storytellerNote: `先向真恶魔展示疯子今晚的选择（${seats}），再让真恶魔行动`,
-            defaultActive: true,
-          }),
-        );
-      }
-      break;
-    }
-
     case "lunatic": {
       const nonTravelers = players.filter(
         (p) => p.role?.team !== "traveler",
@@ -1641,30 +1771,6 @@ export const buildStepPresetCards = ({
         edition,
         roles,
       });
-      const lunaticRole = getRoleFromMap(roles, "lunatic");
-      const attackSeats = selectedPlayers.length
-        ? selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
-        : "";
-      cards.push(
-        makePresetCard({
-          id: "lunatic_to_demon",
-          title: attackSeats ? "告知真恶魔疯子与目标" : "告知真恶魔疯子是谁",
-          content: attackSeats
-            ? `疯子（<span style="color: #d89454">${
-                evalInfo.lunaticLabel || "疯子"
-              }</span>）选择了\n<span style="color: #d64545">${attackSeats}</span>`
-            : `这位玩家是你的疯子\n<span style="color: #d89454">${
-                evalInfo.lunaticLabel || "（疯子）"
-              }</span>`,
-          icon: "🤪",
-          fontSize: 46,
-          roles: lunaticRole ? [lunaticRole] : [],
-          storytellerNote: evalInfo.demonLabel
-            ? `唤醒真恶魔（${evalInfo.demonLabel}）并指向疯子（${evalInfo.lunaticLabel}）`
-            : "唤醒真恶魔并指向疯子",
-          defaultActive: true,
-        }),
-      );
       if (evalInfo.showFakeMinionsAndBluffs) {
         cards.push(
           makePresetCard({
@@ -1729,6 +1835,8 @@ export const buildStepPresetCards = ({
     default:
       break;
   }
+
+  appendDemonStepLunaticAttackCard(cards);
 
   return cards;
 };

@@ -26,6 +26,12 @@ import {
 
 const TEAM_ORDER = ["townsfolk", "outsider", "minion", "demon"];
 
+export const EXCLUDED_AUTO_BLUFF_ROLE_IDS = new Set([
+  "drunk",
+  "atheist",
+  "lunatic",
+]);
+
 const pickRandom = (items = [], random = Math.random) => {
   if (!items.length) return undefined;
   const idx = Math.min(
@@ -556,6 +562,18 @@ export const pickTbIntroConfig = ({
     .map((p, idx) => ({ p, idx }))
     .filter(({ p, idx }) => idx !== actorIndex && Boolean(p))
     .map(({ idx }) => idx);
+
+  if (roleId === "noble") {
+    if (otherIndexes.length < 3) return null;
+    const pool = shuffleList(otherIndexes, random);
+    const evil = pool.filter((i) => getPlayerAlignment(players[i]) === "evil");
+    const good = pool.filter((i) => getPlayerAlignment(players[i]) === "good");
+    const playerIndexes =
+      !isDrunkDisguise && evil.length && good.length >= 2
+        ? shuffleList([evil[0], good[0], good[1]], random)
+        : pool.slice(0, 3);
+    return { playerIndexes, characterId: "", zeroOutsiders: false };
+  }
 
   const teamRoles = Array.from(roles.values()).filter(
     (role) => role && role.id && role.team === meta.teamTarget,

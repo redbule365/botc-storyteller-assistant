@@ -476,6 +476,51 @@ export default {
     );
     commit("setApplyingTransaction", false);
   },
+  openAmnesiacPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.amnesiacWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setAmnesiacPanelOpen", true);
+  },
+  closeAmnesiacPanel({ commit }) {
+    commit("setAmnesiacPanelOpen", false);
+  },
+  confirmAmnesiacGuess({ state, getters, commit, dispatch }, ratingLabel) {
+    if (state.phase !== "day" || !ratingLabel) return false;
+    const info = getters.amnesiacWindowInfo;
+    if (!info.active || info.handled || info.amnesiacIndex < 0) return false;
+    dispatch("recordAmnesiacGuess", {
+      playerIndex: info.amnesiacIndex,
+      ratingLabel,
+    });
+    commit("setAmnesiacPanelOpen", false);
+    return true;
+  },
+  undoAmnesiacGuess({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.amnesiacWindowInfo;
+    if (!info.active || !info.handled) return;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "amnesiac-guess") {
+      dispatch("undoLastAction");
+      commit("setAmnesiacPanelOpen", true);
+      return;
+    }
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    commit("clearAmnesiacGuessRecord", info.amnesiacKey);
+    commit("addEvent", {
+      type: "day",
+      text: `撤销失忆者今日猜测记录：${info.amnesiacLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "amnesiac-guess-undo",
+        label: `撤销失忆者猜测：${info.amnesiacLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+  },
   clearArbitraryDeathSelection({ commit }) {
     commit("setArbitraryDeathSelection", []);
   },

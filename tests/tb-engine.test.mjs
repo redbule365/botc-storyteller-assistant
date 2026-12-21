@@ -36,6 +36,7 @@ import {
   evaluateVirginNomination,
 } from "../plugins/storyteller-assistant/engine/roles/tbDay";
 import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import cueCardsJSON from "../plugins/storyteller-assistant/cue/cards.json";
 
 Vue.use(Vuex);
 
@@ -613,6 +614,32 @@ test("9. Ravenkeeper wakes only when killed tonight (and reads real Drunk role)"
     selection: { playerIndexes: [1] },
   });
   assert.ok(rkHelper.headline.includes("酒鬼"));
+
+  // Bound cue card resolves targetRole and token dynamically
+  const rkEmptyCards = buildStepPresetCards({
+    step: rkStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: { playerIndexes: [] },
+    libraryCards: cueCardsJSON.cards,
+  });
+  assert.equal(rkEmptyCards.length, 1);
+  assert.ok(rkEmptyCards[0].content.includes("（请先点选目标）"));
+  assert.equal(rkEmptyCards[0].roles.length, 0);
+
+  const rkCards = buildStepPresetCards({
+    step: rkStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: { playerIndexes: [1] },
+    libraryCards: cueCardsJSON.cards,
+  });
+  assert.equal(rkCards.length, 1);
+  assert.ok(rkCards[0].content.includes("酒鬼"));
+  assert.ok(!rkCards[0].content.includes("请填写角色"));
+  assert.equal(rkCards[0].roles.length, 1);
+  assert.equal(rkCards[0].roles[0].id, "drunk");
+  assert.ok(rkCards[0].storytellerNote.includes("酒鬼"));
 
   // Next night: Ravenkeeper died previously, must NOT wake again
   store.dispatch("storyteller/beginDay");

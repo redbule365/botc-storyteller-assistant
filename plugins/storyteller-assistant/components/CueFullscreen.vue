@@ -7,8 +7,6 @@
     aria-label="夜间亮牌全屏展示"
     @keydown.stop
     @keyup.stop
-    @touchstart.passive="onTouchStart"
-    @touchend.passive="onTouchEnd"
   >
     <!-- Top floating HUD (subtle, never leaks grimoire behind) -->
     <div class="cue-hud" :class="{ hidden: hudHidden }" @click.stop>
@@ -117,36 +115,64 @@
     </div>
 
     <!-- Main display stage: tapping outside card frame returns to grimoire (clean-screen restores HUD first) -->
-    <div class="cue-stage" :class="{ flipped }" @click="handleStageTap">
-      <div class="cue-card-frame" v-if="activeCard">
-        <div
-          class="cue-card-text"
-          :class="{ 'has-roles': cardRoles.length > 0 }"
-          :style="textStyle"
-        >
+    <div
+      class="cue-stage"
+      :class="{
+        flipped,
+        'can-swipe': cards.length > 1,
+        'is-dragging': isDragging,
+      }"
+      @click="handleStageTap"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerCancel"
+      @wheel="onWheel"
+    >
+      <div v-if="cards.length" ref="trackViewport" class="cue-track-viewport">
+        <div class="cue-track" :style="trackStyle">
           <div
-            v-for="(line, lineIdx) in parsedLines"
-            :key="lineIdx"
-            class="cue-line"
+            v-for="item in slideItems"
+            :key="item.key"
+            class="cue-slide"
+            @click="handleStageTap"
           >
-            <template v-if="line.length">
-              <span
-                v-for="(seg, segIdx) in line"
-                :key="segIdx"
-                :style="seg.color ? { color: seg.color } : null"
-                >{{ seg.text }}</span
+            <div class="cue-card-frame">
+              <div
+                class="cue-card-text"
+                :class="{ 'has-roles': item.roles.length > 0 }"
+                :style="item.textStyle"
               >
-            </template>
-            <br v-else />
-          </div>
-        </div>
+                <div
+                  v-for="(line, lineIdx) in item.parsedLines"
+                  :key="lineIdx"
+                  class="cue-line"
+                >
+                  <template v-if="line.length">
+                    <span
+                      v-for="(seg, segIdx) in line"
+                      :key="segIdx"
+                      :style="seg.color ? { color: seg.color } : null"
+                      >{{ seg.text }}</span
+                    >
+                  </template>
+                  <br v-else />
+                </div>
+              </div>
 
-        <div v-if="cardRoles.length" class="cue-roles-row">
-          <div v-for="role in cardRoles" :key="role.id" class="cue-role-item">
-            <div class="cue-role-token" :class="[role.team]">
-              <Token :role="role" />
+              <div v-if="item.roles.length" class="cue-roles-row">
+                <div
+                  v-for="role in item.roles"
+                  :key="role.id"
+                  class="cue-role-item"
+                >
+                  <div class="cue-role-token" :class="[role.team]">
+                    <Token :role="role" />
+                  </div>
+                  <span class="cue-role-name">{{ role.name }}</span>
+                </div>
+              </div>
             </div>
-            <span class="cue-role-name">{{ role.name }}</span>
           </div>
         </div>
       </div>
@@ -206,15 +232,22 @@ export default {
   data() {
     return {
       hudHidden: false,
-      touchStartX: 0,
-      touchStartY: 0,
+      pointerId: null,
+      pointerStartX: 0,
+      pointerStartY: 0,
+      pointerStartAt: 0,
+      pointerLockedAxis: "",
+      isDragging: false,
+      dragOffsetPx: 0,
       lastSwipeAt: 0,
+      lastWheelAt: 0,
       numberOverrides: {},
     };
   },
   watch: {
     cards() {
       this.numberOverrides = {};
+      this.resetDragState();
     },
   },
   computed: {
@@ -248,48 +281,59 @@ export default {
       }
       return this.baseNumericValue;
     },
-    effectiveCardContent() {
-      if (!this.activeCard) return "";
-      if (
-        this.isNumericCard &&
-        Object.prototype.hasOwnProperty.call(
-          this.numberOverrides,
-          this.activeCardKey,
-        )
-      ) {
-        const nextStr = String(this.currentNumericValue);
-        return String(this.activeCard.content || "")
-          .split(/(<[^>]+>)/g)
-          .map((part) =>
-            part.startsWith("<") && part.endsWith(">")
-              ? part
-              : part.replace(/\d+/, nextStr),
-          )
-          .join("");
-      }
-      return this.activeCard.content;
-    },
-    parsedLines() {
-      if (!this.activeCard) return [];
-      return parseCueRichLines(this.effectiveCardContent, this.theme);
-    },
-    textStyle() {
-      if (this.isNumericCard) {
-        return {
-          fontSize: "clamp(120px, 34vmin, 300px)",
-          lineHeight: "1.05",
-          letterSpacing: "0",
-        };
-      }
-      const base = Number(this.activeCard?.fontSize) || 52;
-      const scale = this.cardRoles.length ? 1.55 : 2.15;
-      const targetPx = Math.min(Math.round(base * scale), 148);
-      const minPx = Math.max(28, Math.round(targetPx * 0.42));
+    trackStyle() {
       return {
-        fontSize: `clamp(${minPx}px, ${Math.round(
-          base * 0.19,
-        )}vmin, ${targetPx}px)`,
+        transform: `translate3d(calc(${-this.activeIndex * 100}% + ${this.dragOffsetPx}px), 0, 0)`,
+        transition: this.isDragging
+          ? "none"
+          : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
       };
+    },
+    slideItems() {
+      return this.cards.map((card, idx) => {
+        const key = card?.id || String(idx);
+        const roles = (card?.roles || []).filter((role) => role && role.id);
+        const plain = getCuePlainPreview(card?.content);
+        const isNumeric = !roles.length && /^\d+$/.test(plain);
+        const hasOverride =
+          isNumeric &&
+          Object.prototype.hasOwnProperty.call(this.numberOverrides, key);
+        const effectiveContent = hasOverride
+          ? String(card?.content || "")
+              .split(/(<[^>]+>)/g)
+              .map((part) =>
+                part.startsWith("<") && part.endsWith(">")
+                  ? part
+                  : part.replace(/\d+/, String(this.numberOverrides[key])),
+              )
+              .join("")
+          : card?.content || "";
+        const parsedLines = parseCueRichLines(effectiveContent, this.theme);
+        let textStyle;
+        if (isNumeric) {
+          textStyle = {
+            fontSize: "clamp(120px, 34vmin, 300px)",
+            lineHeight: "1.05",
+            letterSpacing: "0",
+          };
+        } else {
+          const base = Number(card?.fontSize) || 52;
+          const scale = roles.length ? 1.55 : 2.15;
+          const targetPx = Math.min(Math.round(base * scale), 148);
+          const minPx = Math.max(28, Math.round(targetPx * 0.42));
+          textStyle = {
+            fontSize: `clamp(${minPx}px, ${Math.round(
+              base * 0.19,
+            )}vmin, ${targetPx}px)`,
+          };
+        }
+        return {
+          key,
+          roles,
+          parsedLines,
+          textStyle,
+        };
+      });
     },
   },
   mounted() {
@@ -328,22 +372,94 @@ export default {
         this.$emit("close");
       }
     },
-    onTouchStart(event) {
-      const touch = event.touches && event.touches[0];
-      if (!touch) return;
-      this.touchStartX = touch.clientX;
-      this.touchStartY = touch.clientY;
+    resetDragState() {
+      this.pointerId = null;
+      this.pointerLockedAxis = "";
+      this.isDragging = false;
+      this.dragOffsetPx = 0;
     },
-    onTouchEnd(event) {
+    onPointerDown(event) {
       if (this.cards.length <= 1) return;
-      const touch = event.changedTouches && event.changedTouches[0];
-      if (!touch) return;
-      const dx = touch.clientX - this.touchStartX;
-      const dy = touch.clientY - this.touchStartY;
-      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-      this.lastSwipeAt = Date.now();
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target.closest(".cue-dots, .cue-hud, .restore-hud-pill")) {
+        return;
+      }
+      this.pointerId = event.pointerId;
+      this.pointerStartX = event.clientX;
+      this.pointerStartY = event.clientY;
+      this.pointerStartAt = Date.now();
+      this.pointerLockedAxis = "";
+      this.isDragging = false;
+      this.dragOffsetPx = 0;
+    },
+    onPointerMove(event) {
+      if (this.pointerId === null || event.pointerId !== this.pointerId) return;
+      const dx = event.clientX - this.pointerStartX;
+      const dy = event.clientY - this.pointerStartY;
+      if (!this.pointerLockedAxis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          this.pointerLockedAxis = "x";
+          this.isDragging = true;
+          if (event.currentTarget.setPointerCapture) {
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch (e) {
+              // ignore capture error on synthetic/unsupported events
+            }
+          }
+        } else {
+          this.pointerLockedAxis = "y";
+          return;
+        }
+      }
+      if (this.pointerLockedAxis !== "x") return;
       const effectiveDx = this.flipped ? -dx : dx;
+      const atStart = this.activeIndex <= 0 && effectiveDx > 0;
+      const atEnd =
+        this.activeIndex >= this.cards.length - 1 && effectiveDx < 0;
+      this.dragOffsetPx = atStart || atEnd ? effectiveDx * 0.28 : effectiveDx;
+    },
+    onPointerUp(event) {
+      if (this.pointerId === null || event.pointerId !== this.pointerId) return;
+      const wasDragging = this.isDragging;
+      const dx = event.clientX - this.pointerStartX;
+      const effectiveDx = this.flipped ? -dx : dx;
+      const elapsed = Math.max(1, Date.now() - this.pointerStartAt);
+      const velocity = Math.abs(effectiveDx) / elapsed;
+      const viewportWidth = this.$refs.trackViewport?.clientWidth || 640;
+      const threshold = Math.min(120, Math.max(48, viewportWidth * 0.16));
+
+      this.resetDragState();
+
+      if (!wasDragging) return;
+      this.lastSwipeAt = Date.now();
+      const shouldSwitch =
+        Math.abs(effectiveDx) >= threshold ||
+        (velocity > 0.38 && Math.abs(effectiveDx) > 24);
+      if (!shouldSwitch) return;
       if (effectiveDx < 0) {
+        this.nextCard();
+      } else {
+        this.prevCard();
+      }
+    },
+    onPointerCancel(event) {
+      if (this.pointerId !== null && event.pointerId === this.pointerId) {
+        this.resetDragState();
+      }
+    },
+    onWheel(event) {
+      if (this.cards.length <= 1) return;
+      const absX = Math.abs(event.deltaX);
+      const absY = Math.abs(event.deltaY);
+      if (absX < 24 || absX <= absY * 1.2) return;
+      const now = Date.now();
+      if (now - this.lastWheelAt < 450) return;
+      event.preventDefault();
+      this.lastWheelAt = now;
+      const effectiveDelta = this.flipped ? -event.deltaX : event.deltaX;
+      if (effectiveDelta > 0) {
         this.nextCard();
       } else {
         this.prevCard();
@@ -587,13 +703,48 @@ $gold-bright: #f3dca8;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px clamp(20px, 5vw, 64px);
+  padding: 24px 0;
   overflow: hidden;
   transition: transform 280ms ease;
+
+  &.can-swipe {
+    cursor: grab;
+  }
+
+  &.is-dragging {
+    cursor: grabbing;
+  }
 
   &.flipped {
     transform: rotate(180deg);
   }
+}
+
+.cue-track-viewport {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+
+.cue-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.cue-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  padding: 0 clamp(20px, 5vw, 64px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
 }
 
 .cue-card-frame {

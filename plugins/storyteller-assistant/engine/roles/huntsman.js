@@ -3,12 +3,14 @@ import { formatPlayerLabel } from "../rules";
 export default {
   id: "huntsman",
   oncePerGame: true,
+  consumesWhenInactive: true,
   usedReminderIndex: 0,
   reminders: { 0: { lifecycle: "usage", effect: "abilityUsed" } },
   action: {
     players: 1,
     aliveOnly: true,
     optional: true,
+    confirmBeforeUse: true,
     characterOnHitRoleId: "damsel",
     characterTeam: "townsfolk",
     characterNotInPlay: true,

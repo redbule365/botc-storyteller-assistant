@@ -67,9 +67,12 @@ export const resolveSavedTbIntroConfig = (
   const characterId = savedConfig.characterId || "";
   return {
     roleId,
-    playerIndexes: resolvedIndexes.slice(0, 2),
+    playerIndexes: resolvedIndexes.slice(0, roleId === "noble" ? 3 : 2),
     characterId,
     zeroOutsiders: false,
-    valid: resolvedIndexes.length === 2 && Boolean(characterId),
+    valid:
+      roleId === "noble"
+        ? resolvedIndexes.length === 3
+        : resolvedIndexes.length === 2 && Boolean(characterId),
   };
 };

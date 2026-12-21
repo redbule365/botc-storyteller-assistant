@@ -403,6 +403,7 @@ export default {
   },
   completeNightStep({ state, rootState, getters, commit, dispatch }, step) {
     if (!step) return;
+    commit("setSelectingLunaticMinions", false);
     const beforeUndo = captureUndoSnapshot(state, rootState, { isNight: true });
     const beforePlayers = snapshotPlayers(rootState.players.players);
     const beforeStepState = snapshotStepState(state);
@@ -421,7 +422,10 @@ export default {
     );
     const blockedByArbitrary =
       isArbitraryDemon && selection.demonKillDecision !== "allow";
-    if (step.action) {
+    const alreadyResolvedSnakeCharmer = Boolean(
+      step.roleId === "snakecharmer" && selection.snakeCharmerResolved,
+    );
+    if (step.action && !alreadyResolvedSnakeCharmer) {
       const selectedPlayers = selection.playerIndexes
         .map((playerIndex) =>
           formatPlayerLabel(rootState.players.players, playerIndex),
@@ -455,7 +459,7 @@ export default {
         details: { stepId: step.id },
       });
     }
-    if (step.actorIndexes?.length) {
+    if (step.actorIndexes?.length && !alreadyResolvedSnakeCharmer) {
       dispatch("completeRoleAction", {
         step,
         characterId: selection.characterId,
@@ -474,7 +478,25 @@ export default {
         secretWord: selection.secretWord,
       });
     }
-    if (step.team === "demon" && step.roleId !== "lunatic") {
+    const hasLaterDemonStepTonight =
+      step.roleId === "demon-info" &&
+      (getters.nightSteps || []).some(
+        (candidate) =>
+          candidate &&
+          candidate.id !== step.id &&
+          !candidate.isRoleChangeNotify &&
+          candidate.team === "demon" &&
+          candidate.roleId !== "demon-info" &&
+          candidate.roleId !== "lunatic" &&
+          !state.completedStepIds.includes(candidate.id) &&
+          Number(candidate.order) > Number(step.order),
+      );
+    if (
+      !step.isRoleChangeNotify &&
+      step.team === "demon" &&
+      step.roleId !== "lunatic" &&
+      !hasLaterDemonStepTonight
+    ) {
       const lunaticRole = rootState.roles.get("lunatic");
       const attackNames = lunaticRole?.reminders?.length
         ? lunaticRole.reminders
@@ -496,6 +518,12 @@ export default {
           details: { stepId: step.id, dayNum },
         });
       }
+    }
+    if (step.isRoleChangeNotify) {
+      commit("patchRoleState", {
+        playerKey: step.notifyPlayerKey,
+        patch: { roleChangeNotify: null },
+      });
     }
     if (step.isScarletWomanNotify) {
       const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
@@ -540,6 +568,7 @@ export default {
     const step = payload?.step || payload;
     const automatic = Boolean(payload?.automatic);
     if (!step) return;
+    commit("setSelectingLunaticMinions", false);
     const beforeUndo = captureUndoSnapshot(state, rootState, { isNight: true });
     const beforePlayers = snapshotPlayers(rootState.players.players);
     const beforeStepState = snapshotStepState(state);
@@ -567,6 +596,12 @@ export default {
           details: { stepId: step.id, dayNum },
         });
       }
+    }
+    if (step.isRoleChangeNotify) {
+      commit("patchRoleState", {
+        playerKey: step.notifyPlayerKey,
+        patch: { roleChangeNotify: null },
+      });
     }
     if (step.isScarletWomanNotify) {
       const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
@@ -1080,6 +1115,11 @@ export default {
     },
   ) {
     if (!step || !step.actorIndexes.length) return;
+    if (
+      step.isRoleChangeNotify ||
+      (step.action?.engineerMode && !engineerTargetTeam) ||
+      (step.roleId === "huntsman" && !selectedPlayerIndexes.length)
+    ) return;
     const isArbitraryDemon = isArbitraryDemonKillStep(
       state,
       step,
@@ -1364,10 +1404,12 @@ export default {
         { root: true },
       );
     });
-    (effects.roleChanges || []).forEach((payload) => {
+    (effects.roleChanges || []).forEach((payload, index) => {
       if (!effectiveAbilityActive) return;
-      dispatch("animateRoleChanges", [payload.playerIndex]);
       const changedPlayer = rootState.players.players[payload.playerIndex];
+      const shouldNotify = ["engineer", "huntsman"].includes(step.roleId);
+      if (shouldNotify && changedPlayer?.role?.id === payload.role.id) return;
+      dispatch("animateRoleChanges", [payload.playerIndex]);
       if (!payload.sourceRoleId && changedPlayer) {
         commit(
           "clearPlayerRoleState",
@@ -1394,6 +1436,20 @@ export default {
         },
         { root: true },
       );
+      if (changedPlayer && shouldNotify) {
+        commit("patchRoleState", {
+          playerKey: getPlayerKey(changedPlayer, payload.playerIndex),
+          patch: {
+            roleChangeNotify: {
+              night: state.night,
+              // Each completion advances the night cursor by 0.0001.
+              order: Number(step.order) + (index + 1) / 1000,
+              sourceStepId: step.id,
+              roleId: payload.role.id,
+            },
+          },
+        });
+      }
     });
     (effects.abilityProjections || []).forEach((payload) => {
       if (!effectiveAbilityActive) return;
@@ -1598,7 +1654,12 @@ export default {
     if (state.phase === "setup" && state.selectingGrandchild) {
       return dispatch("configureGrandchildPlayer", playerIndex);
     }
-    if (state.phase === "setup" && state.selectingLunaticMinions) {
+    if (
+      state.selectingLunaticMinions &&
+      (state.phase === "setup" ||
+        (state.phase === "firstNight" &&
+          getters.activeActionStep?.roleId === "lunatic"))
+    ) {
       return dispatch("toggleLunaticMinionPlayer", playerIndex);
     }
     if (state.pendingEvilTwinTask) {
@@ -1648,7 +1709,11 @@ export default {
       );
       return;
     }
-    if (getters.isMadnessPanelActive || getters.isArtistPanelActive) {
+    if (
+      getters.isMadnessPanelActive ||
+      getters.isArtistPanelActive ||
+      getters.isAmnesiacPanelActive
+    ) {
       return;
     }
     const step = getters.activeActionStep;
@@ -1756,7 +1821,75 @@ export default {
       else return;
     }
 
+    const canImmediateResolveSnakeCharmer = Boolean(
+      step.roleId === "snakecharmer" &&
+        step.abilityActive &&
+        !getters.currentSelection.snakeCharmerResolved &&
+        selected.length === 1 &&
+        rootState.players.players[selected[0]]?.role?.team === "demon",
+    );
+    const beforeSnakeUndo = canImmediateResolveSnakeCharmer
+      ? captureUndoSnapshot(state, rootState, { isNight: true })
+      : null;
+    const beforeSnakePlayers = canImmediateResolveSnakeCharmer
+      ? snapshotPlayers(rootState.players.players)
+      : null;
+    const beforeSnakeRoleStates = canImmediateResolveSnakeCharmer
+      ? cloneState(state.roleStates)
+      : null;
+
     commit("setSelectionPlayers", { stepId: step.id, playerIndexes: selected });
+
+    if (canImmediateResolveSnakeCharmer) {
+      const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
+      const targetIndex = selected[0];
+      const actor = rootState.players.players[actorIndex];
+      const target = rootState.players.players[targetIndex];
+      if (actor && target && target.role?.team === "demon") {
+        const isPhilosopher = step.sourceRoleId === "philosopher";
+        const actorAlignment = getPlayerAlignment(actor);
+        const targetAlignment = getPlayerAlignment(target);
+        const resolved = {
+          actorIndex,
+          targetIndex,
+          newDemonRoleId: target.role.id,
+          newDemonAlignment: targetAlignment,
+          newCharmerRoleId: isPhilosopher ? "philosopher" : "snakecharmer",
+          newCharmerAlignment: actorAlignment,
+        };
+        commit("setApplyingTransaction", true);
+        commit("setReviewStep", step);
+        commit("setSelectionSnakeCharmerResolved", {
+          stepId: step.id,
+          resolved,
+        });
+        dispatch("completeRoleAction", {
+          step,
+          selectedPlayerIndexes: [targetIndex],
+        });
+        dispatch("reconcileGameState", {
+          mutationType: "storyteller/completeNightStep",
+          previousPlayers: beforeSnakePlayers,
+          previousRoleStates: beforeSnakeRoleStates,
+          triggerStepId: step.id,
+        });
+        commit(
+          "pushUndoEntry",
+          createUndoEntry({
+            kind: "night-step",
+            label: `${step.roleName}命中恶魔`,
+            reviewStep: step,
+            before: beforeSnakeUndo,
+          }),
+        );
+        commit("setApplyingTransaction", false);
+        return;
+      }
+    }
+
+    if (action.characterOnHitRoleId && state.selection.characterId) {
+      commit("setSelectionCharacter", { stepId: step.id, characterId: "" });
+    }
 
     if (action.selectionMode === "po" && !action.poCharged) {
       if (state.selection.bmrOption === "charge") {

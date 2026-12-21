@@ -599,6 +599,20 @@
 /* Daytime drag-to-nominate token affordances */
 #townsquare:not(.public):not(.spectator) {
   .player.storyteller-nominating-mode {
+    .token {
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition:
+        transform 150ms ease,
+        outline-color 150ms ease,
+        filter 150ms ease,
+        opacity 180ms ease;
+    }
+  }
+
+  .player.storyteller-nominating-mode.storyteller-nom-can-initiate {
     &::after {
       content: "";
       position: absolute;
@@ -620,17 +634,8 @@
     }
 
     .token {
-      cursor: grab;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
       outline: 2.5px solid rgba(245, 207, 116, 0.78);
       outline-offset: 3px;
-      transition:
-        transform 150ms ease,
-        outline-color 150ms ease,
-        filter 150ms ease,
-        opacity 180ms ease;
       animation: storyteller-nom-active-glow 2.1s ease-in-out infinite;
 
       &:hover {
@@ -639,9 +644,7 @@
         filter: drop-shadow(0 0 14px rgba(243, 210, 130, 0.8));
       }
     }
-  }
 
-  .player.storyteller-nominating-mode.storyteller-nom-can-initiate {
     .token::after {
       content: "";
       position: absolute;
@@ -788,7 +791,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   #townsquare:not(.public):not(.spectator) {
-    .player.storyteller-nominating-mode {
+    .player.storyteller-nominating-mode.storyteller-nom-can-initiate {
       &::after {
         animation: none;
         display: none;
@@ -797,11 +800,10 @@
       .token {
         animation: none;
       }
-    }
 
-    .player.storyteller-nominating-mode.storyteller-nom-can-initiate
       .token::after {
-      animation: none;
+        animation: none;
+      }
     }
   }
 }

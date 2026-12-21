@@ -25,6 +25,7 @@ export const snapshotStepState = (state) => {
         "madnessPanelOpen",
         "madnessSelectionKey",
         "artistPanelOpen",
+        "amnesiacPanelOpen",
         "damselPanelOpen",
         "damselSelection",
         "psychopathPanelOpen",

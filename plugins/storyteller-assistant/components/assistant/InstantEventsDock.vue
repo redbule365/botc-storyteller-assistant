@@ -51,7 +51,7 @@
         :aria-pressed="!storyteller.collapsed && isArbitraryDeathPanelActive"
         @click="$emit('toggle-arbitrary-death')"
       >
-        <font-awesome-icon icon="skull" />
+        <font-awesome-icon icon="bolt" />
         <span>生死无常</span>
         <span
           v-if="
@@ -100,7 +100,7 @@
         :aria-pressed="!storyteller.collapsed && isSweetheartPanelActive"
         @click="$emit('toggle-sweetheart')"
       >
-        <font-awesome-icon icon="beer" />
+        <font-awesome-icon icon="heart-broken" />
         <span>心上人</span>
         <span
           v-if="
@@ -143,7 +143,7 @@
         :aria-pressed="!storyteller.collapsed && isKlutzPanelActive"
         @click="$emit('toggle-klutz')"
       >
-        <font-awesome-icon icon="hand-point-right" />
+        <font-awesome-icon icon="dizzy" />
         <span>呆瓜</span>
         <span
           v-if="
@@ -192,7 +192,7 @@
         :aria-pressed="!storyteller.collapsed && isMadnessPanelActive"
         @click="$emit('toggle-madness')"
       >
-        <font-awesome-icon icon="theater-masks" />
+        <font-awesome-icon icon="brain" />
         <span>疯狂处决</span>
       </button>
 
@@ -227,8 +227,43 @@
         :aria-pressed="!storyteller.collapsed && isArtistPanelActive"
         @click="$emit('toggle-artist')"
       >
-        <font-awesome-icon icon="question" />
+        <font-awesome-icon icon="palette" />
         <span>艺术家</span>
+      </button>
+
+      <button
+        v-if="showRightDockAmnesiac"
+        type="button"
+        class="hub-top-arbitrary-btn is-artist"
+        :class="{
+          active: !storyteller.collapsed && isAmnesiacPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isAmnesiacPanelActive) &&
+            !amnesiacWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isAmnesiacPanelActive &&
+            amnesiacWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isAmnesiacPanelActive
+            ? '再次点击返回白天'
+            : amnesiacWindowInfo.handled
+            ? '失忆者（今日已询问）'
+            : '失忆者（每日一次能力询问）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isAmnesiacPanelActive
+            ? '失忆者（再次点击返回白天）'
+            : amnesiacWindowInfo.handled
+            ? '失忆者（今日已询问）'
+            : '失忆者（每日一次能力询问）'
+        "
+        :aria-pressed="!storyteller.collapsed && isAmnesiacPanelActive"
+        @click="$emit('toggle-amnesiac')"
+      >
+        <font-awesome-icon icon="question" />
+        <span>失忆者</span>
       </button>
 
       <button
@@ -275,7 +310,7 @@
         :aria-pressed="!storyteller.collapsed && isPsychopathPanelActive"
         @click="$emit('toggle-psychopath')"
       >
-        <font-awesome-icon icon="skull" />
+        <font-awesome-icon icon="skull-crossbones" />
         <span>精神病患者</span>
       </button>
 
@@ -348,6 +383,10 @@ export default {
       type: Boolean,
       default: false,
     },
+    showAmnesiacEvent: {
+      type: Boolean,
+      default: false,
+    },
     showDamselEvent: {
       type: Boolean,
       default: false,
@@ -380,6 +419,8 @@ export default {
       "madnessWindowInfo",
       "isArtistPanelActive",
       "artistWindowInfo",
+      "isAmnesiacPanelActive",
+      "amnesiacWindowInfo",
       "isDamselPanelActive",
       "damselGuessWindowInfo",
       "isPsychopathPanelActive",
@@ -418,6 +459,12 @@ export default {
           (!this.storyteller.collapsed || !this.artistWindowInfo.handled),
       );
     },
+    showRightDockAmnesiac() {
+      return Boolean(
+        this.showAmnesiacEvent &&
+          (!this.storyteller.collapsed || !this.amnesiacWindowInfo.handled),
+      );
+    },
     showRightDockDamsel() {
       return Boolean(
         this.showDamselEvent &&
@@ -437,6 +484,7 @@ export default {
           this.showRightDockKlutz ||
           this.showRightDockMadness ||
           this.showRightDockArtist ||
+          this.showRightDockAmnesiac ||
           this.showRightDockDamsel ||
           this.showRightDockPsychopath ||
           this.showRightDockBianlianshi,

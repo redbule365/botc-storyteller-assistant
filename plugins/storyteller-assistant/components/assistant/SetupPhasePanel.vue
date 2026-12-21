@@ -82,7 +82,7 @@
             class="mini-action"
             @click="openRolesModal"
           >
-            <font-awesome-icon icon="theater-masks" />
+            <font-awesome-icon icon="id-badge" />
             <span>发牌</span>
           </button>
         </li>
@@ -148,7 +148,7 @@
             :class="{ active: isSelectingEvilTwinInSetup }"
             @click="beginEvilTwinConfiguration"
           >
-            <font-awesome-icon icon="hand-point-right" />
+            <font-awesome-icon icon="user-friends" />
             <span>对立双子</span>
           </button>
         </li>
@@ -274,7 +274,7 @@
             :class="{ active: item.isActive }"
             @click="toggleTbIntroConfiguration(item)"
           >
-            <font-awesome-icon icon="hand-point-right" />
+            <font-awesome-icon icon="eye" />
             <span>{{ item.isActive ? "收起" : "信息" }}</span>
           </button>
         </li>
@@ -311,7 +311,7 @@
             :class="{ active: storyteller.selectingRedHerring }"
             @click="toggleRedHerringConfiguration"
           >
-            <font-awesome-icon icon="hand-point-right" />
+            <font-awesome-icon icon="user-secret" />
             <span>{{ storyteller.selectingRedHerring ? "取消" : "宿敌" }}</span>
           </button>
         </li>
@@ -348,7 +348,7 @@
             :class="{ active: storyteller.selectingGrandchild }"
             @click="toggleGrandchildConfiguration"
           >
-            <font-awesome-icon icon="hand-point-right" />
+            <font-awesome-icon icon="heart" />
             <span>{{ storyteller.selectingGrandchild ? "取消" : "孙子" }}</span>
           </button>
         </li>
@@ -392,11 +392,11 @@
               <span
                 class="target-counter"
                 :class="{
-                  ready: activeTbIntroDraft.playerIndexes.length === 2,
+                  ready: activeTbIntroDraft.playerIndexes.length === introTargetCount,
                 }"
               >
-                <font-awesome-icon icon="hand-point-right" />
-                目标 {{ activeTbIntroDraft.playerIndexes.length }}/2
+                <font-awesome-icon icon="bullseye" />
+                目标 {{ activeTbIntroDraft.playerIndexes.length }}/{{ introTargetCount }}
               </span>
               <div
                 v-if="activeTbIntroDraft.playerIndexes.length"
@@ -410,18 +410,18 @@
                   {{ formatPlayerLabel(idx) }}
                 </span>
               </div>
-              <span v-else class="target-empty">请点选圆桌 2 名玩家</span>
+              <span v-else class="target-empty">请点选圆桌 {{ introTargetCount }} 名玩家</span>
             </div>
           </div>
 
-          <div class="hub-actions compact">
+          <div v-if="activeTbIntroDraft.roleId !== 'noble'" class="hub-actions compact">
             <button
               type="button"
               class="hub-btn grow"
               :class="activeTbIntroDraftRoleName ? 'primary' : 'secondary'"
               @click="$emit('open-tb-intro-choice')"
             >
-              <font-awesome-icon icon="theater-masks" />
+              <font-awesome-icon icon="id-badge" />
               <span>
                 {{
                   activeTbIntroDraftRoleName
@@ -448,7 +448,8 @@
           </button>
           <button
             v-if="
-              activeTbIntroDraft.isDrunkDisguise && isActiveTbIntroDraftSaved
+              (activeTbIntroDraft.isDrunkDisguise || activeTbIntroDraft.roleId === 'noble') &&
+              isActiveTbIntroDraftSaved
             "
             type="button"
             class="hub-btn secondary"
@@ -497,6 +498,7 @@ import {
   getPlayerRealRoleId,
   isPlayerTheDrunk,
 } from "../../engine/rules";
+import { canShowNobleInfo } from "../../engine/roles/noble";
 import { TB_INTRO_META } from "../../engine/roles/tbInfo";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import { resolveUiCopy } from "../../copy/storage";
@@ -623,7 +625,7 @@ export default {
           key: `tb-intro-${item.playerKey}-${item.roleId}`,
           kind: "tb-intro",
           tbIntroItem: item,
-          label: "信息",
+          label: item.roleId === "noble" ? "贵族" : "信息",
           meta: item.configured ? this.formatTbIntroConfigSummary(item) : "",
           buttonText: item.isActive ? "收起" : "信息",
           icon: "hand-point-right",
@@ -816,18 +818,25 @@ export default {
       if (!draft || !draft.characterId) return "";
       return this.roles.get(draft.characterId)?.name || "";
     },
+    introTargetCount() {
+      return TB_INTRO_META[this.activeTbIntroDraft?.roleId]?.targetCount || 2;
+    },
     canConfirmTbIntroDraft() {
       const draft = this.activeTbIntroDraft;
       if (!draft) return false;
       if (draft.roleId === "librarian" && draft.zeroOutsiders) return true;
       return (
         Array.isArray(draft.playerIndexes) &&
-        draft.playerIndexes.length === 2 &&
-        Boolean(draft.characterId)
+        draft.playerIndexes.length === this.introTargetCount &&
+        (draft.roleId === "noble" || Boolean(draft.characterId))
       );
     },
     tbIntroDraftMismatchHint() {
       const draft = this.activeTbIntroDraft;
+      if (draft?.roleId === "noble" && draft.playerIndexes.length === 3) {
+        const targets = draft.playerIndexes.map((i) => this.players[i]);
+        return canShowNobleInfo(targets, this.roles) ? "" : "所选三人中应恰有一名邪恶玩家";
+      }
       if (
         !draft ||
         draft.isDrunkDisguise ||
@@ -1001,7 +1010,7 @@ export default {
       if (this.hasUnconfiguredLunatic) return "请为疯子配置认知覆盖";
       if (!this.isTbIntroConfigured) {
         const missing = this.tbIntroSetupItems.find(
-          (item) => !item.isDrunkDisguise && !item.configured,
+          (item) => (!item.isDrunkDisguise || item.roleId === "noble") && !item.configured,
         );
         if (missing) {
           return `请先配置${missing.roleName}信息`;

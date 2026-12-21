@@ -58,6 +58,7 @@ export default (store) => {
     "storyteller/setMadnessPanelOpen",
     "storyteller/setMadnessSelectionKey",
     "storyteller/setArtistPanelOpen",
+    "storyteller/setAmnesiacPanelOpen",
     "storyteller/setNominationMode",
     "storyteller/setNominationDrag",
     "storyteller/setTbIntroDraft",
@@ -118,6 +119,7 @@ export default (store) => {
       delete persisted.madnessPanelOpen;
       delete persisted.madnessSelectionKey;
       delete persisted.artistPanelOpen;
+      delete persisted.amnesiacPanelOpen;
       delete persisted.nominationMode;
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;

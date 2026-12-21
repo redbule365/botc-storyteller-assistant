@@ -4,7 +4,7 @@
       <div class="step-hero">
         <div class="role-medallion demon">
           <div class="system-sigil">
-            <font-awesome-icon icon="skull" />
+            <font-awesome-icon icon="bolt" />
           </div>
         </div>
         <div class="step-identity">
@@ -30,7 +30,7 @@
         class="interactive-zone"
       >
         <div class="inline-prompt arbitrary-prompt">
-          <font-awesome-icon icon="skull" />
+          <font-awesome-icon icon="bolt" />
           <span>{{ copyText("arbitraryDeathsPanelPrompt") }}</span>
         </div>
         <div class="target-row has-action">
@@ -125,7 +125,7 @@
             :disabled="!arbitraryDeathWindowInfo.pendingIndexes.length"
             @click="confirmArbitraryDeathPanel"
           >
-            <font-awesome-icon icon="skull" />
+            <font-awesome-icon icon="bolt" />
             <span>
               {{
                 arbitraryDeathWindowInfo.pendingIndexes.length
@@ -250,7 +250,7 @@
 
       <!-- Teensyville (NGJ & LUF) Night Helper -->
       <div v-if="teensyNightHelper" class="tb-info-helper">
-        <div class="tb-info-headline">
+        <div v-if="teensyNightHelper.headline" class="tb-info-headline">
           {{ teensyNightHelper.headline }}
         </div>
         <div v-if="teensyNightHelper.detail" class="tb-info-detail">
@@ -275,6 +275,74 @@
             placeholder="记录失忆者自定义能力（仅说书人可见）…"
             @input="onAmnesiacNoteInput($event.target.value)"
           />
+        </div>
+        <div
+          v-if="
+            teensyNightHelper.kind === 'lunatic' &&
+            teensyNightHelper.canAdjustFakeInfo
+          "
+          class="teensy-inline-box lunatic-fn-adjust"
+        >
+          <div class="lunatic-adjust-row">
+            <span class="lunatic-adjust-label">爪牙</span>
+            <span
+              class="lunatic-adjust-value"
+              :class="{
+                'is-picking': storyteller.selectingLunaticMinions,
+                'is-empty':
+                  !storyteller.selectingLunaticMinions &&
+                  !teensyNightHelper.fakeMinionLabels.length,
+              }"
+            >
+              {{
+                storyteller.selectingLunaticMinions
+                  ? `点圆桌 ${teensyNightHelper.fakeMinionLabels.length}/${teensyNightHelper.maxMinions}`
+                  : teensyNightHelper.fakeMinionLabels.length
+                  ? teensyNightHelper.fakeMinionLabels.join("、")
+                  : "未选"
+              }}
+            </span>
+            <button
+              type="button"
+              class="lunatic-adjust-btn"
+              :class="{ active: storyteller.selectingLunaticMinions }"
+              @click="toggleLunaticMinionsConfiguration"
+            >
+              <font-awesome-icon
+                :icon="
+                  storyteller.selectingLunaticMinions
+                    ? 'check'
+                    : 'hand-point-right'
+                "
+              />
+              <span>{{
+                storyteller.selectingLunaticMinions ? "完成" : "调整"
+              }}</span>
+            </button>
+          </div>
+          <div class="lunatic-adjust-row">
+            <span class="lunatic-adjust-label">伪装</span>
+            <span
+              class="lunatic-adjust-value"
+              :class="{
+                'is-empty': !teensyNightHelper.fakeBluffNames.length,
+              }"
+            >
+              {{
+                teensyNightHelper.fakeBluffNames.length
+                  ? teensyNightHelper.fakeBluffNames.join(" / ")
+                  : "未选"
+              }}
+            </span>
+            <button
+              type="button"
+              class="lunatic-adjust-btn"
+              @click="$emit('open-lunatic-bluffs')"
+            >
+              <font-awesome-icon icon="theater-masks" />
+              <span>调整</span>
+            </button>
+          </div>
         </div>
         <div
           v-if="teensyNightHelper.kind === 'widow'"
@@ -342,7 +410,7 @@
               :aria-pressed="Boolean(selectedActionCharacterName)"
               @click="$emit('open-philosopher-choice')"
             >
-              <font-awesome-icon icon="theater-masks" />
+              <font-awesome-icon icon="id-badge" />
               <span>
                 {{
                   selectedActionCharacterName
@@ -469,7 +537,7 @@
                       displayedTargetIndexes.length === requiredTargetCount,
                   }"
                 >
-                  <font-awesome-icon icon="hand-point-right" />
+                  <font-awesome-icon icon="bullseye" />
                   目标 {{ displayedTargetIndexes.length }}/{{
                     requiredTargetCount
                   }}
@@ -650,6 +718,7 @@
                       ? 'primary'
                       : 'secondary'
                   "
+                  :disabled="!engineerMinionCount"
                   @click="setEngineerTargetTeam('minion')"
                 >
                   <span>改爪牙（{{ engineerMinionCount }}）</span>
@@ -659,45 +728,29 @@
                 v-if="currentSelection.engineerTargetTeam === 'demon'"
                 class="ybkh-role-select-list"
               >
-                <select
-                  class="ybkh-select"
-                  :value="currentSelection.characterId"
-                  @change="setEngineerDemonRole($event.target.value)"
+                <button
+                  type="button"
+                  class="hub-btn full"
+                  :class="selectedActionCharacterName ? 'primary' : 'secondary'"
+                  @click="$emit('open-character-choice')"
                 >
-                  <option value="">选择目标恶魔角色…</option>
-                  <option
-                    v-for="role in engineerDemonRoles"
-                    :key="role.id"
-                    :value="role.id"
-                  >
-                    {{ role.name }}
-                  </option>
-                </select>
+                  {{ selectedActionCharacterName || "选择恶魔" }}
+                </button>
               </div>
               <div
                 v-if="currentSelection.engineerTargetTeam === 'minion'"
                 class="ybkh-role-select-list"
               >
-                <select
-                  v-for="(slotIdx, idx) in engineerMinionSlots"
-                  :key="'eng-m-' + idx"
-                  class="ybkh-select"
-                  :value="
-                    (currentSelection.engineerCharacterIds || [])[idx] || ''
-                  "
-                  @change="setEngineerMinionRole(idx, $event.target.value)"
+                <button
+                  v-for="(seat, idx) in engineerMinionSlots"
+                  :key="seat"
+                  type="button"
+                  class="hub-btn full"
+                  :class="engineerMinionName(idx) ? 'primary' : 'secondary'"
+                  @click="$emit('open-character-choice', idx)"
                 >
-                  <option value="">
-                    爪牙 {{ idx + 1 }}（{{ formatPlayerLabel(slotIdx) }}）…
-                  </option>
-                  <option
-                    v-for="role in engineerMinionRoles"
-                    :key="role.id"
-                    :value="role.id"
-                  >
-                    {{ role.name }}
-                  </option>
-                </select>
+                  {{ formatPlayerLabel(seat) }} · {{ engineerMinionName(idx) || "选择爪牙" }}
+                </button>
               </div>
             </div>
 
@@ -705,22 +758,16 @@
             <div v-if="huntsmanHitDamsel" class="tb-imp-branch ybkh-branch">
               <div class="inline-prompt">
                 <font-awesome-icon icon="star" />
-                <span>命中落难少女 · 选择不在场镇民替换</span>
+                <span>命中落难少女</span>
               </div>
-              <select
-                class="ybkh-select"
-                :value="currentSelection.characterId"
-                @change="setHuntsmanReplacementRole($event.target.value)"
+              <button
+                type="button"
+                class="hub-btn full"
+                :class="selectedActionCharacterName ? 'primary' : 'secondary'"
+                @click="$emit('open-character-choice')"
               >
-                <option value="">选择不在场镇民…</option>
-                <option
-                  v-for="role in notInPlayTownsfolkRoles"
-                  :key="role.id"
-                  :value="role.id"
-                >
-                  {{ role.name }}
-                </option>
-              </select>
+                {{ selectedActionCharacterName || "选择镇民" }}
+              </button>
             </div>
 
             <!-- YBKH: Mezepheles secret word / conversion -->
@@ -876,7 +923,7 @@
 
               <template v-else-if="impSpecialState.kind === 'starpass'">
                 <div class="inline-prompt">
-                  <font-awesome-icon icon="skull" />
+                  <font-awesome-icon icon="crown" />
                   <span>自杀传位 · 选择接班爪牙</span>
                 </div>
                 <div
@@ -973,7 +1020,7 @@
               class="arbitrary-demon-decision"
             >
               <div class="inline-prompt arbitrary-prompt">
-                <font-awesome-icon icon="skull" />
+                <font-awesome-icon icon="bolt" />
                 <span>生死无常裁定</span>
               </div>
               <div class="hub-actions compact">
@@ -1032,7 +1079,7 @@
                 ]"
                 @click="$emit('open-character-slot-choice', slot)"
               >
-                <font-awesome-icon icon="theater-masks" />
+                <font-awesome-icon icon="id-badge" />
                 <span>
                   {{
                     selectedSlotCharacterName(slot.key) || `选择${slot.label}`
@@ -1053,7 +1100,7 @@
                 class="hub-btn secondary full"
                 @click="$emit('open-character-choice')"
               >
-                <font-awesome-icon icon="theater-masks" />
+                <font-awesome-icon icon="id-badge" />
                 <span>
                   {{
                     selectedActionCharacterName
@@ -1250,6 +1297,9 @@ export default {
     ]),
     currentStepRole() {
       if (!this.currentStep || !this.currentStep.roleId) return null;
+      if (this.currentStep.isRoleChangeNotify) {
+        return this.players[this.currentStep.sourcePlayerIndex]?.role || null;
+      }
       return this.roles.get(this.currentStep.roleId) || null;
     },
     currentStepAlignment() {
@@ -1394,6 +1444,7 @@ export default {
       if (!this.currentStep) return false;
       return Boolean(
         this.currentStep.roleId === "philosopher" ||
+          this.isEngineerStep ||
           this.requiresUseConfirmation ||
           (this.currentStep.action &&
             (this.currentStep.action.players ||
@@ -1500,32 +1551,37 @@ export default {
         const fakeBluffNames = (this.storyteller.setup?.lunaticBluffIds || [])
           .map((id) => this.roles.get(id)?.name)
           .filter(Boolean);
-        const detailParts = [];
-        if (
-          this.storyteller.phase === "firstNight" &&
-          !evalInfo.isTeensyville
-        ) {
-          if (fakeMinionLabels.length) {
-            detailParts.push(`假爪牙：${fakeMinionLabels.join("、")}`);
-          }
-          if (fakeBluffNames.length) {
-            detailParts.push(`假伪装：${fakeBluffNames.join(" / ")}`);
-          }
-        }
-        detailParts.push(
+        const canAdjustFakeInfo =
+          this.storyteller.phase === "firstNight" && !evalInfo.isTeensyville;
+        const realMinionCount = this.players.filter(
+          (p) => p.role?.team === "minion",
+        ).length;
+        const maxMinions =
+          realMinionCount > 0
+            ? realMinionCount
+            : nonTravelers >= 13
+            ? 3
+            : nonTravelers >= 10
+            ? 2
+            : 1;
+        const detailParts = [
           evalInfo.demonLabel
-            ? `请告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
+            ? `告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
             : `疯子座位：${evalInfo.lunaticLabel}`,
-        );
+        ];
         return {
           kind: "lunatic",
+          canAdjustFakeInfo,
+          fakeMinionLabels,
+          fakeBluffNames,
+          maxMinions,
           headline:
             this.storyteller.phase === "otherNight"
               ? `疯子${perceivedText}：点选 0–3 名攻击目标（不会产生真实效果）`
               : evalInfo.isTeensyville
               ? `疯子${perceivedText}（6人及以下）：无需展示假爪牙与伪装`
-              : `疯子${perceivedText}（7人+局）：展示假爪牙与 3 个善良伪装`,
-          detail: detailParts.join("；"),
+              : "",
+          detail: canAdjustFakeInfo ? "" : detailParts.join("；"),
           warnings: evalInfo.isNonNightKillingPerceived
             ? ["疯子认知的恶魔夜晚不杀人，他夜无需再唤醒疯子选择击杀目标。"]
             : evalInfo.needsFirstNightAttackChoice
@@ -1884,12 +1940,6 @@ export default {
     engineerMinionCount() {
       return this.engineerMinionSlots.length;
     },
-    engineerDemonRoles() {
-      return Array.from(this.roles.values()).filter((r) => r.team === "demon");
-    },
-    engineerMinionRoles() {
-      return Array.from(this.roles.values()).filter((r) => r.team === "minion");
-    },
     huntsmanHitDamsel() {
       if (
         this.currentStep?.action?.characterOnHitRoleId !== "damsel" ||
@@ -1899,14 +1949,6 @@ export default {
       }
       const idx = this.currentSelection.playerIndexes?.[0];
       return idx !== undefined && this.players[idx]?.role?.id === "damsel";
-    },
-    notInPlayTownsfolkRoles() {
-      const inPlay = new Set(
-        this.players.map((p) => p.role?.id).filter(Boolean),
-      );
-      return Array.from(this.roles.values()).filter(
-        (r) => r.team === "townsfolk" && !inPlay.has(r.id),
-      );
     },
     isMezephelesStep() {
       return Boolean(this.currentStep?.action?.mezephelesMode);
@@ -2076,6 +2118,13 @@ export default {
     setWidowKnowsPlayer(playerIndex) {
       this.$store.dispatch("storyteller/setWidowKnowsPlayer", playerIndex);
     },
+    toggleLunaticMinionsConfiguration() {
+      if (this.storyteller.selectingLunaticMinions) {
+        this.$store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginLunaticMinionsConfiguration");
+      }
+    },
     onAmnesiacNoteInput(value) {
       this.$store.dispatch("storyteller/updateAmnesiacNote", value);
     },
@@ -2094,31 +2143,8 @@ export default {
         team,
       });
     },
-    setEngineerDemonRole(characterId) {
-      if (!this.currentStep) return;
-      this.$store.commit("storyteller/setSelectionCharacter", {
-        stepId: this.currentStep.id,
-        characterId,
-      });
-    },
-    setEngineerMinionRole(slotIdx, characterId) {
-      if (!this.currentStep) return;
-      const next = Array.isArray(this.currentSelection.engineerCharacterIds)
-        ? [...this.currentSelection.engineerCharacterIds]
-        : [];
-      while (next.length < this.engineerMinionCount) next.push("");
-      next[slotIdx] = characterId || "";
-      this.$store.commit("storyteller/setSelectionEngineerCharacterIds", {
-        stepId: this.currentStep.id,
-        characterIds: next,
-      });
-    },
-    setHuntsmanReplacementRole(characterId) {
-      if (!this.currentStep) return;
-      this.$store.commit("storyteller/setSelectionCharacter", {
-        stepId: this.currentStep.id,
-        characterId,
-      });
+    engineerMinionName(idx) {
+      return this.roles.get(this.currentSelection.engineerCharacterIds?.[idx])?.name;
     },
     setMezephelesSecretWord(secretWord) {
       if (!this.currentStep) return;
@@ -2557,6 +2583,99 @@ export default {
   &:focus {
     outline: none;
     border-color: rgba(247, 215, 136, 0.72);
+  }
+}
+
+.lunatic-fn-adjust {
+  gap: 5px;
+  margin-top: 0;
+
+  &:not(:first-child) {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(216, 178, 110, 0.18);
+  }
+}
+
+.lunatic-adjust-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.lunatic-adjust-label {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f7d788;
+  letter-spacing: 0.04em;
+}
+
+.lunatic-adjust-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: #f2e8d2;
+  line-height: 1.35;
+  word-break: break-word;
+
+  &.is-picking {
+    color: #ffe399;
+    font-weight: 600;
+  }
+
+  &.is-empty {
+    color: rgba(242, 232, 210, 0.56);
+  }
+}
+
+.lunatic-adjust-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 178, 110, 0.44);
+  background: rgba(34, 30, 42, 0.86);
+  color: #f3e4c3;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+
+  &:hover {
+    border-color: rgba(247, 215, 136, 0.82);
+    background: rgba(58, 48, 36, 0.92);
+    color: #fff6dc;
+  }
+
+  &.active {
+    border-color: #ffe299;
+    background: linear-gradient(
+      180deg,
+      rgba(235, 188, 92, 0.92),
+      rgba(168, 118, 34, 0.96)
+    );
+    color: #1f1407;
+    box-shadow: 0 0 10px rgba(235, 182, 74, 0.42);
+
+    &:hover {
+      border-color: #fff3cb;
+      background: linear-gradient(
+        180deg,
+        rgba(248, 204, 108, 0.96),
+        rgba(182, 128, 38, 0.98)
+      );
+      color: #1a1004;
+    }
   }
 }
 </style>

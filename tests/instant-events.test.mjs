@@ -428,3 +428,84 @@ test("5. Klutz death activates instant event in day (not night), selects alive t
   store.commit("storyteller/beginDay", []);
   assert.equal(store.getters["storyteller/klutzDeathWindowInfo"].active, false);
 });
+
+test("6. Amnesiac daytime inquiry activates as instant event, records daily guess, supports undo, resets next day & hides when dead", () => {
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "dreamer",
+    "artist",
+    "cerenovus",
+    "vortox",
+  ]);
+  const amnesiacRaw = rolesJSON.find((r) => r.id === "amnesiac");
+  const amnesiacRole = amnesiacRaw
+    ? localizeRole(amnesiacRaw)
+    : { id: "amnesiac", name: "失忆者", team: "townsfolk" };
+  store.state.roles.set("amnesiac", amnesiacRole);
+  store.commit("players/update", {
+    player: store.state.players.players[1],
+    property: "role",
+    value: amnesiacRole,
+  });
+
+  store.dispatch("storyteller/startGame");
+  // Night: inactive
+  assert.equal(store.getters["storyteller/amnesiacWindowInfo"].active, false);
+
+  // Day 1: active and unhandled
+  store.commit("storyteller/beginDay", []);
+  let info = store.getters["storyteller/amnesiacWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(info.amnesiacIndex, 1);
+
+  // Open panel -> active, highlights amnesiac seat, blocks seat selection
+  store.dispatch("storyteller/openAmnesiacPanel");
+  assert.equal(store.getters["storyteller/isAmnesiacPanelActive"], true);
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [1]);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false);
+
+  // Opening artist panel closes amnesiac panel (mutual exclusion)
+  store.dispatch("storyteller/openArtistPanel");
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], true);
+  assert.equal(store.getters["storyteller/isAmnesiacPanelActive"], false);
+
+  // Re-open amnesiac panel, update note & record guess
+  store.dispatch("storyteller/openAmnesiacPanel");
+  store.dispatch("storyteller/updateAmnesiacNote", "每晚得知一名邪恶玩家");
+  assert.equal(store.state.storyteller.amnesiacNote, "每晚得知一名邪恶玩家");
+
+  store.dispatch("storyteller/confirmAmnesiacGuess", "热（非常接近）");
+  assert.equal(store.getters["storyteller/isAmnesiacPanelActive"], false);
+  info = store.getters["storyteller/amnesiacWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, true);
+  assert.equal(info.todayGuessLabel, "热（非常接近）");
+
+  // Undo restores unhandled state & reopens panel
+  store.dispatch("storyteller/undoAmnesiacGuess");
+  info = store.getters["storyteller/amnesiacWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(info.todayGuessLabel, "");
+  assert.equal(store.getters["storyteller/isAmnesiacPanelActive"], true);
+
+  // Re-confirm guess, then advance to Day 2 -> resets to unhandled
+  store.dispatch("storyteller/confirmAmnesiacGuess", "宾果！（完全猜中）");
+  assert.equal(store.getters["storyteller/amnesiacWindowInfo"].handled, true);
+  store.commit("storyteller/beginNight", []);
+  assert.equal(store.getters["storyteller/amnesiacWindowInfo"].active, false);
+  store.commit("storyteller/beginDay", []);
+  info = store.getters["storyteller/amnesiacWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.handled, false);
+  assert.equal(info.todayGuessLabel, "");
+
+  // When amnesiac dies -> inactive
+  store.commit("players/update", {
+    player: store.state.players.players[1],
+    property: "isDead",
+    value: true,
+  });
+  assert.equal(store.getters["storyteller/amnesiacWindowInfo"].active, false);
+});

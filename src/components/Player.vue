@@ -384,7 +384,7 @@
       <div
         v-if="player.gainedRole && player.gainedRole.id"
         class="gained-ability"
-        :class="[player.gainedRole.team]"
+        :class="[player.gainedRole.team, { 'is-perceived': isPerceivedRole }]"
         @click.stop="openGainedRoleModal"
       >
         <span
@@ -400,6 +400,16 @@
                   )
             })`,
           }"
+        ></span>
+        <span
+          v-if="isPerceivedRole"
+          class="perceived-dot is-lg"
+          aria-hidden="true"
+        ></span>
+        <span
+          v-if="isPerceivedRole"
+          class="perceived-dot is-sm"
+          aria-hidden="true"
         ></span>
         <div class="gained-tooltip" v-if="player.gainedRole.name">
           <div class="gained-tooltip-header">
@@ -419,10 +429,7 @@
             ></span>
             <div class="gained-tooltip-title">
               <span class="gained-tooltip-tag">{{
-                player.role &&
-                (player.role.id === "drunk" || player.role.id === "lunatic")
-                  ? "认知覆盖"
-                  : "获得能力"
+                isPerceivedRole ? "认知覆盖" : "获得能力"
               }}</span>
               <strong>{{ player.gainedRole.name }}</strong>
             </div>
@@ -515,8 +522,7 @@
             <li @click="openGainedRoleModal">
               <font-awesome-icon icon="theater-masks" />
               {{
-                player.role &&
-                (player.role.id === "drunk" || player.role.id === "lunatic")
+                isPerceivedRole
                   ? player.gainedRole && player.gainedRole.id
                     ? "更换/清除认知覆盖"
                     : "设置认知覆盖"
@@ -650,6 +656,10 @@ export default {
     }),
     index: function () {
       return this.players.indexOf(this.player);
+    },
+    isPerceivedRole() {
+      const roleId = this.player.role && this.player.role.id;
+      return roleId === "drunk" || roleId === "lunatic";
     },
     effectiveNightRole() {
       return this.player.gainedRole && this.player.gainedRole.id
@@ -1062,6 +1072,7 @@ export default {
 .player .gained-ability {
   --gained-glow: rgba(228, 193, 122, 0.48);
   --gained-ring: rgba(228, 193, 122, 0.65);
+  --gained-tooltip-border: #c9a667;
 
   position: absolute;
   top: -4%;
@@ -1151,7 +1162,7 @@ export default {
     width: 248px;
     padding: 9px 11px;
     border-radius: 10px;
-    border: 1.5px solid #c9a667;
+    border: 1.5px solid var(--gained-tooltip-border);
     background: linear-gradient(
       180deg,
       rgba(34, 23, 20, 0.97) 0%,
@@ -1224,13 +1235,110 @@ export default {
     &:before {
       content: " ";
       border: 8px solid transparent;
-      border-right-color: #c9a667;
+      border-right-color: var(--gained-tooltip-border);
       width: 0;
       height: 0;
       position: absolute;
       right: 100%;
       top: 50%;
       transform: translateY(-50%);
+    }
+  }
+
+  &.is-perceived {
+    --gained-glow: rgba(167, 139, 250, 0.52);
+    --gained-ring: rgba(196, 181, 232, 0.78);
+    --gained-tooltip-border: #a995d8;
+
+    top: -6%;
+    right: -6%;
+    width: 41%;
+    background: radial-gradient(
+      circle at 35% 28%,
+      rgba(49, 41, 72, 0.95) 0%,
+      rgba(24, 20, 38, 0.95) 70%,
+      rgba(14, 12, 24, 0.97) 100%
+    );
+    border: 2px dashed #c4b5e8;
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.78),
+      0 0 0 2px rgba(18, 14, 28, 0.86),
+      0 0 14px rgba(167, 139, 250, 0.52),
+      inset 0 0 8px rgba(186, 168, 240, 0.24);
+
+    &:after {
+      display: none;
+    }
+
+    .perceived-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: #2b2342;
+      pointer-events: none;
+
+      &.is-lg {
+        bottom: -4%;
+        left: -4%;
+        width: 22%;
+        height: 22%;
+        border: 1.5px solid #c4b5e8;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+      }
+
+      &.is-sm {
+        bottom: -16%;
+        left: -17%;
+        width: 13%;
+        height: 13%;
+        border: 1.2px solid #c4b5e8;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      }
+    }
+
+    .gained-tooltip {
+      background: linear-gradient(
+        180deg,
+        rgba(31, 24, 46, 0.97) 0%,
+        rgba(16, 13, 25, 0.98) 100%
+      );
+      color: #f0ecf8;
+      box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(0, 0, 0, 0.75),
+        0 0 14px rgba(155, 128, 224, 0.22),
+        inset 0 1px 0 rgba(216, 202, 252, 0.2);
+
+      .gained-tooltip-header {
+        border-bottom-color: rgba(196, 181, 232, 0.24);
+      }
+
+      .gained-tooltip-icon {
+        background-color: rgba(196, 181, 232, 0.1);
+        border: 1px dashed rgba(196, 181, 232, 0.78);
+      }
+
+      .gained-tooltip-title {
+        .gained-tooltip-tag {
+          color: #cbb8f5;
+        }
+
+        strong {
+          color: #ebe4ff;
+        }
+      }
+
+      .gained-tooltip-hint {
+        color: rgba(203, 184, 245, 0.68);
+        border-top-color: rgba(196, 181, 232, 0.2);
+      }
+    }
+
+    &:hover {
+      box-shadow:
+        0 5px 15px rgba(0, 0, 0, 0.88),
+        0 0 0 2px rgba(18, 14, 28, 0.94),
+        0 0 18px rgba(167, 139, 250, 0.68),
+        inset 0 0 10px rgba(210, 196, 252, 0.34);
     }
   }
 

@@ -229,9 +229,10 @@ export const calculateFortuneTellerInfo = (
   };
 };
 
-export const TB_INTRO_ROLE_IDS = ["washerwoman", "librarian", "investigator"];
+export const TB_INTRO_ROLE_IDS = ["washerwoman", "librarian", "investigator", "noble"];
 
 export const TB_INTRO_META = {
+  noble: { targetCount: 3 },
   washerwoman: {
     teamTarget: "townsfolk",
     teamLabel: "镇民",
@@ -260,6 +261,20 @@ export const buildTbIntroReminders = ({
   if (!selectedPlayerIndexes.length) return [];
   const role = getRole(roles, roleId);
   const primaryReminderName = role?.reminders?.[0];
+  if (roleId === "noble") {
+    return selectedPlayerIndexes.map((playerIndex, index) => ({
+      playerIndex,
+      applyWhenInactive: true,
+      reminder: {
+        role: roleId,
+        imageAlt: roleId,
+        name: primaryReminderName || "得知",
+        lifecycle: "permanent",
+        effect: "seen",
+        storytellerKey: `${keyPrefix}-${index}`,
+      },
+    }));
+  }
   const wrongReminderName = role?.reminders?.[1];
   if (!primaryReminderName || !wrongReminderName) return [];
 

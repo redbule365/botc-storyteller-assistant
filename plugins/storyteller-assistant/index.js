@@ -48,6 +48,22 @@ const STATUS_EFFECT_META = {
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
 
+const clearNobleSetup = (state, commit, key) => {
+  const st = state.storyteller;
+  if (
+    st?.tbIntroDraft?.playerKey === key &&
+    st.tbIntroDraft.roleId === "noble"
+  ) {
+    commit("storyteller/setTbIntroDraft", null);
+  }
+  if (st?.setup?.tbIntroConfigs?.[key]?.roleId !== "noble") return;
+  commit("storyteller/removeTbIntroConfig", key);
+  commit(
+    "players/filterAllReminders",
+    (r) => !r.storytellerKey?.startsWith(`tb-intro-${key}-noble-`),
+  );
+};
+
 const openCopyAdmin = (query = "") => {
   if (typeof window === "undefined") return;
   const target = window.open(
@@ -549,6 +565,7 @@ export default {
       assignments.forEach(({ playerIndex }) => {
         const player = state.players.players[playerIndex];
         if (!player) return;
+        clearNobleSetup(state, commit, getPlayerKey(player, playerIndex));
         commit(
           "storyteller/clearPlayerRoleState",
           getPlayerKey(player, playerIndex),
@@ -556,8 +573,9 @@ export default {
       });
     },
 
-    onAfterRoleChange({ commit, player, playerIndex }) {
+    onAfterRoleChange({ state, commit, player, playerIndex }) {
       if (!player) return;
+      clearNobleSetup(state, commit, getPlayerKey(player, playerIndex));
       commit(
         "storyteller/clearPlayerRoleState",
         getPlayerKey(player, playerIndex),

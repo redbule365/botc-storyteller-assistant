@@ -288,3 +288,39 @@ test("autoSetup works for Teensyville (6 players, no demon bluffs)", async () =>
     true,
   );
 });
+
+test("autoSetup excludes drunk, atheist, and lunatic from demon and lunatic bluffs", async () => {
+  const excludedIds = new Set(["drunk", "atheist", "lunatic"]);
+
+  for (const [editionId, seedBase] of [
+    ["tb", 700],
+    ["bmr", 800],
+    ["snv", 900],
+  ]) {
+    const store = createTestStore(editionId, 7);
+    for (let i = 0; i < 30; i += 1) {
+      await store.dispatch("storyteller/autoConfigureSetup", {
+        reroll: true,
+        random: makeSeededRandom(seedBase + i),
+      });
+      const bluffIds = store.state.players.bluffs
+        .map((role) => role?.id)
+        .filter(Boolean);
+      assert.equal(bluffIds.length, 3);
+      bluffIds.forEach((id) => {
+        assert.equal(
+          excludedIds.has(id),
+          false,
+          `${editionId} demon bluffs should not include ${id}`,
+        );
+      });
+      (store.state.storyteller.setup.lunaticBluffIds || []).forEach((id) => {
+        assert.equal(
+          excludedIds.has(id),
+          false,
+          `${editionId} lunatic bluffs should not include ${id}`,
+        );
+      });
+    }
+  }
+});

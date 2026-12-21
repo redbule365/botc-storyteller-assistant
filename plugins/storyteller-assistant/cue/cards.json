@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-21T17:45:33.210Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -352,7 +352,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "librarian_info",
@@ -365,7 +365,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "librarian_zero",
@@ -378,7 +378,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "investigator_info",
@@ -391,20 +391,20 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "chef_num",
       "title": "厨师数字",
       "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
-      "icon": "👨‍🍳",
+      "icon": "👨‍\ud83c",
       "fontSize": 58,
       "boundRoles": [
         "chef"
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "empath_num",
@@ -417,7 +417,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "fortuneteller_yes",
@@ -430,7 +430,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "fortuneteller_no",
@@ -443,7 +443,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "undertaker_info",
@@ -456,12 +456,12 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "ravenkeeper_info",
       "title": "守鸦人信息",
-      "content": "该玩家的角色是\n<span style=\"color: #d8b26e\">{{targetRole}}</span>",
+      "content": "他是\n<span style=\"color: #d8b26e\">{{targetRole}}</span>",
       "icon": "🐦‍⬛",
       "fontSize": 46,
       "boundRoles": [
@@ -469,7 +469,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "flowergirl_yes",
@@ -482,7 +482,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "flowergirl_no",
@@ -495,7 +495,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "juggler_num",
@@ -523,7 +523,7 @@
       "tokenRoles": [
         "imp"
       ],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "scarletwoman_new_demon",
@@ -536,7 +536,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "spy_grimoire",
@@ -549,7 +549,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "balloonist_point",
@@ -562,7 +562,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "amnesiac_wake",
@@ -575,7 +575,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "grandmother_grandchild",
@@ -588,7 +588,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "exorcist_notify_demon",
@@ -603,7 +603,7 @@
       "tokenRoles": [
         "exorcist"
       ],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "godfather_outsiders",
@@ -616,7 +616,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "lunatic_to_demon",
@@ -629,7 +629,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "lunatic_fake_bluffs",
@@ -642,12 +642,12 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "lunatic_reveal_to_demon",
       "title": "告知真恶魔疯子",
-      "content": "<span style=\"color: #d89454\">{{lunaticSeat}}</span>\n是<span style=\"color: #4b7db4\">疯子</span>",
+      "content": "<span style=\"color: #d89454\">{{lunaticSeat}}</span>是<span style=\"color: #4b7db4\">疯子</span>",
       "icon": "😵",
       "fontSize": 50,
       "boundRoles": [
@@ -670,7 +670,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "widow_in_play",
@@ -685,7 +685,7 @@
       "tokenRoles": [
         "widow"
       ],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "leviathan_day",
@@ -698,7 +698,20 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
+    },
+    {
+      "id": "role_change_notify",
+      "title": "改角通知",
+      "content": "你现在是\n<span style=\"color: #d8b26e\">{{targetRole}}</span>",
+      "icon": "🎭",
+      "fontSize": 54,
+      "boundRoles": [
+        "role-change-notify"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": false
     },
     {
       "id": "noble_info",
@@ -711,7 +724,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "engineer_choose",
@@ -724,7 +737,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "huntsman_choose",
@@ -737,7 +750,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "farmer_change",
@@ -752,7 +765,7 @@
       "tokenRoles": [
         "farmer"
       ],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "poppygrower_minions",
@@ -765,7 +778,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "poppygrower_demon",
@@ -778,7 +791,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "damsel_present",
@@ -791,7 +804,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "mezepheles_word",
@@ -804,7 +817,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "mezepheles_evil",
@@ -817,7 +830,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "alhadikhia_choose",
@@ -830,7 +843,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": true
+      "isDefault": false
     },
     {
       "id": "alhadikhia_choice",
@@ -843,6 +856,21 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "lunatic_attack_to_demon",
+      "title": "告知恶魔疯子目标",
+      "content": "疯子选择了<span style=\"color: #d89454\">{{lunaticAttackSeats}}</span>",
+      "icon": "🤪",
+      "fontSize": 48,
+      "boundRoles": [
+        "lunatic"
+      ],
+      "showTokens": false,
+      "tokenRoles": [
+        "lunatic"
+      ],
       "isDefault": true
     }
   ]

@@ -16,11 +16,18 @@
         storyteller.collapsed
       "
       class="assistant-capsule"
-      :class="[`phase-${storyteller.phase}`, hubThemeClass]"
-      @click="setCollapsed(false)"
+      :class="[
+        `phase-${storyteller.phase}`,
+        hubThemeClass,
+        `corner-${capsuleCorner}`,
+        { 'is-dragging': capsuleDragTop !== null },
+      ]"
+      :style="capsuleDragStyle"
+      @pointerdown="handleCapsulePointerDown"
+      @click="handleCapsuleClick"
       role="button"
       tabindex="0"
-      title="展开说书助手"
+      title="展开说书助手（可上下拖动至右上/右下角）"
       @keyup.enter="setCollapsed(false)"
     >
       <span class="capsule-emblem" aria-hidden="true">
@@ -48,6 +55,7 @@
       :show-klutz-event="showKlutzEvent"
       :show-madness-event="showMadnessEvent"
       :show-artist-event="showArtistEvent"
+      :show-amnesiac-event="showAmnesiacEvent"
       :show-damsel-event="showDamselEvent"
       :show-psychopath-event="showPsychopathEvent"
       :show-bianlianshi-event="showBianlianshiEvent"
@@ -57,6 +65,7 @@
       @toggle-klutz="toggleKlutzPanel"
       @toggle-madness="toggleMadnessPanel"
       @toggle-artist="toggleArtistPanel"
+      @toggle-amnesiac="toggleAmnesiacPanel"
       @toggle-damsel="toggleDamselPanel"
       @toggle-psychopath="togglePsychopathPanel"
       @toggle-bianlianshi="toggleBianlianshiPanel"
@@ -345,6 +354,41 @@
           </button>
 
           <button
+            v-if="
+              storyteller.phase === 'day' &&
+              amnesiacWindowInfo.active &&
+              !isMidgameEvilTwinTask
+            "
+            type="button"
+            class="hub-top-arbitrary-btn is-artist"
+            :class="{
+              active: isAmnesiacPanelActive,
+              'is-standby': !isAmnesiacPanelActive && !amnesiacWindowInfo.handled,
+              'is-handled': !isAmnesiacPanelActive && amnesiacWindowInfo.handled,
+            }"
+            :title="
+              isAmnesiacPanelActive
+                ? '返回白天'
+                : amnesiacWindowInfo.handled
+                ? '失忆者（今日已询问）'
+                : '失忆者（每日一次能力询问）'
+            "
+            :aria-label="
+              isAmnesiacPanelActive
+                ? '返回白天'
+                : amnesiacWindowInfo.handled
+                ? '失忆者（今日已询问）'
+                : '失忆者（每日一次能力询问）'
+            "
+            @click="toggleAmnesiacPanel"
+          >
+            <font-awesome-icon
+              :icon="isAmnesiacPanelActive ? 'undo' : 'question'"
+            />
+            <span v-if="!isAmnesiacPanelActive">失忆者</span>
+          </button>
+
+          <button
             v-if="showBianlianshiEvent"
             type="button"
             class="hub-top-arbitrary-btn is-sweetheart"
@@ -424,6 +468,7 @@
             isKlutzPanelActive ||
             isMadnessPanelActive ||
             isArtistPanelActive ||
+            isAmnesiacPanelActive ||
             isDamselPanelActive ||
             isPsychopathPanelActive ||
             isBianlianshiPanelActive
@@ -461,6 +506,7 @@
           @confirm-current-ability-use="confirmCurrentAbilityUse"
           @open-character-slot-choice="openCharacterSlotChoice"
           @open-character-choice="openCharacterChoice"
+          @open-lunatic-bluffs="openLunaticBluffsChoice"
         />
 
         <!-- DAY PHASE: Dawn Announcement + Execution Flow -->
@@ -612,7 +658,22 @@ export default {
     SetupPhasePanel,
   },
   data() {
+    let savedCorner = "top";
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.localStorage.getItem("storytellerCapsuleCorner") === "bottom"
+      ) {
+        savedCorner = "bottom";
+      }
+    } catch (e) {
+      savedCorner = "top";
+    }
     return {
+      capsuleCorner: savedCorner,
+      capsuleDrag: null,
+      capsuleDragTop: null,
+      capsuleSuppressClick: false,
       showCharacterChoice: false,
       bianlianshiPanelOpen: false,
       daySummaryOpen: false,
@@ -667,6 +728,13 @@ export default {
     };
   },
   computed: {
+    capsuleDragStyle() {
+      if (this.capsuleDragTop === null) return null;
+      return {
+        top: `${this.capsuleDragTop}px`,
+        bottom: "auto",
+      };
+    },
     ...mapState(["edition", "grimoire", "modals", "session", "roles"]),
     ...mapState("players", ["players", "bluffs"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
@@ -686,6 +754,7 @@ export default {
       "dayExecutionEntries",
       "dayNominationEntries",
       "isExecutingDay",
+      "isExilingDay",
       "isNominatingDay",
       "isArbitraryDeathPanelActive",
       "arbitraryDeathWindowInfo",
@@ -697,6 +766,8 @@ export default {
       "madnessWindowInfo",
       "isArtistPanelActive",
       "artistWindowInfo",
+      "isAmnesiacPanelActive",
+      "amnesiacWindowInfo",
       "isDamselPanelActive",
       "damselGuessWindowInfo",
       "isPsychopathPanelActive",
@@ -746,6 +817,9 @@ export default {
       if (this.isArtistPanelActive) {
         return `${this.phaseTitle} · 艺术家`;
       }
+      if (this.isAmnesiacPanelActive) {
+        return `${this.phaseTitle} · 失忆者`;
+      }
       if (this.isDamselPanelActive) {
         return `${this.phaseTitle} · 落难少女`;
       }
@@ -760,6 +834,7 @@ export default {
       }
       if (this.storyteller.phase === "day") {
         if (this.isExecutingDay) return `${this.phaseTitle} · 执行处决中`;
+        if (this.isExilingDay) return `${this.phaseTitle} · 发起流放中`;
         if (this.storyteller.activeVoteEntryId && !this.storyteller.manualStep)
           return this.phaseTitle + " · 计票中";
         if (this.isNominatingDay) return `${this.phaseTitle} · 提名中`;
@@ -806,6 +881,13 @@ export default {
           !this.isMidgameEvilTwinTask,
       );
     },
+    showAmnesiacEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.amnesiacWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
     showDamselEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
@@ -842,6 +924,7 @@ export default {
           this.isKlutzPanelActive ||
           this.isMadnessPanelActive ||
           this.isArtistPanelActive ||
+          this.isAmnesiacPanelActive ||
           this.isDamselPanelActive ||
           this.isPsychopathPanelActive,
       );
@@ -860,6 +943,7 @@ export default {
           this.showKlutzEvent ||
           this.showMadnessEvent ||
           this.showArtistEvent ||
+          this.showAmnesiacEvent ||
           this.showDamselEvent ||
           this.showPsychopathEvent ||
           this.showBianlianshiEvent,
@@ -1032,10 +1116,23 @@ export default {
         );
       }
       const action = this.actionStep && this.actionStep.action;
-      if (!action || !action.characters) return [];
+      if (action?.engineerMode) {
+        const { engineerTargetTeam, engineerCharacterIds = [] } =
+          this.currentSelection;
+        const occupied = engineerCharacterIds.filter(
+          (_, i) => String(i) !== this.activeCharacterSlotKey,
+        );
+        return Array.from(this.roles.values()).filter(
+          (role) => role.team === engineerTargetTeam && !occupied.includes(role.id),
+        );
+      }
+      if (!action?.characters && !action?.characterOnHitRoleId) return [];
       const inPlay = new Set(this.players.map((player) => player.role.id));
       const slot = this.activeCharacterSlot;
-      const allowedTeams = slot?.teams || action.characterTeams;
+      const allowedTeams =
+        slot?.teams ||
+        action.characterTeams ||
+        (action.characterTeam && [action.characterTeam]);
       const excludedDreamerRealRoleId =
         this.actionStep.roleId === "dreamer" &&
         this.actionStep.informationPolicy === "false" &&
@@ -1058,6 +1155,71 @@ export default {
   },
   methods: {
     ...mapMutations("storyteller", ["toggle", "setCollapsed"]),
+    handleCapsulePointerDown(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target?.closest?.(".capsule-close")) return;
+      const el = event.currentTarget;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      this.capsuleDrag = {
+        pointerId: event.pointerId,
+        startY: event.clientY,
+        startTop: rect.top,
+        height: rect.height,
+        moved: false,
+      };
+      this.capsuleSuppressClick = false;
+      window.addEventListener("pointermove", this.handleCapsulePointerMove);
+      window.addEventListener("pointerup", this.handleCapsulePointerUp);
+      window.addEventListener("pointercancel", this.handleCapsulePointerUp);
+    },
+    handleCapsulePointerMove(event) {
+      const drag = this.capsuleDrag;
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const dy = event.clientY - drag.startY;
+      if (!drag.moved && Math.abs(dy) >= 6) {
+        drag.moved = true;
+      }
+      if (!drag.moved) return;
+      const minTop = 52;
+      const maxTop = Math.max(minTop, window.innerHeight - drag.height - 12);
+      this.capsuleDragTop = Math.min(maxTop, Math.max(minTop, drag.startTop + dy));
+    },
+    handleCapsulePointerUp(event) {
+      const drag = this.capsuleDrag;
+      if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+      this.cleanupCapsuleDrag();
+      if (drag.moved) {
+        const finalTop =
+          this.capsuleDragTop !== null ? this.capsuleDragTop : drag.startTop;
+        const nextCorner =
+          finalTop + drag.height / 2 > window.innerHeight / 2
+            ? "bottom"
+            : "top";
+        this.capsuleCorner = nextCorner;
+        try {
+          window.localStorage.setItem("storytellerCapsuleCorner", nextCorner);
+        } catch (e) {
+          // ignore storage errors
+        }
+        this.capsuleSuppressClick = true;
+        setTimeout(() => {
+          this.capsuleSuppressClick = false;
+        }, 0);
+      }
+      this.capsuleDrag = null;
+      this.capsuleDragTop = null;
+    },
+    cleanupCapsuleDrag() {
+      if (typeof window === "undefined") return;
+      window.removeEventListener("pointermove", this.handleCapsulePointerMove);
+      window.removeEventListener("pointerup", this.handleCapsulePointerUp);
+      window.removeEventListener("pointercancel", this.handleCapsulePointerUp);
+    },
+    handleCapsuleClick() {
+      if (this.capsuleSuppressClick) return;
+      this.setCollapsed(false);
+    },
     hasBlockingOverlayOpen() {
       if (this.showCharacterChoice) return true;
       if (typeof document === "undefined") return false;
@@ -1133,6 +1295,9 @@ export default {
       return resolveUiCopy(this.storyteller.copyOverrides, key);
     },
     launchStepCue() {
+      if (this.storyteller.selectingLunaticMinions) {
+        this.$store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+      }
       if (this.$refs.cueDock) {
         this.$refs.cueDock.launchStepPresetFullscreen();
       }
@@ -1214,6 +1379,9 @@ export default {
     },
     previous() {
       if (!this.canUndo) return;
+      if (this.storyteller.selectingLunaticMinions) {
+        this.$store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+      }
       this.abilitySkipStepId = "";
       this.$refs.dayPhasePanel?.resetTransientState?.();
       this.$store.dispatch("storyteller/undoLastAction");
@@ -1369,6 +1537,20 @@ export default {
         this.$store.dispatch("storyteller/openArtistPanel");
       }
     },
+    toggleAmnesiacPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isAmnesiacPanelActive) {
+          this.$store.dispatch("storyteller/openAmnesiacPanel");
+        }
+        return;
+      }
+      if (this.isAmnesiacPanelActive) {
+        this.$store.dispatch("storyteller/closeAmnesiacPanel");
+      } else {
+        this.$store.dispatch("storyteller/openAmnesiacPanel");
+      }
+    },
     toggleDamselPanel() {
       if (this.storyteller.collapsed) {
         this.setCollapsed(false);
@@ -1412,6 +1594,9 @@ export default {
       }
       if (this.isArtistPanelActive) {
         this.$store.dispatch("storyteller/closeArtistPanel");
+      }
+      if (this.isAmnesiacPanelActive) {
+        this.$store.dispatch("storyteller/closeAmnesiacPanel");
       }
       if (this.isDamselPanelActive) {
         this.$store.dispatch("storyteller/closeDamselPanel");
@@ -1467,7 +1652,14 @@ export default {
         this.currentStep.id,
       );
     },
-    openCharacterChoice() {
+    openCharacterChoice(index) {
+      if (Number.isInteger(index) && this.actionStep?.action?.engineerMode) {
+        this.characterChoiceMode = "engineer-minion";
+        this.activeCharacterSlotKey = String(index);
+        this.pendingCharacterId = this.currentSelection.engineerCharacterIds?.[index] || "";
+        this.showCharacterChoice = true;
+        return;
+      }
       this.characterChoiceMode = "action";
       this.activeCharacterSlotKey = "";
       this.pendingCharacterId = this.currentSelection.characterId;
@@ -1529,6 +1721,16 @@ export default {
       }
       if (this.characterChoiceMode === "philosopher") {
         this.confirmPhilosopherChoice(this.pendingCharacterId);
+        return;
+      }
+      if (this.characterChoiceMode === "engineer-minion") {
+        const characterIds = [...(this.currentSelection.engineerCharacterIds || [])];
+        characterIds[Number(this.activeCharacterSlotKey)] = this.pendingCharacterId;
+        this.$store.commit("storyteller/setSelectionEngineerCharacterIds", {
+          stepId: this.actionStep.id,
+          characterIds,
+        });
+        this.closeCharacterChoice();
         return;
       }
       if (this.characterChoiceMode === "slot" && this.activeCharacterSlotKey) {
@@ -1783,6 +1985,7 @@ export default {
           this.showNominationBlockedNotice(res.reason);
           return;
         }
+        this.showNominationDeathAnnouncement(res, fromIndex, nomineeIndex);
         this.clearNominationSettleTimer();
         this.nominationSettleTimer = window.setTimeout(() => {
           this.nominationSettleTimer = null;
@@ -1802,7 +2005,9 @@ export default {
       );
       if (res?.blocked) {
         this.showNominationBlockedNotice(res.reason);
+        return;
       }
+      this.showNominationDeathAnnouncement(res, fromIndex, nomineeIndex);
     },
     handleNominationPointerCancel() {
       this.cleanupNominationDrag();
@@ -1950,6 +2155,31 @@ export default {
         ? "revivals"
         : "peaceful";
       return { kind: "dawn", tone, deaths, revivals };
+    },
+    showNominationDeathAnnouncement(res, nominatorIndex, nomineeIndex) {
+      if (!res || !this.storyteller.enabled || this.session.isSpectator) {
+        return;
+      }
+      const deadIndexes = [];
+      if (res.witchKilled && this.players[nominatorIndex]) {
+        deadIndexes.push(nominatorIndex);
+      }
+      if (
+        res.golemKilled &&
+        this.players[nomineeIndex] &&
+        !deadIndexes.includes(nomineeIndex)
+      ) {
+        deadIndexes.push(nomineeIndex);
+      }
+      if (!deadIndexes.length) return;
+      this.dismissNominationHint();
+      this.dismissNominationNotice();
+      this.pendingDawnAnnouncement = null;
+      this.activeDawnAnnouncement = {
+        kind: "death",
+        names: deadIndexes.map((index) => this.formatPlayerLabel(index)),
+      };
+      this.dawnAnnouncementShownAt = Date.now();
     },
     showExecutionAnnouncement(entry) {
       if (
@@ -2451,6 +2681,11 @@ export default {
         this.daySummaryOpen = false;
       }
     },
+    isExilingDay(active) {
+      if (active) {
+        this.daySummaryOpen = false;
+      }
+    },
     "storyteller.manualStep"(step) {
       if (step) {
         this.daySummaryOpen = false;
@@ -2561,6 +2796,7 @@ export default {
     this.dismissNominationNotice();
     this.dismissDawnAnnouncement();
     this.cleanupNominationDrag();
+    this.cleanupCapsuleDrag();
     if (typeof document !== "undefined") {
       document.removeEventListener(
         "pointerdown",
@@ -2588,13 +2824,15 @@ export default {
 }
 
 /* =========================================================
-   Collapsed Capsule (bottom-right outside the circle)
+   Collapsed Capsule (aligned with top-right menu button; draggable to bottom-right)
    ========================================================= */
 .assistant-capsule {
   position: fixed;
-  right: 16px;
-  bottom: 32px;
+  right: 3px;
+  top: 52px;
   z-index: 70;
+  touch-action: none;
+  user-select: none;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2606,11 +2844,26 @@ export default {
   backdrop-filter: blur(10px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
   color: $ink;
-  cursor: pointer;
+  cursor: grab;
   transition:
     border-color 180ms ease,
     transform 160ms ease,
     background-color 180ms ease;
+
+  &.corner-top {
+    top: 52px;
+    bottom: auto;
+  }
+
+  &.corner-bottom {
+    top: auto;
+    bottom: 32px;
+  }
+
+  &.is-dragging {
+    transition: none;
+    cursor: grabbing;
+  }
 
   &:hover {
     border-color: $gold-bright;

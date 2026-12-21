@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T08:33:53.205Z",
+  "updatedAt": "2026-12-21T17:14:43.060Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -82,7 +82,18 @@
       "otherNightReminder": "如果红唇女郎继承了恶魔，唤醒并亮牌。"
     },
     "godfather": {
-      "otherNightReminder": "如果有外来者在今天白天死亡，让教父出刀一名玩家。"
+      "otherNightReminder": "让教父选择一名玩家，他死亡。"
+    },
+    "lunatic": {
+      "firstNightReminder": "唤醒疯子，展示“疯子的爪牙”和“疯子的伪装”，重新入睡。唤醒恶魔，告知谁是疯子。",
+      "otherNightReminder": "模拟当前认知恶魔的行动，“选择一名玩家，他死亡”。"
+    },
+    "ravenkeeper": {
+      "otherNightReminder": "夜晚死亡触发，选择一名玩家得知他的角色。\n"
+    },
+    "balloonist": {
+      "firstNightReminder": "说书人选择一名玩家，并告知气球驾驶员",
+      "otherNightReminder": "说书人选择一名玩家，并告知气球驾驶员"
     }
   },
   "system": {
@@ -105,6 +116,7 @@
     "selectTargetEmptyHint": "请点选玩家座位",
     "arbitraryDeathsPanelPrompt": "额外死亡",
     "nightCompleteDesc": "核对玩家状态，唤醒众人迎来黎明。",
-    "vortoxAlert": "涡流生效 · 镇民信息必错"
+    "vortoxAlert": "涡流生效 · 镇民信息必错",
+    "philosopherPrompt": "发动限次能力？"
   }
 }

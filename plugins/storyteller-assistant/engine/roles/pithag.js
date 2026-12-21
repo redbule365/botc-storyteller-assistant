@@ -27,6 +27,9 @@ export default {
     if (players.some((candidate) => candidate.role?.id === characterId)) {
       return { eventText: `麻脸巫婆选择了在场角色，没有发生角色变化${note}` };
     }
+    const previousRole = player.role;
+    const becomeDrunkFromTownsfolk =
+      role.id === "drunk" && previousRole?.team === "townsfolk";
     const demonCreated = role.team === "demon";
     let arbitraryDeathScenario = "";
     let arbitraryDeathRecommendation = "";
@@ -49,11 +52,21 @@ export default {
           preserveAlignment: true,
         },
       ],
+      ...(becomeDrunkFromTownsfolk
+        ? {
+            abilityProjections: [
+              {
+                playerIndex,
+                role: previousRole,
+              },
+            ],
+          }
+        : {}),
       arbitraryDeathsTonight: demonCreated,
       arbitraryDeathScenario,
       arbitraryDeathRecommendation,
-      eventText: `${formatPlayerLabel(player, playerIndex)}变成了${
-        role.name
+      eventText: `${formatPlayerLabel(player, playerIndex)}变成了${role.name}${
+        becomeDrunkFromTownsfolk ? `（认知覆盖为${previousRole.name}）` : ""
       }${note}`,
     };
   },

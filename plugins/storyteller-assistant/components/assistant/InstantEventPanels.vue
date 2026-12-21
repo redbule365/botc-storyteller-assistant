@@ -196,7 +196,7 @@
     <div class="step-hero">
       <div class="role-medallion outsider">
         <div class="system-sigil">
-          <font-awesome-icon icon="beer" />
+          <font-awesome-icon icon="heart-broken" />
         </div>
       </div>
       <div class="step-identity">
@@ -334,7 +334,7 @@
     <div class="step-hero">
       <div class="role-medallion outsider">
         <div class="system-sigil">
-          <font-awesome-icon icon="hand-point-right" />
+          <font-awesome-icon icon="dizzy" />
         </div>
       </div>
       <div class="step-identity">
@@ -467,7 +467,7 @@
     <div class="step-hero">
       <div class="role-medallion minion">
         <div class="system-sigil">
-          <font-awesome-icon icon="theater-masks" />
+          <font-awesome-icon icon="brain" />
         </div>
       </div>
       <div class="step-identity">
@@ -483,7 +483,7 @@
       class="interactive-zone madness-zone"
     >
       <div class="inline-prompt">
-        <font-awesome-icon icon="theater-masks" />
+        <font-awesome-icon icon="brain" />
         <span>选择打破疯狂的玩家执行即时处决</span>
       </div>
       <div class="madness-candidate-list">
@@ -574,7 +574,7 @@
           :disabled="!madnessWindowInfo.selectedKey"
           @click="confirmMadnessExecution"
         >
-          <font-awesome-icon icon="skull" />
+          <font-awesome-icon icon="gavel" />
           <span>
             {{
               madnessWindowInfo.selectedKey
@@ -592,7 +592,7 @@
     <div class="step-hero">
       <div class="role-medallion townsfolk">
         <div class="system-sigil">
-          <font-awesome-icon icon="question" />
+          <font-awesome-icon icon="palette" />
         </div>
       </div>
       <div class="step-identity">
@@ -624,7 +624,7 @@
 
     <div v-if="!artistWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
-        <font-awesome-icon icon="question" />
+        <font-awesome-icon icon="palette" />
         <span>私下回答「是」或「否」后，点击确认标记能力已使用</span>
       </div>
     </div>
@@ -661,6 +661,99 @@
         >
           <font-awesome-icon icon="check" />
           <span>确认已提问</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: AMNESIAC -->
+  <div v-else-if="isAmnesiacPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <Token v-if="amnesiacRole" :role="amnesiacRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="question" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">失忆者</h2>
+          <span class="team-pill townsfolk">即时裁定</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ amnesiacWindowInfo.amnesiacLabel }} · 每日一次能力询问
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="amnesiacWindowInfo.healthStatus !== 'healthy'"
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          amnesiacWindowInfo.healthStatus === "both"
+            ? "失忆者当前同时中毒且醉酒，说书人可给出任意准确度反馈"
+            : amnesiacWindowInfo.healthStatus === "poisoned"
+            ? "失忆者当前处于中毒状态，说书人可给出任意准确度反馈"
+            : "失忆者当前处于醉酒状态，说书人可给出任意准确度反馈"
+        }}
+      </span>
+    </div>
+
+    <div class="interactive-zone amnesiac-note-zone">
+      <input
+        :value="storyteller.amnesiacNote"
+        type="text"
+        class="teensy-note-input"
+        placeholder="失忆者能力备忘（仅说书人可见）…"
+        @input="onAmnesiacNoteInput($event.target.value)"
+      />
+    </div>
+
+    <div v-if="!amnesiacWindowInfo.handled" class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="question" />
+        <span>选择给予失忆者的猜测准确度反馈</span>
+      </div>
+      <div class="teensy-chip-row amnesiac-rating-row">
+        <button
+          v-for="rating in amnesiacGuessRatings"
+          :key="rating.id"
+          type="button"
+          class="teensy-chip-btn"
+          @click="confirmAmnesiacGuess(rating.label)"
+        >
+          {{ rating.short }}
+        </button>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>今日已询问：{{ amnesiacWindowInfo.todayGuessLabel }}</span>
+        <button
+          type="button"
+          class="arbitrary-undo-btn"
+          title="撤销失忆者今日询问记录"
+          aria-label="撤销失忆者今日询问记录"
+          @click="undoAmnesiacGuess"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hub-actions night-bar">
+      <div class="night-bar-right eviltwin-actions">
+        <button
+          type="button"
+          class="hub-btn secondary grow"
+          @click="closeAmnesiacPanel"
+        >
+          <span>返回白天</span>
         </button>
       </div>
     </div>
@@ -733,7 +826,7 @@
     <div class="step-hero">
       <div class="role-medallion minion">
         <div class="system-sigil">
-          <font-awesome-icon icon="skull" />
+          <font-awesome-icon icon="skull-crossbones" />
         </div>
       </div>
       <div class="step-identity">
@@ -776,7 +869,7 @@
             :disabled="psychopathKillWindowInfo.selectedIndex < 0"
             @click="confirmPsychopathKill"
           >
-            <font-awesome-icon icon="skull" />
+            <font-awesome-icon icon="skull-crossbones" />
             <span>确认击杀</span>
           </button>
         </div>
@@ -885,6 +978,7 @@
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
 import { formatPlayerLabel } from "../../engine/rules";
+import { AMNESIAC_GUESS_RATINGS } from "../../engine/roles/amnesiac";
 import { resolveUiCopy } from "../../copy/storage";
 
 export default {
@@ -940,6 +1034,8 @@ export default {
       "madnessWindowInfo",
       "isArtistPanelActive",
       "artistWindowInfo",
+      "isAmnesiacPanelActive",
+      "amnesiacWindowInfo",
       "isDamselPanelActive",
       "damselGuessWindowInfo",
       "isPsychopathPanelActive",
@@ -948,6 +1044,12 @@ export default {
     ]),
     bianlianshiRole() {
       return this.roles.get("bianlianshi") || null;
+    },
+    amnesiacRole() {
+      return this.roles.get("amnesiac") || null;
+    },
+    amnesiacGuessRatings() {
+      return AMNESIAC_GUESS_RATINGS;
     },
     evilTwinRole() {
       return this.roles.get("eviltwin") || null;
@@ -1049,6 +1151,18 @@ export default {
     },
     undoArtistAbility() {
       this.$store.dispatch("storyteller/undoArtistAbility");
+    },
+    closeAmnesiacPanel() {
+      this.$store.dispatch("storyteller/closeAmnesiacPanel");
+    },
+    onAmnesiacNoteInput(value) {
+      this.$store.dispatch("storyteller/updateAmnesiacNote", value);
+    },
+    confirmAmnesiacGuess(ratingLabel) {
+      this.$store.dispatch("storyteller/confirmAmnesiacGuess", ratingLabel);
+    },
+    undoAmnesiacGuess() {
+      this.$store.dispatch("storyteller/undoAmnesiacGuess");
     },
     closeDamselPanel() {
       this.$store.dispatch("storyteller/closeDamselPanel");

@@ -684,7 +684,7 @@ export default {
           left: auto;
           &:before {
             border-right-color: transparent;
-            border-left-color: #c9a667;
+            border-left-color: var(--gained-tooltip-border, #c9a667);
             right: auto;
             left: 100%;
           }
@@ -746,19 +746,20 @@ export default {
 #townsquare > .fabled {
   --corner-token-size: clamp(56px, min(13vh, 8.5vw), 140px);
   position: absolute;
+  bottom: clamp(6px, 1vh, 12px);
   &.bluffs {
-    bottom: clamp(6px, 1vh, 12px);
+    left: clamp(6px, 1vw, 12px);
+    transform-origin: bottom left;
   }
   &.fabled {
-    top: 86px;
+    right: clamp(6px, 1vw, 12px);
+    transform-origin: bottom right;
   }
-  left: clamp(6px, 1vw, 12px);
   padding: clamp(2px, 0.45vmin, 6px);
   background: rgba(0, 0, 0, 0.5);
   border-radius: clamp(6px, 1vmin, 10px);
   border: 3px solid black;
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
-  transform-origin: bottom left;
   transform: scale(1);
   opacity: 1;
   transition: all 200ms ease-in-out;
@@ -998,18 +999,18 @@ export default {
     opacity: 1;
   }
 
-  // adjustment for fabled
-  .fabled &.first {
+  // adjustment for fabled (bottom-right: open tooltips to the left)
+  .fabled &.other {
     span {
-      right: auto;
-      left: 40px;
+      left: auto;
+      right: 40px;
       &:after {
-        left: auto;
-        right: 100%;
-        margin-left: 0;
-        margin-right: 3px;
-        border-left-color: transparent;
-        border-right-color: $townsfolk;
+        right: auto;
+        left: 100%;
+        margin-right: 0;
+        margin-left: 3px;
+        border-right-color: transparent;
+        border-left-color: $demon;
       }
     }
   }

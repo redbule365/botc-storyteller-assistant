@@ -123,6 +123,12 @@ export default {
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
+      amnesiacPanelOpen: false,
+      amnesiacGuessRecords:
+        saved.amnesiacGuessRecords &&
+        typeof saved.amnesiacGuessRecords === "object"
+          ? cloneState(saved.amnesiacGuessRecords)
+          : {},
       damselPanelOpen: false,
       damselSelection: -1,
       psychopathPanelOpen: false,
@@ -424,6 +430,7 @@ export default {
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
+      amnesiacPanelOpen: false,
       damselPanelOpen: false,
       damselSelection: -1,
       psychopathPanelOpen: false,
@@ -475,6 +482,7 @@ export default {
       madnessPanelOpen: false,
       madnessSelectionKey: "",
       artistPanelOpen: false,
+      amnesiacPanelOpen: false,
       damselPanelOpen: false,
       damselSelection: -1,
       psychopathPanelOpen: false,
@@ -627,6 +635,7 @@ export default {
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
       state.artistPanelOpen = false;
+      state.amnesiacPanelOpen = false;
     } else {
       state.arbitraryDeathSelection = [];
     }
@@ -642,6 +651,7 @@ export default {
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
       state.artistPanelOpen = false;
+      state.amnesiacPanelOpen = false;
     } else {
       state.sweetheartSelection = -1;
     }
@@ -674,6 +684,7 @@ export default {
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
       state.artistPanelOpen = false;
+      state.amnesiacPanelOpen = false;
     } else {
       state.klutzSelection = -1;
     }
@@ -706,6 +717,7 @@ export default {
       state.sweetheartPanelOpen = false;
       state.sweetheartSelection = -1;
       state.artistPanelOpen = false;
+      state.amnesiacPanelOpen = false;
     } else {
       state.madnessSelectionKey = "";
     }
@@ -725,7 +737,44 @@ export default {
       state.klutzSelection = -1;
       state.madnessPanelOpen = false;
       state.madnessSelectionKey = "";
+      state.amnesiacPanelOpen = false;
+      state.damselPanelOpen = false;
+      state.damselSelection = -1;
+      state.psychopathPanelOpen = false;
+      state.psychopathSelection = -1;
     }
+  },
+  setAmnesiacPanelOpen(state, open) {
+    const nextOpen = Boolean(open && state.phase === "day");
+    state.amnesiacPanelOpen = nextOpen;
+    if (nextOpen) {
+      state.arbitraryDeathPanelOpen = false;
+      state.arbitraryDeathSelection = [];
+      state.sweetheartPanelOpen = false;
+      state.sweetheartSelection = -1;
+      state.klutzPanelOpen = false;
+      state.klutzSelection = -1;
+      state.madnessPanelOpen = false;
+      state.madnessSelectionKey = "";
+      state.artistPanelOpen = false;
+      state.damselPanelOpen = false;
+      state.damselSelection = -1;
+      state.psychopathPanelOpen = false;
+      state.psychopathSelection = -1;
+    }
+  },
+  setAmnesiacGuessRecord(state, { playerKey, record }) {
+    if (!playerKey || !record) return;
+    state.amnesiacGuessRecords = {
+      ...(state.amnesiacGuessRecords || {}),
+      [playerKey]: record,
+    };
+  },
+  clearAmnesiacGuessRecord(state, playerKey) {
+    if (!playerKey || !state.amnesiacGuessRecords) return;
+    const next = { ...state.amnesiacGuessRecords };
+    delete next[playerKey];
+    state.amnesiacGuessRecords = next;
   },
   setArbitraryDeathSelection(state, playerIndexes) {
     state.arbitraryDeathSelection = Array.isArray(playerIndexes)
@@ -770,6 +819,15 @@ export default {
       state.selection = { ...emptySelection(), stepId };
     }
     state.selection.playerIndexes = playerIndexes;
+  },
+  setReviewStep(state, step) {
+    state.reviewStep = step ? cloneState(step) : null;
+  },
+  setSelectionSnakeCharmerResolved(state, { stepId, resolved }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.snakeCharmerResolved = resolved ? { ...resolved } : null;
   },
   setSelectionCharacter(state, { stepId, characterId }) {
     if (state.selection.stepId !== stepId) {
@@ -900,6 +958,7 @@ export default {
       state.klutzPanelOpen = false;
       state.madnessPanelOpen = false;
       state.artistPanelOpen = false;
+      state.amnesiacPanelOpen = false;
       state.psychopathPanelOpen = false;
     }
   },
@@ -915,6 +974,7 @@ export default {
       state.klutzPanelOpen = false;
       state.madnessPanelOpen = false;
       state.artistPanelOpen = false;
+      state.amnesiacPanelOpen = false;
       state.damselPanelOpen = false;
     }
   },
@@ -1010,6 +1070,30 @@ export default {
       actorIndexes: [],
       reminder: "",
       action: { players: 1, excludeTravelers: true },
+    };
+    state.selection = {
+      ...emptySelection(),
+      stepId,
+      playerIndexes:
+        Number.isInteger(preselectedPlayerIndex) && preselectedPlayerIndex >= 0
+          ? [preselectedPlayerIndex]
+          : [],
+    };
+  },
+  beginDayExileStep(state, preselectedPlayerIndex = -1) {
+    const stepId = `day-exile-${state.day}-${Date.now()}`;
+    state.nominationMode = false;
+    state.nominationDrag = null;
+    state.manualStep = {
+      id: stepId,
+      kind: "exile",
+      roleId: "exile",
+      roleName: "发起流放",
+      team: "traveler",
+      playerIndexes: [],
+      actorIndexes: [],
+      reminder: "",
+      action: { players: 1, aliveOnly: true, travelersOnly: true },
     };
     state.selection = {
       ...emptySelection(),
@@ -1200,6 +1284,8 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.amnesiacPanelOpen = false;
+    state.amnesiacGuessRecords = {};
     state.gossipStatementTrue = false;
     state.gossipNote = "";
     state.mastermindState = null;
@@ -1250,6 +1336,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.amnesiacPanelOpen = false;
     state.gossipStatementTrue = false;
     state.gossipNote = "";
     state.mastermindState = null;
@@ -1299,6 +1386,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.amnesiacPanelOpen = false;
     state.gossipStatementTrue = false;
     state.gossipNote = "";
     state.events.push(makeEvent("phase", `进入第 ${state.day} 天白天`));
@@ -1343,6 +1431,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     state.artistPanelOpen = false;
+    state.amnesiacPanelOpen = false;
     state.events.push(makeEvent("phase", `进入第 ${state.night} 个夜晚`));
   },
   completeStep(state, step) {

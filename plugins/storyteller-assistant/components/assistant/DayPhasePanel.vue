@@ -58,7 +58,7 @@
         <div v-if="dayNominationEntries.length" class="nomination-card">
           <div class="nomination-card-head">
             <span class="nomination-card-title">
-              <font-awesome-icon icon="hand-point-right" />
+              <font-awesome-icon icon="bullhorn" />
               <span>今日提名（{{ dayNominationEntries.length }}）</span>
             </span>
           </div>
@@ -195,7 +195,7 @@
                       item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
                     "
                   >
-                    <font-awesome-icon icon="skull" />
+                    <font-awesome-icon icon="gavel" />
                   </button>
                   <button
                     type="button"
@@ -244,7 +244,7 @@
         <div v-if="dayExecutionEntries.length" class="execution-card">
           <div class="execution-card-head">
             <span class="execution-card-title">
-              <font-awesome-icon icon="skull" />
+              <font-awesome-icon icon="gavel" />
               <span>今日已处决</span>
             </span>
           </div>
@@ -285,7 +285,7 @@
       <div class="interactive-zone execution-select">
         <div class="inline-prompt execution-prompt">
           <span class="execution-prompt-main">
-            <font-awesome-icon icon="hand-point-right" />
+            <font-awesome-icon icon="gavel" />
             <span>执行处决 · 点选圆桌玩家</span>
           </span>
           <span class="execution-prompt-meta">非旅行者可选</span>
@@ -376,6 +376,53 @@
           >
             <font-awesome-icon icon="check" />
             <span>确认处决</span>
+          </button>
+        </div>
+      </div>
+    </template>
+
+    <template v-else-if="isExilingDay">
+      <div class="interactive-zone execution-select">
+        <div class="inline-prompt execution-prompt">
+          <span class="execution-prompt-main">
+            <font-awesome-icon icon="times-circle" />
+            <span>发起流放 · 点选圆桌旅行者</span>
+          </span>
+          <span class="execution-prompt-meta">不占处决位</span>
+        </div>
+        <div class="target-row">
+          <span
+            class="target-empty"
+            v-if="!currentSelection.playerIndexes.length"
+          >
+            请点击圆桌中被流放的存活旅行者
+          </span>
+          <div v-else class="target-chips">
+            <span
+              v-for="idx in currentSelection.playerIndexes"
+              :key="idx"
+              class="target-chip"
+            >
+              {{ formatPlayerLabel(idx) }}
+            </span>
+          </div>
+        </div>
+        <div class="hub-actions compact">
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="cancelDayExile"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn cue grow"
+            :disabled="!isActionComplete"
+            @click="confirmDayExile"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认流放</span>
           </button>
         </div>
       </div>
@@ -508,7 +555,7 @@
     >
       <div class="interactive-zone">
         <div class="inline-prompt">
-          <font-awesome-icon icon="hand-point-right" />
+          <font-awesome-icon icon="moon" />
           <span>月之子公开选择 · 点选一名存活玩家</span>
         </div>
         <div class="target-row">
@@ -647,9 +694,11 @@
           <button
             type="button"
             class="vote-footer-btn is-confirm"
+            aria-label="完成计票"
+            title="完成计票"
             @click="$store.dispatch('storyteller/confirmActiveNominationVote')"
           >
-            完成计票
+            <font-awesome-icon icon="check" />
           </button>
         </div>
       </div>
@@ -707,7 +756,7 @@
           :class="aliveGoblin.claimed ? 'danger' : 'secondary'"
           @click="toggleGoblinClaim"
         >
-          <font-awesome-icon icon="exclamation-triangle" />
+          <font-awesome-icon icon="bullhorn" />
           <span>{{
             aliveGoblin.claimed ? "取消哥布林宣称" : "标记哥布林已宣称"
           }}</span>
@@ -741,33 +790,9 @@
           class="hub-btn secondary grow"
           @click="triggerTinkerDayDeath"
         >
-          <font-awesome-icon icon="skull" />
+          <font-awesome-icon icon="wrench" />
           <span>修补匠死亡</span>
         </button>
-      </div>
-
-      <div v-if="aliveAmnesiac" class="tb-info-helper">
-        <div class="tb-info-headline">
-          失忆者（{{ aliveAmnesiac.label }}）白天猜测
-        </div>
-        <input
-          :value="storyteller.amnesiacNote"
-          type="text"
-          class="teensy-note-input"
-          placeholder="失忆者能力备忘（仅说书人可见）…"
-          @input="onAmnesiacNoteInput($event.target.value)"
-        />
-        <div class="teensy-chip-row">
-          <button
-            v-for="rating in amnesiacGuessRatings"
-            :key="rating.id"
-            type="button"
-            class="teensy-chip-btn"
-            @click="recordAmnesiacGuess(rating.label)"
-          >
-            {{ rating.short }}
-          </button>
-        </div>
       </div>
 
       <button
@@ -776,7 +801,7 @@
         class="hub-btn cue full"
         @click="beginDayMoonchild"
       >
-        <font-awesome-icon icon="hand-point-right" />
+        <font-awesome-icon icon="moon" />
         <span>触发月之子公开选择</span>
       </button>
 
@@ -787,7 +812,7 @@
       >
         <div class="nomination-card-head">
           <span class="nomination-card-title">
-            <font-awesome-icon icon="hand-point-right" />
+            <font-awesome-icon icon="bullhorn" />
             <span>今日提名（{{ dayNominationEntries.length }}）</span>
           </span>
         </div>
@@ -923,7 +948,7 @@
                     item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
                   "
                 >
-                  <font-awesome-icon icon="skull" />
+                  <font-awesome-icon icon="gavel" />
                 </button>
                 <button
                   type="button"
@@ -970,11 +995,22 @@
       <div v-if="dayExecutionEntries.length" class="execution-card">
         <div class="execution-card-head">
           <span class="execution-card-title">
-            <font-awesome-icon icon="skull" />
+            <font-awesome-icon icon="gavel" />
             <span>今日已处决</span>
           </span>
-          <div v-if="canExecuteAgain" class="execution-card-tools">
+          <div v-if="canExecuteAgain || (hasAliveTraveler && !activeVote)" class="execution-card-tools">
             <button
+              v-if="hasAliveTraveler && !activeVote"
+              type="button"
+              class="mini-action"
+              @click="beginDayExile"
+              title="发起旅行者流放"
+            >
+              <font-awesome-icon icon="times-circle" />
+              <span>发起流放</span>
+            </button>
+            <button
+              v-if="canExecuteAgain"
               type="button"
               class="mini-action"
               @click="beginDayExecution"
@@ -1006,7 +1042,7 @@
             @click="toggleNominationMode"
           >
             <font-awesome-icon
-              :icon="isNominatingDay ? 'times' : 'hand-point-right'"
+              :icon="isNominatingDay ? 'times' : 'bullhorn'"
             />
             <span>{{ isNominatingDay ? "结束提名" : "开始提名" }}</span>
           </button>
@@ -1016,6 +1052,14 @@
             @click="beginDayExecution"
           >
             <span>执行处决</span>
+          </button>
+          <button
+            v-if="hasAliveTraveler"
+            type="button"
+            class="execution-pill exile-pill"
+            @click="beginDayExile"
+          >
+            <span>发起流放</span>
           </button>
           <button
             v-if="isAtheistEdition"
@@ -1034,7 +1078,7 @@
         role="alert"
       >
         <div class="peaceful-confirm-head">
-          <font-awesome-icon icon="exclamation-triangle" />
+          <font-awesome-icon icon="gavel" />
           <span>确认处决说书人</span>
         </div>
         <p class="peaceful-confirm-desc">
@@ -1062,7 +1106,7 @@
       <!-- Inline Peaceful Night Guard (Vortox / Unresolved Mark) -->
       <div v-if="confirmPeacefulNight" class="peaceful-confirm" role="alert">
         <div class="peaceful-confirm-head">
-          <font-awesome-icon icon="exclamation-triangle" />
+          <font-awesome-icon icon="cloud-moon" />
           <span>{{ peacefulNightConfirmTitle }}</span>
         </div>
         <p class="peaceful-confirm-desc">
@@ -1177,7 +1221,6 @@ import {
   hasOutsiderDiedToday,
 } from "../../engine/roles/bmrOutsidersMinions";
 import { hasSomeoneDiedToday } from "../../engine/roles/bmrDemons";
-import { AMNESIAC_GUESS_RATINGS } from "../../engine/roles/amnesiac";
 import { hasGoblinClaimed } from "../../engine/roles/goblin";
 
 export default {
@@ -1220,6 +1263,8 @@ export default {
       "activeVote",
       "canExecuteAgain",
       "isExecutingDay",
+      "isExilingDay",
+      "hasAliveTraveler",
       "isAtheistEdition",
       "isNominatingDay",
       "markedExecutionCandidate",
@@ -1541,21 +1586,6 @@ export default {
       );
       return index >= 0 ? { index, player: this.players[index] } : null;
     },
-    aliveAmnesiac() {
-      if (this.storyteller.phase !== "day") return null;
-      const index = this.players.findIndex(
-        (p) => p.role?.id === "amnesiac" && !p.isDead,
-      );
-      if (index < 0) return null;
-      return {
-        index,
-        player: this.players[index],
-        label: formatPlayerLabel(this.players[index], index),
-      };
-    },
-    amnesiacGuessRatings() {
-      return AMNESIAC_GUESS_RATINGS;
-    },
     isMayorPeacefulWinPending() {
       if (this.storyteller.phase !== "day") return false;
       return Boolean(
@@ -1633,6 +1663,18 @@ export default {
       this.pacifistSaves = false;
       this.$store.dispatch("storyteller/beginDayExecution");
     },
+    beginDayExile() {
+      this.confirmPeacefulNight = false;
+      this.showFinish = false;
+      this.$store.dispatch("storyteller/beginDayExile");
+    },
+    cancelDayExile() {
+      this.$store.dispatch("storyteller/cancelDayExile");
+    },
+    confirmDayExile() {
+      if (!this.isExilingDay || !this.isActionComplete) return;
+      this.$store.dispatch("storyteller/confirmDayExile");
+    },
     toggleNominationMode() {
       this.confirmPeacefulNight = false;
       this.showFinish = false;
@@ -1703,16 +1745,6 @@ export default {
         "storyteller/useFishermanAbility",
         this.availableFisherman.index,
       );
-    },
-    onAmnesiacNoteInput(value) {
-      this.$store.dispatch("storyteller/updateAmnesiacNote", value);
-    },
-    recordAmnesiacGuess(ratingLabel) {
-      if (!this.aliveAmnesiac) return;
-      this.$store.dispatch("storyteller/recordAmnesiacGuess", {
-        playerIndex: this.aliveAmnesiac.index,
-        ratingLabel,
-      });
     },
     cancelDayExecution() {
       this.pacifistSaves = false;
@@ -2292,6 +2324,9 @@ export default {
 }
 
 .vote-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: 33px;
   padding: 0 10px;
   border: none;

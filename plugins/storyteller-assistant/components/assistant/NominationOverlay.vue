@@ -20,6 +20,14 @@
               <span>但没有死亡</span>
             </template>
           </template>
+          <template v-else-if="dawnAnnouncement.kind === 'death'">
+            <span class="dawn-toast-names">{{
+              dawnAnnouncement.names.join("、")
+            }}</span>
+            <span> </span>
+            <span class="dawn-toast-word is-death">死亡</span>
+            <span>了</span>
+          </template>
           <template
             v-else-if="
               dawnAnnouncement.deaths.length || dawnAnnouncement.revivals.length

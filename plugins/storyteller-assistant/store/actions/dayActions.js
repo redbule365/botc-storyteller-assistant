@@ -190,6 +190,82 @@ export default {
     if (state.manualStep?.kind !== "execution") return;
     commit("finishManualRole");
   },
+  beginDayExile({ state, rootState, commit }) {
+    if (state.phase !== "day") return;
+    const aliveTravelerIndexes = (rootState.players.players || [])
+      .map((player, index) =>
+        player?.role?.team === "traveler" && !player.isDead ? index : -1,
+      )
+      .filter((index) => index >= 0);
+    if (!aliveTravelerIndexes.length) return;
+    const preselected =
+      aliveTravelerIndexes.length === 1 ? aliveTravelerIndexes[0] : -1;
+    commit("beginDayExileStep", preselected);
+  },
+  cancelDayExile({ state, commit }) {
+    if (state.manualStep?.kind !== "exile") return;
+    commit("finishManualRole");
+  },
+  confirmDayExile({ state, rootState, getters, commit, dispatch }) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "exile") {
+      return false;
+    }
+    const targetIndex = getters.currentSelection.playerIndexes[0];
+    const players = rootState.players.players || [];
+    const target = players[targetIndex];
+    if (!target || target.role?.team !== "traveler" || target.isDead) {
+      return false;
+    }
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const playerLabel = formatPlayerLabel(target, targetIndex);
+
+    commit("setApplyingTransaction", true);
+    try {
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: true },
+        { root: true },
+      );
+      markDayDeathReminders(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+        night: state.night,
+      });
+      commit("addEvent", {
+        type: "exile",
+        text: `${playerLabel} 被流放`,
+        details: { playerIndex: targetIndex },
+      });
+      commit("finishManualRole");
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/confirmDayExile",
+        previousPlayers,
+        previousRoleStates,
+        previousSpecialWinCandidates,
+        previousDayExecutions,
+        previousMarkedPlayer,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "exile",
+          label: `流放 ${playerLabel}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", false);
+    }
+    return true;
+  },
   beginDayVirgin({ state, commit }, virginIndex) {
     if (
       state.phase !== "day" ||
@@ -1574,8 +1650,16 @@ export default {
     const players = rootState.players.players || [];
     const player = players[playerIndex];
     if (!player || !ratingLabel) return;
+    const playerKey = getPlayerKey(player, playerIndex);
     const beforeUndo = captureUndoSnapshot(state, rootState);
     commit("setApplyingTransaction", true);
+    commit("setAmnesiacGuessRecord", {
+      playerKey,
+      record: {
+        day: state.day,
+        ratingLabel,
+      },
+    });
     commit("addEvent", {
       type: "day",
       text: `失忆者（${formatPlayerLabel(

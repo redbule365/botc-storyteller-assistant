@@ -813,7 +813,10 @@ test("13. Po charge -> 3 kills & Lunatic BMR 7+ night attack markers cleared aft
     roles: store.state.roles,
     selection: store.getters["storyteller/currentSelection"],
   });
-  assert.ok(poCues.some((c) => c.id === "preset_po_lunatic_attacks"));
+  assert.ok(poCues.some((c) => c.sourceCardId === "lunatic_attack_to_demon"));
+  const poAttackCard = poCues.find((c) => c.sourceCardId === "lunatic_attack_to_demon");
+  assert.ok(poAttackCard.content.includes("疯子选择了"));
+  assert.ok(!poAttackCard.content.includes("今晚"));
 
   store.commit("storyteller/setSelectionBmrOption", {
     stepId: poN2.id,
@@ -1088,9 +1091,34 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
   });
   store.dispatch("storyteller/startGame");
 
-  // 1) Lunatic First Night step: 3 cards (fake minions -> fake bluffs -> reveal to demon)
+  // 1) Lunatic First Night step: 2 cards (fake minions -> fake bluffs); reveal/choice cards belong in demon phase
   const lunaticStep = advanceUntilRole(store, "lunatic");
   assert.ok(lunaticStep);
+  assert.deepEqual(
+    store.getters["storyteller/referenceHighlight"],
+    { team: "minion", playerIndexes: [1] },
+    "Lunatic First Night (7+ players) should spotlight configured fake minions",
+  );
+  // First Night fine-tuning of Lunatic fake minions via round table selection
+  store.dispatch("storyteller/beginLunaticMinionsConfiguration");
+  assert.equal(store.state.storyteller.selectingLunaticMinions, true);
+  assert.deepEqual(
+    store.getters["storyteller/referenceHighlight"],
+    { team: "", playerIndexes: [] },
+    "Spotlight pauses while picking Lunatic fake minions on First Night",
+  );
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), false);
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.deepEqual(store.state.storyteller.setup.lunaticMinionIndexes, [2]);
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.deepEqual(store.state.storyteller.setup.lunaticMinionIndexes, [1]);
+  store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+  assert.deepEqual(
+    store.getters["storyteller/referenceHighlight"],
+    { team: "minion", playerIndexes: [1] },
+    "Spotlight resumes after finishing Lunatic fake minion adjustment",
+  );
   store.dispatch("storyteller/selectPlayer", 0);
   const lunaticCards = buildStepPresetCards({
     step: lunaticStep,
@@ -1101,7 +1129,7 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
     edition: store.state.edition,
     setup: store.state.storyteller.setup,
   });
-  assert.equal(lunaticCards.length, 3);
+  assert.equal(lunaticCards.length, 2);
   assert.equal(lunaticCards[0].sourceCardId, "lunatic_to_demon");
   assert.ok(lunaticCards[0].content.includes("玩家2"), "Fake minion seat should be interpolated");
   assert.equal(lunaticCards[1].sourceCardId, "lunatic_fake_bluffs");
@@ -1109,16 +1137,9 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
     lunaticCards[1].roles.map((r) => r.id),
     ["sailor", "innkeeper", "fool"],
   );
-  assert.equal(lunaticCards[2].sourceCardId, "lunatic_reveal_to_demon");
-  assert.ok(lunaticCards[2].content.includes("玩家5"), "Reveal card should name Lunatic seat");
-  assert.ok(lunaticCards[2].content.includes("玩家1"), "Reveal card should include FN attack target");
-  assert.deepEqual(
-    lunaticCards[2].roles.map((r) => r.id),
-    ["lunatic"],
-  );
   store.dispatch("storyteller/completeNightStep", lunaticStep);
 
-  // 2) Demon-info First Night step: reveal-to-demon card is prepended first & defaultActive
+  // 2) Demon-info First Night step: reveal-to-demon card is 3rd, and perceived Pukka choice card is 4th
   const demonInfoStep = advanceUntilRole(store, "demon-info");
   assert.ok(demonInfoStep);
   const demonInfoCards = buildStepPresetCards({
@@ -1130,12 +1151,42 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
     edition: store.state.edition,
     setup: store.state.storyteller.setup,
   });
-  assert.equal(demonInfoCards[0].sourceCardId, "lunatic_reveal_to_demon");
-  assert.equal(demonInfoCards[0].defaultActive, true);
-  assert.ok(demonInfoCards[0].content.includes("玩家5"));
-  assert.ok(demonInfoCards[0].content.includes("玩家1"));
+  assert.equal(demonInfoCards.length, 4);
+  assert.equal(demonInfoCards[2].sourceCardId, "lunatic_reveal_to_demon");
+  assert.equal(demonInfoCards[2].defaultActive, false);
+  assert.ok(demonInfoCards[2].content.includes("玩家5"));
+  assert.ok(!demonInfoCards[2].content.includes("玩家1"));
+  assert.equal(demonInfoCards[3].sourceCardId, "lunatic_attack_to_demon");
+  assert.equal(demonInfoCards[3].defaultActive, false);
+  assert.ok(demonInfoCards[3].content.includes("疯子选择了"));
+  assert.ok(demonInfoCards[3].content.includes("玩家1"));
+  assert.deepEqual(
+    demonInfoCards[3].roles.map((r) => r.id),
+    ["lunatic"],
+  );
 
-  // 3) 6-player (Teensyville) game: Lunatic First Night only shows reveal-to-demon card
+  // 2b) Night 2 Lunatic step should NOT show First Night spotlight or demon-reveal card
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  const lunaticN2 = advanceUntilRole(store, "lunatic");
+  assert.ok(lunaticN2);
+  assert.deepEqual(
+    store.getters["storyteller/referenceHighlight"],
+    { team: "", playerIndexes: [] },
+    "Lunatic otherNight should not spotlight fake minions",
+  );
+  const lunaticN2Cards = buildStepPresetCards({
+    step: lunaticN2,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards,
+    edition: store.state.edition,
+    setup: store.state.storyteller.setup,
+  });
+  assert.equal(lunaticN2Cards.length, 0, "Lunatic otherNight should not show demon-facing cards");
+
+  // 3) 6-player (Teensyville) game: Lunatic First Night shows no demon-facing cards and no spotlight
   const smallStore = createBmrStore([
     "pacifist",
     "chambermaid",
@@ -1144,9 +1195,15 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
     "godfather",
     "po",
   ]);
+  smallStore.commit("storyteller/setLunaticMinionIndexes", [1]);
   smallStore.dispatch("storyteller/startGame");
   const smallLunaticStep = advanceUntilRole(smallStore, "lunatic");
   assert.ok(smallLunaticStep);
+  assert.deepEqual(
+    smallStore.getters["storyteller/referenceHighlight"],
+    { team: "", playerIndexes: [] },
+    "Teensyville / <=6 players Lunatic First Night should not spotlight fake minions",
+  );
   const smallLunaticCards = buildStepPresetCards({
     step: smallLunaticStep,
     players: smallStore.state.players.players,
@@ -1156,6 +1213,5 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
     edition: smallStore.state.edition,
     setup: smallStore.state.storyteller.setup,
   });
-  assert.equal(smallLunaticCards.length, 1);
-  assert.equal(smallLunaticCards[0].sourceCardId, "lunatic_reveal_to_demon");
+  assert.equal(smallLunaticCards.length, 0);
 });

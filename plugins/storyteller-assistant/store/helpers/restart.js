@@ -69,6 +69,16 @@ export const handleAfterRestartGame = ({ state, commit }) => {
         reviewStep: null,
       });
     }
+    // Other setup choices are restored, but noble targets belong to the previous game.
+    const configs = state.storyteller.setup?.tbIntroConfigs || {};
+    for (const [key, config] of Object.entries(configs)) {
+      if (config.roleId === "noble")
+        commit("storyteller/removeTbIntroConfig", key);
+    }
+    commit(
+      "players/filterAllReminders",
+      (r) => !(r.role === "noble" && r.storytellerKey?.startsWith("tb-intro-")),
+    );
     commit("storyteller/clearUndoStack");
     commit("storyteller/setPreStartSnapshot", null);
   } finally {

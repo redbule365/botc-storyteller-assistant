@@ -3,6 +3,7 @@ import { formatPlayerLabel } from "../rules";
 export default {
   id: "engineer",
   oncePerGame: true,
+  consumesWhenInactive: true,
   usedReminderIndex: 0,
   reminders: { 0: { lifecycle: "usage", effect: "abilityUsed" } },
   action: { optional: true, engineerMode: true },
@@ -31,6 +32,8 @@ export default {
       if (playerIndex < 0) return {};
       roleChanges.push({ playerIndex, role: demon, preserveAlignment: true });
     } else if (engineerTargetTeam === "minion" || engineerCharacterIds.length) {
+      if (new Set(engineerCharacterIds).size !== engineerCharacterIds.length)
+        return {};
       for (const [playerIndex, player] of players.entries()) {
         if (player.role?.team !== "minion") continue;
         const role = roles?.get?.(engineerCharacterIds[roleChanges.length]);

@@ -71,6 +71,8 @@ export const initialState = () => ({
   madnessPanelOpen: false,
   madnessSelectionKey: "",
   artistPanelOpen: false,
+  amnesiacPanelOpen: false,
+  amnesiacGuessRecords: {},
   damselPanelOpen: false,
   damselSelection: -1,
   psychopathPanelOpen: false,

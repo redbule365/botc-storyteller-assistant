@@ -1,3 +1,4 @@
+import { hasEvilRecognition } from "@/teensyville";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
@@ -196,7 +197,7 @@ export default {
   },
   isTbIntroConfigured: (state, getters) =>
     getters.tbIntroSetupItems.every(
-      (item) => item.isDrunkDisguise || item.configured,
+      (item) => (item.isDrunkDisguise && item.roleId !== "noble") || item.configured,
     ),
   setupAutoStatus: (state, getters, rootState) =>
     getSetupAutoStatus({ state, getters, rootState }),
@@ -286,6 +287,12 @@ export default {
         state.artistPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isAmnesiacPanelActive: (state, getters) =>
+    Boolean(
+      getters.amnesiacWindowInfo.active &&
+        state.amnesiacPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
   isDamselPanelActive: (state, getters) =>
     Boolean(
       getters.damselGuessWindowInfo.active &&
@@ -350,7 +357,12 @@ export default {
       );
       return idx >= 0 ? [idx] : [];
     }
-    if (state.phase === "setup" && state.selectingLunaticMinions) {
+    if (
+      state.selectingLunaticMinions &&
+      (state.phase === "setup" ||
+        (state.phase === "firstNight" &&
+          getters.activeActionStep?.roleId === "lunatic"))
+    ) {
       const players = rootState.players.players || [];
       const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
       return (state.setup?.lunaticMinionIndexes || []).filter(
@@ -403,6 +415,9 @@ export default {
         : [];
     }
     if (getters.isArtistPanelActive) {
+      return [];
+    }
+    if (getters.isAmnesiacPanelActive) {
       return [];
     }
     if (getters.isDamselPanelActive) {
@@ -471,7 +486,12 @@ export default {
           (isDrunkGm || getPlayerAlignment(candidate) === "good"),
       );
     }
-    if (state.phase === "setup" && state.selectingLunaticMinions) {
+    if (
+      state.selectingLunaticMinions &&
+      (state.phase === "setup" ||
+        (state.phase === "firstNight" &&
+          getters.activeActionStep?.roleId === "lunatic"))
+    ) {
       const players = rootState.players.players || [];
       const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
       const candidate = players[playerIndex];
@@ -512,6 +532,9 @@ export default {
     if (getters.isArtistPanelActive) {
       return false;
     }
+    if (getters.isAmnesiacPanelActive) {
+      return false;
+    }
     if (getters.isDamselPanelActive) {
       return Boolean(player && player.role?.team !== "traveler");
     }
@@ -532,6 +555,8 @@ export default {
     if (action.deadOnly && !player.isDead) return false;
     if (action.goodOnly && getPlayerAlignment(player) !== "good") return false;
     if (action.excludeTravelers && player.role.team === "traveler")
+      return false;
+    if (action.travelersOnly && player.role?.team !== "traveler")
       return false;
     if (
       action.excludeSelf &&
@@ -595,6 +620,12 @@ export default {
     if (
       action.allowZeroOutsiders &&
       getters.currentSelection.librarianZeroOutsiders
+    ) {
+      return false;
+    }
+    if (
+      step.roleId === "snakecharmer" &&
+      getters.currentSelection.snakeCharmerResolved
     ) {
       return false;
     }
@@ -1163,6 +1194,71 @@ export default {
       healthStatus: getPlayerHealthStatus(activeItem.player, roles),
     };
   },
+  amnesiacWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      amnesiacIndex: -1,
+      amnesiacKey: "",
+      amnesiacLabel: "",
+      healthStatus: "healthy",
+      todayGuessLabel: "",
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    let pendingItem = null;
+    let handledTodayItem = null;
+
+    players.forEach((player, index) => {
+      if (!player || player.isDead) return;
+      if (
+        player.role?.id !== "amnesiac" &&
+        !(
+          getPlayerSourceRoleId(player, roles) === "bianlianshi" &&
+          player.gainedRole?.id === "amnesiac"
+        )
+      ) {
+        return;
+      }
+      const playerKey = getPlayerKey(player, index);
+      const record = state.amnesiacGuessRecords?.[playerKey];
+      const handledToday = Boolean(record && record.day === state.day);
+      if (!handledToday) {
+        if (!pendingItem) {
+          pendingItem = {
+            player,
+            index,
+            playerKey,
+            handled: false,
+            todayGuessLabel: "",
+          };
+        }
+      } else if (!handledTodayItem) {
+        handledTodayItem = {
+          player,
+          index,
+          playerKey,
+          handled: true,
+          todayGuessLabel: record.ratingLabel || "",
+        };
+      }
+    });
+
+    const activeItem = pendingItem || handledTodayItem;
+    if (!activeItem) return empty;
+    return {
+      active: true,
+      panelOpen: Boolean(state.amnesiacPanelOpen && !getters.activeEvilTwinTask),
+      handled: activeItem.handled,
+      amnesiacIndex: activeItem.index,
+      amnesiacKey: activeItem.playerKey,
+      amnesiacLabel: formatPlayerLabel(activeItem.player, activeItem.index),
+      healthStatus: getPlayerHealthStatus(activeItem.player, roles),
+      todayGuessLabel: activeItem.todayGuessLabel,
+    };
+  },
   isActionComplete: (state, getters, rootState) => {
     const step = getters.activeActionStep;
     const action = step && step.action;
@@ -1189,14 +1285,22 @@ export default {
     if (action.engineerMode) {
       if (!selection.engineerTargetTeam) return true;
       if (selection.engineerTargetTeam === "demon") {
-        return Boolean(selection.characterId);
+        return (
+          rootState.roles.get(selection.characterId)?.team === "demon" &&
+          rootState.players.players.some((p) => p.role?.team === "demon")
+        );
       }
       if (selection.engineerTargetTeam === "minion") {
         const minionCount = (rootState.players.players || []).filter(
           (p) => p.role?.team === "minion",
         ).length;
         const chosen = (selection.engineerCharacterIds || []).filter(Boolean);
-        return minionCount > 0 && chosen.length === minionCount;
+        return (
+          minionCount > 0 &&
+          chosen.length === minionCount &&
+          new Set(chosen).size === minionCount &&
+          chosen.every((id) => rootState.roles.get(id)?.team === "minion")
+        );
       }
       return true;
     }
@@ -1204,13 +1308,20 @@ export default {
       return true;
     }
     if (action.characterOnHitRoleId) {
-      if (!selection.playerIndexes.length) return Boolean(action.optional);
+      if (!selection.abilityConfirmed || selection.playerIndexes.length !== 1)
+        return false;
       const hitTarget = rootState.players.players[selection.playerIndexes[0]];
       if (
         hitTarget?.role?.id === action.characterOnHitRoleId &&
         step.abilityActive
       ) {
-        return Boolean(selection.characterId);
+        return (
+          rootState.roles.get(selection.characterId)?.team ===
+            action.characterTeam &&
+          !rootState.players.players.some(
+            (p) => p.role?.id === selection.characterId,
+          )
+        );
       }
       return true;
     }
@@ -1327,6 +1438,10 @@ export default {
       const idx = getters.artistWindowInfo.artistIndex;
       return idx >= 0 ? [idx] : [];
     }
+    if (getters.isAmnesiacPanelActive) {
+      const idx = getters.amnesiacWindowInfo.amnesiacIndex;
+      return idx >= 0 ? [idx] : [];
+    }
     if (getters.isDamselPanelActive) {
       const idx = getters.damselGuessWindowInfo.damselIndex;
       return idx >= 0 ? [idx] : [];
@@ -1341,12 +1456,14 @@ export default {
   },
   referenceHighlight: (state, getters, rootState) => {
     if (
+      state.selectingLunaticMinions ||
       state.pendingEvilTwinTask ||
       getters.isArbitraryDeathPanelActive ||
       getters.isSweetheartPanelActive ||
       getters.isKlutzPanelActive ||
       getters.isMadnessPanelActive ||
       getters.isArtistPanelActive ||
+      getters.isAmnesiacPanelActive ||
       getters.isDamselPanelActive ||
       getters.isPsychopathPanelActive
     ) {
@@ -1371,6 +1488,33 @@ export default {
           .map((player, index) => (player.role?.team === "minion" ? index : -1))
           .filter((index) => index >= 0),
       };
+    }
+    if (state.phase === "firstNight" && step.roleId === "lunatic") {
+      const players = rootState.players.players || [];
+      if (
+        hasEvilRecognition({
+          players,
+          edition: rootState.edition,
+        })
+      ) {
+        const actorIndexes = step.playerIndexes || [];
+        const fakeMinionIndexes = (
+          state.setup?.lunaticMinionIndexes || []
+        ).filter(
+          (idx) =>
+            Number.isInteger(idx) &&
+            idx >= 0 &&
+            idx < players.length &&
+            !actorIndexes.includes(idx) &&
+            players[idx]?.role?.team !== "traveler",
+        );
+        if (fakeMinionIndexes.length) {
+          return {
+            team: "minion",
+            playerIndexes: fakeMinionIndexes,
+          };
+        }
+      }
     }
     if (step.roleId === "empath") {
       const players = rootState.players.players;
@@ -1542,6 +1686,12 @@ export default {
   },
   isExecutingDay: (state) =>
     Boolean(state.phase === "day" && state.manualStep?.kind === "execution"),
+  isExilingDay: (state) =>
+    Boolean(state.phase === "day" && state.manualStep?.kind === "exile"),
+  hasAliveTraveler: (state, getters, rootState) =>
+    (rootState.players.players || []).some(
+      (player) => player?.role?.team === "traveler" && !player.isDead,
+    ),
   activeVote: (state, getters, rootState) =>
     state.phase === "day" &&
     !state.manualStep &&

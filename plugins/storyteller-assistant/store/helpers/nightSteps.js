@@ -76,6 +76,7 @@ export const isNightKillingDemonRole = (role) =>
 export const isKillingDemonStep = (step, roles) =>
   Boolean(
     step &&
+      !step.isRoleChangeNotify &&
       step.team === "demon" &&
       !step.skipDead &&
       isNightKillingDemonRole(
@@ -135,6 +136,7 @@ export const emptySelection = () => ({
   engineerCharacterIds: [],
   damselTargetIndex: -1,
   secretWord: "",
+  snakeCharmerResolved: null,
 });
 
 export const buildNightSteps = (state, rootState) => {
@@ -248,6 +250,25 @@ export const buildNightSteps = (state, rootState) => {
         abilityActive: true,
         deathTrigger: "",
         isScarletWomanNotify: true,
+      });
+    }
+    const notify = runtime.roleChangeNotify;
+    if (notify && notify.night === state.night && baseRole.id === notify.roleId) {
+      steps.push({
+        id: `${notify.sourceStepId}-notify-${playerKey}`,
+        order: notify.order,
+        roleId: "role-change-notify",
+        roleName: "改角通知",
+        team: baseRole.team,
+        playerIndexes: [index],
+        playerNames: [player.name],
+        actorIndexes: [index],
+        sourcePlayerIndex: index,
+        abilityActive: true,
+        action: null,
+        isRoleChangeNotify: true,
+        notifyPlayerKey: playerKey,
+        reminder: `唤醒 ${index + 1} 号，告知其新角色「${baseRole.name}」`,
       });
     }
     const firstWake =
@@ -423,7 +444,7 @@ export const buildNightSteps = (state, rootState) => {
       roleName: isGainedAbility
         ? sourceRoleId === "drunk"
           ? `${role.name}（${sourceRole.name}）`
-          : sourceRoleId === "bianlianshi"
+          : sourceRoleId === "bianlianshi" || sourceRoleId === "cannibal"
           ? `${sourceRole.name}（${role.name}）`
           : `${sourceRole.name}（${role.name}能力）`
         : role.id === "lunatic" &&

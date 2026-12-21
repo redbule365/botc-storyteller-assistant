@@ -59,7 +59,7 @@ export default {
   },
   noble: {
     name: "贵族",
-    reminders: ["被得知"],
+    reminders: ["得知"],
     ability: "在你的首个夜晚，你会得知三名玩家：其中有且只有一名玩家是邪恶的。",
     firstNightReminder: "以任意顺序指向三名玩家，其中一名邪恶。",
   },

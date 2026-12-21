@@ -7,7 +7,7 @@ import { localizeRole } from "@/locales";
 import playersModule from "@/store/modules/players";
 import sessionModule from "@/store/modules/session";
 import storyteller from "../plugins/storyteller-assistant/store/module";
-import { buildNightSteps } from "../plugins/storyteller-assistant/store/helpers/nightSteps";
+import { buildNightSteps, isKillingDemonStep } from "../plugins/storyteller-assistant/store/helpers/nightSteps";
 import { getRoleBehavior } from "../plugins/storyteller-assistant/engine/roles";
 import { evaluateVictory } from "../plugins/storyteller-assistant/engine/rules/victory";
 import {
@@ -15,6 +15,10 @@ import {
   isRoleInSupportedEdition,
 } from "../plugins/storyteller-assistant/editions";
 import { DEFAULT_ROLE_COPY_MAP } from "../plugins/storyteller-assistant/copy/defaults";
+import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import { handleAfterRestartGame } from "../plugins/storyteller-assistant/store/helpers/restart";
+import { canShowNobleInfo } from "../plugins/storyteller-assistant/engine/roles/noble";
+import { pickTbIntroConfig } from "../plugins/storyteller-assistant/store/helpers/autoSetup";
 import cues from "../plugins/storyteller-assistant/cue/cards.json";
 
 const require = createRequire(import.meta.url);
@@ -47,6 +51,9 @@ function dayStore(...roleIds) {
       storyteller: { ...storyteller, state: storyteller.state() },
     },
     mutations: {
+      toggleGrimoire(state, value) {
+        state.grimoire.isPublic = value;
+      },
       toggleNight(state, value) {
         state.grimoire.isNight = value;
       },
@@ -430,6 +437,35 @@ test("灯神相克使说书人指定麻脸巫婆创造的落难少女", () => {
   ]);
 });
 
+test("麻脸巫婆将镇民熬成酒鬼时保留原镇民角色为认知覆盖", () => {
+  const farmer = roles.get("farmer");
+  const drunk = roles.get("drunk");
+  const result = use("pithag", playersOf("pithag", "farmer", "noble"), {
+    selectedPlayerIndexes: [1],
+    characterId: "drunk",
+  });
+  assert.deepEqual(result.roleChanges, [
+    { playerIndex: 1, role: drunk, preserveAlignment: true },
+  ]);
+  assert.deepEqual(result.abilityProjections, [
+    { playerIndex: 1, role: farmer },
+  ]);
+  assert.match(result.eventText, /认知覆盖为农夫/);
+
+  const nonTownsfolkResult = use(
+    "pithag",
+    playersOf("pithag", "damsel", "noble"),
+    {
+      selectedPlayerIndexes: [1],
+      characterId: "drunk",
+    },
+  );
+  assert.deepEqual(nonTownsfolkResult.roleChanges, [
+    { playerIndex: 1, role: drunk, preserveAlignment: true },
+  ]);
+  assert.equal(nonTownsfolkResult.abilityProjections, undefined);
+});
+
 test("贵族首夜按选择顺序记录三人信息", () => {
   const players = playersOf("noble", "poisoner", "farmer", "engineer");
   assert.ok(steps(players, 1).some((s) => s.roleId === "noble"));
@@ -439,4 +475,220 @@ test("贵族首夜按选择顺序记录三人信息", () => {
     selectedPlayerIndexes: [3, 1, 2],
   });
   assert.equal(result.eventText, "贵族得知4号、2号、3号中恰有一名邪恶玩家");
+});
+
+function roleFlow(...ids) {
+  const { store, players } = dayStore(...ids);
+  store.commit("storyteller/restart");
+  const get = (key) => store.getters["storyteller/" + key];
+  const commit = (key, payload) => store.commit("storyteller/" + key, payload);
+  const dispatch = (key, payload) =>
+    store.dispatch("storyteller/" + key, payload);
+  const current = () => get("currentStep");
+  const complete = () => dispatch("completeNightStep", current());
+  const start = (night = 1) => {
+    dispatch("startGame");
+    if (night === 2) {
+      commit("beginDay", []);
+      commit("beginNight", []);
+    }
+    while (
+      current() &&
+      current().roleId !== (ids[0] === "drunk" ? "noble" : ids[0])
+    ) {
+      dispatch("skipNightStep", current());
+    }
+    assert.ok(current());
+    return current().id;
+  };
+  const card = () =>
+    buildStepPresetCards({
+      step: current(),
+      players,
+      roles,
+      selection: get("currentSelection"),
+      libraryCards: cues.cards,
+    })[0];
+  return {
+    store,
+    get players() {
+      return store.state.players.players;
+    },
+    get,
+    commit,
+    dispatch,
+    current,
+    complete,
+    start,
+    card,
+  };
+}
+
+for (const actor of ["noble", "drunk"]) {
+  test(actor + " 贵族必配、预填、微调及重开", () => {
+    const f = roleFlow(actor, "farmer", "engineer", "imp", "spy");
+    if (actor === "drunk")
+      f.dispatch("configureDrunkPlayer", {
+        playerIndex: 0,
+        disguiseRoleId: "noble",
+      });
+    assert.equal(f.get("isTbIntroConfigured"), false);
+    f.dispatch("beginTbIntroConfiguration", { playerIndex: 0 });
+    for (const i of [0, 1, 2, 3]) f.dispatch("selectPlayer", i);
+    f.dispatch("confirmTbIntroConfiguration");
+    assert.equal(f.get("isTbIntroConfigured"), true);
+    const seen = () =>
+      f.players.flatMap((p, i) =>
+        p.reminders
+          .filter((r) => r.role === "noble" && r.name === "得知")
+          .map(() => i),
+      );
+    assert.deepEqual(seen(), [1, 2, 3]);
+    f.start();
+    assert.deepEqual(f.get("currentSelection").playerIndexes, [1, 2, 3]);
+    assert.equal(f.card().sourceCardId, "noble_info");
+    assert.match(f.card().content, /2.*3.*4/);
+    f.dispatch("selectPlayer", 3);
+    f.dispatch("selectPlayer", 4);
+    f.complete();
+    assert.deepEqual(seen(), [1, 2, 4]);
+    handleAfterRestartGame(f.store);
+    assert.deepEqual(seen(), []);
+  });
+}
+test("贵族一键配置并清空", async () => {
+  const f = roleFlow("noble", "farmer", "engineer", "imp", "spy");
+  await f.dispatch("autoConfigureSetup", { random: () => 0.4 });
+  const indexes = f.get("tbIntroSetupItems")[0].config.playerIndexes;
+  assert.equal(indexes.filter((i) => i >= 3).length, 1);
+  assert.equal(
+    f.players.flatMap((p) => p.reminders).filter((r) => r.role === "noble")
+      .length,
+    3,
+  );
+  f.dispatch("beginTbIntroConfiguration", { playerIndex: 0 });
+  f.dispatch("clearTbIntroConfiguration");
+  assert.ok(
+    !f.players.some((p) => p.reminders.some((r) => r.role === "noble")),
+  );
+});
+test("工程师逐人通知，撤销和重开", () => {
+  const f = roleFlow("engineer", "spy", "witch", "imp", "farmer");
+  const stepId = f.start();
+  f.commit("setSelectionEngineerTargetTeam", { stepId, team: "minion" });
+  f.commit("setSelectionEngineerCharacterIds", {
+    stepId,
+    characterIds: ["pithag", "pithag"],
+  });
+  assert.equal(f.get("isActionComplete"), false);
+  f.commit("setSelectionEngineerCharacterIds", {
+    stepId,
+    characterIds: ["pithag", "mezepheles"],
+  });
+  f.complete();
+  for (const i of [1, 2]) {
+    assert.equal(f.current().isRoleChangeNotify, true);
+    assert.deepEqual(f.current().playerIndexes, [i]);
+    assert.equal(f.card().roles[0].id, f.players[i].role.id);
+    assert.ok(f.card().content.includes(f.players[i].role.name));
+    f.complete();
+  }
+  f.dispatch("undoLastAction");
+  assert.equal(f.current().sourcePlayerIndex, 2);
+  assert.ok(f.get("nightSteps").some((s) => s.isRoleChangeNotify));
+  handleAfterRestartGame(f.store);
+  assert.deepEqual(f.store.state.storyteller.roleStates, {});
+});
+for (const actor of ["engineer", "huntsman"]) {
+  for (const effect of ["drunk", "poisoned", ""]) {
+    for (const night of [1, 2])
+      test(actor + " " + effect + " 第" + night + "夜", () => {
+        const f = roleFlow(actor, "damsel", "farmer", "imp", "spy");
+        const stepId = f.start(night);
+        if (effect)
+          f.store.commit("players/setManagedReminder", {
+            playerIndex: 0,
+            reminder: { role: "poisoner", name: effect, effect },
+          });
+        const hunt = actor === "huntsman";
+        if (hunt) {
+          assert.equal(f.get("canSelectPlayer")(1), false);
+          f.commit("confirmSelectionAbility", stepId);
+          assert.equal(f.get("isActionComplete"), false);
+          f.dispatch("selectPlayer", 1);
+          assert.equal(f.get("isActionComplete"), Boolean(effect));
+        } else
+          f.commit("setSelectionEngineerTargetTeam", { stepId, team: "demon" });
+        const characterId = hunt ? "noble" : "vortox";
+        if (!effect || !hunt)
+          f.commit("setSelectionCharacter", { stepId, characterId });
+        assert.equal(f.get("isActionComplete"), true);
+        f.complete();
+        assert.ok(f.players[0].reminders.some((r) => r.name === "失去能力"));
+        const index = hunt ? 1 : 3;
+        assert.equal(
+          f.players[index].role.id,
+          effect ? (hunt ? "damsel" : "imp") : characterId,
+        );
+        assert.equal(Boolean(f.current()?.isRoleChangeNotify), !effect);
+        if (!effect) {
+          assert.equal(f.card().roles[0].id, characterId);
+          assert.equal(isKillingDemonStep(f.current(), roles), false);
+        }
+        f.dispatch("undoLastAction");
+        assert.equal(f.players[index].role.id, hunt ? "damsel" : "imp");
+        assert.ok(!f.get("nightSteps").some((s) => s.isRoleChangeNotify));
+      });
+  }
+}
+
+test("贵族注册干扰与自动配置兜底", () => {
+  assert.ok(canShowNobleInfo(playersOf("spy", "imp", "farmer"), roles));
+  assert.ok(
+    canShowNobleInfo(playersOf("recluse", "engineer", "farmer"), roles),
+  );
+  assert.ok(!canShowNobleInfo(playersOf("witch", "imp", "farmer"), roles));
+  for (const isDrunkDisguise of [true, false]) {
+    const picked = pickTbIntroConfig({
+      roleId: "noble",
+      actorIndex: 0,
+      roles,
+      isDrunkDisguise,
+      players: playersOf("noble", "engineer", "farmer", "chef"),
+    });
+    assert.deepEqual(picked.playerIndexes.sort(), [1, 2, 3]);
+  }
+});
+
+test("酒鬼贵族自动配置、更换认知清理", async () => {
+  const f = roleFlow("drunk", "farmer", "engineer", "imp", "spy");
+  f.dispatch("configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "noble",
+  });
+  await f.dispatch("autoConfigureSetup");
+  assert.equal(f.get("tbIntroSetupItems")[0].config.playerIndexes.length, 3);
+  f.dispatch("configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "farmer",
+  });
+  assert.ok(
+    !f.players.some((p) => p.reminders.some((r) => r.role === "noble")),
+  );
+});
+
+test("工程师不发动及巡山人未命中", () => {
+  const f = roleFlow("engineer", "farmer", "huntsman", "imp", "damsel");
+  const stepId = f.start();
+  f.commit("setSelectionEngineerTargetTeam", { stepId, team: "minion" });
+  assert.equal(f.get("isActionComplete"), false);
+  f.commit("setSelectionEngineerTargetTeam", { stepId, team: "" });
+  f.complete();
+  assert.ok(!f.players[0].reminders.some((r) => r.name === "失去能力"));
+  const h = roleFlow("huntsman", "farmer", "engineer", "imp", "damsel");
+  h.commit("confirmSelectionAbility", h.start());
+  h.dispatch("selectPlayer", 1);
+  h.complete();
+  assert.ok(h.players[0].reminders.some((r) => r.name === "失去能力"));
+  assert.ok(!h.get("nightSteps").some((s) => s.isRoleChangeNotify));
 });

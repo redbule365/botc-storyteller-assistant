@@ -112,6 +112,11 @@ export const CUE_DYNAMIC_VARIABLES = [
     desc: "准备阶段为疯子配置的假爪牙座位号与昵称",
   },
   {
+    token: "{{lunaticAttackSeats}}",
+    label: "疯子选择目标",
+    desc: "疯子当晚选择攻击的玩家座位号与昵称",
+  },
+  {
     token: "{{outsiderRoles}}",
     label: "在场外来者角色",
     desc: "当前在场的外来者角色名称（如教父首夜得知）",
@@ -348,6 +353,18 @@ export const DEFAULT_CUE_CARDS = [
       '<span style="color: #d89454">{{lunaticSeat}}</span>\n是<span style="color: #4b7db4">疯子</span>',
     icon: "😵",
     fontSize: 50,
+    boundRoles: ["lunatic"],
+    showTokens: false,
+    tokenRoles: ["lunatic"],
+    isDefault: true,
+  },
+  {
+    id: "lunatic_attack_to_demon",
+    title: "告知恶魔疯子目标",
+    content:
+      '疯子选择了\n<span style="color: #d64545">{{lunaticAttackSeats}}</span>',
+    icon: "🤪",
+    fontSize: 48,
     boundRoles: ["lunatic"],
     showTokens: false,
     tokenRoles: ["lunatic"],

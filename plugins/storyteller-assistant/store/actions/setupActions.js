@@ -37,6 +37,7 @@ import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 import {
   findFortuneTellerSetupSeat,
   findGrandmotherSetupSeat,
+  EXCLUDED_AUTO_BLUFF_ROLE_IDS,
   getLunaticExpectedMinionCount,
   getSetupAutoStatus,
   pickBluffRoles,
@@ -690,7 +691,9 @@ export default {
     const existing = nextIndexes.indexOf(playerIndex);
     if (existing >= 0) {
       nextIndexes.splice(existing, 1);
-    } else if (nextIndexes.length < 2) {
+    } else if (
+      nextIndexes.length < (TB_INTRO_META[draft.roleId]?.targetCount || 2)
+    ) {
       nextIndexes.push(playerIndex);
     } else {
       return;
@@ -743,7 +746,11 @@ export default {
     const actor = players[draft.playerIndex];
     if (!actor) return;
     const isZero = draft.roleId === "librarian" && Boolean(draft.zeroOutsiders);
-    if (!isZero && (draft.playerIndexes.length !== 2 || !draft.characterId)) {
+    if (
+      draft.roleId === "noble"
+        ? draft.playerIndexes.length !== 3
+        : !isZero && (draft.playerIndexes.length !== 2 || !draft.characterId)
+    ) {
       return;
     }
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -790,6 +797,8 @@ export default {
         .join("、");
       const eventText = isZero
         ? `准备配置 ${actorPrefix}：本局没有外来者在场（0）`
+        : draft.roleId === "noble"
+        ? `${actorPrefix}得知：${labels}`
         : `准备配置 ${actorPrefix}：${labels} 之一是${targetRoleName}`;
       commit("addEvent", { type: "setup", text: eventText });
       commit(
@@ -1164,6 +1173,7 @@ export default {
             players,
             roles,
             existingBluffs,
+            excludedRoleIds: EXCLUDED_AUTO_BLUFF_ROLE_IDS,
             count: 3,
             random,
           });
@@ -1405,6 +1415,7 @@ export default {
             players,
             roles,
             existingBluffs: currentLunaticBluffs,
+            excludedRoleIds: EXCLUDED_AUTO_BLUFF_ROLE_IDS,
             count: 3,
             allowInPlayFallback: true,
             random,
