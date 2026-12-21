@@ -60,12 +60,13 @@ export const defaultAlignmentForRole = (role = {}) => {
   return role.team === "traveler" ? "traveler" : "";
 };
 
-export const getPlayerAlignment = (player = {}) => {
+export const getPlayerAlignment = (player = {}, roles) => {
   const manualAlignment = [...(player.reminders || [])]
     .reverse()
     .find((reminder) => ["good", "evil"].includes(reminder.role));
   return (
     manualAlignment?.role ||
+    (isPlayerTheMarionette(player, roles) && "evil") ||
     player.alignment ||
     defaultAlignmentForRole(player.role)
   );
@@ -87,14 +88,40 @@ export const isPlayerTheDrunk = (player, roles) => {
   );
 };
 
+export const isPlayerTheMarionette = (player, roles) => {
+  if (player?.role?.id === "marionette") return true;
+  if (!GOOD_TEAMS.has(player?.role?.team)) return false;
+  const name = roles?.get?.("marionette")?.remindersGlobal?.[0];
+  return (player.reminders || []).some(
+    (r) =>
+      r.role === "marionette" &&
+      (r.effect === "isMarionette" ||
+        (name && r.name === name) ||
+        r.name === "是提线木偶" ||
+        r.name === "Is the Marionette"),
+  );
+};
+
+export const findMarionetteIndex = (players, roles) => {
+  const native = players.findIndex((p) => p.role?.id === "marionette");
+  return native >= 0
+    ? native
+    : players.findIndex((p) => isPlayerTheMarionette(p, roles));
+};
+
+export const hasFalseGoodRole = (player, roles) =>
+  isPlayerTheDrunk(player, roles) || isPlayerTheMarionette(player, roles);
+
 export const getPlayerRealTeam = (player, roles) => {
   if (!player) return "";
+  if (isPlayerTheMarionette(player, roles)) return "minion";
   if (isPlayerTheDrunk(player, roles)) return "outsider";
   return player.role?.team || "";
 };
 
 export const getPlayerRealRoleId = (player, roles) => {
   if (!player) return "";
+  if (isPlayerTheMarionette(player, roles)) return "marionette";
   if (isPlayerTheDrunk(player, roles)) return "drunk";
   return player.role?.id || "";
 };
@@ -160,7 +187,7 @@ export const hasRetainedAbility = (player, roles) =>
   playerHasEffect(player, "retainedAbility", roles);
 
 export const isPlayerAbilityActive = (player, roles) => {
-  if (!player || !player.role?.id) return false;
+  if (!player?.role?.id || isPlayerTheMarionette(player, roles)) return false;
   if (
     player.isDead &&
     !isZombuulFakeDead(player, roles) &&
@@ -184,6 +211,7 @@ export const isRoleAbilityActive = (players, roleId, roles) =>
 export const canRegisterAsEvil = (player, roles) =>
   Boolean(
     (player?.role?.id === "recluse" &&
+      !isPlayerTheMarionette(player, roles) &&
       isPlayerSoberAndHealthy(player, roles)) ||
       (player?.role?.id === "bianlianshi" &&
         player.gainedRole?.id === "recluse" &&

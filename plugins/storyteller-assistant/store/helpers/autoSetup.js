@@ -1,3 +1,5 @@
+import { seatMarionetteNextToDemon } from "@/marionette";
+import { canChooseMarionetteRole } from "@/bluffs";
 import gameJSON from "@/game.json";
 import {
   adjustCompositionForRoles,
@@ -15,7 +17,8 @@ import {
   getPlayerAlignment,
   getPlayerRealRoleId,
   getPlayerRealTeam,
-  isPlayerTheDrunk,
+  hasFalseGoodRole,
+  isPlayerTheMarionette,
 } from "../../engine/rules";
 import { TB_INTRO_META } from "../../engine/roles/tbInfo";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
@@ -62,7 +65,7 @@ export const getLunaticExpectedMinionCount = (players = []) => {
     (p) => p?.role?.team !== "traveler",
   ).length;
   const realMinionCount = players.filter(
-    (p) => p?.role?.team === "minion",
+    (p) => getPlayerRealTeam(p) === "minion",
   ).length;
   if (realMinionCount > 0) return realMinionCount;
   if (nonTravelers >= 13) return 3;
@@ -72,15 +75,16 @@ export const getLunaticExpectedMinionCount = (players = []) => {
 
 export const findFortuneTellerSetupSeat = (players = [], roles) => {
   const realIdx = players.findIndex(
-    (p) => p?.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+    (p) => p?.role?.id === "fortuneteller" && !hasFalseGoodRole(p, roles),
   );
   if (realIdx >= 0) {
     return { seatIndex: realIdx, isDrunkDisguise: false };
   }
   const drunkIdx = players.findIndex(
     (p) =>
-      (p?.role?.id === "fortuneteller" && isPlayerTheDrunk(p, roles)) ||
-      (p?.role?.id === "drunk" && p?.gainedRole?.id === "fortuneteller"),
+      (p?.role?.id === "fortuneteller" && hasFalseGoodRole(p, roles)) ||
+      (["drunk", "marionette"].includes(p?.role?.id) &&
+        p?.gainedRole?.id === "fortuneteller"),
   );
   if (drunkIdx >= 0) {
     return { seatIndex: drunkIdx, isDrunkDisguise: true };
@@ -90,21 +94,29 @@ export const findFortuneTellerSetupSeat = (players = [], roles) => {
 
 export const findGrandmotherSetupSeat = (players = [], roles) => {
   const realIdx = players.findIndex(
-    (p) => p?.role?.id === "grandmother" && !isPlayerTheDrunk(p, roles),
+    (p) => p?.role?.id === "grandmother" && !hasFalseGoodRole(p, roles),
   );
   if (realIdx >= 0) {
     return { seatIndex: realIdx, isDrunkDisguise: false };
   }
   const drunkIdx = players.findIndex(
     (p) =>
-      (p?.role?.id === "grandmother" && isPlayerTheDrunk(p, roles)) ||
-      (p?.role?.id === "drunk" && p?.gainedRole?.id === "grandmother"),
+      (p?.role?.id === "grandmother" && hasFalseGoodRole(p, roles)) ||
+      (["drunk", "marionette"].includes(p?.role?.id) &&
+        p?.gainedRole?.id === "grandmother"),
   );
   if (drunkIdx >= 0) {
     return { seatIndex: drunkIdx, isDrunkDisguise: true };
   }
   return { seatIndex: -1, isDrunkDisguise: false };
 };
+
+export const hasMarionetteBluffConflict = (players, bluffs, roles) =>
+  players.some((p) => {
+    if (!isPlayerTheMarionette(p, roles)) return false;
+    const id = p.role.id === "marionette" ? p.gainedRole?.id : p.role.id;
+    return id && bluffs.some((role) => role?.id === id);
+  });
 
 export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const players = rootState.players?.players || [];
@@ -136,21 +148,26 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const showBluffs = shouldShowDemonBluffs(players, edition);
   if (showBluffs) {
     const validBluffsCount = bluffs.filter((role) => role && role.id).length;
-    if (validBluffsCount < 3) {
+    if (
+      validBluffsCount < 3 ||
+      hasMarionetteBluffConflict(players, bluffs, roles)
+    ) {
       return { canAutoSetup: true, isFullyConfigured: false };
     }
   }
 
-  // Drunk disguise
-  const hasUnconfiguredDrunk = players.some(
-    (p) => p?.role?.id === "drunk" && !p?.gainedRole?.id,
+  // Perceived good roles
+  const missingDisguise = players.some(
+    (p) => ["drunk", "marionette"].includes(p?.role?.id) && !p?.gainedRole?.id,
   );
-  if (hasUnconfiguredDrunk) {
+  if (missingDisguise) {
     return { canAutoSetup: true, isFullyConfigured: false };
   }
 
   // Lunatic disguise & optional extras (fake minions + fake bluffs)
-  const lunaticIndex = players.findIndex((p) => p?.role?.id === "lunatic");
+  const lunaticIndex = players.findIndex(
+    (p) => getPlayerRealRoleId(p, roles) === "lunatic",
+  );
   if (lunaticIndex >= 0) {
     const lunatic = players[lunaticIndex];
     if (lunatic?.gainedRole?.team !== "demon") {
@@ -199,13 +216,13 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
     }
   }
 
-  // TB Intro items (both real and drunk disguise)
+  // TB Intro items (real and perceived)
   const tbIntroItems = getters?.tbIntroSetupItems || [];
   if (tbIntroItems.some((item) => !item.configured)) {
     return { canAutoSetup: true, isFullyConfigured: false };
   }
 
-  // Fortune Teller Red Herring (both real and drunk disguise)
+  // Fortune Teller Red Herring (real and perceived)
   const ftInfo = findFortuneTellerSetupSeat(players, roles);
   if (ftInfo.seatIndex >= 0) {
     const rhIdx = getRedHerringPlayerIndex(players, roles);
@@ -213,13 +230,14 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
       rhIdx >= 0 &&
       rhIdx < players.length &&
       players[rhIdx]?.role?.team !== "traveler" &&
-      (ftInfo.isDrunkDisguise || getPlayerAlignment(players[rhIdx]) === "good");
+      (ftInfo.isDrunkDisguise ||
+        getPlayerAlignment(players[rhIdx], roles) === "good");
     if (!validRh) {
       return { canAutoSetup: true, isFullyConfigured: false };
     }
   }
 
-  // Grandmother Grandchild (both real and drunk disguise)
+  // Grandmother Grandchild (real and perceived)
   const gmInfo = findGrandmotherSetupSeat(players, roles);
   if (gmInfo.seatIndex >= 0) {
     const gcIdx = findGrandchildIndex(players, roles);
@@ -228,7 +246,8 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
       gcIdx < players.length &&
       gcIdx !== gmInfo.seatIndex &&
       players[gcIdx]?.role?.team !== "traveler" &&
-      (gmInfo.isDrunkDisguise || getPlayerAlignment(players[gcIdx]) === "good");
+      (gmInfo.isDrunkDisguise ||
+        getPlayerAlignment(players[gcIdx], roles) === "good");
     if (!validGc) {
       return { canAutoSetup: true, isFullyConfigured: false };
     }
@@ -390,6 +409,14 @@ export const rollRandomRoleAssignments = ({
   );
   const shuffledRoleIds = shuffleList(chosenRoleIds, random);
 
+  seatMarionetteNextToDemon(
+    shuffledRoleIds,
+    targetPlayerIndexes,
+    players.length,
+    roles,
+    random,
+  );
+
   return targetPlayerIndexes
     .map((playerIndex, idx) => ({
       playerIndex,
@@ -398,6 +425,19 @@ export const rollRandomRoleAssignments = ({
     .filter((entry) => Boolean(entry.roleId));
 };
 
+export const pickMarionetteDisguiseRole = ({
+  bluffs = [],
+  players = [],
+  roles,
+  random = Math.random,
+}) =>
+  pickRandom(
+    Array.from(roles.values()).filter((role) =>
+      canChooseMarionetteRole(role, players, -1, bluffs),
+    ),
+    random,
+  ) || null;
+
 export const pickDrunkDisguiseRole = ({
   players = [],
   roles,
@@ -405,7 +445,7 @@ export const pickDrunkDisguiseRole = ({
 }) => {
   if (!roles) return null;
   const inPlayIds = new Set(
-    players.map((p) => p?.role?.id).filter(Boolean),
+    players.flatMap((p) => [p?.role?.id, p?.gainedRole?.id]).filter(Boolean),
   );
   const townsfolk = Array.from(roles.values()).filter(
     (role) => role?.team === "townsfolk",
@@ -566,8 +606,12 @@ export const pickTbIntroConfig = ({
   if (roleId === "noble") {
     if (otherIndexes.length < 3) return null;
     const pool = shuffleList(otherIndexes, random);
-    const evil = pool.filter((i) => getPlayerAlignment(players[i]) === "evil");
-    const good = pool.filter((i) => getPlayerAlignment(players[i]) === "good");
+    const evil = pool.filter(
+      (i) => getPlayerAlignment(players[i], roles) === "evil",
+    );
+    const good = pool.filter(
+      (i) => getPlayerAlignment(players[i], roles) === "good",
+    );
     const playerIndexes =
       !isDrunkDisguise && evil.length && good.length >= 2
         ? shuffleList([evil[0], good[0], good[1]], random)
@@ -611,7 +655,10 @@ export const pickTbIntroConfig = ({
   }
 
   // Drunk disguise or fallback when no real match exists
-  if (roleId === "librarian" && (!teamRoles.length || otherIndexes.length < 2)) {
+  if (
+    roleId === "librarian" &&
+    (!teamRoles.length || otherIndexes.length < 2)
+  ) {
     return {
       zeroOutsiders: true,
       playerIndexes: [],
@@ -631,6 +678,7 @@ export const pickTbIntroConfig = ({
 
 export const pickRedHerringIndex = ({
   players = [],
+  roles,
   isDrunkDisguise = false,
   random = Math.random,
 }) => {
@@ -640,7 +688,7 @@ export const pickRedHerringIndex = ({
       ({ p }) =>
         Boolean(p) &&
         p.role?.team !== "traveler" &&
-        (isDrunkDisguise || getPlayerAlignment(p) === "good"),
+        (isDrunkDisguise || getPlayerAlignment(p, roles) === "good"),
     )
     .map(({ idx }) => idx);
   if (!candidates.length) return -1;
@@ -649,6 +697,7 @@ export const pickRedHerringIndex = ({
 
 export const pickGrandchildIndex = ({
   players = [],
+  roles,
   gmIndex = -1,
   isDrunkDisguise = false,
   random = Math.random,
@@ -660,7 +709,7 @@ export const pickGrandchildIndex = ({
         Boolean(p) &&
         idx !== gmIndex &&
         p.role?.team !== "traveler" &&
-        (isDrunkDisguise || getPlayerAlignment(p) === "good"),
+        (isDrunkDisguise || getPlayerAlignment(p, roles) === "good"),
     )
     .map(({ idx }) => idx);
   if (!candidates.length) return -1;

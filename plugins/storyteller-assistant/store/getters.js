@@ -1,12 +1,14 @@
 import { hasEvilRecognition } from "@/teensyville";
 import {
   formatPlayerLabel,
+  getPlayerRealRoleId,
   getPlayerAlignment,
   getPlayerHealthStatus,
   hasRetainedAbility,
   isPlayerAbilityActive,
   isPlayerActuallyAlive,
-  isPlayerTheDrunk,
+  isPlayerTheMarionette,
+  hasFalseGoodRole,
   reminderHasEffect,
 } from "../engine/rules";
 import { voteThreshold } from "../engine/rules/voting";
@@ -185,7 +187,7 @@ export default {
         teamTarget: meta.teamTarget,
         teamLabel: meta.teamLabel,
         allowZeroOutsiders: Boolean(meta.allowZeroOutsiders),
-        isDrunkDisguise: isPlayerTheDrunk(player, roles),
+        isDrunkDisguise: hasFalseGoodRole(player, roles),
         config: resolved,
         configured: Boolean(resolved?.valid),
         isActive: Boolean(
@@ -197,7 +199,8 @@ export default {
   },
   isTbIntroConfigured: (state, getters) =>
     getters.tbIntroSetupItems.every(
-      (item) => (item.isDrunkDisguise && item.roleId !== "noble") || item.configured,
+      (item) =>
+        (item.isDrunkDisguise && item.roleId !== "noble") || item.configured,
     ),
   setupAutoStatus: (state, getters, rootState) =>
     getSetupAutoStatus({ state, getters, rootState }),
@@ -315,7 +318,9 @@ export default {
     const step = getters.activeActionStep;
     if (
       step?.roleId === "fortuneteller" &&
-      ["fortuneteller", "drunk", "bianlianshi"].includes(step.sourceRoleId)
+      ["fortuneteller", "drunk", "marionette", "bianlianshi"].includes(
+        step.sourceRoleId,
+      )
     ) {
       const index = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
       if (players[index]) return index;
@@ -327,14 +332,15 @@ export default {
     );
     if (gained >= 0) return gained;
     const native = players.findIndex(
-      (p) => p.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+      (p) => p.role?.id === "fortuneteller" && !hasFalseGoodRole(p, roles),
     );
     return native >= 0
       ? native
       : players.findIndex(
           (p) =>
             p.role?.id === "fortuneteller" ||
-            (p.role?.id === "drunk" && p.gainedRole?.id === "fortuneteller"),
+            (["drunk", "marionette"].includes(p?.role?.id) &&
+              p.gainedRole?.id === "fortuneteller"),
         );
   },
   selectedTargetPlayerIndexes: (state, getters, rootState) => {
@@ -364,7 +370,9 @@ export default {
           getters.activeActionStep?.roleId === "lunatic"))
     ) {
       const players = rootState.players.players || [];
-      const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
+      const lunaticIdx = players.findIndex(
+        (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
+      );
       return (state.setup?.lunaticMinionIndexes || []).filter(
         (idx) =>
           Number.isInteger(idx) &&
@@ -440,7 +448,7 @@ export default {
       const players = rootState.players.players || [];
       const roles = rootState.roles;
       const realFtIdx = players.findIndex(
-        (p) => p.role?.id === "fortuneteller" && !isPlayerTheDrunk(p, roles),
+        (p) => p.role?.id === "fortuneteller" && !hasFalseGoodRole(p, roles),
       );
       const drunkFtIdx =
         realFtIdx >= 0
@@ -448,8 +456,8 @@ export default {
           : players.findIndex(
               (p) =>
                 (p.role?.id === "fortuneteller" &&
-                  isPlayerTheDrunk(p, roles)) ||
-                (p.role?.id === "drunk" &&
+                  hasFalseGoodRole(p, roles)) ||
+                (["drunk", "marionette"].includes(p?.role?.id) &&
                   p.gainedRole?.id === "fortuneteller"),
             );
       const isDrunkFt = realFtIdx < 0 && drunkFtIdx >= 0;
@@ -458,22 +466,23 @@ export default {
         (realFtIdx >= 0 || drunkFtIdx >= 0) &&
           candidate &&
           candidate.role?.team !== "traveler" &&
-          (isDrunkFt || getPlayerAlignment(candidate) === "good"),
+          (isDrunkFt || getPlayerAlignment(candidate, roles) === "good"),
       );
     }
     if (state.phase === "setup" && state.selectingGrandchild) {
       const players = rootState.players.players || [];
       const roles = rootState.roles;
       const realGmIdx = players.findIndex(
-        (p) => p.role?.id === "grandmother" && !isPlayerTheDrunk(p, roles),
+        (p) => p.role?.id === "grandmother" && !hasFalseGoodRole(p, roles),
       );
       const drunkGmIdx =
         realGmIdx >= 0
           ? -1
           : players.findIndex(
               (p) =>
-                (p.role?.id === "grandmother" && isPlayerTheDrunk(p, roles)) ||
-                (p.role?.id === "drunk" && p.gainedRole?.id === "grandmother"),
+                (p.role?.id === "grandmother" && hasFalseGoodRole(p, roles)) ||
+                (["drunk", "marionette"].includes(p?.role?.id) &&
+                  p.gainedRole?.id === "grandmother"),
             );
       const gmIndex = realGmIdx >= 0 ? realGmIdx : drunkGmIdx;
       const isDrunkGm = realGmIdx < 0 && drunkGmIdx >= 0;
@@ -483,7 +492,7 @@ export default {
           candidate &&
           playerIndex !== gmIndex &&
           candidate.role?.team !== "traveler" &&
-          (isDrunkGm || getPlayerAlignment(candidate) === "good"),
+          (isDrunkGm || getPlayerAlignment(candidate, roles) === "good"),
       );
     }
     if (
@@ -493,7 +502,9 @@ export default {
           getters.activeActionStep?.roleId === "lunatic"))
     ) {
       const players = rootState.players.players || [];
-      const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
+      const lunaticIdx = players.findIndex(
+        (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
+      );
       const candidate = players[playerIndex];
       return Boolean(
         lunaticIdx >= 0 &&
@@ -556,8 +567,7 @@ export default {
     if (action.goodOnly && getPlayerAlignment(player) !== "good") return false;
     if (action.excludeTravelers && player.role.team === "traveler")
       return false;
-    if (action.travelersOnly && player.role?.team !== "traveler")
-      return false;
+    if (action.travelersOnly && player.role?.team !== "traveler") return false;
     if (
       action.excludeSelf &&
       (step.actorIndexes || step.playerIndexes || []).includes(playerIndex)
@@ -727,7 +737,7 @@ export default {
       const isSweetheart =
         player.role?.id === "sweetheart" ||
         player.gainedRole?.id === "sweetheart";
-      if (!isSweetheart) return;
+      if (!isSweetheart || isPlayerTheMarionette(player, roles)) return;
       const playerKey = getPlayerKey(player, index);
       const runtime = state.roleStates?.[playerKey] || {};
       const record = records[playerKey] || null;
@@ -986,7 +996,7 @@ export default {
       if (!player) return;
       const isMutant =
         player.role?.id === "mutant" || player.gainedRole?.id === "mutant";
-      if (!isMutant) return;
+      if (!isMutant || isPlayerTheMarionette(player, roles)) return;
       if (player.isDead && !hasRetainedAbility(player, roles)) return;
       const status = getPlayerHealthStatus(player, roles);
       const sourceWarning =
@@ -1152,7 +1162,8 @@ export default {
       if (
         player.role?.id !== "artist" &&
         !(
-          getPlayerSourceRoleId(player, roles) === "bianlianshi" &&
+          (getPlayerSourceRoleId(player, roles) === "bianlianshi" ||
+            player.role?.id === "marionette") &&
           player.gainedRole?.id === "artist"
         )
       )
@@ -1188,6 +1199,7 @@ export default {
       active: true,
       panelOpen: Boolean(state.artistPanelOpen && !getters.activeEvilTwinTask),
       handled: activeItem.handled,
+      isMarionette: isPlayerTheMarionette(activeItem.player, roles),
       artistIndex: activeItem.index,
       artistKey: activeItem.playerKey,
       artistLabel: formatPlayerLabel(activeItem.player, activeItem.index),
@@ -1250,7 +1262,9 @@ export default {
     if (!activeItem) return empty;
     return {
       active: true,
-      panelOpen: Boolean(state.amnesiacPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(
+        state.amnesiacPanelOpen && !getters.activeEvilTwinTask,
+      ),
       handled: activeItem.handled,
       amnesiacIndex: activeItem.index,
       amnesiacKey: activeItem.playerKey,
@@ -1481,11 +1495,18 @@ export default {
           .filter((index) => index >= 0),
       };
     }
+    if (step.roleId === "marionette") {
+      return { team: "minion", playerIndexes: [step.marionetteIndex] };
+    }
     if (step.roleId === "demon-info") {
       return {
         team: "minion",
         playerIndexes: rootState.players.players
-          .map((player, index) => (player.role?.team === "minion" ? index : -1))
+          .map((player, index) =>
+            player.role?.team === "minion" && player.role.id !== "marionette"
+              ? index
+              : -1,
+          )
           .filter((index) => index >= 0),
       };
     }
@@ -1531,7 +1552,7 @@ export default {
       });
       const playerIndexes = Array.from(neighborSet);
       const evilPlayerIndexes = playerIndexes.filter(
-        (idx) => getPlayerAlignment(players[idx]) === "evil",
+        (idx) => getPlayerAlignment(players[idx], rootState.roles) === "evil",
       );
       return {
         team: "empath-neighbors",
@@ -1678,6 +1699,7 @@ export default {
           return !player.isDead || hasRetainedAbility(player, roles);
         }
         if (roleId === "mutant") {
+          if (isPlayerTheMarionette(player, roles)) return false;
           return !player.isDead || executedTodayIndexes.has(index);
         }
         return false;

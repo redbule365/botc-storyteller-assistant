@@ -42,6 +42,7 @@ import cannibal from "./cannibal";
 import cerenovus from "./cerenovus";
 import chambermaid from "./chambermaid";
 import damsel from "./damsel";
+import marionette from "./marionette";
 import drunk from "./drunk";
 import engineer from "./engineer";
 import fanggu from "./fanggu";
@@ -99,6 +100,7 @@ const getSpecialRoleBehaviors = () => ({
   damsel,
   devilsadvocate: devilsadvocateBehavior,
   drunk,
+  marionette,
   engineer,
   exorcist: exorcistBehavior,
   fanggu,
@@ -246,6 +248,12 @@ export const isRoleAbilitySpent = ({
   night,
   hasUsedReminder = false,
 }) => {
+  if (sourceRoleId === "marionette") {
+    return (
+      runtime.perceivedRoleUsed === effectiveRoleId &&
+      runtime.gainedAbilityUsedNight < night
+    );
+  }
   const sourceBehavior = getRoleBehavior(sourceRoleId);
   if (sourceBehavior.usedReminderIndex !== undefined) {
     if (runtime.used && runtime.usedNight >= night) return false;

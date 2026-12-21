@@ -5,6 +5,7 @@ import {
   getPlayerRealTeam,
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
+  isPlayerTheMarionette,
   isPlayerTheDrunk,
 } from "../rules";
 import { getPlayerSourceRoleId, hasRoleReminder } from "../grimoire";
@@ -60,7 +61,9 @@ export const findAvailableSlayerSeat = (
 ) => {
   const index = players.findIndex(
     (player, idx) =>
-      player.role?.id === "slayer" &&
+      (player.role?.id === "slayer" ||
+        (player.role?.id === "marionette" &&
+          player.gainedRole?.id === "slayer")) &&
       !player.isDead &&
       !isAbilitySpentForSeat({
         player,
@@ -144,7 +147,9 @@ export const evaluateSlayerShot = ({
     return {
       killsTarget: false,
       isRecluseCandidate: false,
-      reason: isPlayerTheDrunk(slayer, roles)
+      reason: isPlayerTheMarionette(slayer, roles)
+        ? "提线木偶，开枪无效"
+        : isPlayerTheDrunk(slayer, roles)
         ? "猎手实为酒鬼，开枪无效"
         : "猎手处于中毒/醉酒状态，开枪无效",
     };

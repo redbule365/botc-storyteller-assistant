@@ -280,6 +280,7 @@
 </template>
 
 <script>
+import { seatMarionetteNextToDemon } from "@/marionette";
 import Modal from "./Modal";
 import gameJSON from "./../../game";
 import Token from "./../Token";
@@ -1032,6 +1033,12 @@ export default {
         .sort((first, second) => first[0] - second[0])
         .map(([, roleId]) => roleId);
 
+      seatMarionetteNextToDemon(
+        shuffledRoleIds,
+        this.targetPlayerIndexes,
+        this.players.length,
+        this.roles,
+      );
       this.targetPlayerIndexes.forEach((playerIndex, index) => {
         this.$set(this.draftRoleIds, playerIndex, shuffledRoleIds[index] || "");
       });

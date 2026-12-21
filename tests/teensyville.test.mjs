@@ -125,7 +125,7 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   assert.ok(isSupportedEdition("luf"));
   assert.ok(isTeensyvilleEdition("ngj"));
   assert.ok(isTeensyvilleEdition("luf"));
-  assert.equal(SUPPORTED_EDITIONS.length, 8);
+  assert.equal(SUPPORTED_EDITIONS.length, 9);
 
   const ngj = editionJSON.find((e) => e.id === "ngj");
   const luf = editionJSON.find((e) => e.id === "luf");
@@ -180,7 +180,10 @@ test("1. NGJ (无上愉悦) and LUF (窃窃私语) editions, localization, and c
   const teensySystemStep = DEFAULT_SYSTEM_STEPS.find(
     (item) => item.id === "teensyville-info",
   );
-  assert.ok(teensySystemStep, "DEFAULT_SYSTEM_STEPS should include teensyville-info");
+  assert.ok(
+    teensySystemStep,
+    "DEFAULT_SYSTEM_STEPS should include teensyville-info",
+  );
   assert.equal(teensySystemStep.order, 0.5);
   assert.equal(teensySystemStep.team, "system");
 });
@@ -197,14 +200,16 @@ test("2. Teensyville 5-6 players skips teensyville-info step and minion/demon in
   store.dispatch("storyteller/startGame");
   const steps = store.getters["storyteller/nightSteps"];
   const roleIds = steps.map((s) => s.roleId);
-  assert.ok(!roleIds.includes("teensyville-info"), "teensyville-info is shown in transition overlay, not nightSteps");
-  assert.ok(!roleIds.includes("minion-info"), "6-player game skips minion-info");
+  assert.ok(
+    !roleIds.includes("teensyville-info"),
+    "teensyville-info is shown in transition overlay, not nightSteps",
+  );
+  assert.ok(
+    !roleIds.includes("minion-info"),
+    "6-player game skips minion-info",
+  );
   assert.ok(!roleIds.includes("demon-info"), "6-player game skips demon-info");
-  assert.deepEqual(roleIds, [
-    "empath",
-    "clockmaker",
-    "chambermaid",
-  ]);
+  assert.deepEqual(roleIds, ["empath", "clockmaker", "chambermaid"]);
   assert.deepEqual(store.getters["storyteller/wokeTonightPlayerIndexes"], []);
 
   // Complete Empath (idx 1) and Clockmaker (idx 0)
@@ -569,7 +574,10 @@ test("8. LUF Lunatic Teensyville/Leviathan behavior, Amnesiac, Fisherman, and Ar
 
   store.dispatch("storyteller/startGame");
   const n1Roles = store.getters["storyteller/nightSteps"].map((s) => s.roleId);
-  assert.ok(n1Roles.includes("lunatic"), "Lunatic wakes on N1 so Demon learns them");
+  assert.ok(
+    n1Roles.includes("lunatic"),
+    "Lunatic wakes on N1 so Demon learns them",
+  );
   assert.ok(n1Roles.includes("amnesiac"));
 
   store.dispatch("storyteller/beginDay");
@@ -581,7 +589,9 @@ test("8. LUF Lunatic Teensyville/Leviathan behavior, Amnesiac, Fisherman, and Ar
     ratingLabel: "热（非常接近）",
   });
   assert.ok(
-    store.state.storyteller.events.some((e) => e.text.includes("热（非常接近）")),
+    store.state.storyteller.events.some((e) =>
+      e.text.includes("热（非常接近）"),
+    ),
   );
 
   // Fisherman & Artist once-per-game
@@ -634,7 +644,10 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
   // 6 non-travelers + 1 traveler = 7 seats total, still Teensyville rules
   const sixPlusTraveler = makeSeats(6, 1);
   assert.equal(countNonTravelers(sixPlusTraveler), 6);
-  assert.equal(hasDemonBluffs({ players: sixPlusTraveler, edition: tb }), false);
+  assert.equal(
+    hasDemonBluffs({ players: sixPlusTraveler, edition: tb }),
+    false,
+  );
   assert.equal(
     hasEvilRecognition({ players: sixPlusTraveler, edition: tb }),
     false,
@@ -642,9 +655,15 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
 
   // 7+ non-travelers on standard edition: has bluffs and evil recognition
   const sevenPlayers = makeSeats(7);
-  assert.equal(isTeensyvilleGame({ players: sevenPlayers, edition: tb }), false);
+  assert.equal(
+    isTeensyvilleGame({ players: sevenPlayers, edition: tb }),
+    false,
+  );
   assert.equal(hasDemonBluffs({ players: sevenPlayers, edition: tb }), true);
-  assert.equal(hasEvilRecognition({ players: sevenPlayers, edition: tb }), true);
+  assert.equal(
+    hasEvilRecognition({ players: sevenPlayers, edition: tb }),
+    true,
+  );
 
   // Teensyville editions (NGJ, LUF, custom maxPlayers<=6 or Teensyville name):
   // never have demon bluffs or evil recognition, even if 7 seats exist
@@ -687,9 +706,9 @@ test("9. <=6 players and Teensyville scripts hide demon bluffs and skip minion/d
     "imp",
   ]);
   tb6WithTraveler.dispatch("storyteller/startGame");
-  const tb6TravelerRoles = tb6WithTraveler.getters["storyteller/nightSteps"].map(
-    (s) => s.roleId,
-  );
+  const tb6TravelerRoles = tb6WithTraveler.getters[
+    "storyteller/nightSteps"
+  ].map((s) => s.roleId);
   assert.ok(!tb6TravelerRoles.includes("teensyville-info"));
   assert.equal(tb6TravelerRoles[0], "bureaucrat");
 

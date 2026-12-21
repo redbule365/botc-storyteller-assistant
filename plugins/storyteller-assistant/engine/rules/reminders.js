@@ -39,6 +39,12 @@ export const getReminderDefinition = (reminder, roles) => {
     return behavior.remindersGlobal?.[globalIndex] || {};
   }
   if (
+    reminder.role === "marionette" &&
+    ["是提线木偶", "Is the Marionette"].includes(reminder.name)
+  ) {
+    return behavior.remindersGlobal[0];
+  }
+  if (
     reminder.role === "drunk" &&
     (reminder.name === "是酒鬼" || reminder.name === "Drunk")
   ) {

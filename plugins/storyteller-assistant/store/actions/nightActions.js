@@ -285,24 +285,26 @@ export default {
     if (!reminderName) return;
     clearRoleReminder(commit, { role: "nodashii", name: reminderName });
     if (demonIndex < 0) return;
-    getNoDashiiPoisonTargets(players, demonIndex).forEach((playerIndex) => {
-      commit(
-        "players/setManagedReminder",
-        {
-          playerIndex,
-          reminder: {
-            role: "nodashii",
-            imageAlt: "nodashii",
-            name: reminderName,
-            lifecycle: "continuous",
-            effect: "poisoned",
-            sourceBound: true,
-            storytellerKey: `nodashii-poisoned-${playerIndex}`,
+    getNoDashiiPoisonTargets(players, demonIndex, rootState.roles).forEach(
+      (playerIndex) => {
+        commit(
+          "players/setManagedReminder",
+          {
+            playerIndex,
+            reminder: {
+              role: "nodashii",
+              imageAlt: "nodashii",
+              name: reminderName,
+              lifecycle: "continuous",
+              effect: "poisoned",
+              sourceBound: true,
+              storytellerKey: `nodashii-poisoned-${playerIndex}`,
+            },
           },
-        },
-        { root: true },
-      );
-    });
+          { root: true },
+        );
+      },
+    );
   },
   syncPhilosopherDrunk({ rootState, commit }) {
     const players = rootState.players.players;
@@ -1119,7 +1121,8 @@ export default {
       step.isRoleChangeNotify ||
       (step.action?.engineerMode && !engineerTargetTeam) ||
       (step.roleId === "huntsman" && !selectedPlayerIndexes.length)
-    ) return;
+    )
+      return;
     const isArbitraryDemon = isArbitraryDemonKillStep(
       state,
       step,
@@ -1139,14 +1142,17 @@ export default {
 
     // Goon interceptor: first active player choosing Goon at night becomes drunk until dusk,
     // Goon flips to their alignment, and the choosing player's night action fails.
-    let effectiveAbilityActive = Boolean(step.abilityActive);
-    const goonTrigger = findActiveGoonTrigger({
-      players: rootState.players.players,
-      roles: rootState.roles,
-      step,
-      selectedPlayerIndexes,
-      night: state.night,
-    });
+    const puppet = step.sourceRoleId === "marionette";
+    let effectiveAbilityActive = !puppet && Boolean(step.abilityActive);
+    const goonTrigger =
+      !puppet &&
+      findActiveGoonTrigger({
+        players: rootState.players.players,
+        roles: rootState.roles,
+        step,
+        selectedPlayerIndexes,
+        night: state.night,
+      });
     if (goonTrigger) {
       const goonRole = rootState.roles.get("goon");
       const goonDrunkName = goonRole?.reminders?.[0] || "醉酒";
@@ -1192,33 +1198,35 @@ export default {
       effectiveAbilityActive = false;
     }
 
-    const effects = behavior.onUse
-      ? behavior.onUse({
-          players: rootState.players.players,
-          roles: rootState.roles,
-          step,
-          night: state.night,
-          characterId,
-          selectedPlayerIndexes,
-          impDecision,
-          impSecondaryIndex,
-          librarianZeroOutsiders,
-          bmrOption,
-          bmrSecondaryIndex,
-          alhadikhiaChoices,
-          engineerTargetTeam,
-          engineerCharacterIds,
-          damselTargetIndex,
-          secretWord,
-          fabled: rootState.players.fabled || [],
-          initialEvilCount:
-            Array.isArray(state.setup?.initialAlignments) &&
-            state.setup.initialAlignments.length
-              ? state.setup.initialAlignments.filter((a) => a === "evil").length
-              : null,
-          roleStates: state.roleStates,
-        })
-      : {};
+    const effects =
+      !puppet && behavior.onUse
+        ? behavior.onUse({
+            players: rootState.players.players,
+            roles: rootState.roles,
+            step,
+            night: state.night,
+            characterId,
+            selectedPlayerIndexes,
+            impDecision,
+            impSecondaryIndex,
+            librarianZeroOutsiders,
+            bmrOption,
+            bmrSecondaryIndex,
+            alhadikhiaChoices,
+            engineerTargetTeam,
+            engineerCharacterIds,
+            damselTargetIndex,
+            secretWord,
+            fabled: rootState.players.fabled || [],
+            initialEvilCount:
+              Array.isArray(state.setup?.initialAlignments) &&
+              state.setup.initialAlignments.length
+                ? state.setup.initialAlignments.filter((a) => a === "evil")
+                    .length
+                : null,
+            roleStates: state.roleStates,
+          })
+        : {};
 
     if (!effectiveAbilityActive && !goonTrigger) {
       commit("addEvent", {
@@ -1624,6 +1632,7 @@ export default {
       roleId: step.sourceRoleId || step.roleId,
       characterId: effectiveAbilityActive ? characterId : "",
       night: state.night,
+      perceivedRoleUsed: puppet ? step.roleId : "",
       scope: step.abilityStateScope,
     });
     if (step.usedReminderName) {

@@ -55,6 +55,7 @@
 </template>
 
 <script>
+import { canChooseMarionetteRole } from "@/bluffs";
 import { mapMutations, mapState } from "vuex";
 import RolePickerModal from "./RolePickerModal";
 import { hasDemonBluffs } from "../../teensyville";
@@ -93,6 +94,12 @@ export default {
         this.players[this.playerIndex]?.role?.id === "drunk"
       );
     },
+    isMarionetteGainedMode() {
+      return (
+        this.mode === "gainedRole" &&
+        this.players[this.playerIndex]?.role?.id === "marionette"
+      );
+    },
     isLunaticGainedMode() {
       return (
         this.mode === "gainedRole" &&
@@ -101,22 +108,30 @@ export default {
       );
     },
     isCognitiveOverrideMode() {
-      return this.isDrunkGainedMode || this.isLunaticGainedMode;
+      return (
+        this.isMarionetteGainedMode ||
+        this.isDrunkGainedMode ||
+        this.isLunaticGainedMode
+      );
     },
     modalTitle() {
       if (this.isBluffMode) {
-        return `为${this.session.isSpectator ? "其他角色" : "恶魔伪装"}选择角色（${this.selectedBluffIds.length} / ${this.bluffSize}）`;
+        return `为${
+          this.session.isSpectator ? "其他角色" : "恶魔伪装"
+        }选择角色（${this.selectedBluffIds.length} / ${this.bluffSize}）`;
       }
       const playerName = this.players.length
         ? this.players[this.playerIndex].name
         : "";
       const actionLabel =
         this.mode === "gainedRole"
-          ? this.isDrunkGainedMode
+          ? this.isMarionetteGainedMode
+            ? "选择认知覆盖善良角色"
+            : this.isDrunkGainedMode
             ? "选择认知覆盖镇民"
             : this.isLunaticGainedMode
-              ? "选择认知覆盖恶魔"
-              : "选择获得的能力"
+            ? "选择认知覆盖恶魔"
+            : "选择获得的能力"
           : "选择新角色";
       return `为 ${playerName} ${actionLabel}`;
     },
@@ -159,12 +174,22 @@ export default {
       }
       const availableRoles = [];
       this.$store.state.roles.forEach((role) => {
-        if (this.isDrunkGainedMode) {
+        if (this.isMarionetteGainedMode) {
+          if (
+            canChooseMarionetteRole(
+              role,
+              players,
+              this.playerIndex,
+              this.bluffs,
+            )
+          )
+            availableRoles.push(role);
+        } else if (this.isDrunkGainedMode) {
           const isTakenByOther = players.some(
             (player, idx) =>
               player.role.id === role.id ||
               (idx !== this.playerIndex &&
-                player.role.id === "drunk" &&
+                ["drunk", "marionette"].includes(player.role.id) &&
                 player.gainedRole &&
                 player.gainedRole.id === role.id),
           );
@@ -213,6 +238,10 @@ export default {
             role &&
             role.id &&
             (role.team === "townsfolk" || role.team === "outsider") &&
+            !this.players.some(
+              (p) =>
+                p.role?.id === "marionette" && p.gainedRole?.id === role.id,
+            ) &&
             this.$store.state.roles.has(role.id),
         )
         .map((role) => role.id)
@@ -267,6 +296,17 @@ export default {
     setRole(role) {
       if (this.mode === "gainedRole") {
         if (this.session.isSpectator) return;
+        if (
+          this.isMarionetteGainedMode &&
+          role?.id &&
+          !canChooseMarionetteRole(
+            role,
+            this.players,
+            this.playerIndex,
+            this.bluffs,
+          )
+        )
+          return;
         this.$store.commit("players/setGainedRole", {
           playerIndex: this.playerIndex,
           role,

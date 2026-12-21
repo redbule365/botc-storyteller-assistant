@@ -1003,6 +1003,7 @@ export default {
       roleId,
       characterId = "",
       night = 0,
+      perceivedRoleUsed = "",
       scope = "base",
     },
   ) {
@@ -1014,6 +1015,7 @@ export default {
         scope === "gained"
           ? {
               ...current,
+              ...(perceivedRoleUsed ? { perceivedRoleUsed } : {}),
               gainedAbilityUsed: true,
               gainedAbilityUsedNight: night,
             }

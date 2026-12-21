@@ -1,4 +1,8 @@
-import { formatPlayerLabel, isPlayerActuallyAlive } from "../rules";
+import {
+  formatPlayerLabel,
+  getPlayerRealRoleId,
+  isPlayerActuallyAlive,
+} from "../rules";
 import { isTeensyvilleEdition } from "@/teensyville";
 
 export const getLunaticPerceivedDemonId = (lunaticPlayer, players = []) => {
@@ -35,7 +39,9 @@ export const evaluateLunaticNight = ({
   edition = null,
   roles = null,
 }) => {
-  const lunaticIndex = players.findIndex((p) => p.role?.id === "lunatic");
+  const lunaticIndex = players.findIndex(
+    (p) => getPlayerRealRoleId(p, roles) === "lunatic",
+  );
   const lunaticPlayer = lunaticIndex >= 0 ? players[lunaticIndex] : null;
   const demonIndexes = players
     .map((p, idx) =>

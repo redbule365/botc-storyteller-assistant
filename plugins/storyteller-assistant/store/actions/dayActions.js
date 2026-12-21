@@ -1596,10 +1596,20 @@ export default {
     );
     commit("setApplyingTransaction", false);
   },
-  useArtistAbility({ state, rootState, commit }, artistIndex) {
+  useArtistAbility({ state, rootState, getters, commit }, artistIndex) {
     const players = rootState.players.players || [];
     const player = players[artistIndex];
-    if (!player) return;
+    const info = getters.artistWindowInfo;
+    if (
+      !player ||
+      !info.active ||
+      info.handled ||
+      info.artistIndex !== artistIndex
+    )
+      return;
+    const label = info.isMarionette
+      ? "提线木偶模拟艺术家提问"
+      : "艺术家使用能力";
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const role = rootState.roles.get("artist");
     const usedReminderName = role?.reminders?.[0] || "失去能力";
@@ -1628,16 +1638,13 @@ export default {
     );
     commit("addEvent", {
       type: "day",
-      text: `艺术家（${formatPlayerLabel(
-        player,
-        artistIndex,
-      )}）使用了每局一次的是非提问能力`,
+      text: `${label}：${info.artistLabel}`,
     });
     commit(
       "pushUndoEntry",
       createUndoEntry({
         kind: "artist",
-        label: `艺术家使用能力：${formatPlayerLabel(player, artistIndex)}`,
+        label: `${label}：${info.artistLabel}`,
         before: beforeUndo,
       }),
     );

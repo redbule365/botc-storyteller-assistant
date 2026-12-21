@@ -631,6 +631,7 @@
 </template>
 
 <script>
+import { isPlayerTheMarionette } from "../../plugins/storyteller-assistant/engine/rules/players";
 import Token from "./Token";
 import { mapGetters, mapState } from "vuex";
 
@@ -659,7 +660,9 @@ export default {
     },
     isPerceivedRole() {
       const roleId = this.player.role && this.player.role.id;
-      return roleId === "drunk" || roleId === "lunatic";
+      return (
+        roleId === "marionette" || roleId === "drunk" || roleId === "lunatic"
+      );
     },
     effectiveNightRole() {
       return this.player.gainedRole && this.player.gainedRole.id
@@ -671,6 +674,8 @@ export default {
         .reverse()
         .find((reminder) => ["good", "evil"].includes(reminder.role));
       if (manualAlignment) return manualAlignment.role;
+      if (isPlayerTheMarionette(this.player, this.$store.state.roles))
+        return "evil";
       if (["good", "evil"].includes(this.player.alignment)) {
         return this.player.alignment;
       }

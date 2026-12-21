@@ -10,6 +10,7 @@ import {
   getPlayerRealRoleId,
   getPlayerRealTeam,
   isPlayerSoberAndHealthy,
+  isPlayerTheMarionette,
   isPlayerTheDrunk,
 } from "../rules";
 
@@ -19,6 +20,17 @@ const getRole = (roles, roleId) =>
 const getPlayerDisplayRoleInfo = (player, roles) => {
   if (!player || !player.role?.id) {
     return { realRoleId: "", realRoleName: "未分配角色", isDrunk: false };
+  }
+  if (isPlayerTheMarionette(player, roles)) {
+    const role = getRole(roles, "marionette");
+    const name = role?.name || "提线木偶";
+    return {
+      realRoleId: "marionette",
+      realRoleName: name,
+      shortRoleName: name,
+      role,
+      isDrunk: false,
+    };
   }
   const isDrunk = isPlayerTheDrunk(player, roles);
   if (isDrunk) {
@@ -58,7 +70,7 @@ export const calculateChefPairs = (players = [], roles = null) => {
     };
   }
 
-  const isBaseEvil = (player) => getPlayerAlignment(player) === "evil";
+  const isBaseEvil = (player) => getPlayerAlignment(player, roles) === "evil";
   const countPairs = (evilFlags) => {
     let pairs = 0;
     for (let i = 0; i < count; i += 1) {
@@ -153,7 +165,7 @@ export const calculateEmpathInfo = (
 
   neighborIndexes.forEach((idx) => {
     const neighbor = players[idx];
-    const evil = getPlayerAlignment(neighbor) === "evil";
+    const evil = getPlayerAlignment(neighbor, roles) === "evil";
     if (evil) baseCount += 1;
 
     if (canRegisterAsEvil(neighbor, roles)) {
@@ -229,7 +241,12 @@ export const calculateFortuneTellerInfo = (
   };
 };
 
-export const TB_INTRO_ROLE_IDS = ["washerwoman", "librarian", "investigator", "noble"];
+export const TB_INTRO_ROLE_IDS = [
+  "washerwoman",
+  "librarian",
+  "investigator",
+  "noble",
+];
 
 export const TB_INTRO_META = {
   noble: { targetCount: 3 },
@@ -479,7 +496,60 @@ export const computeTbInfoHelper = ({
     interferences.push("该玩家当前处于中毒/醉酒状态，信息可真可假");
   }
 
+  if (isPlayerTheMarionette(actor, roles))
+    interferences.push("提线木偶，信息可任意");
   switch (step.roleId) {
+    case "clockmaker": {
+      if (players.some((p) => canRegisterAsEvil(p, roles)))
+        interferences.push("陌客可视为恶魔或爪牙");
+      const teams = players.map((p) => getPlayerRealTeam(p, roles));
+      let distance = Infinity;
+      teams.forEach((team, demon) => {
+        if (team !== "demon") return;
+        teams.forEach((other, minion) => {
+          if (other !== "minion") return;
+          const gap = Math.abs(demon - minion);
+          distance = Math.min(distance, gap, teams.length - gap);
+        });
+      });
+      const referenceNumber = Number.isFinite(distance) ? distance : 0;
+      return {
+        roleId: step.roleId,
+        referenceNumber,
+        headline: "最近爪牙距离：" + referenceNumber,
+        interferences,
+      };
+    }
+    case "oracle": {
+      if (players.some((p) => p.isDead && canRegisterAsEvil(p, roles)))
+        interferences.push("死亡陌客可视为邪恶");
+      const referenceNumber = players.filter(
+        (p) => p.isDead && getPlayerAlignment(p, roles) === "evil",
+      ).length;
+      return {
+        roleId: step.roleId,
+        referenceNumber,
+        headline: "死亡邪恶玩家：" + referenceNumber,
+        interferences,
+      };
+    }
+    case "seamstress": {
+      const selected = (selection?.playerIndexes || [])
+        .map((i) => players[i])
+        .filter(Boolean);
+      if (selected.length !== 2) return null;
+      const baseAnswer =
+        getPlayerAlignment(selected[0], roles) ===
+        getPlayerAlignment(selected[1], roles);
+      if (selected.some((p) => canRegisterAsEvil(p, roles)))
+        interferences.push("陌客可视为邪恶");
+      return {
+        roleId: step.roleId,
+        baseAnswer,
+        headline: baseAnswer ? "同阵营" : "不同阵营",
+        interferences,
+      };
+    }
     case "washerwoman":
     case "librarian":
     case "investigator": {

@@ -3,6 +3,17 @@
   "updatedAt": "2026-12-21T17:45:33.210Z",
   "cards": [
     {
+      "id": "marionette_reveal",
+      "title": "提线木偶",
+      "content": "{{marionetteSeat}}是你的提线木偶",
+      "icon": "🧵",
+      "fontSize": 48,
+      "boundRoles": ["marionette"],
+      "showTokens": false,
+      "tokenRoles": ["marionette"],
+      "isDefault": false
+    },
+    {
       "id": "custom_1796916176162_z10s",
       "title": "恶魔信息",
       "content": "<span style=\"color: #d89454\">{{minionSeats}}</span>是你的<span style=\"color: #d64545\">爪牙</span>",

@@ -13,7 +13,11 @@ import {
 } from "../engine/roles/lunatic";
 import { getInPlayOutsiders } from "../engine/roles/bmrOutsidersMinions";
 import { getWidowKnowsPlayerIndex } from "../engine/roles/widow";
-import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
+import {
+  formatPlayerLabel,
+  getPlayerAlignment,
+  getPlayerRealRoleId,
+} from "../engine/rules";
 
 const formatSeat = (players, index) => formatPlayerLabel(players, index);
 
@@ -215,7 +219,9 @@ const buildStepRuntimeContext = ({
     .filter(Boolean);
   const minionSeats = players
     .map((player, idx) =>
-      player?.role?.team === "minion" ? formatSeat(players, idx) : "",
+      player?.role?.team === "minion" && player.role.id !== "marionette"
+        ? formatSeat(players, idx)
+        : "",
     )
     .filter(Boolean);
 
@@ -226,7 +232,9 @@ const buildStepRuntimeContext = ({
     step?.roleId === "eviltwin" && step.sourcePlayerIndex >= 0
       ? formatSeat(players, step.sourcePlayerIndex)
       : "（未找到镜像双子）";
-  const lunaticIndex = players.findIndex((p) => p?.role?.id === "lunatic");
+  const lunaticIndex = players.findIndex(
+    (p) => getPlayerRealRoleId(p, roles) === "lunatic",
+  );
   const lunaticSeat =
     lunaticIndex >= 0 ? formatSeat(players, lunaticIndex) : "（未找到疯子）";
   const configuredLunaticMinionIndexes = (
@@ -302,7 +310,8 @@ const buildStepRuntimeContext = ({
       if (demonRole) contextRoles = [demonRole];
     } else if (step.abilityActive && selectedPlayers.length) {
       const targetRole = players[selectedPlayers[0]]?.role;
-      if (targetRole && targetRole.team === "demon") contextRoles = [targetRole];
+      if (targetRole && targetRole.team === "demon")
+        contextRoles = [targetRole];
     }
   } else if (step?.roleId === "fanggu") {
     const fangguRole = getRoleFromMap(roles, "fanggu");
@@ -313,6 +322,11 @@ const buildStepRuntimeContext = ({
     contextRoles = selectedPlayers
       .map((idx) => players[idx]?.role)
       .filter((role) => role && role.id);
+  } else if (step?.roleId === "undertaker" && tbInfo?.executedRole) {
+    contextRoles = [tbInfo.executedRole];
+  } else if (step?.roleId === "grandmother" && selectedPlayers.length) {
+    const id = getPlayerRealRoleId(players[selectedPlayers[0]], roles);
+    contextRoles = [getRoleFromMap(roles, id)].filter(Boolean);
   } else if (step?.roleId === "godfather") {
     contextRoles = inPlayOutsiderRoles;
   } else if (step?.roleId === "ravenkeeper" && tbInfo?.targetRole) {
@@ -356,6 +370,9 @@ const buildStepRuntimeContext = ({
       ? validBluffs.map((role) => role.name).join(" / ")
       : "（未配置伪装）",
     demonSeats: demonSeats.length ? demonSeats.join("、") : "（未找到恶魔）",
+    marionetteSeat: Number.isInteger(step?.marionetteIndex)
+      ? formatSeat(players, step.marionetteIndex)
+      : "",
     minionSeats: minionSeats.length ? minionSeats.join("、") : "（未找到爪牙）",
     targetPlayers: selectedPlayers.length
       ? selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
@@ -374,6 +391,8 @@ const buildStepRuntimeContext = ({
   };
 
   const noteParts = [];
+  if (["clockmaker", "oracle", "seamstress"].includes(step?.roleId) && tbInfo)
+    noteParts.push(tbInfo.headline, ...tbInfo.interferences);
   if (step?.roleId === "minion-info" && demonSeats.length) {
     noteParts.push(`恶魔座位：${demonSeats.join("、")}`);
   }
@@ -551,7 +570,9 @@ export const buildStepPresetCards = ({
       ? interpolateCueContent(templateCard.content, ctx.variables)
       : `<span style="color: #d89454">${ctx.lunaticSeat}</span>\n是<span style="color: #4b7db4">疯子</span>`;
     const note = ctx.demonSeats.length
-      ? `唤醒真恶魔（${ctx.demonSeats.join("、")}）告知疯子是 ${ctx.lunaticSeat}`
+      ? `唤醒真恶魔（${ctx.demonSeats.join("、")}）告知疯子是 ${
+          ctx.lunaticSeat
+        }`
       : `告知真恶魔疯子是 ${ctx.lunaticSeat}`;
     return makePresetCard({
       id: templateCard?.id || "lunatic_reveal_to_demon",
@@ -668,10 +689,16 @@ export const buildStepPresetCards = ({
 
   // 1) Check configured cards bound to this role/step
   const matchRoleIds = new Set([step.roleId]);
-  if (step.sourceRoleId) matchRoleIds.add(step.sourceRoleId);
+  if (step.sourceRoleId && step.sourceRoleId !== "marionette")
+    matchRoleIds.add(step.sourceRoleId);
 
   const boundCards = (libraryCards || []).filter(
     (card) =>
+      !(
+        step.roleId === "demon-info" &&
+        !ctx.minionSeats.length &&
+        card.content?.includes("{{minionSeats}}")
+      ) &&
       Array.isArray(card.boundRoles) &&
       card.boundRoles.some((roleId) => matchRoleIds.has(roleId)),
   );
@@ -726,10 +753,7 @@ export const buildStepPresetCards = ({
       newDemonRole = targetPlayer.role;
       newDemonAlignment = getPlayerAlignment(targetPlayer);
       newCharmerRole =
-        getRoleFromMap(
-          roles,
-          isPhilosopher ? "philosopher" : "snakecharmer",
-        ) ||
+        getRoleFromMap(roles, isPhilosopher ? "philosopher" : "snakecharmer") ||
         actorPlayer?.role ||
         null;
       newCharmerAlignment = actorPlayer
@@ -749,8 +773,8 @@ export const buildStepPresetCards = ({
       matchedBoundCards.find(
         (card) =>
           card !== demonTemplate &&
-          (Array.isArray(card.tokenRoles) &&
-            card.tokenRoles.includes("snakecharmer")),
+          Array.isArray(card.tokenRoles) &&
+          card.tokenRoles.includes("snakecharmer"),
       ) ||
       matchedBoundCards.find((card) => card !== demonTemplate) ||
       null;
@@ -1023,6 +1047,15 @@ export const buildStepPresetCards = ({
   const note = policyNote(step);
 
   switch (step.roleId) {
+    case "marionette":
+      return [
+        makePresetCard({
+          id: "marionette_reveal",
+          title: "提线木偶",
+          content: ctx.variables.marionetteSeat + "是你的提线木偶",
+          roles: resolveCueTokenRoles(["marionette"], roles),
+        }),
+      ];
     case "minion-info": {
       cards.push(
         makePresetCard({
@@ -1055,20 +1088,22 @@ export const buildStepPresetCards = ({
 
     case "demon-info": {
       const bluffNames = validBluffs.map((role) => role.name).join(" / ");
-      cards.push(
-        makePresetCard({
-          id: "demon_info_minions",
-          title: "爪牙信息",
-          content: minionSeats.length === 1 ? "他是你的爪牙" : "他们是你的爪牙",
-          icon: "👹",
-          fontSize: 62,
-          storytellerNote: minionSeats.length
-            ? `爪牙座位：${minionSeats.join(
-                "、",
-              )}（亮牌后可左滑直接切到不在场角色）`
-            : "请配合手势指向爪牙",
-        }),
-      );
+      if (minionSeats.length)
+        cards.push(
+          makePresetCard({
+            id: "demon_info_minions",
+            title: "爪牙信息",
+            content:
+              minionSeats.length === 1 ? "他是你的爪牙" : "他们是你的爪牙",
+            icon: "👹",
+            fontSize: 62,
+            storytellerNote: minionSeats.length
+              ? `爪牙座位：${minionSeats.join(
+                  "、",
+                )}（亮牌后可左滑直接切到不在场角色）`
+              : "请配合手势指向爪牙",
+          }),
+        );
       cards.push(
         makePresetCard({
           id: "demon_info_bluffs",
@@ -1301,7 +1336,7 @@ export const buildStepPresetCards = ({
         makePresetCard({
           id: "clockmaker_num",
           title: "钟表匠数字",
-          content: `<span style="color: #d8b26e">0</span>`,
+          content: `<span style="color: #d8b26e">${ctx.variables.answer}</span>`,
           icon: "⏱️",
           fontSize: 64,
           storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",
@@ -1315,7 +1350,7 @@ export const buildStepPresetCards = ({
         makePresetCard({
           id: "oracle_num",
           title: "神谕者数字",
-          content: `<span style="color: #d8b26e">0</span>`,
+          content: `<span style="color: #d8b26e">${ctx.variables.answer}</span>`,
           icon: "🔮",
           fontSize: 54,
           storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",

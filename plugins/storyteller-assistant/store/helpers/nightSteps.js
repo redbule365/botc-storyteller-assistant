@@ -10,6 +10,8 @@ import {
   hasRoleReminder,
 } from "../../engine/grimoire";
 import {
+  findMarionetteIndex,
+  isPlayerTheMarionette,
   getInformationPolicy,
   getPlayerHealthStatus,
   hasRetainedAbility,
@@ -165,16 +167,21 @@ export const buildNightSteps = (state, rootState) => {
       state.copyOverrides,
       "demon-info",
     );
-    if (!poppyBlocking) {
+    const minionIndexes = rootState.players.players
+      .map((p, i) =>
+        p.role.team === "minion" && !isPlayerTheMarionette(p, rootState.roles)
+          ? i
+          : -1,
+      )
+      .filter((i) => i >= 0);
+    if (!poppyBlocking && minionIndexes.length) {
       steps.push({
         id: "firstNight-minion-info",
         order: 5,
         roleId: "minion-info",
         roleName: minionInfoCopy.roleName,
         team: "minion",
-        playerIndexes: rootState.players.players
-          .map((player, index) => (player.role.team === "minion" ? index : -1))
-          .filter((index) => index >= 0),
+        playerIndexes: minionIndexes,
         reminder: minionInfoCopy.reminder,
       });
     }
@@ -199,11 +206,34 @@ export const buildNightSteps = (state, rootState) => {
     }
   }
 
+  const revealIndex =
+    state.phase === "firstNight"
+      ? findMarionetteIndex(rootState.players.players, rootState.roles)
+      : -1;
   rootState.players.players.forEach((player, index) => {
     const baseRole = player.role || {};
-    const sourceRoleId = getPlayerSourceRoleId(player, rootState.roles);
+    const puppet = isPlayerTheMarionette(player, rootState.roles);
+    const sourceRoleId = puppet
+      ? "marionette"
+      : getPlayerSourceRoleId(player, rootState.roles);
     const sourceRole = rootState.roles.get(sourceRoleId) || baseRole;
     const playerKey = player.storytellerId || player.id || String(index);
+    if (index === revealIndex) {
+      const demons = rootState.players.players
+        .map((p, i) => (p.role?.team === "demon" ? i : -1))
+        .filter((i) => i >= 0);
+      if (demons.length)
+        steps.push({
+          id: "firstNight-marionette-reveal-" + playerKey,
+          order: 12,
+          roleId: "marionette",
+          roleName: "提线木偶",
+          team: "minion",
+          playerIndexes: demons,
+          marionetteIndex: index,
+          reminder: "唤醒恶魔，告知" + (index + 1) + "号是提线木偶",
+        });
+    }
     const runtime =
       state.roleStates[playerKey] || state.roleStates[index] || {};
     const role = resolveNightRole({
@@ -253,7 +283,11 @@ export const buildNightSteps = (state, rootState) => {
       });
     }
     const notify = runtime.roleChangeNotify;
-    if (notify && notify.night === state.night && baseRole.id === notify.roleId) {
+    if (
+      notify &&
+      notify.night === state.night &&
+      baseRole.id === notify.roleId
+    ) {
       steps.push({
         id: `${notify.sourceStepId}-notify-${playerKey}`,
         order: notify.order,
@@ -279,7 +313,7 @@ export const buildNightSteps = (state, rootState) => {
       (!role.otherNight ||
         ["grandmother", "chef", "investigator"].includes(role.id));
     const wakePhase = firstWake ? "firstNight" : state.phase;
-    if (!role[wakePhase]) return;
+    if (!role[wakePhase] || (puppet && role.id === "lunatic")) return;
     if (role.id === "damsel" && state.phase === "otherNight") return;
     if (
       role.id === "mezepheles" &&
@@ -352,7 +386,10 @@ export const buildNightSteps = (state, rootState) => {
         : role.id === "damsel" && state.phase === "firstNight"
         ? rootState.players.players
             .map((candidate, candidateIndex) =>
-              candidate.role.team === "minion" ? candidateIndex : -1,
+              candidate.role.team === "minion" &&
+              !isPlayerTheMarionette(candidate, rootState.roles)
+                ? candidateIndex
+                : -1,
             )
             .filter((candidateIndex) => candidateIndex >= 0)
         : [index];
@@ -416,13 +453,14 @@ export const buildNightSteps = (state, rootState) => {
         ? Boolean(stepConfig.playerWoke)
         : effectiveBehavior.playerWoke !== false;
     const isGainedAbility = Boolean(role.id && role.id !== sourceRoleId);
-    const informationPolicy = effectiveBehavior.information
-      ? getInformationPolicy({
-          actor: player,
-          players: rootState.players.players,
-          roles: rootState.roles,
-        })
-      : "";
+    const informationPolicy =
+      puppet || effectiveBehavior.information
+        ? getInformationPolicy({
+            actor: player,
+            players: rootState.players.players,
+            roles: rootState.roles,
+          })
+        : "";
     const killerIndex =
       role.id === "sage"
         ? findSageKillerIndex({
@@ -442,7 +480,7 @@ export const buildNightSteps = (state, rootState) => {
       roleId: role.id,
       sourceRoleId,
       roleName: isGainedAbility
-        ? sourceRoleId === "drunk"
+        ? sourceRoleId === "drunk" || puppet
           ? `${role.name}（${sourceRole.name}）`
           : sourceRoleId === "bianlianshi" || sourceRoleId === "cannibal"
           ? `${sourceRole.name}（${role.name}）`
@@ -453,7 +491,7 @@ export const buildNightSteps = (state, rootState) => {
         ? `${role.name}（${player.gainedRole.name}）`
         : role.name,
       team:
-        isGainedAbility && sourceRoleId === "drunk"
+        isGainedAbility && (sourceRoleId === "drunk" || puppet)
           ? sourceRole.team
           : role.team,
       playerIndexes,

@@ -154,6 +154,32 @@
         </li>
 
         <SetupExpandableItem
+          v-if="marionetteIndex >= 0"
+          title="提线木偶"
+          :meta="marionetteLabel"
+          :done="!needsMarionetteRole"
+          :active="needsMarionetteRole || marionetteActive"
+          :subrows="marionetteRows"
+          :expanded="marionetteExpanded"
+          toggle-title="提线木偶附属配置"
+          @toggle-expand="toggleMarionetteExtras"
+          @subrow-action="handleDrunkSubrowAction($event, true)"
+        >
+          <template #main-action>
+            <button
+              v-if="marionettePlayer.role.id === 'marionette'"
+              class="mini-action"
+              type="button"
+              :class="{ active: needsMarionetteRole }"
+              @click="$emit('open-drunk-disguise', marionetteIndex)"
+            >
+              {{ (marionettePlayer.gainedRole || {}).name || "认知覆盖" }}
+            </button>
+            <span v-else>{{ marionettePlayer.role.name }}</span>
+          </template>
+        </SetupExpandableItem>
+
+        <SetupExpandableItem
           v-if="hasDrunkSetupItem"
           :done="!hasUnconfiguredDrunk"
           :active="hasUnconfiguredDrunk || hasActiveDrunkSubrow"
@@ -359,7 +385,7 @@
           <strong>
             {{ activeTbIntroDraftTitle }}
             <span v-if="activeTbIntroDraft.isDrunkDisguise" class="drunk-tag">
-              酒鬼·可选
+              认知覆盖·可选
             </span>
           </strong>
           <span class="setup-intro-seat">
@@ -392,11 +418,15 @@
               <span
                 class="target-counter"
                 :class="{
-                  ready: activeTbIntroDraft.playerIndexes.length === introTargetCount,
+                  ready:
+                    activeTbIntroDraft.playerIndexes.length ===
+                    introTargetCount,
                 }"
               >
                 <font-awesome-icon icon="bullseye" />
-                目标 {{ activeTbIntroDraft.playerIndexes.length }}/{{ introTargetCount }}
+                目标 {{ activeTbIntroDraft.playerIndexes.length }}/{{
+                  introTargetCount
+                }}
               </span>
               <div
                 v-if="activeTbIntroDraft.playerIndexes.length"
@@ -410,11 +440,16 @@
                   {{ formatPlayerLabel(idx) }}
                 </span>
               </div>
-              <span v-else class="target-empty">请点选圆桌 {{ introTargetCount }} 名玩家</span>
+              <span v-else class="target-empty"
+                >请点选圆桌 {{ introTargetCount }} 名玩家</span
+              >
             </div>
           </div>
 
-          <div v-if="activeTbIntroDraft.roleId !== 'noble'" class="hub-actions compact">
+          <div
+            v-if="activeTbIntroDraft.roleId !== 'noble'"
+            class="hub-actions compact"
+          >
             <button
               type="button"
               class="hub-btn grow"
@@ -448,7 +483,8 @@
           </button>
           <button
             v-if="
-              (activeTbIntroDraft.isDrunkDisguise || activeTbIntroDraft.roleId === 'noble') &&
+              (activeTbIntroDraft.isDrunkDisguise ||
+                activeTbIntroDraft.roleId === 'noble') &&
               isActiveTbIntroDraftSaved
             "
             type="button"
@@ -495,7 +531,10 @@ import {
   canRegisterAsGood,
   formatPlayerLabel,
   getPlayerAlignment,
+  getPlayerRealTeam,
   getPlayerRealRoleId,
+  hasFalseGoodRole,
+  findMarionetteIndex,
   isPlayerTheDrunk,
 } from "../../engine/rules";
 import { canShowNobleInfo } from "../../engine/roles/noble";
@@ -513,6 +552,7 @@ export default {
   },
   data() {
     return {
+      marionetteExpanded: false,
       drunkExtrasExpanded: false,
       lunaticExtrasExpanded: false,
     };
@@ -563,12 +603,41 @@ export default {
         this.players.length <= this.maxPlayers &&
         this.assignedCount === this.players.length &&
         this.isEvilTwinConfigured &&
+        !this.needsMarionetteRole &&
         !this.hasUnconfiguredDrunk &&
         !this.hasUnconfiguredLunatic &&
         this.isTbIntroConfigured &&
         this.isRedHerringConfigured &&
         this.isGrandmotherConfigured
       );
+    },
+    marionetteIndex() {
+      return findMarionetteIndex(this.players, this.roles);
+    },
+    marionettePlayer() {
+      return this.players[this.marionetteIndex];
+    },
+    needsMarionetteRole() {
+      return (
+        this.marionettePlayer?.role.id === "marionette" &&
+        !this.marionettePlayer.gainedRole?.id
+      );
+    },
+    marionetteLabel() {
+      const i = this.marionetteIndex;
+      const n = this.players.length;
+      const adjacent = [1, -1].some(
+        (d) => this.players[(i + d + n) % n]?.role?.team === "demon",
+      );
+      return this.formatPlayerLabel(i) + (adjacent ? "" : " · 未与恶魔邻座");
+    },
+    marionetteRows() {
+      return this.disguiseRows.filter(
+        (row) => row.seat === this.marionetteIndex,
+      );
+    },
+    marionetteActive() {
+      return this.marionetteRows.some((row) => row.active);
     },
     unconfiguredDrunkSeatIndex() {
       return this.players.findIndex(
@@ -619,11 +688,17 @@ export default {
       );
     },
     drunkSubrows() {
+      return this.disguiseRows.filter(
+        (row) => row.seat !== this.marionetteIndex,
+      );
+    },
+    disguiseRows() {
       const rows = [];
       this.drunkTbIntroSetupItems.forEach((item) => {
         rows.push({
           key: `tb-intro-${item.playerKey}-${item.roleId}`,
           kind: "tb-intro",
+          seat: item.playerIndex,
           tbIntroItem: item,
           label: item.roleId === "noble" ? "贵族" : "信息",
           meta: item.configured ? this.formatTbIntroConfigSummary(item) : "",
@@ -635,6 +710,7 @@ export default {
       });
       if (this.hasFortuneTeller && this.isFortuneTellerDrunkDisguise) {
         rows.push({
+          seat: this.fortuneTellerSeatIndex,
           key: "drunk-red-herring",
           kind: "red-herring",
           label: "宿敌",
@@ -653,6 +729,7 @@ export default {
       }
       if (this.hasGrandmother && this.isGrandmotherDrunkDisguise) {
         rows.push({
+          seat: this.grandmotherSeatIndex,
           key: "drunk-grandchild",
           kind: "grandchild",
           label: "孙子",
@@ -683,7 +760,8 @@ export default {
     unconfiguredLunaticSeatIndex() {
       return this.players.findIndex(
         (player) =>
-          player.role?.id === "lunatic" && player.gainedRole?.team !== "demon",
+          getPlayerRealRoleId(player, this.roles) === "lunatic" &&
+          player.gainedRole?.team !== "demon",
       );
     },
     hasUnconfiguredLunatic() {
@@ -692,7 +770,8 @@ export default {
     configuredLunaticSeatIndex() {
       return this.players.findIndex(
         (player) =>
-          player.role?.id === "lunatic" && player.gainedRole?.team === "demon",
+          getPlayerRealRoleId(player, this.roles) === "lunatic" &&
+          player.gainedRole?.team === "demon",
       );
     },
     configuredLunaticDemonName() {
@@ -712,14 +791,16 @@ export default {
       return idx >= 0 ? this.formatPlayerLabel(idx) : "";
     },
     lunaticSeatIndex() {
-      return this.players.findIndex((player) => player.role?.id === "lunatic");
+      return this.players.findIndex(
+        (player) => getPlayerRealRoleId(player, this.roles) === "lunatic",
+      );
     },
     lunaticMaxMinions() {
       const nonTravelers = this.players.filter(
         (p) => p.role?.team !== "traveler",
       ).length;
       const realMinionCount = this.players.filter(
-        (p) => p.role?.team === "minion",
+        (p) => getPlayerRealTeam(p, this.roles) === "minion",
       ).length;
       if (realMinionCount > 0) return realMinionCount;
       if (nonTravelers >= 13) return 3;
@@ -835,7 +916,9 @@ export default {
       const draft = this.activeTbIntroDraft;
       if (draft?.roleId === "noble" && draft.playerIndexes.length === 3) {
         const targets = draft.playerIndexes.map((i) => this.players[i]);
-        return canShowNobleInfo(targets, this.roles) ? "" : "所选三人中应恰有一名邪恶玩家";
+        return canShowNobleInfo(targets, this.roles)
+          ? ""
+          : "所选三人中应恰有一名邪恶玩家";
       }
       if (
         !draft ||
@@ -873,14 +956,14 @@ export default {
       const realIdx = this.players.findIndex(
         (player) =>
           player.role?.id === "fortuneteller" &&
-          !isPlayerTheDrunk(player, this.roles),
+          !hasFalseGoodRole(player, this.roles),
       );
       if (realIdx >= 0) return realIdx;
       return this.players.findIndex(
         (player) =>
           (player.role?.id === "fortuneteller" &&
-            isPlayerTheDrunk(player, this.roles)) ||
-          (player.role?.id === "drunk" &&
+            hasFalseGoodRole(player, this.roles)) ||
+          (["drunk", "marionette"].includes(player.role?.id) &&
             player.gainedRole?.id === "fortuneteller"),
       );
     },
@@ -890,7 +973,7 @@ export default {
     isFortuneTellerDrunkDisguise() {
       return (
         this.hasFortuneTeller &&
-        isPlayerTheDrunk(this.players[this.fortuneTellerSeatIndex], this.roles)
+        hasFalseGoodRole(this.players[this.fortuneTellerSeatIndex], this.roles)
       );
     },
     redHerringPlayerIndex() {
@@ -902,7 +985,7 @@ export default {
       if (this.players[idx]?.role?.team === "traveler") return false;
       return (
         this.isFortuneTellerDrunkDisguise ||
-        getPlayerAlignment(this.players[idx]) === "good"
+        getPlayerAlignment(this.players[idx], this.roles) === "good"
       );
     },
     isRedHerringConfigured() {
@@ -915,14 +998,14 @@ export default {
       const realIdx = this.players.findIndex(
         (player) =>
           player.role?.id === "grandmother" &&
-          !isPlayerTheDrunk(player, this.roles),
+          !hasFalseGoodRole(player, this.roles),
       );
       if (realIdx >= 0) return realIdx;
       return this.players.findIndex(
         (player) =>
           (player.role?.id === "grandmother" &&
-            isPlayerTheDrunk(player, this.roles)) ||
-          (player.role?.id === "drunk" &&
+            hasFalseGoodRole(player, this.roles)) ||
+          (["drunk", "marionette"].includes(player.role?.id) &&
             player.gainedRole?.id === "grandmother"),
       );
     },
@@ -932,7 +1015,7 @@ export default {
     isGrandmotherDrunkDisguise() {
       return (
         this.hasGrandmother &&
-        isPlayerTheDrunk(this.players[this.grandmotherSeatIndex], this.roles)
+        hasFalseGoodRole(this.players[this.grandmotherSeatIndex], this.roles)
       );
     },
     grandchildPlayerIndex() {
@@ -950,7 +1033,7 @@ export default {
       }
       return (
         this.isGrandmotherDrunkDisguise ||
-        getPlayerAlignment(this.players[idx]) === "good"
+        getPlayerAlignment(this.players[idx], this.roles) === "good"
       );
     },
     isGrandmotherConfigured() {
@@ -1006,11 +1089,14 @@ export default {
       if (this.assignedCount !== this.players.length)
         return this.copyText("setupUnassignedHint");
       if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
+      if (this.needsMarionetteRole) return "请为提线木偶配置认知覆盖";
       if (this.hasUnconfiguredDrunk) return "请为酒鬼配置认知覆盖";
       if (this.hasUnconfiguredLunatic) return "请为疯子配置认知覆盖";
       if (!this.isTbIntroConfigured) {
         const missing = this.tbIntroSetupItems.find(
-          (item) => (!item.isDrunkDisguise || item.roleId === "noble") && !item.configured,
+          (item) =>
+            (!item.isDrunkDisguise || item.roleId === "noble") &&
+            !item.configured,
         );
         if (missing) {
           return `请先配置${missing.roleName}信息`;
@@ -1075,9 +1161,15 @@ export default {
         this.drunkExtrasExpanded = true;
       }
     },
-    handleDrunkSubrowAction(row) {
+    toggleMarionetteExtras() {
+      const active = this.marionetteRows.find((row) => row.active);
+      if (active) this.handleDrunkSubrowAction(active, true);
+      this.marionetteExpanded = !active && !this.marionetteExpanded;
+    },
+    handleDrunkSubrowAction(row, puppet = false) {
       if (!row) return;
-      this.drunkExtrasExpanded = true;
+      if (puppet) this.marionetteExpanded = true;
+      else this.drunkExtrasExpanded = true;
       if (row.kind === "tb-intro" && row.tbIntroItem) {
         this.toggleTbIntroConfiguration(row.tbIntroItem);
       } else if (row.kind === "red-herring") {

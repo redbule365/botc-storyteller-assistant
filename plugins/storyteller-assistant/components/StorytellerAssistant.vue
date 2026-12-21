@@ -363,8 +363,10 @@
             class="hub-top-arbitrary-btn is-artist"
             :class="{
               active: isAmnesiacPanelActive,
-              'is-standby': !isAmnesiacPanelActive && !amnesiacWindowInfo.handled,
-              'is-handled': !isAmnesiacPanelActive && amnesiacWindowInfo.handled,
+              'is-standby':
+                !isAmnesiacPanelActive && !amnesiacWindowInfo.handled,
+              'is-handled':
+                !isAmnesiacPanelActive && amnesiacWindowInfo.handled,
             }"
             :title="
               isAmnesiacPanelActive
@@ -588,6 +590,7 @@
 </template>
 
 <script>
+import { canChooseMarionetteRole } from "@/bluffs";
 import { mapGetters, mapMutations, mapState } from "vuex";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import CueDockOverlay from "./CueDockOverlay";
@@ -1048,7 +1051,9 @@ export default {
     },
     characterChoiceTitle() {
       if (this.characterChoiceMode === "drunk-setup") {
-        return "酒鬼认知覆盖";
+        return this.players[this.drunkSetupSeatIndex]?.role?.id === "marionette"
+          ? "提线木偶认知覆盖"
+          : "酒鬼认知覆盖";
       }
       if (this.characterChoiceMode === "lunatic-setup") {
         return "疯子认知覆盖";
@@ -1079,12 +1084,21 @@ export default {
     },
     availableActionCharacters() {
       if (this.characterChoiceMode === "drunk-setup") {
+        if (this.players[this.drunkSetupSeatIndex]?.role?.id === "marionette") {
+          return Array.from(this.roles.values()).filter((role) =>
+            canChooseMarionetteRole(
+              role,
+              this.players,
+              this.drunkSetupSeatIndex,
+            ),
+          );
+        }
         const inPlay = new Set();
         this.players.forEach((player, idx) => {
           if (player.role?.id) inPlay.add(player.role.id);
           if (
             idx !== this.drunkSetupSeatIndex &&
-            player.role?.id === "drunk" &&
+            ["drunk", "marionette"].includes(player.role?.id) &&
             player.gainedRole?.id
           ) {
             inPlay.add(player.gainedRole.id);
@@ -1123,7 +1137,8 @@ export default {
           (_, i) => String(i) !== this.activeCharacterSlotKey,
         );
         return Array.from(this.roles.values()).filter(
-          (role) => role.team === engineerTargetTeam && !occupied.includes(role.id),
+          (role) =>
+            role.team === engineerTargetTeam && !occupied.includes(role.id),
         );
       }
       if (!action?.characters && !action?.characterOnHitRoleId) return [];
@@ -1183,7 +1198,10 @@ export default {
       if (!drag.moved) return;
       const minTop = 52;
       const maxTop = Math.max(minTop, window.innerHeight - drag.height - 12);
-      this.capsuleDragTop = Math.min(maxTop, Math.max(minTop, drag.startTop + dy));
+      this.capsuleDragTop = Math.min(
+        maxTop,
+        Math.max(minTop, drag.startTop + dy),
+      );
     },
     handleCapsulePointerUp(event) {
       const drag = this.capsuleDrag;
@@ -1306,7 +1324,11 @@ export default {
       return formatPlayerLabel(this.players, index);
     },
     openDrunkDisguiseChoice(seatIdx) {
-      if (seatIdx < 0 || this.players[seatIdx]?.role?.id !== "drunk") return;
+      if (
+        seatIdx < 0 ||
+        !["drunk", "marionette"].includes(this.players[seatIdx]?.role?.id)
+      )
+        return;
       this.drunkSetupSeatIndex = seatIdx;
       this.characterChoiceMode = "drunk-setup";
       this.activeCharacterSlotKey = "";
@@ -1656,7 +1678,8 @@ export default {
       if (Number.isInteger(index) && this.actionStep?.action?.engineerMode) {
         this.characterChoiceMode = "engineer-minion";
         this.activeCharacterSlotKey = String(index);
-        this.pendingCharacterId = this.currentSelection.engineerCharacterIds?.[index] || "";
+        this.pendingCharacterId =
+          this.currentSelection.engineerCharacterIds?.[index] || "";
         this.showCharacterChoice = true;
         return;
       }
@@ -1691,10 +1714,17 @@ export default {
       if (!this.pendingCharacterId) return;
       if (this.characterChoiceMode === "drunk-setup") {
         if (this.drunkSetupSeatIndex >= 0) {
-          this.$store.dispatch("storyteller/configureDrunkPlayer", {
-            playerIndex: this.drunkSetupSeatIndex,
-            disguiseRoleId: this.pendingCharacterId,
-          });
+          const puppet =
+            this.players[this.drunkSetupSeatIndex]?.role?.id === "marionette";
+          this.$store.dispatch(
+            puppet
+              ? "storyteller/configureMarionettePlayer"
+              : "storyteller/configureDrunkPlayer",
+            {
+              playerIndex: this.drunkSetupSeatIndex,
+              disguiseRoleId: this.pendingCharacterId,
+            },
+          );
         }
         this.drunkSetupSeatIndex = -1;
         this.closeCharacterChoice();
@@ -1724,8 +1754,11 @@ export default {
         return;
       }
       if (this.characterChoiceMode === "engineer-minion") {
-        const characterIds = [...(this.currentSelection.engineerCharacterIds || [])];
-        characterIds[Number(this.activeCharacterSlotKey)] = this.pendingCharacterId;
+        const characterIds = [
+          ...(this.currentSelection.engineerCharacterIds || []),
+        ];
+        characterIds[Number(this.activeCharacterSlotKey)] =
+          this.pendingCharacterId;
         this.$store.commit("storyteller/setSelectionEngineerCharacterIds", {
           stepId: this.actionStep.id,
           characterIds,
@@ -2146,7 +2179,11 @@ export default {
       const revivals = (this.storyteller.lastNightRevivalIndexes || [])
         .filter((idx) => this.players[idx])
         .map((index) => this.formatPlayerLabel(index));
-      if (!deaths.length && !revivals.length && (this.storyteller.day || 0) <= 1) {
+      if (
+        !deaths.length &&
+        !revivals.length &&
+        (this.storyteller.day || 0) <= 1
+      ) {
         return null;
       }
       const tone = deaths.length
@@ -2182,11 +2219,7 @@ export default {
       this.dawnAnnouncementShownAt = Date.now();
     },
     showExecutionAnnouncement(entry) {
-      if (
-        !entry ||
-        !this.storyteller.enabled ||
-        this.session.isSpectator
-      ) {
+      if (!entry || !this.storyteller.enabled || this.session.isSpectator) {
         return;
       }
       const playerIndex = Number.isInteger(entry.playerIndex)
@@ -3164,7 +3197,9 @@ export default {
   svg {
     opacity: 0.92;
     filter: drop-shadow(0 0 4px rgba($gold, 0.35));
-    transition: transform 200ms ease, opacity 180ms ease;
+    transition:
+      transform 200ms ease,
+      opacity 180ms ease;
   }
 
   &:hover {

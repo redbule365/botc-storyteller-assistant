@@ -1,4 +1,5 @@
 import {
+  isPlayerTheMarionette,
   getPlayerRealTeam,
   isPlayerSoberAndHealthy,
   isRoleAbilityActive,
@@ -11,6 +12,7 @@ export const INFORMATION_POLICY = Object.freeze({
 });
 
 export const getInformationPolicy = ({ actor, players, roles }) => {
+  if (isPlayerTheMarionette(actor, roles)) return INFORMATION_POLICY.ARBITRARY;
   const vortoxForcesFalse =
     getPlayerRealTeam(actor, roles) === "townsfolk" &&
     isRoleAbilityActive(players, "vortox", roles);

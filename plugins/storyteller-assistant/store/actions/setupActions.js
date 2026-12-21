@@ -1,9 +1,10 @@
+import { canChooseMarionetteRole } from "@/bluffs";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
   getPlayerRealRoleId,
   getPlayerRealTeam,
-  isPlayerTheDrunk,
+  hasFalseGoodRole,
 } from "../../engine/rules";
 import {
   TB_INTRO_META,
@@ -41,6 +42,8 @@ import {
   getLunaticExpectedMinionCount,
   getSetupAutoStatus,
   pickBluffRoles,
+  hasMarionetteBluffConflict,
+  pickMarionetteDisguiseRole,
   pickDrunkDisguiseRole,
   pickEvilTwinIndex,
   pickGrandchildIndex,
@@ -420,6 +423,13 @@ export default {
     if (!getters.activeEvilTwinTask?.canUndoTrigger) return;
     dispatch("undoLastAction");
   },
+  configureMarionettePlayer({ dispatch, rootState }, payload) {
+    if (
+      rootState.players.players[payload.playerIndex]?.role?.id !== "marionette"
+    )
+      return;
+    return dispatch("configureDrunkPlayer", payload);
+  },
   configureDrunkPlayer(
     { state, rootState, commit },
     { playerIndex, disguiseRoleId },
@@ -427,7 +437,15 @@ export default {
     const players = rootState.players.players;
     const player = players[playerIndex];
     const disguiseRole = rootState.roles.get(disguiseRoleId);
-    if (!player || !disguiseRole || disguiseRole.team !== "townsfolk") return;
+    const puppet = player?.role?.id === "marionette";
+    const name = puppet ? "提线木偶" : "酒鬼";
+    if (!player || !disguiseRole) return;
+    if (
+      puppet
+        ? !canChooseMarionetteRole(disguiseRole, players, playerIndex)
+        : disguiseRole.team !== "townsfolk"
+    )
+      return;
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     const playerKey = getPlayerKey(player, playerIndex);
@@ -442,6 +460,12 @@ export default {
         },
         { root: true },
       );
+      if (puppet) {
+        (rootState.players.bluffs || []).forEach((role, index) => {
+          if (role?.id === disguiseRole.id)
+            commit("players/setBluff", { index, role: {} }, { root: true });
+        });
+      }
       if (previousDisguiseId && previousDisguiseId !== disguiseRole.id) {
         if (state.setup?.tbIntroConfigs?.[playerKey]) {
           commit("removeTbIntroConfig", playerKey);
@@ -454,7 +478,7 @@ export default {
           const hasRealFt = players.some(
             (p) =>
               p.role?.id === "fortuneteller" &&
-              !isPlayerTheDrunk(p, rootState.roles),
+              !hasFalseGoodRole(p, rootState.roles),
           );
           if (!hasRealFt) {
             const ftRole = rootState.roles.get("fortuneteller");
@@ -470,7 +494,7 @@ export default {
           const hasRealGm = players.some(
             (p) =>
               p.role?.id === "grandmother" &&
-              !isPlayerTheDrunk(p, rootState.roles),
+              !hasFalseGoodRole(p, rootState.roles),
           );
           if (!hasRealGm) {
             const gmRole = rootState.roles.get("grandmother");
@@ -485,7 +509,7 @@ export default {
       }
       commit("addEvent", {
         type: "setup",
-        text: `酒鬼认知覆盖配置：${formatPlayerLabel(
+        text: `${name}认知覆盖配置：${formatPlayerLabel(
           player,
           playerIndex,
         )} 认为自己是「${disguiseRole.name}」`,
@@ -493,8 +517,8 @@ export default {
       commit(
         "pushUndoEntry",
         createUndoEntry({
-          kind: "setup-drunk",
-          label: `配置酒鬼认知覆盖：${disguiseRole.name}`,
+          kind: puppet ? "setup-marionette" : "setup-drunk",
+          label: `配置${name}认知覆盖：${disguiseRole.name}`,
           before: beforeUndo,
         }),
       );
@@ -552,7 +576,9 @@ export default {
   },
   toggleLunaticMinionPlayer({ state, rootState, commit }, playerIndex) {
     const players = rootState.players.players || [];
-    const lunaticIdx = players.findIndex((p) => p.role?.id === "lunatic");
+    const lunaticIdx = players.findIndex(
+      (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
+    );
     const target = players[playerIndex];
     if (
       lunaticIdx < 0 ||
@@ -566,7 +592,7 @@ export default {
       (p) => p.role?.team !== "traveler",
     ).length;
     const realMinionCount = players.filter(
-      (p) => p.role?.team === "minion",
+      (p) => getPlayerRealTeam(p, rootState.roles) === "minion",
     ).length;
     const maxMinions =
       realMinionCount > 0
@@ -672,7 +698,7 @@ export default {
       playerIndex,
       playerKey,
       roleId,
-      isDrunkDisguise: isPlayerTheDrunk(player, rootState.roles),
+      isDrunkDisguise: hasFalseGoodRole(player, rootState.roles),
       playerIndexes: resolved ? [...resolved.playerIndexes] : [],
       characterId: resolved ? resolved.characterId : "",
       zeroOutsiders: Boolean(resolved?.zeroOutsiders),
@@ -758,7 +784,7 @@ export default {
     const playerKey = draft.playerKey || getPlayerKey(actor, draft.playerIndex);
     const roleName = roles?.get(draft.roleId)?.name || draft.roleId;
     const actorPrefix = draft.isDrunkDisguise
-      ? `${roleName}（酒鬼）`
+      ? `${roleName}（认知覆盖）`
       : roleName;
     commit("setApplyingTransaction", true);
     try {
@@ -830,9 +856,9 @@ export default {
       state.tbIntroDraft?.playerIndex === targetIndex
         ? state.tbIntroDraft.roleId
         : resolveTbIntroSeatRoleId(actor);
-    const isDrunk = isPlayerTheDrunk(actor, roles);
+    const isDrunk = hasFalseGoodRole(actor, roles);
     const roleName = roles?.get(roleId)?.name || roleId || "首夜信息";
-    const actorPrefix = isDrunk ? `${roleName}（酒鬼）` : roleName;
+    const actorPrefix = isDrunk ? `${roleName}（认知覆盖）` : roleName;
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
@@ -882,12 +908,12 @@ export default {
     const sourceKey = getPlayerKey(source, sourceIndex);
     const gained = source.role?.id === "bianlianshi";
     const isDrunkFt =
-      source.role?.id === "drunk" || isPlayerTheDrunk(source, roles);
+      source.role?.id === "drunk" || hasFalseGoodRole(source, roles);
     const target = players[playerIndex];
     if (
       !target ||
       target.role?.team === "traveler" ||
-      (!isDrunkFt && getPlayerAlignment(target) !== "good")
+      (!isDrunkFt && getPlayerAlignment(target, roles) !== "good")
     ) {
       return;
     }
@@ -908,7 +934,7 @@ export default {
         commit("setSelectingRedHerring", false);
         commit("addEvent", {
           type: "setup",
-          text: "清除占卜师（酒鬼）宿敌标记",
+          text: "清除占卜师（认知覆盖）宿敌标记",
         });
         commit(
           "pushUndoEntry",
@@ -942,7 +968,7 @@ export default {
       commit("addEvent", {
         type: "setup",
         text: `${
-          isDrunkFt ? "占卜师（酒鬼）宿敌" : "占卜师宿敌"
+          isDrunkFt ? "占卜师（认知覆盖）宿敌" : "占卜师宿敌"
         }：${formatPlayerLabel(target, playerIndex)}`,
       });
       commit(
@@ -971,15 +997,16 @@ export default {
     const players = rootState.players.players || [];
     const roles = rootState.roles;
     const realGmIdx = players.findIndex(
-      (p) => p.role?.id === "grandmother" && !isPlayerTheDrunk(p, roles),
+      (p) => p.role?.id === "grandmother" && !hasFalseGoodRole(p, roles),
     );
     const drunkGmIdx =
       realGmIdx >= 0
         ? -1
         : players.findIndex(
             (p) =>
-              (p.role?.id === "grandmother" && isPlayerTheDrunk(p, roles)) ||
-              (p.role?.id === "drunk" && p.gainedRole?.id === "grandmother"),
+              (p.role?.id === "grandmother" && hasFalseGoodRole(p, roles)) ||
+              (["drunk", "marionette"].includes(p?.role?.id) &&
+                p.gainedRole?.id === "grandmother"),
           );
     const gmIndex = realGmIdx >= 0 ? realGmIdx : drunkGmIdx;
     if (gmIndex < 0) return;
@@ -990,7 +1017,7 @@ export default {
       !target ||
       playerIndex === gmIndex ||
       target.role?.team === "traveler" ||
-      (!isDrunkGm && getPlayerAlignment(target) !== "good")
+      (!isDrunkGm && getPlayerAlignment(target, roles) !== "good")
     ) {
       return;
     }
@@ -1011,7 +1038,7 @@ export default {
         commit("setSelectingGrandchild", false);
         commit("addEvent", {
           type: "setup",
-          text: "清除祖母（酒鬼）孙子标记",
+          text: "清除祖母（认知覆盖）孙子标记",
         });
         commit(
           "pushUndoEntry",
@@ -1044,7 +1071,7 @@ export default {
       commit("addEvent", {
         type: "setup",
         text: `${
-          isDrunkGm ? "祖母（酒鬼）孙子" : "祖母孙子"
+          isDrunkGm ? "祖母（认知覆盖）孙子" : "祖母孙子"
         }：${formatPlayerLabel(target, playerIndex)}（${
           target.role?.name || "未知角色"
         }）`,
@@ -1127,10 +1154,18 @@ export default {
       commit("players/initializeAlignments", null, { root: true });
       players = rootState.players.players || [];
 
-      // 1. Drunk disguise
+      // 1. Perceived good roles
       players.forEach((player, playerIndex) => {
-        if (player?.role?.id === "drunk" && !player.gainedRole?.id) {
-          const disguiseRole = pickDrunkDisguiseRole({
+        if (
+          ["drunk", "marionette"].includes(player?.role?.id) &&
+          !player.gainedRole?.id
+        ) {
+          const pick =
+            player.role.id === "marionette"
+              ? pickMarionetteDisguiseRole
+              : pickDrunkDisguiseRole;
+          const disguiseRole = pick({
+            bluffs: rootState.players.bluffs,
             players,
             roles,
             random,
@@ -1148,7 +1183,7 @@ export default {
       // 2. Lunatic demon disguise
       players.forEach((player, playerIndex) => {
         if (
-          player?.role?.id === "lunatic" &&
+          getPlayerRealRoleId(player, rootState.roles) === "lunatic" &&
           player.gainedRole?.team !== "demon"
         ) {
           const demonRole = pickLunaticDemonRole({ players, roles, random });
@@ -1168,7 +1203,10 @@ export default {
         const existingBluffs = (rootState.players.bluffs || []).filter(
           (role) => role && role.id,
         );
-        if (existingBluffs.length < 3) {
+        if (
+          existingBluffs.length < 3 ||
+          hasMarionetteBluffConflict(players, existingBluffs, roles)
+        ) {
           const nextBluffs = pickBluffRoles({
             players,
             roles,
@@ -1226,7 +1264,7 @@ export default {
         }
       }
 
-      // 5. TB Intro roles (real + drunk disguise)
+      // 5. TB Intro roles (real + perceived)
       players.forEach((player, playerIndex) => {
         const roleId = resolveTbIntroSeatRoleId(player);
         if (!roleId) return;
@@ -1239,7 +1277,7 @@ export default {
         });
         if (resolved?.valid) return;
 
-        const isDrunkDisguise = isPlayerTheDrunk(player, roles);
+        const isDrunkDisguise = hasFalseGoodRole(player, roles);
         const picked = pickTbIntroConfig({
           roleId,
           actorIndex: playerIndex,
@@ -1286,7 +1324,7 @@ export default {
         });
       });
 
-      // 6. Fortune Teller Red Herring (real + drunk disguise)
+      // 6. Fortune Teller Red Herring (real + perceived)
       const ftInfo = findFortuneTellerSetupSeat(players, roles);
       if (ftInfo.seatIndex >= 0) {
         const currentRhIdx = getRedHerringPlayerIndex(players, roles);
@@ -1295,10 +1333,11 @@ export default {
           currentRhIdx < players.length &&
           players[currentRhIdx]?.role?.team !== "traveler" &&
           (ftInfo.isDrunkDisguise ||
-            getPlayerAlignment(players[currentRhIdx]) === "good");
+            getPlayerAlignment(players[currentRhIdx], roles) === "good");
         if (!validRh) {
           const rhIdx = pickRedHerringIndex({
             players,
+            roles,
             isDrunkDisguise: ftInfo.isDrunkDisguise,
             random,
           });
@@ -1333,7 +1372,7 @@ export default {
         }
       }
 
-      // 7. Grandmother Grandchild (real + drunk disguise)
+      // 7. Grandmother Grandchild (real + perceived)
       const gmInfo = findGrandmotherSetupSeat(players, roles);
       if (gmInfo.seatIndex >= 0) {
         const currentGcIdx = findGrandchildIndex(players, roles);
@@ -1343,10 +1382,11 @@ export default {
           currentGcIdx !== gmInfo.seatIndex &&
           players[currentGcIdx]?.role?.team !== "traveler" &&
           (gmInfo.isDrunkDisguise ||
-            getPlayerAlignment(players[currentGcIdx]) === "good");
+            getPlayerAlignment(players[currentGcIdx], roles) === "good");
         if (!validGc) {
           const gcIdx = pickGrandchildIndex({
             players,
+            roles,
             gmIndex: gmInfo.seatIndex,
             isDrunkDisguise: gmInfo.isDrunkDisguise,
             random,
@@ -1383,7 +1423,9 @@ export default {
       }
 
       // 8. Lunatic fake minions & fake bluffs
-      const lunaticIdx = players.findIndex((p) => p?.role?.id === "lunatic");
+      const lunaticIdx = players.findIndex(
+        (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
+      );
       if (lunaticIdx >= 0 && showBluffs) {
         const expectedMinions = getLunaticExpectedMinionCount(players);
         const currentMinions = (state.setup?.lunaticMinionIndexes || []).filter(
@@ -1459,8 +1501,12 @@ export default {
       commit("players/initializeAlignments", null, { root: true });
       const players = rootState.players.players;
       commit("start", {
-        roleIds: players.map((player) => player.role?.id || ""),
-        alignments: players.map((player) => player.alignment || ""),
+        roleIds: players.map((player) =>
+          getPlayerRealRoleId(player, rootState.roles),
+        ),
+        alignments: players.map((player) =>
+          getPlayerAlignment(player, rootState.roles),
+        ),
       });
       dispatch("initializeGameEffects");
       const hasEvilTwin = players.some(

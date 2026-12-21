@@ -7,7 +7,7 @@ export const resolveTbIntroSeatRoleId = (player) => {
     return player.role.id;
   }
   if (
-    player.role?.id === "drunk" &&
+    ["drunk", "marionette"].includes(player?.role?.id) &&
     TB_INTRO_ROLE_IDS.includes(player.gainedRole?.id)
   ) {
     return player.gainedRole.id;

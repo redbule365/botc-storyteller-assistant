@@ -598,7 +598,9 @@
       <div class="step-identity">
         <div class="step-title-row">
           <h2 class="role-title">艺术家</h2>
-          <span class="team-pill townsfolk">即时裁定</span>
+          <span class="team-pill townsfolk">{{
+            artistWindowInfo.isMarionette ? "提线木偶假能力" : "即时裁定"
+          }}</span>
         </div>
         <p class="instant-sub-meta">
           {{ artistWindowInfo.artistLabel }} · 每局一次是非提问
@@ -607,7 +609,10 @@
     </div>
 
     <div
-      v-if="artistWindowInfo.healthStatus !== 'healthy'"
+      v-if="
+        !artistWindowInfo.isMarionette &&
+        artistWindowInfo.healthStatus !== 'healthy'
+      "
       class="alert-pill warning compact"
     >
       <font-awesome-icon icon="exclamation-triangle" />
@@ -625,7 +630,10 @@
     <div v-if="!artistWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="palette" />
-        <span>私下回答「是」或「否」后，点击确认标记能力已使用</span>
+        <span v-if="artistWindowInfo.isMarionette"
+          >可任意回答「是」或「否」</span
+        >
+        <span v-else>私下回答「是」或「否」后，点击确认标记能力已使用</span>
       </div>
     </div>
 

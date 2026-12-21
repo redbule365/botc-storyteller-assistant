@@ -192,5 +192,39 @@
       "vortox"
     ],
     "isOfficial": false
+  },
+  {
+    "id": "swds",
+    "name": "死无定数",
+    "author": "Matt",
+    "description": "死亡信号与认知迷雾交织的经典进阶剧本。普卡的延迟毒杀与诺-达鲺的邻座中毒令信息真假难辨，教父、刺客与祖母让夜死人数扑朔迷离，而疯子与提线木偶更在暗处悄然颠覆阵营认知。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "clockmaker",
+      "grandmother",
+      "librarian",
+      "empath",
+      "fortuneteller",
+      "exorcist",
+      "flowergirl",
+      "oracle",
+      "undertaker",
+      "artist",
+      "slayer",
+      "seamstress",
+      "monk",
+      "lunatic",
+      "mutant",
+      "sweetheart",
+      "recluse",
+      "godfather",
+      "assassin",
+      "scarletwoman",
+      "marionette",
+      "nodashii",
+      "pukka"
+    ],
+    "isOfficial": false
   }
 ]

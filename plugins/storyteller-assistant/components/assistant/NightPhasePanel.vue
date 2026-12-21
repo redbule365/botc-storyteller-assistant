@@ -228,7 +228,7 @@
       <div
         v-else-if="
           currentStep.informationPolicy === 'arbitrary' &&
-          currentStep.sourceRoleId !== 'drunk'
+          !['drunk', 'marionette'].includes(currentStep.sourceRoleId)
         "
         class="alert-pill warning compact"
       >
@@ -749,7 +749,8 @@
                   :class="engineerMinionName(idx) ? 'primary' : 'secondary'"
                   @click="$emit('open-character-choice', idx)"
                 >
-                  {{ formatPlayerLabel(seat) }} · {{ engineerMinionName(idx) || "选择爪牙" }}
+                  {{ formatPlayerLabel(seat) }} ·
+                  {{ engineerMinionName(idx) || "选择爪牙" }}
                 </button>
               </div>
             </div>
@@ -1199,6 +1200,7 @@ import Token from "@/components/Token";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  getPlayerRealRoleId,
   getPlayerRealTeam,
   isZombuulFakeDead,
 } from "../../engine/rules";
@@ -1554,7 +1556,7 @@ export default {
         const canAdjustFakeInfo =
           this.storyteller.phase === "firstNight" && !evalInfo.isTeensyville;
         const realMinionCount = this.players.filter(
-          (p) => p.role?.team === "minion",
+          (p) => getPlayerRealTeam(p, this.roles) === "minion",
         ).length;
         const maxMinions =
           realMinionCount > 0
@@ -1657,7 +1659,7 @@ export default {
       // Real Demon step: show Lunatic identity on demon-info and attack targets if any
       if (step.roleId === "demon-info") {
         const lunaticIdx = this.players.findIndex(
-          (p) => p.role?.id === "lunatic",
+          (p) => getPlayerRealRoleId(p, this.roles) === "lunatic",
         );
         if (lunaticIdx >= 0) {
           warnings.push(
@@ -1695,7 +1697,9 @@ export default {
         }
         if (selected.length) {
           const target = this.players[selected[0]];
-          if (target?.role?.team === "demon") {
+          if (!step.abilityActive) {
+            headline = "驱魔无效";
+          } else if (target?.role?.team === "demon") {
             headline = `命中恶魔 ${this.formatPlayerLabel(selected[0])}！`;
             warnings.push(
               "请唤醒恶魔展示驱魔人标记并指向驱魔人，恶魔今晚不再行动",
@@ -2144,7 +2148,8 @@ export default {
       });
     },
     engineerMinionName(idx) {
-      return this.roles.get(this.currentSelection.engineerCharacterIds?.[idx])?.name;
+      return this.roles.get(this.currentSelection.engineerCharacterIds?.[idx])
+        ?.name;
     },
     setMezephelesSecretWord(secretWord) {
       if (!this.currentStep) return;
