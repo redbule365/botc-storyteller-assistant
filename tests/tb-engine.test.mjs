@@ -710,11 +710,13 @@ test("10. Virgin, Slayer, Saint, Mayor 3-alive peaceful win, Undertaker, and Und
   );
 
   // Slayer shoots Imp (5) -> Imp dies -> Good wins!
-  store.dispatch("storyteller/beginDaySlayer", 1);
+  store.dispatch("storyteller/openSlayerPanel");
   store.dispatch("storyteller/selectPlayer", 5);
-  store.dispatch("storyteller/confirmDaySlayer");
+  store.dispatch("storyteller/confirmSlayerShot");
   assert.equal(store.state.storyteller.phase, "ended");
   assert.equal(store.state.storyteller.winner, "善良");
+
+  assert.equal(Object.values(store.state.storyteller.demonKillAnimations)[0]?.variant, "shot");
 
   // Undo Slayer shot -> back to Day, Imp alive!
   store.dispatch("storyteller/undoLastAction");
@@ -813,9 +815,11 @@ test("11. Poisoned Slayer shot has no effect & Butler master reminder", () => {
   });
   assert.equal(shotEval.killsTarget, false);
 
-  store.dispatch("storyteller/beginDaySlayer", 0);
+  store.dispatch("storyteller/openSlayerPanel");
   store.dispatch("storyteller/selectPlayer", 4);
-  store.dispatch("storyteller/confirmDaySlayer");
+  store.dispatch("storyteller/confirmSlayerShot");
+  assert.deepEqual(store.state.storyteller.demonKillAnimations, {});
+  assert.equal(store.getters["storyteller/slayerWindowInfo"].handled, true);
   assert.equal(store.state.players.players[4].isDead, false);
   assert.equal(store.state.storyteller.phase, "day");
 });

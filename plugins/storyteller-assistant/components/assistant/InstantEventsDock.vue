@@ -295,6 +295,23 @@
       </button>
 
       <button
+        v-if="showSlayerEvent"
+        type="button"
+        class="hub-top-arbitrary-btn is-slayer"
+        :class="{
+          active: !storyteller.collapsed && isSlayerPanelActive,
+          'is-standby': !isSlayerPanelActive && !slayerWindowInfo.handled,
+          'is-handled': slayerWindowInfo.handled,
+        }"
+        title="猎手"
+        :aria-pressed="!storyteller.collapsed && isSlayerPanelActive"
+        @click="$emit('toggle-slayer')"
+      >
+        <font-awesome-icon icon="crosshairs" />
+        <span>猎手</span>
+      </button>
+
+      <button
         v-if="showRightDockPsychopath"
         type="button"
         class="hub-top-arbitrary-btn is-madness"
@@ -391,6 +408,7 @@ export default {
       type: Boolean,
       default: false,
     },
+    showSlayerEvent: Boolean,
     showPsychopathEvent: {
       type: Boolean,
       default: false,
@@ -423,6 +441,8 @@ export default {
       "amnesiacWindowInfo",
       "isDamselPanelActive",
       "damselGuessWindowInfo",
+      "isSlayerPanelActive",
+      "slayerWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "bianlianshiWindowInfo",
@@ -486,6 +506,7 @@ export default {
           this.showRightDockArtist ||
           this.showRightDockAmnesiac ||
           this.showRightDockDamsel ||
+          this.showSlayerEvent ||
           this.showRightDockPsychopath ||
           this.showRightDockBianlianshi,
       );
@@ -671,6 +692,17 @@ $ink-muted: rgba(246, 239, 224, 0.72);
         rgba(150, 56, 194, 0.58),
         rgba(34, 14, 48, 0.9)
       );
+    }
+  }
+
+  &.is-slayer.is-standby {
+    color: #ffe5aa;
+    border-color: #b68b4d;
+    background: linear-gradient(135deg, #54351f, #24191b);
+
+    &:hover {
+      border-color: #ffdb88;
+      color: #fff2ce;
     }
   }
 

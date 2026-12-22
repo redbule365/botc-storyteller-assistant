@@ -1710,6 +1710,14 @@ export default {
       );
       return;
     }
+    if (getters.isSlayerPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setSlayerSelection",
+        state.slayerSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
     if (getters.isPsychopathPanelActive) {
       if (!getters.canSelectPlayer(playerIndex)) return;
       commit(

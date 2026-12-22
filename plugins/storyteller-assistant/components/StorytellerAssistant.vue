@@ -57,6 +57,7 @@
       :show-artist-event="showArtistEvent"
       :show-amnesiac-event="showAmnesiacEvent"
       :show-damsel-event="showDamselEvent"
+      :show-slayer-event="showSlayerEvent"
       :show-psychopath-event="showPsychopathEvent"
       :show-bianlianshi-event="showBianlianshiEvent"
       :is-bianlianshi-panel-active="isBianlianshiPanelActive"
@@ -67,6 +68,7 @@
       @toggle-artist="toggleArtistPanel"
       @toggle-amnesiac="toggleAmnesiacPanel"
       @toggle-damsel="toggleDamselPanel"
+      @toggle-slayer="toggleSlayerPanel"
       @toggle-psychopath="togglePsychopathPanel"
       @toggle-bianlianshi="toggleBianlianshiPanel"
     />
@@ -391,6 +393,23 @@
           </button>
 
           <button
+            v-if="showSlayerEvent"
+            type="button"
+            class="hub-top-arbitrary-btn is-slayer"
+            :class="{
+              active: isSlayerPanelActive,
+              'is-standby': !isSlayerPanelActive && !slayerWindowInfo.handled,
+              'is-handled': slayerWindowInfo.handled,
+            }"
+            title="猎手"
+            :aria-pressed="isSlayerPanelActive"
+            @click="toggleSlayerPanel"
+          >
+            <font-awesome-icon icon="crosshairs" />
+            <span>猎手</span>
+          </button>
+
+          <button
             v-if="showBianlianshiEvent"
             type="button"
             class="hub-top-arbitrary-btn is-sweetheart"
@@ -472,6 +491,7 @@
             isArtistPanelActive ||
             isAmnesiacPanelActive ||
             isDamselPanelActive ||
+            isSlayerPanelActive ||
             isPsychopathPanelActive ||
             isBianlianshiPanelActive
           "
@@ -773,6 +793,8 @@ export default {
       "amnesiacWindowInfo",
       "isDamselPanelActive",
       "damselGuessWindowInfo",
+      "isSlayerPanelActive",
+      "slayerWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "bianlianshiWindowInfo",
@@ -826,6 +848,7 @@ export default {
       if (this.isDamselPanelActive) {
         return `${this.phaseTitle} · 落难少女`;
       }
+      if (this.isSlayerPanelActive) return "猎手";
       if (this.isPsychopathPanelActive) {
         return `${this.phaseTitle} · 精神病患者`;
       }
@@ -898,6 +921,9 @@ export default {
           !this.isMidgameEvilTwinTask,
       );
     },
+    showSlayerEvent() {
+      return this.slayerWindowInfo.active && !this.isMidgameEvilTwinTask;
+    },
     showPsychopathEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
@@ -929,6 +955,7 @@ export default {
           this.isArtistPanelActive ||
           this.isAmnesiacPanelActive ||
           this.isDamselPanelActive ||
+          this.isSlayerPanelActive ||
           this.isPsychopathPanelActive,
       );
     },
@@ -948,6 +975,7 @@ export default {
           this.showArtistEvent ||
           this.showAmnesiacEvent ||
           this.showDamselEvent ||
+          this.showSlayerEvent ||
           this.showPsychopathEvent ||
           this.showBianlianshiEvent,
       );
@@ -1587,6 +1615,18 @@ export default {
         this.$store.dispatch("storyteller/openDamselPanel");
       }
     },
+    toggleSlayerPanel() {
+      this.bianlianshiPanelOpen = false;
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (this.isSlayerPanelActive) return;
+      }
+      this.$store.dispatch(
+        this.isSlayerPanelActive
+          ? "storyteller/closeSlayerPanel"
+          : "storyteller/openSlayerPanel",
+      );
+    },
     togglePsychopathPanel() {
       if (this.storyteller.collapsed) {
         this.setCollapsed(false);
@@ -1613,6 +1653,9 @@ export default {
       }
       if (this.isMadnessPanelActive) {
         this.$store.dispatch("storyteller/closeMadnessPanel");
+      }
+      if (this.isSlayerPanelActive) {
+        this.$store.dispatch("storyteller/closeSlayerPanel");
       }
       if (this.isArtistPanelActive) {
         this.$store.dispatch("storyteller/closeArtistPanel");
@@ -3334,6 +3377,17 @@ export default {
         rgba(150, 56, 194, 0.58),
         rgba(34, 14, 48, 0.9)
       );
+    }
+  }
+
+  &.is-slayer.is-standby {
+    color: #ffe5aa;
+    border-color: #b68b4d;
+    background: linear-gradient(135deg, #54351f, #24191b);
+
+    &:hover {
+      border-color: #ffdb88;
+      color: #fff2ce;
     }
   }
 

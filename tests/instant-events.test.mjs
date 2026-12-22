@@ -509,3 +509,104 @@ test("6. Amnesiac daytime inquiry activates as instant event, records daily gues
   });
   assert.equal(store.getters["storyteller/amnesiacWindowInfo"].active, false);
 });
+
+test("猎手仅白天待命，面板互斥且只能选中存活目标", () => {
+  const store = createTestStore("tb", [
+    "slayer",
+    "recluse",
+    "chef",
+    "poisoner",
+    "imp",
+  ]);
+  const state = store.state.storyteller;
+  const players = store.state.players.players;
+  const info = () => store.getters["storyteller/slayerWindowInfo"];
+  store.dispatch("storyteller/startGame");
+  assert.equal(info().active, false);
+  store.dispatch("storyteller/beginDay");
+  players[0].isDead = true;
+  assert.equal(info().active, false);
+  players[0].isDead = false;
+  players[2].isDead = true;
+  store.commit("storyteller/setArtistPanelOpen", true);
+  store.dispatch("storyteller/openSlayerPanel");
+  assert.equal(state.artistPanelOpen, false);
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [0]);
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.equal(info().selectedIndex, -1);
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.deepEqual(store.getters["storyteller/selectedTargetPlayerIndexes"], [
+    1,
+  ]);
+  assert.equal(info().evaluation.isRecluseCandidate, true);
+  assert.equal(info().evaluation.killsTarget, false);
+  store.commit("storyteller/setSlayerRegisterRecluse", true);
+  assert.equal(info().evaluation.killsTarget, true);
+  store.commit("storyteller/setDamselPanelOpen", true);
+  assert.equal(state.slayerPanelOpen, false);
+  assert.equal(state.slayerSelection, -1);
+  assert.equal(state.slayerRegisterRecluse, false);
+  store.dispatch("storyteller/openSlayerPanel");
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/confirmSlayerShot");
+  assert.equal(state.slayerPanelOpen, false);
+  assert.equal(players[3].isDead, false);
+  assert.deepEqual(state.demonKillAnimations, {});
+  assert.ok(
+    players[0].reminders.some(
+      (r) => r.storytellerKey === "ability-used-0-slayer",
+    ),
+  );
+  players[0].isDead = true;
+  assert.equal(info().handled, true);
+  store.dispatch("storyteller/openSlayerPanel");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), false);
+});
+
+test("提线木偶假猎手开枪无效，仍消耗能力", () => {
+  const store = createTestStore("tb", [
+    "slayer",
+    "recluse",
+    "chef",
+    "poisoner",
+    "imp",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  const players = store.state.players.players;
+  players[0].gainedRole = players[0].role;
+  players[0].role = { id: "marionette", team: "minion" };
+  store.dispatch("storyteller/openSlayerPanel");
+  store.dispatch("storyteller/selectPlayer", 4);
+  const info = () => store.getters["storyteller/slayerWindowInfo"];
+  assert.equal(info().evaluation.killsTarget, false);
+  store.dispatch("storyteller/confirmSlayerShot");
+  assert.equal(info().handled, true);
+  assert.equal(players[4].isDead, false);
+  assert.deepEqual(store.state.storyteller.demonKillAnimations, {});
+});
+
+test("猎手面板撤销保留后续操作并恢复被射杀的目标", () => {
+  const store = createTestStore("tb", [
+    "slayer",
+    "recluse",
+    "chef",
+    "poisoner",
+    "imp",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  const state = store.state.storyteller;
+  store.dispatch("storyteller/openSlayerPanel");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.commit("storyteller/setSlayerRegisterRecluse", true);
+  store.dispatch("storyteller/confirmSlayerShot");
+  store.dispatch("storyteller/executeDayTarget", { targetIndex: 2 });
+  assert.equal(store.state.players.players[2].isDead, true);
+  store.dispatch("storyteller/openSlayerPanel");
+  store.dispatch("storyteller/undoSlayerShot");
+  assert.equal(store.state.players.players[1].isDead, false);
+  assert.equal(store.state.players.players[2].isDead, true);
+  assert.equal(store.getters["storyteller/slayerWindowInfo"].handled, false);
+  assert.deepEqual(state.demonKillAnimations, {});
+});

@@ -18,7 +18,6 @@ import {
 import { findScarletWomanTakeoverTarget } from "../../engine/roles/scarletwoman";
 import {
   checkSaintExecutionLoss,
-  evaluateSlayerShot,
   evaluateVirginNomination,
   findAvailableVirginSeat,
 } from "../../engine/roles/tbDay";
@@ -450,115 +449,6 @@ export default {
           nominator,
           nominatorIndex,
         )}）`,
-        before: beforeUndo,
-      }),
-    );
-    commit("setApplyingTransaction", false);
-  },
-  beginDaySlayer({ state, commit }, slayerIndex) {
-    if (
-      state.phase !== "day" ||
-      !Number.isInteger(slayerIndex) ||
-      slayerIndex < 0
-    )
-      return;
-    commit("beginDaySlayerStep", slayerIndex);
-  },
-  confirmDaySlayer(
-    { state, rootState, getters, commit, dispatch },
-    { registerRecluseAsDemon = false } = {},
-  ) {
-    if (state.phase !== "day" || state.manualStep?.kind !== "slayer") return;
-    const slayerIndex = state.manualStep.actorIndexes?.[0];
-    const targetIndex = getters.currentSelection.playerIndexes[0];
-    const players = rootState.players.players;
-    const slayer = players[slayerIndex];
-    const target = players[targetIndex];
-    if (!slayer || !target) return;
-
-    const beforeUndo = captureUndoSnapshot(state, rootState);
-    const previousPlayers = snapshotPlayers(players);
-    const previousRoleStates = cloneState(state.roleStates);
-    const previousSpecialWinCandidates = [...state.specialWinCandidates];
-    const previousDayExecutions = cloneState(state.dayExecutions || []);
-    const previousMarkedPlayer = rootState.session.markedPlayer;
-    const evaluation = evaluateSlayerShot({
-      slayer,
-      target,
-      roles: rootState.roles,
-      registerRecluseAsDemon,
-    });
-    const slayerRole = rootState.roles.get("slayer");
-    const usedReminderName = slayerRole?.reminders?.[0] || "失去能力";
-
-    commit("setApplyingTransaction", true);
-    commit("useRoleAbility", {
-      playerIndex: slayerIndex,
-      playerKey: getPlayerKey(slayer, slayerIndex),
-      roleId: "slayer",
-      night: state.night,
-      scope: "base",
-    });
-    commit(
-      "players/setManagedReminder",
-      {
-        playerIndex: slayerIndex,
-        reminder: {
-          role: "slayer",
-          imageAlt: "slayer",
-          name: usedReminderName,
-          lifecycle: "usage",
-          effect: "abilityUsed",
-          storytellerKey: `ability-used-${slayerIndex}-slayer`,
-        },
-      },
-      { root: true },
-    );
-
-    if (evaluation.killsTarget) {
-      if (!target.isDead) {
-        commit(
-          "players/update",
-          { player: target, property: "isDead", value: true },
-          { root: true },
-        );
-        markDayDeathReminders(commit, {
-          players,
-          targetIndex,
-          target,
-          roles: rootState.roles,
-          night: state.night,
-        });
-      }
-      commit("addEvent", {
-        type: "death",
-        text: `猎手开枪射杀 ${formatPlayerLabel(target, targetIndex)}（${
-          evaluation.reason
-        }）`,
-      });
-    } else {
-      commit("addEvent", {
-        type: "day",
-        text: `猎手向 ${formatPlayerLabel(target, targetIndex)} 开枪：${
-          evaluation.reason
-        }`,
-      });
-    }
-
-    commit("finishManualRole");
-    dispatch("reconcileGameState", {
-      mutationType: "storyteller/confirmDaySlayer",
-      previousPlayers,
-      previousRoleStates,
-      previousSpecialWinCandidates,
-      previousDayExecutions,
-      previousMarkedPlayer,
-    });
-    commit(
-      "pushUndoEntry",
-      createUndoEntry({
-        kind: "slayer",
-        label: `猎手开枪：${formatPlayerLabel(target, targetIndex)}`,
         before: beforeUndo,
       }),
     );

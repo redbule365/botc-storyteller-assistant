@@ -492,66 +492,6 @@
 
     <template
       v-else-if="
-        storyteller.manualStep && storyteller.manualStep.kind === 'slayer'
-      "
-    >
-      <div class="interactive-zone">
-        <div class="inline-prompt">
-          <font-awesome-icon icon="crosshairs" />
-          <span>猎手开枪 · 点选目标玩家</span>
-        </div>
-        <div class="target-row">
-          <span
-            class="target-empty"
-            v-if="!currentSelection.playerIndexes.length"
-          >
-            请点击圆桌中猎手射杀的存活玩家
-          </span>
-          <div v-else class="target-chips">
-            <span
-              v-for="idx in currentSelection.playerIndexes"
-              :key="idx"
-              class="target-chip"
-            >
-              {{ formatPlayerLabel(idx) }}
-            </span>
-          </div>
-        </div>
-        <div v-if="slayerEvalPreview" class="tb-info-helper">
-          <div class="tb-info-headline">
-            {{ slayerEvalPreview.reason }}
-          </div>
-          <label
-            v-if="slayerEvalPreview.isRecluseCandidate"
-            class="tb-confirm-check"
-          >
-            <input v-model="slayerRegisterRecluse" type="checkbox" />
-            <span>将陌客当作恶魔击杀</span>
-          </label>
-        </div>
-        <div class="hub-actions compact">
-          <button
-            type="button"
-            class="hub-btn secondary grow"
-            @click="cancelManualRole"
-          >
-            <span>取消</span>
-          </button>
-          <button
-            type="button"
-            class="hub-btn danger grow"
-            :disabled="!isActionComplete"
-            @click="confirmDaySlayer"
-          >
-            <font-awesome-icon icon="crosshairs" />
-            <span>确认开枪</span>
-          </button>
-        </div>
-      </div>
-    </template>
-
-    <template
-      v-else-if="
         storyteller.manualStep && storyteller.manualStep.kind === 'moonchild'
       "
     >
@@ -725,7 +665,6 @@
         v-if="
           !activeVote &&
           (availableVirgin ||
-            availableSlayer ||
             aliveGoblin ||
             availableFisherman ||
             aliveGossip ||
@@ -741,15 +680,6 @@
         >
           <font-awesome-icon icon="shield-alt" />
           <span>触发贞洁者</span>
-        </button>
-        <button
-          v-if="availableSlayer"
-          type="button"
-          class="hub-btn secondary grow"
-          @click="beginDaySlayer"
-        >
-          <font-awesome-icon icon="crosshairs" />
-          <span>猎手开枪</span>
         </button>
         <button
           v-if="aliveGoblin"
@@ -1206,9 +1136,7 @@ import {
 } from "../../engine/rules";
 import {
   checkMayorPeacefulDayWin,
-  evaluateSlayerShot,
   evaluateVirginNomination,
-  findAvailableSlayerSeat,
   findAvailableVirginSeat,
   isAbilitySpentForSeat,
 } from "../../engine/roles/tbDay";
@@ -1244,7 +1172,6 @@ export default {
       winner: "",
       resultReason: "",
       virginRegisterSpy: false,
-      slayerRegisterRecluse: false,
       pacifistSaves: false,
       psychopathRoshambo: "lose",
       confirmStorytellerExecution: false,
@@ -1315,14 +1242,6 @@ export default {
         this.storyteller.roleStates,
       );
     },
-    availableSlayer() {
-      if (this.storyteller.phase !== "day") return null;
-      return findAvailableSlayerSeat(
-        this.players,
-        this.roles,
-        this.storyteller.roleStates,
-      );
-    },
     virginEvalPreview() {
       if (this.storyteller.manualStep?.kind !== "virgin") return null;
       const virginIdx = this.storyteller.manualStep.actorIndexes?.[0];
@@ -1333,18 +1252,6 @@ export default {
         nominator: this.players[nominatorIdx],
         roles: this.roles,
         registerSpyAsTownsfolk: this.virginRegisterSpy,
-      });
-    },
-    slayerEvalPreview() {
-      if (this.storyteller.manualStep?.kind !== "slayer") return null;
-      const slayerIdx = this.storyteller.manualStep.actorIndexes?.[0];
-      const targetIdx = this.currentSelection.playerIndexes?.[0];
-      if (slayerIdx === undefined || targetIdx === undefined) return null;
-      return evaluateSlayerShot({
-        slayer: this.players[slayerIdx],
-        target: this.players[targetIdx],
-        roles: this.roles,
-        registerRecluseAsDemon: this.slayerRegisterRecluse,
       });
     },
     allDayStatusBadges() {
@@ -1655,7 +1562,6 @@ export default {
       this.winner = "";
       this.resultReason = "";
       this.virginRegisterSpy = false;
-      this.slayerRegisterRecluse = false;
       this.pacifistSaves = false;
       this.expandedNominationIds = {};
     },
@@ -1716,23 +1622,6 @@ export default {
         registerSpyAsTownsfolk: this.virginRegisterSpy,
       });
       this.virginRegisterSpy = false;
-    },
-    beginDaySlayer() {
-      if (!this.availableSlayer) return;
-      this.confirmPeacefulNight = false;
-      this.showFinish = false;
-      this.slayerRegisterRecluse = false;
-      this.$store.dispatch(
-        "storyteller/beginDaySlayer",
-        this.availableSlayer.index,
-      );
-    },
-    confirmDaySlayer() {
-      if (!this.isActionComplete) return;
-      this.$store.dispatch("storyteller/confirmDaySlayer", {
-        registerRecluseAsDemon: this.slayerRegisterRecluse,
-      });
-      this.slayerRegisterRecluse = false;
     },
     toggleGoblinClaim() {
       if (!this.aliveGoblin) return;

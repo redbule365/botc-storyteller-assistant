@@ -265,3 +265,45 @@ test("5. Godfather night kill triggers blade-slash animation while Demon kill us
 
   store.commit("storyteller/clearDemonKillAnimations");
 });
+
+for (const undo of ["undoLastAction", "undoSlayerShot"]) {
+  test("猎手击中陌客后落下帷幕，撤销清除动效与能力标记 " + undo, (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const store = createTestStore("tb", [
+      "slayer",
+      "recluse",
+      "chef",
+      "poisoner",
+      "imp",
+    ]);
+    store.dispatch("storyteller/startGame");
+    store.dispatch("storyteller/beginDay");
+    const state = store.state.storyteller;
+    const target = store.state.players.players[1];
+    const key = getPlayerKey(target, 1);
+    store.dispatch("storyteller/openSlayerPanel");
+    store.dispatch("storyteller/selectPlayer", 1);
+    store.commit("storyteller/setSlayerRegisterRecluse", true);
+    store.dispatch("storyteller/confirmSlayerShot");
+    assert.equal(target.isDead, true);
+    assert.equal(state.demonKillAnimations[key].variant, "shot");
+    assert.equal(state.demonKillAnimations[key].stage, "slash");
+    if (undo === "undoSlayerShot") {
+      t.mock.timers.tick(550);
+      assert.equal(state.demonKillAnimations[key].stage, "shroud");
+      store.dispatch("storyteller/openSlayerPanel");
+      assert.equal(store.getters["storyteller/slayerWindowInfo"].handled, true);
+    }
+    store.dispatch("storyteller/" + undo);
+    assert.deepEqual(state.demonKillAnimations, {});
+    assert.equal(store.state.players.players[1].isDead, false);
+    assert.equal(store.getters["storyteller/slayerWindowInfo"].handled, false);
+    assert.ok(
+      !store.state.players.players[0].reminders.some(
+        (r) => r.storytellerKey === "ability-used-0-slayer",
+      ),
+    );
+    t.mock.timers.tick(1100);
+    assert.deepEqual(state.demonKillAnimations, {});
+  });
+}

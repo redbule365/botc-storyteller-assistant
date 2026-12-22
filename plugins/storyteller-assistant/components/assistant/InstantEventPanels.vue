@@ -829,6 +829,84 @@
     </div>
   </div>
 
+  <div v-else-if="isSlayerPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <div class="system-sigil">
+          <font-awesome-icon icon="crosshairs" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <h2 class="role-title">猎手</h2>
+        <p class="instant-sub-meta">
+          {{ formatPlayerLabel(slayerWindowInfo.slayerIndex) }}
+        </p>
+      </div>
+    </div>
+    <div class="interactive-zone">
+      <div v-if="slayerWindowInfo.handled" class="inline-prompt">已处理</div>
+      <template v-else-if="slayerWindowInfo.evaluation">
+        <div class="target-row">
+          <button
+            type="button"
+            class="target-chip"
+            @click="$store.dispatch('storyteller/clearSlayerSelection')"
+          >
+            {{ formatPlayerLabel(slayerWindowInfo.selectedIndex) }} ×
+          </button>
+        </div>
+        <div class="inline-prompt">
+          {{ slayerWindowInfo.evaluation.reason }}
+        </div>
+        <label
+          v-if="slayerWindowInfo.evaluation.isRecluseCandidate"
+          class="inline-prompt"
+        >
+          <input
+            type="checkbox"
+            :checked="storyteller.slayerRegisterRecluse"
+            @change="
+              $store.commit(
+                'storyteller/setSlayerRegisterRecluse',
+                $event.target.checked,
+              )
+            "
+          />
+          将陌客当作恶魔击杀
+        </label>
+      </template>
+      <div v-else class="inline-prompt">点选圆桌中一名存活玩家</div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="$store.dispatch('storyteller/closeSlayerPanel')"
+          >
+            {{ slayerWindowInfo.handled ? "返回" : "取消" }}
+          </button>
+          <button
+            v-if="slayerWindowInfo.handled"
+            type="button"
+            class="hub-btn secondary grow"
+            @click="$store.dispatch('storyteller/undoSlayerShot')"
+          >
+            撤销
+          </button>
+          <button
+            v-else
+            type="button"
+            class="hub-btn danger grow"
+            :disabled="!slayerWindowInfo.evaluation"
+            @click="$store.dispatch('storyteller/confirmSlayerShot')"
+          >
+            确认开枪
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- INSTANT EVENT: PSYCHOPATH DAY KILL -->
   <div v-else-if="isPsychopathPanelActive" class="phase-content instant-event">
     <div class="step-hero">
@@ -1046,6 +1124,8 @@ export default {
       "amnesiacWindowInfo",
       "isDamselPanelActive",
       "damselGuessWindowInfo",
+      "isSlayerPanelActive",
+      "slayerWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "bianlianshiWindowInfo",

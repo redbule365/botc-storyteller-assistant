@@ -807,6 +807,166 @@ export default {
     commit("setApplyingTransaction", false);
     return true;
   },
+  openSlayerPanel({ getters, commit }) {
+    if (!getters.slayerWindowInfo.active || getters.activeEvilTwinTask) return;
+    commit("setNominationMode", false);
+    commit("setSlayerPanelOpen", true);
+  },
+  closeSlayerPanel({ commit }) {
+    commit("setSlayerPanelOpen", false);
+  },
+  clearSlayerSelection({ commit }) {
+    commit("setSlayerSelection", -1);
+  },
+  confirmSlayerShot({ state, rootState, getters, commit, dispatch }) {
+    const {
+      slayerIndex,
+      selectedIndex: targetIndex,
+      evaluation,
+    } = getters.slayerWindowInfo;
+    if (!getters.isSlayerPanelActive || !evaluation) return false;
+    const players = rootState.players.players;
+    const slayer = players[slayerIndex];
+    const target = players[targetIndex];
+    if (!slayer || !target || target.isDead) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const previousDayExecutions = cloneState(state.dayExecutions || []);
+    const previousMarkedPlayer = rootState.session.markedPlayer;
+    const playerKey = getPlayerKey(slayer, slayerIndex);
+    const targetKey = getPlayerKey(target, targetIndex);
+    const slayerRole = rootState.roles.get("slayer");
+    const usedReminderName = slayerRole?.reminders?.[0] || "失去能力";
+
+    commit("setApplyingTransaction", true);
+    commit("useRoleAbility", {
+      playerIndex: slayerIndex,
+      playerKey,
+      roleId: "slayer",
+      night: state.night,
+      scope: "base",
+    });
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: slayerIndex,
+        reminder: {
+          role: "slayer",
+          imageAlt: "slayer",
+          name: usedReminderName,
+          lifecycle: "usage",
+          effect: "abilityUsed",
+          storytellerKey: `ability-used-${slayerIndex}-slayer`,
+        },
+      },
+      { root: true },
+    );
+
+    commit("patchRoleState", {
+      playerKey,
+      patch: { slayerKillKey: evaluation.killsTarget ? targetKey : "" },
+    });
+    if (evaluation.killsTarget) {
+      commit(
+        "players/update",
+        { player: target, property: "isDead", value: true },
+        { root: true },
+      );
+      markDayDeathReminders(commit, {
+        players,
+        targetIndex,
+        target,
+        roles: rootState.roles,
+        night: state.night,
+      });
+      dispatch("animateDemonKills", {
+        playerIndexes: [targetIndex],
+        variant: "shot",
+      });
+      commit("addEvent", {
+        type: "death",
+        text: `猎手开枪射杀 ${formatPlayerLabel(target, targetIndex)}（${
+          evaluation.reason
+        }）`,
+      });
+    } else {
+      commit("addEvent", {
+        type: "day",
+        text: `猎手向 ${formatPlayerLabel(target, targetIndex)} 开枪：${
+          evaluation.reason
+        }`,
+      });
+    }
+
+    commit("setSlayerPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmSlayerShot",
+      previousPlayers,
+      previousRoleStates,
+      previousSpecialWinCandidates,
+      previousDayExecutions,
+      previousMarkedPlayer,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "slayer",
+        label: `猎手开枪：${formatPlayerLabel(target, targetIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  undoSlayerShot({ state, rootState, getters, commit, dispatch }) {
+    const { handled, slayerIndex } = getters.slayerWindowInfo;
+    if (!handled) return false;
+    if (state.undoStack[state.undoStack.length - 1]?.kind === "slayer") {
+      return dispatch("undoLastAction");
+    }
+
+    // Preserve intervening actions when the shot is no longer the latest entry.
+    const players = rootState.players.players;
+    const playerKey = getPlayerKey(players[slayerIndex], slayerIndex);
+    const targetKey = state.roleStates[playerKey]?.slayerKillKey;
+    const before = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    clearStorytellerReminder(commit, {
+      key: "ability-used-" + slayerIndex + "-slayer",
+    });
+    commit("clearRoleAbilityUsed", { playerKey, playerIndex: slayerIndex });
+    commit("patchRoleState", { playerKey, patch: { slayerKillKey: "" } });
+    if (targetKey) {
+      const target = players[findPlayerIndexByKey(players, targetKey)];
+      commit("clearDemonKillAnimations", { [targetKey]: undefined });
+      if (target?.isDead) {
+        commit(
+          "players/update",
+          { player: target, property: "isDead", value: false },
+          { root: true },
+        );
+        clearStorytellerReminder(commit, {
+          key: "godfather-outsider-died-" + targetKey,
+        });
+      }
+    }
+    commit("setSlayerPanelOpen", false);
+    commit("addEvent", { type: "day", text: "撤销猎手开枪" });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoSlayerShot",
+      previousPlayers: before.players,
+      previousRoleStates: before.storyteller.roleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({ kind: "slayer-undo", label: "撤销猎手开枪", before }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
   openPsychopathPanel({ state, getters, commit }) {
     if (state.phase !== "day" || !getters.psychopathKillWindowInfo.active)
       return;

@@ -35,7 +35,12 @@ import {
   getLeviathanDayFromPlayers,
 } from "../engine/roles/leviathan";
 import { resolveUiCopy } from "../copy/storage";
-import { isAbilitySpentForSeat } from "../engine/roles/tbDay";
+import {
+  evaluateSlayerShot,
+  findAvailableSlayerSeat,
+  isAbilitySpentForSeat,
+  isSlayerSeat,
+} from "../engine/roles/tbDay";
 import { isAtheistInEdition } from "../engine/roles/atheist";
 import {
   canUsePsychopathDayKill,
@@ -302,6 +307,10 @@ export default {
         state.damselPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isSlayerPanelActive: (state, getters) =>
+    state.slayerPanelOpen &&
+    getters.slayerWindowInfo.active &&
+    !getters.activeEvilTwinTask,
   isPsychopathPanelActive: (state, getters) =>
     Boolean(
       getters.psychopathKillWindowInfo.active &&
@@ -431,6 +440,10 @@ export default {
     if (getters.isDamselPanelActive) {
       return state.damselSelection >= 0 ? [state.damselSelection] : [];
     }
+    if (getters.isSlayerPanelActive) {
+      const { selectedIndex } = getters.slayerWindowInfo;
+      return selectedIndex >= 0 ? [selectedIndex] : [];
+    }
     if (getters.isPsychopathPanelActive) {
       return state.psychopathSelection >= 0 ? [state.psychopathSelection] : [];
     }
@@ -548,6 +561,11 @@ export default {
     }
     if (getters.isDamselPanelActive) {
       return Boolean(player && player.role?.team !== "traveler");
+    }
+    if (getters.isSlayerPanelActive) {
+      return Boolean(
+        !getters.slayerWindowInfo.handled && player && !player.isDead,
+      );
     }
     if (getters.isPsychopathPanelActive) {
       return Boolean(player && !player.isDead);
@@ -1074,6 +1092,49 @@ export default {
       selectedIndex: state.damselSelection,
     };
   },
+  slayerWindowInfo: (state, _getters, rootState) => {
+    const inactive = {
+      active: false,
+      handled: false,
+      slayerIndex: -1,
+      selectedIndex: -1,
+      evaluation: null,
+    };
+    if (state.phase !== "day") return inactive;
+    const { roles } = rootState;
+    const players = rootState.players.players;
+    const available = findAvailableSlayerSeat(players, roles, state.roleStates);
+    const slayerIndex =
+      available?.index ??
+      players.findIndex(
+        (player, playerIndex) =>
+          isSlayerSeat(player) &&
+          isAbilitySpentForSeat({
+            player,
+            playerIndex,
+            roleId: "slayer",
+            roles,
+            roleStates: state.roleStates,
+          }),
+      );
+    if (slayerIndex < 0) return inactive;
+    const target = players[state.slayerSelection];
+    const selected = available && target && !target.isDead;
+    return {
+      active: true,
+      handled: !available,
+      slayerIndex,
+      selectedIndex: selected ? state.slayerSelection : -1,
+      evaluation: selected
+        ? evaluateSlayerShot({
+            slayer: available.player,
+            target,
+            roles,
+            registerRecluseAsDemon: state.slayerRegisterRecluse,
+          })
+        : null,
+    };
+  },
   psychopathKillWindowInfo: (state, _getters, rootState) => {
     const empty = {
       active: false,
@@ -1460,6 +1521,9 @@ export default {
       const idx = getters.damselGuessWindowInfo.damselIndex;
       return idx >= 0 ? [idx] : [];
     }
+    if (getters.isSlayerPanelActive) {
+      return [getters.slayerWindowInfo.slayerIndex];
+    }
     if (getters.isPsychopathPanelActive) {
       const idx = getters.psychopathKillWindowInfo.psychopathIndex;
       return idx >= 0 ? [idx] : [];
@@ -1479,6 +1543,7 @@ export default {
       getters.isArtistPanelActive ||
       getters.isAmnesiacPanelActive ||
       getters.isDamselPanelActive ||
+      getters.isSlayerPanelActive ||
       getters.isPsychopathPanelActive
     ) {
       return { team: "", playerIndexes: [] };

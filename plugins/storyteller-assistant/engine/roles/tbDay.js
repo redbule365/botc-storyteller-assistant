@@ -54,6 +54,10 @@ export const findAvailableVirginSeat = (
   return index >= 0 ? { index, player: players[index] } : null;
 };
 
+export const isSlayerSeat = (player) =>
+  player.role?.id === "slayer" ||
+  (player.role?.id === "marionette" && player.gainedRole?.id === "slayer");
+
 export const findAvailableSlayerSeat = (
   players = [],
   roles = null,
@@ -61,9 +65,7 @@ export const findAvailableSlayerSeat = (
 ) => {
   const index = players.findIndex(
     (player, idx) =>
-      (player.role?.id === "slayer" ||
-        (player.role?.id === "marionette" &&
-          player.gainedRole?.id === "slayer")) &&
+      isSlayerSeat(player) &&
       !player.isDead &&
       !isAbilitySpentForSeat({
         player,

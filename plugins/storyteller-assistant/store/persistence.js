@@ -118,6 +118,9 @@ export default (store) => {
       delete persisted.sweetheartSelection;
       delete persisted.madnessPanelOpen;
       delete persisted.madnessSelectionKey;
+      delete persisted.slayerPanelOpen;
+      delete persisted.slayerRegisterRecluse;
+      delete persisted.slayerSelection;
       delete persisted.artistPanelOpen;
       delete persisted.amnesiacPanelOpen;
       delete persisted.nominationMode;

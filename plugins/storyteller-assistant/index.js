@@ -311,6 +311,8 @@ export default {
         "storyteller-status-fx-both": transient?.status === "both",
         "storyteller-status-fx-healthy": transient?.status === "healthy",
         "storyteller-demon-kill-slash": demonKillAnim?.stage === "slash",
+        "storyteller-shot-kill-slash":
+          demonKillAnim?.stage === "slash" && demonKillAnim?.variant === "shot",
         "storyteller-blade-kill-slash":
           demonKillAnim?.stage === "slash" &&
           demonKillAnim?.variant === "blade",
@@ -444,6 +446,10 @@ export default {
       const enabled = Boolean(storyteller?.enabled);
       if (!enabled || store.state.session?.isSpectator) return false;
       if (storyteller?.phaseTransitioning) {
+        return true;
+      }
+      if (store.getters["storyteller/isSlayerPanelActive"]) {
+        store.dispatch("storyteller/selectPlayer", index);
         return true;
       }
       if (store.getters["storyteller/activeVote"]) {

@@ -132,7 +132,30 @@
         ]"
         aria-hidden="true"
       >
-        <template v-if="pluginKillEffect.variant === 'blade'">
+        <svg
+          v-if="pluginKillEffect.variant === 'shot'"
+          class="shot-impact"
+          viewBox="0 0 100 100"
+          fill="none"
+          aria-hidden="true"
+        >
+          <g class="shot-sight" stroke="#ffdb88" stroke-width="1.6">
+            <circle cx="50" cy="50" r="26" />
+            <circle cx="50" cy="50" r="22" stroke-width=".6" />
+            <path d="M50 12V36 M50 64V88 M12 50H36 M64 50H88" />
+            <path d="M50 45L54 50L50 55L46 50Z" fill="#830d18" />
+          </g>
+          <path class="shot-bolt" d="M6 73L48 48L53 49L50 53Z" fill="#fffbed" />
+          <g class="shot-wave">
+            <circle cx="50" cy="50" r="25" stroke="#a20e20" stroke-width="5" />
+            <circle cx="50" cy="50" r="28" stroke="#ffd481" stroke-width="1" />
+            <path
+              d="M50 19L54 44L76 35L56 52L69 70L49 56L26 67L44 49L33 31L47 43Z"
+              fill="#fff1bc"
+            />
+          </g>
+        </svg>
+        <template v-else-if="pluginKillEffect.variant === 'blade'">
           <span class="blade-split-layer blade-split-top"></span>
           <span class="blade-split-layer blade-split-bot"></span>
           <svg
