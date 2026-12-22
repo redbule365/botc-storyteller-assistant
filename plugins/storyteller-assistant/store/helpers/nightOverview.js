@@ -18,9 +18,8 @@ const formatSeatSummary = (step, players = []) => {
   if (sourceIdx >= 0 && players[sourceIdx]) {
     return formatSeatShort(sourceIdx);
   }
-  const indexes = (step.actorIndexes?.length
-    ? step.actorIndexes
-    : step.playerIndexes || []
+  const indexes = (
+    step.actorIndexes?.length ? step.actorIndexes : step.playerIndexes || []
   ).filter((idx) => Number.isInteger(idx) && players[idx]);
   if (indexes.length === 1) {
     return formatSeatShort(indexes[0]);

@@ -451,7 +451,10 @@
             }"
           ></span>
         </span>
-        <div class="gained-tooltip" v-if="tooltipDisplayRole && tooltipDisplayRole.name">
+        <div
+          class="gained-tooltip"
+          v-if="tooltipDisplayRole && tooltipDisplayRole.name"
+        >
           <div class="gained-tooltip-header">
             <span
               class="gained-tooltip-icon"
@@ -473,8 +476,8 @@
                 isPerceivedRole
                   ? "认知覆盖"
                   : derivedGainedRole && derivedGainedRole.id
-                    ? "获得能力 · 链式派生"
-                    : "获得能力"
+                  ? "获得能力 · 链式派生"
+                  : "获得能力"
               }}</span>
               <strong>{{
                 derivedGainedRole && derivedGainedRole.id

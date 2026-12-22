@@ -336,7 +336,8 @@ export default {
         "storyteller-fake-death-snap-true":
           fakeDeathAnim?.stage === "snap-true",
         "storyteller-role-change-delayed":
-          isRoleFlipping && (roleChangeDelayMs > 0 || hasActiveDemonKillAnimation),
+          isRoleFlipping &&
+          (roleChangeDelayMs > 0 || hasActiveDemonKillAnimation),
       };
     },
 
@@ -384,8 +385,8 @@ export default {
         ? effectivePersistentSource === "both"
           ? "poisoned"
           : effectivePersistentSource === "drunk"
-            ? ""
-            : effectivePersistentSource
+          ? ""
+          : effectivePersistentSource
         : effectivePersistentSource;
       const persistent =
         !isRoleFlipping &&

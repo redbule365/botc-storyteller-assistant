@@ -194,10 +194,7 @@ export const applyCannibalExecutionEffect = (
   }
 };
 
-export const syncCannibalPoisonedState = (
-  commit,
-  { players = [], roles },
-) => {
+export const syncCannibalPoisonedState = (commit, { players = [], roles }) => {
   const cannibalRole = roles?.get("cannibal");
   if (!cannibalRole) return;
   const poisonedReminderName = cannibalRole.reminders?.[0] || "中毒";
@@ -217,7 +214,9 @@ export const syncCannibalPoisonedState = (
     : [];
 
   const desiredKeys = desiredTargets
-    .map(({ playerIndex, storytellerKey }) => `${playerIndex}:${storytellerKey}`)
+    .map(
+      ({ playerIndex, storytellerKey }) => `${playerIndex}:${storytellerKey}`,
+    )
     .sort();
   const currentKeys = [];
   players.forEach((player, playerIndex) => {

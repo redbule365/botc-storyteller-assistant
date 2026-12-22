@@ -97,506 +97,516 @@
     >
       <div class="hub-scrim" aria-hidden="true"></div>
 
-      <div
-        class="hub-flip-stage"
-        :class="{ 'is-flipped': isHubFlipped }"
-      >
+      <div class="hub-flip-stage" :class="{ 'is-flipped': isHubFlipped }">
         <div
           class="hub-face hub-face-front"
           :aria-hidden="isHubFlipped ? 'true' : undefined"
         >
-      <!-- Minimal Top Utility Bar -->
-      <header class="hub-top">
-        <div class="hub-phase">
-          <button
-            v-if="canToggleDaySummary"
-            type="button"
-            class="phase-toggle-btn"
-            :class="{ 'is-open': daySummaryOpen }"
-            :aria-expanded="String(daySummaryOpen)"
-            :title="daySummaryOpen ? '收起今日记录' : '查看今日记录'"
-            @click="toggleDaySummary"
-          >
-            <span class="phase-dot" aria-hidden="true">
-              <font-awesome-icon :icon="phaseIcon" />
-            </span>
-            <strong class="phase-label">{{ phaseTitle }}</strong>
-          </button>
-          <template v-else>
-            <span class="phase-dot" aria-hidden="true">
-              <font-awesome-icon :icon="phaseIcon" />
-            </span>
-            <strong class="phase-label">{{ phaseTitle }}</strong>
+          <!-- Minimal Top Utility Bar -->
+          <header class="hub-top">
+            <div class="hub-phase">
+              <button
+                v-if="canToggleDaySummary"
+                type="button"
+                class="phase-toggle-btn"
+                :class="{ 'is-open': daySummaryOpen }"
+                :aria-expanded="String(daySummaryOpen)"
+                :title="daySummaryOpen ? '收起今日记录' : '查看今日记录'"
+                @click="toggleDaySummary"
+              >
+                <span class="phase-dot" aria-hidden="true">
+                  <font-awesome-icon :icon="phaseIcon" />
+                </span>
+                <strong class="phase-label">{{ phaseTitle }}</strong>
+              </button>
+              <template v-else>
+                <span class="phase-dot" aria-hidden="true">
+                  <font-awesome-icon :icon="phaseIcon" />
+                </span>
+                <strong class="phase-label">{{ phaseTitle }}</strong>
+                <button
+                  v-if="canToggleNightOverview"
+                  type="button"
+                  class="phase-count is-interactive"
+                  :class="{ 'is-open': isNightOverviewOpen }"
+                  :aria-expanded="String(isNightOverviewOpen)"
+                  :title="
+                    isNightOverviewOpen ? '翻回当前步骤' : '查看夜晚流程总览'
+                  "
+                  @click="toggleNightOverview"
+                >
+                  {{ progress.current }}/{{ progress.total }}
+                </button>
+                <span v-else-if="isNight && progress.total" class="phase-count">
+                  {{ progress.current }}/{{ progress.total }}
+                </span>
+              </template>
+              <span
+                v-if="storyteller.phase === 'day' && isActiveVortox"
+                class="phase-vortox-tag"
+                :class="{ 'is-satisfied': dayExecutionEntries.length > 0 }"
+                :title="
+                  dayExecutionEntries.length
+                    ? '涡流在场：今日已满足处决条件'
+                    : '涡流在场：今日若无人处决，入夜将判邪恶获胜'
+                "
+              >
+                涡流在场
+              </span>
+            </div>
             <button
-              v-if="canToggleNightOverview"
+              v-if="setupAutoStatus.canAutoSetup"
               type="button"
-              class="phase-count is-interactive"
-              :class="{ 'is-open': isNightOverviewOpen }"
-              :aria-expanded="String(isNightOverviewOpen)"
-              :title="isNightOverviewOpen ? '翻回当前步骤' : '查看夜晚流程总览'"
-              @click="toggleNightOverview"
-            >
-              {{ progress.current }}/{{ progress.total }}
-            </button>
-            <span v-else-if="isNight && progress.total" class="phase-count">
-              {{ progress.current }}/{{ progress.total }}
-            </span>
-          </template>
-          <span
-            v-if="storyteller.phase === 'day' && isActiveVortox"
-            class="phase-vortox-tag"
-            :class="{ 'is-satisfied': dayExecutionEntries.length > 0 }"
-            :title="
-              dayExecutionEntries.length
-                ? '涡流在场：今日已满足处决条件'
-                : '涡流在场：今日若无人处决，入夜将判邪恶获胜'
-            "
-          >
-            涡流在场
-          </span>
-        </div>
-        <button
-          v-if="setupAutoStatus.canAutoSetup"
-          type="button"
-          class="hub-top-setup-btn"
-          :class="{ 'is-reroll': setupAutoStatus.isFullyConfigured }"
-          aria-label="一键配置"
-          :title="
-            setupAutoStatus.isFullyConfigured
-              ? '一键配置（再次点击重随整局）'
-              : '一键配置'
-          "
-          @click="runAutoSetup"
-        >
-          <font-awesome-icon icon="dice" />
-        </button>
-        <div v-if="hasTopInstantEvents" class="hub-top-instant-events">
-          <button
-            v-if="
-              isNight &&
-              arbitraryDeathWindowInfo.active &&
-              !isMidgameEvilTwinTask
-            "
-            type="button"
-            class="hub-top-arbitrary-btn"
-            :class="{
-              active: isArbitraryDeathPanelActive,
-              'needs-attention':
-                !isArbitraryDeathPanelActive &&
-                !arbitraryDeathWindowInfo.handled,
-              'is-handled':
-                !isArbitraryDeathPanelActive &&
-                arbitraryDeathWindowInfo.handled,
-            }"
-            :title="
-              isArbitraryDeathPanelActive
-                ? currentStep
-                  ? '返回步骤'
-                  : '返回复核'
-                : arbitraryDeathWindowInfo.handled
-                ? '生死无常（本夜已处理）'
-                : '生死无常（本夜尚未处理）'
-            "
-            :aria-label="
-              isArbitraryDeathPanelActive
-                ? currentStep
-                  ? '返回步骤'
-                  : '返回复核'
-                : arbitraryDeathWindowInfo.handled
-                ? '生死无常（本夜已处理）'
-                : '生死无常（本夜尚未处理）'
-            "
-            @click="toggleArbitraryDeathPanel"
-          >
-            <font-awesome-icon
-              :icon="isArbitraryDeathPanelActive ? 'undo' : 'skull'"
-            />
-            <span v-if="!isArbitraryDeathPanelActive">生死无常</span>
-            <span
-              v-if="
-                !isArbitraryDeathPanelActive &&
-                !arbitraryDeathWindowInfo.handled
+              class="hub-top-setup-btn"
+              :class="{ 'is-reroll': setupAutoStatus.isFullyConfigured }"
+              aria-label="一键配置"
+              :title="
+                setupAutoStatus.isFullyConfigured
+                  ? '一键配置（再次点击重随整局）'
+                  : '一键配置'
               "
-              class="arbitrary-alert-dot"
-              aria-hidden="true"
-            ></span>
-          </button>
+              @click="runAutoSetup"
+            >
+              <font-awesome-icon icon="dice" />
+            </button>
+            <div v-if="hasTopInstantEvents" class="hub-top-instant-events">
+              <button
+                v-if="
+                  isNight &&
+                  arbitraryDeathWindowInfo.active &&
+                  !isMidgameEvilTwinTask
+                "
+                type="button"
+                class="hub-top-arbitrary-btn"
+                :class="{
+                  active: isArbitraryDeathPanelActive,
+                  'needs-attention':
+                    !isArbitraryDeathPanelActive &&
+                    !arbitraryDeathWindowInfo.handled,
+                  'is-handled':
+                    !isArbitraryDeathPanelActive &&
+                    arbitraryDeathWindowInfo.handled,
+                }"
+                :title="
+                  isArbitraryDeathPanelActive
+                    ? currentStep
+                      ? '返回步骤'
+                      : '返回复核'
+                    : arbitraryDeathWindowInfo.handled
+                    ? '生死无常（本夜已处理）'
+                    : '生死无常（本夜尚未处理）'
+                "
+                :aria-label="
+                  isArbitraryDeathPanelActive
+                    ? currentStep
+                      ? '返回步骤'
+                      : '返回复核'
+                    : arbitraryDeathWindowInfo.handled
+                    ? '生死无常（本夜已处理）'
+                    : '生死无常（本夜尚未处理）'
+                "
+                @click="toggleArbitraryDeathPanel"
+              >
+                <font-awesome-icon
+                  :icon="isArbitraryDeathPanelActive ? 'undo' : 'skull'"
+                />
+                <span v-if="!isArbitraryDeathPanelActive">生死无常</span>
+                <span
+                  v-if="
+                    !isArbitraryDeathPanelActive &&
+                    !arbitraryDeathWindowInfo.handled
+                  "
+                  class="arbitrary-alert-dot"
+                  aria-hidden="true"
+                ></span>
+              </button>
 
-          <button
-            v-if="sweetheartDeathWindowInfo.active && !isMidgameEvilTwinTask"
-            type="button"
-            class="hub-top-arbitrary-btn is-sweetheart"
-            :class="{
-              active: isSweetheartPanelActive,
-              'needs-attention':
-                !isSweetheartPanelActive && !sweetheartDeathWindowInfo.handled,
-              'is-handled':
-                !isSweetheartPanelActive && sweetheartDeathWindowInfo.handled,
-            }"
-            :title="
-              isSweetheartPanelActive
-                ? isNight
-                  ? currentStep
-                    ? '返回步骤'
-                    : '返回复核'
-                  : '返回白天'
-                : sweetheartDeathWindowInfo.handled
-                ? '心上人死亡（已处理）'
-                : '心上人死亡（待指派醉酒）'
-            "
-            :aria-label="
-              isSweetheartPanelActive
-                ? isNight
-                  ? '返回夜晚'
-                  : '返回白天'
-                : sweetheartDeathWindowInfo.handled
-                ? '心上人死亡（已处理）'
-                : '心上人死亡（待指派醉酒）'
-            "
-            @click="toggleSweetheartPanel"
-          >
-            <font-awesome-icon
-              :icon="isSweetheartPanelActive ? 'undo' : 'beer'"
+              <button
+                v-if="
+                  sweetheartDeathWindowInfo.active && !isMidgameEvilTwinTask
+                "
+                type="button"
+                class="hub-top-arbitrary-btn is-sweetheart"
+                :class="{
+                  active: isSweetheartPanelActive,
+                  'needs-attention':
+                    !isSweetheartPanelActive &&
+                    !sweetheartDeathWindowInfo.handled,
+                  'is-handled':
+                    !isSweetheartPanelActive &&
+                    sweetheartDeathWindowInfo.handled,
+                }"
+                :title="
+                  isSweetheartPanelActive
+                    ? isNight
+                      ? currentStep
+                        ? '返回步骤'
+                        : '返回复核'
+                      : '返回白天'
+                    : sweetheartDeathWindowInfo.handled
+                    ? '心上人死亡（已处理）'
+                    : '心上人死亡（待指派醉酒）'
+                "
+                :aria-label="
+                  isSweetheartPanelActive
+                    ? isNight
+                      ? '返回夜晚'
+                      : '返回白天'
+                    : sweetheartDeathWindowInfo.handled
+                    ? '心上人死亡（已处理）'
+                    : '心上人死亡（待指派醉酒）'
+                "
+                @click="toggleSweetheartPanel"
+              >
+                <font-awesome-icon
+                  :icon="isSweetheartPanelActive ? 'undo' : 'beer'"
+                />
+                <span v-if="!isSweetheartPanelActive">心上人</span>
+                <span
+                  v-if="
+                    !isSweetheartPanelActive &&
+                    !sweetheartDeathWindowInfo.handled
+                  "
+                  class="arbitrary-alert-dot"
+                  aria-hidden="true"
+                ></span>
+              </button>
+
+              <button
+                v-if="showKlutzEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-sweetheart"
+                :class="{
+                  active: isKlutzPanelActive,
+                  'needs-attention':
+                    !isKlutzPanelActive && !klutzDeathWindowInfo.handled,
+                  'is-handled':
+                    !isKlutzPanelActive && klutzDeathWindowInfo.handled,
+                }"
+                :title="
+                  isKlutzPanelActive
+                    ? '返回白天'
+                    : klutzDeathWindowInfo.handled
+                    ? '呆瓜死亡（已处理）'
+                    : '呆瓜死亡（待公开选择）'
+                "
+                :aria-label="
+                  isKlutzPanelActive
+                    ? '返回白天'
+                    : klutzDeathWindowInfo.handled
+                    ? '呆瓜死亡（已处理）'
+                    : '呆瓜死亡（待公开选择）'
+                "
+                @click="toggleKlutzPanel"
+              >
+                <font-awesome-icon
+                  :icon="isKlutzPanelActive ? 'undo' : 'hand-point-right'"
+                />
+                <span v-if="!isKlutzPanelActive">呆瓜</span>
+                <span
+                  v-if="!isKlutzPanelActive && !klutzDeathWindowInfo.handled"
+                  class="arbitrary-alert-dot"
+                  aria-hidden="true"
+                ></span>
+              </button>
+
+              <button
+                v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask"
+                type="button"
+                class="hub-top-arbitrary-btn is-madness"
+                :class="{
+                  active: isMadnessPanelActive,
+                  'is-standby':
+                    !isMadnessPanelActive && !madnessWindowInfo.handled,
+                  'is-handled':
+                    !isMadnessPanelActive && madnessWindowInfo.handled,
+                }"
+                :title="
+                  isMadnessPanelActive
+                    ? isNight
+                      ? '返回夜晚'
+                      : '返回白天'
+                    : madnessWindowInfo.handled
+                    ? '疯狂处决（已触发）'
+                    : '疯狂处决（打破疯狂时点击）'
+                "
+                :aria-label="
+                  isMadnessPanelActive
+                    ? isNight
+                      ? '返回夜晚'
+                      : '返回白天'
+                    : madnessWindowInfo.handled
+                    ? '疯狂处决（已触发）'
+                    : '疯狂处决（打破疯狂时点击）'
+                "
+                @click="toggleMadnessPanel"
+              >
+                <font-awesome-icon
+                  :icon="isMadnessPanelActive ? 'undo' : 'theater-masks'"
+                />
+                <span v-if="!isMadnessPanelActive">疯狂处决</span>
+              </button>
+
+              <button
+                v-if="
+                  storyteller.phase === 'day' &&
+                  artistWindowInfo.active &&
+                  !isMidgameEvilTwinTask
+                "
+                type="button"
+                class="hub-top-arbitrary-btn is-artist"
+                :class="{
+                  active: isArtistPanelActive,
+                  'is-standby':
+                    !isArtistPanelActive && !artistWindowInfo.handled,
+                  'is-handled':
+                    !isArtistPanelActive && artistWindowInfo.handled,
+                }"
+                :title="
+                  isArtistPanelActive
+                    ? '返回白天'
+                    : artistWindowInfo.handled
+                    ? '艺术家（本局已提问）'
+                    : '艺术家（每局一次是非提问）'
+                "
+                :aria-label="
+                  isArtistPanelActive
+                    ? '返回白天'
+                    : artistWindowInfo.handled
+                    ? '艺术家（本局已提问）'
+                    : '艺术家（每局一次是非提问）'
+                "
+                @click="toggleArtistPanel"
+              >
+                <font-awesome-icon
+                  :icon="isArtistPanelActive ? 'undo' : 'question'"
+                />
+                <span v-if="!isArtistPanelActive">艺术家</span>
+              </button>
+
+              <button
+                v-if="
+                  storyteller.phase === 'day' &&
+                  amnesiacWindowInfo.active &&
+                  !isMidgameEvilTwinTask
+                "
+                type="button"
+                class="hub-top-arbitrary-btn is-artist"
+                :class="{
+                  active: isAmnesiacPanelActive,
+                  'is-standby':
+                    !isAmnesiacPanelActive && !amnesiacWindowInfo.handled,
+                  'is-handled':
+                    !isAmnesiacPanelActive && amnesiacWindowInfo.handled,
+                }"
+                :title="
+                  isAmnesiacPanelActive
+                    ? '返回白天'
+                    : amnesiacWindowInfo.handled
+                    ? '失忆者（今日已询问）'
+                    : '失忆者（每日一次能力询问）'
+                "
+                :aria-label="
+                  isAmnesiacPanelActive
+                    ? '返回白天'
+                    : amnesiacWindowInfo.handled
+                    ? '失忆者（今日已询问）'
+                    : '失忆者（每日一次能力询问）'
+                "
+                @click="toggleAmnesiacPanel"
+              >
+                <font-awesome-icon
+                  :icon="isAmnesiacPanelActive ? 'undo' : 'question'"
+                />
+                <span v-if="!isAmnesiacPanelActive">失忆者</span>
+              </button>
+
+              <button
+                v-if="showSlayerEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-slayer"
+                :class="{
+                  active: isSlayerPanelActive,
+                  'is-standby':
+                    !isSlayerPanelActive && !slayerWindowInfo.handled,
+                  'is-handled': slayerWindowInfo.handled,
+                }"
+                title="猎手"
+                :aria-pressed="isSlayerPanelActive"
+                @click="toggleSlayerPanel"
+              >
+                <font-awesome-icon icon="crosshairs" />
+                <span>猎手</span>
+              </button>
+
+              <button
+                v-if="showBianlianshiEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-sweetheart"
+                :class="{
+                  active: isBianlianshiPanelActive,
+                  'is-standby':
+                    !isBianlianshiPanelActive && !bianlianshiWindowInfo.handled,
+                  'is-handled':
+                    !isBianlianshiPanelActive && bianlianshiWindowInfo.handled,
+                }"
+                :title="
+                  isBianlianshiPanelActive
+                    ? '返回白天'
+                    : bianlianshiWindowInfo.handled
+                    ? '变脸师（已指定今晚能力）'
+                    : '变脸师（指定今晚获得的善良能力）'
+                "
+                :aria-label="
+                  isBianlianshiPanelActive
+                    ? '返回白天'
+                    : bianlianshiWindowInfo.handled
+                    ? '变脸师（已指定今晚能力）'
+                    : '变脸师（指定今晚获得的善良能力）'
+                "
+                @click="toggleBianlianshiPanel"
+              >
+                <font-awesome-icon
+                  :icon="isBianlianshiPanelActive ? 'undo' : 'theater-masks'"
+                />
+                <span v-if="!isBianlianshiPanelActive">变脸师</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Night Progress Hairline -->
+          <div v-if="isNight && progress.total" class="progress-hairline">
+            <div v-if="progress.total <= 18" class="progress-segments">
+              <span
+                v-for="idx in progress.total"
+                :key="idx"
+                :class="{
+                  done: idx < progress.current,
+                  active: idx === progress.current,
+                }"
+              ></span>
+            </div>
+            <div v-else class="progress-bar">
+              <span
+                :style="{
+                  width: `${(progress.current / progress.total) * 100}%`,
+                }"
+              ></span>
+            </div>
+          </div>
+
+          <div class="hub-ornament top" aria-hidden="true"></div>
+
+          <!-- Main Body -->
+          <div class="hub-body">
+            <!-- SETUP PHASE: Interactive Beginner Checklist -->
+            <SetupPhasePanel
+              v-if="storyteller.phase === 'setup'"
+              @add-player="$emit('add-player')"
+              @remove-player="$emit('remove-player')"
+              @open-bluffs="$emit('open-bluffs')"
+              @open-drunk-disguise="openDrunkDisguiseChoice"
+              @open-lunatic-demon="openLunaticDemonChoice"
+              @open-lunatic-bluffs="openLunaticBluffsChoice"
+              @open-tb-intro-choice="openTbIntroCharacterChoice"
+              @start-game="startGame"
             />
-            <span v-if="!isSweetheartPanelActive">心上人</span>
-            <span
-              v-if="
-                !isSweetheartPanelActive && !sweetheartDeathWindowInfo.handled
+
+            <InstantEventPanels
+              v-else-if="
+                isMidgameEvilTwinTask ||
+                isSweetheartPanelActive ||
+                isKlutzPanelActive ||
+                isMadnessPanelActive ||
+                isArtistPanelActive ||
+                isAmnesiacPanelActive ||
+                isDamselPanelActive ||
+                isSlayerPanelActive ||
+                isPsychopathPanelActive ||
+                isBianlianshiPanelActive
               "
-              class="arbitrary-alert-dot"
-              aria-hidden="true"
-            ></span>
-          </button>
-
-          <button
-            v-if="showKlutzEvent"
-            type="button"
-            class="hub-top-arbitrary-btn is-sweetheart"
-            :class="{
-              active: isKlutzPanelActive,
-              'needs-attention':
-                !isKlutzPanelActive && !klutzDeathWindowInfo.handled,
-              'is-handled': !isKlutzPanelActive && klutzDeathWindowInfo.handled,
-            }"
-            :title="
-              isKlutzPanelActive
-                ? '返回白天'
-                : klutzDeathWindowInfo.handled
-                ? '呆瓜死亡（已处理）'
-                : '呆瓜死亡（待公开选择）'
-            "
-            :aria-label="
-              isKlutzPanelActive
-                ? '返回白天'
-                : klutzDeathWindowInfo.handled
-                ? '呆瓜死亡（已处理）'
-                : '呆瓜死亡（待公开选择）'
-            "
-            @click="toggleKlutzPanel"
-          >
-            <font-awesome-icon
-              :icon="isKlutzPanelActive ? 'undo' : 'hand-point-right'"
+              :is-midgame-evil-twin-task="isMidgameEvilTwinTask"
+              :evil-twin-task-alignment="evilTwinTaskAlignment"
+              :evil-twin-medallion-tone="evilTwinMedallionTone"
+              :evil-twin-task-title="evilTwinTaskTitle"
+              :is-night="isNight"
+              :step-cue-summary="stepCueSummary"
+              :undo-tooltip="undoTooltip"
+              :is-bianlianshi-panel-active="isBianlianshiPanelActive"
+              @launch-step-cue="launchStepCue"
+              @close-bianlianshi="closeBianlianshiPanel"
+              @undo-evil-twin-trigger="undoEvilTwinTrigger"
+              @undo-last-day-execution="undoLastDayExecution"
             />
-            <span v-if="!isKlutzPanelActive">呆瓜</span>
-            <span
-              v-if="!isKlutzPanelActive && !klutzDeathWindowInfo.handled"
-              class="arbitrary-alert-dot"
-              aria-hidden="true"
-            ></span>
-          </button>
 
-          <button
-            v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask"
-            type="button"
-            class="hub-top-arbitrary-btn is-madness"
-            :class="{
-              active: isMadnessPanelActive,
-              'is-standby': !isMadnessPanelActive && !madnessWindowInfo.handled,
-              'is-handled': !isMadnessPanelActive && madnessWindowInfo.handled,
-            }"
-            :title="
-              isMadnessPanelActive
-                ? isNight
-                  ? '返回夜晚'
-                  : '返回白天'
-                : madnessWindowInfo.handled
-                ? '疯狂处决（已触发）'
-                : '疯狂处决（打破疯狂时点击）'
-            "
-            :aria-label="
-              isMadnessPanelActive
-                ? isNight
-                  ? '返回夜晚'
-                  : '返回白天'
-                : madnessWindowInfo.handled
-                ? '疯狂处决（已触发）'
-                : '疯狂处决（打破疯狂时点击）'
-            "
-            @click="toggleMadnessPanel"
-          >
-            <font-awesome-icon
-              :icon="isMadnessPanelActive ? 'undo' : 'theater-masks'"
+            <!-- NIGHT PHASE -->
+            <NightPhasePanel
+              v-else-if="isNight"
+              :current-step-medallion-tone="currentStepMedallionTone"
+              :step-cue-summary="stepCueSummary"
+              :undo-tooltip="undoTooltip"
+              :is-ability-skip-selected="isAbilitySkipSelected"
+              :can-complete-current="canCompleteCurrent"
+              @launch-step-cue="launchStepCue"
+              @previous="previous"
+              @skip-current="skipCurrent"
+              @complete-current="completeCurrent"
+              @begin-day="beginDay"
+              @select-philosopher-skip="selectPhilosopherSkip"
+              @open-philosopher-choice="openPhilosopherChoice"
+              @select-current-ability-skip="selectCurrentAbilitySkip"
+              @confirm-current-ability-use="confirmCurrentAbilityUse"
+              @open-character-slot-choice="openCharacterSlotChoice"
+              @open-character-choice="openCharacterChoice"
+              @open-lunatic-bluffs="openLunaticBluffsChoice"
             />
-            <span v-if="!isMadnessPanelActive">疯狂处决</span>
-          </button>
 
-          <button
-            v-if="
-              storyteller.phase === 'day' &&
-              artistWindowInfo.active &&
-              !isMidgameEvilTwinTask
-            "
-            type="button"
-            class="hub-top-arbitrary-btn is-artist"
-            :class="{
-              active: isArtistPanelActive,
-              'is-standby': !isArtistPanelActive && !artistWindowInfo.handled,
-              'is-handled': !isArtistPanelActive && artistWindowInfo.handled,
-            }"
-            :title="
-              isArtistPanelActive
-                ? '返回白天'
-                : artistWindowInfo.handled
-                ? '艺术家（本局已提问）'
-                : '艺术家（每局一次是非提问）'
-            "
-            :aria-label="
-              isArtistPanelActive
-                ? '返回白天'
-                : artistWindowInfo.handled
-                ? '艺术家（本局已提问）'
-                : '艺术家（每局一次是非提问）'
-            "
-            @click="toggleArtistPanel"
-          >
-            <font-awesome-icon
-              :icon="isArtistPanelActive ? 'undo' : 'question'"
+            <!-- DAY PHASE: Dawn Announcement + Execution Flow -->
+            <DayPhasePanel
+              ref="dayPhasePanel"
+              v-else-if="storyteller.phase === 'day'"
+              :undo-tooltip="undoTooltip"
+              :show-day-summary="false"
+              @previous="previous"
+              @begin-night="beginNight"
             />
-            <span v-if="!isArtistPanelActive">艺术家</span>
-          </button>
 
-          <button
-            v-if="
-              storyteller.phase === 'day' &&
-              amnesiacWindowInfo.active &&
-              !isMidgameEvilTwinTask
-            "
-            type="button"
-            class="hub-top-arbitrary-btn is-artist"
-            :class="{
-              active: isAmnesiacPanelActive,
-              'is-standby':
-                !isAmnesiacPanelActive && !amnesiacWindowInfo.handled,
-              'is-handled':
-                !isAmnesiacPanelActive && amnesiacWindowInfo.handled,
-            }"
-            :title="
-              isAmnesiacPanelActive
-                ? '返回白天'
-                : amnesiacWindowInfo.handled
-                ? '失忆者（今日已询问）'
-                : '失忆者（每日一次能力询问）'
-            "
-            :aria-label="
-              isAmnesiacPanelActive
-                ? '返回白天'
-                : amnesiacWindowInfo.handled
-                ? '失忆者（今日已询问）'
-                : '失忆者（每日一次能力询问）'
-            "
-            @click="toggleAmnesiacPanel"
-          >
-            <font-awesome-icon
-              :icon="isAmnesiacPanelActive ? 'undo' : 'question'"
-            />
-            <span v-if="!isAmnesiacPanelActive">失忆者</span>
-          </button>
-
-          <button
-            v-if="showSlayerEvent"
-            type="button"
-            class="hub-top-arbitrary-btn is-slayer"
-            :class="{
-              active: isSlayerPanelActive,
-              'is-standby': !isSlayerPanelActive && !slayerWindowInfo.handled,
-              'is-handled': slayerWindowInfo.handled,
-            }"
-            title="猎手"
-            :aria-pressed="isSlayerPanelActive"
-            @click="toggleSlayerPanel"
-          >
-            <font-awesome-icon icon="crosshairs" />
-            <span>猎手</span>
-          </button>
-
-          <button
-            v-if="showBianlianshiEvent"
-            type="button"
-            class="hub-top-arbitrary-btn is-sweetheart"
-            :class="{
-              active: isBianlianshiPanelActive,
-              'is-standby':
-                !isBianlianshiPanelActive && !bianlianshiWindowInfo.handled,
-              'is-handled':
-                !isBianlianshiPanelActive && bianlianshiWindowInfo.handled,
-            }"
-            :title="
-              isBianlianshiPanelActive
-                ? '返回白天'
-                : bianlianshiWindowInfo.handled
-                ? '变脸师（已指定今晚能力）'
-                : '变脸师（指定今晚获得的善良能力）'
-            "
-            :aria-label="
-              isBianlianshiPanelActive
-                ? '返回白天'
-                : bianlianshiWindowInfo.handled
-                ? '变脸师（已指定今晚能力）'
-                : '变脸师（指定今晚获得的善良能力）'
-            "
-            @click="toggleBianlianshiPanel"
-          >
-            <font-awesome-icon
-              :icon="isBianlianshiPanelActive ? 'undo' : 'theater-masks'"
-            />
-            <span v-if="!isBianlianshiPanelActive">变脸师</span>
-          </button>
-        </div>
-      </header>
-
-      <!-- Night Progress Hairline -->
-      <div v-if="isNight && progress.total" class="progress-hairline">
-        <div v-if="progress.total <= 18" class="progress-segments">
-          <span
-            v-for="idx in progress.total"
-            :key="idx"
-            :class="{
-              done: idx < progress.current,
-              active: idx === progress.current,
-            }"
-          ></span>
-        </div>
-        <div v-else class="progress-bar">
-          <span
-            :style="{
-              width: `${(progress.current / progress.total) * 100}%`,
-            }"
-          ></span>
-        </div>
-      </div>
-
-      <div class="hub-ornament top" aria-hidden="true"></div>
-
-      <!-- Main Body -->
-      <div class="hub-body">
-        <!-- SETUP PHASE: Interactive Beginner Checklist -->
-        <SetupPhasePanel
-          v-if="storyteller.phase === 'setup'"
-          @add-player="$emit('add-player')"
-          @remove-player="$emit('remove-player')"
-          @open-bluffs="$emit('open-bluffs')"
-          @open-drunk-disguise="openDrunkDisguiseChoice"
-          @open-lunatic-demon="openLunaticDemonChoice"
-          @open-lunatic-bluffs="openLunaticBluffsChoice"
-          @open-tb-intro-choice="openTbIntroCharacterChoice"
-          @start-game="startGame"
-        />
-
-        <InstantEventPanels
-          v-else-if="
-            isMidgameEvilTwinTask ||
-            isSweetheartPanelActive ||
-            isKlutzPanelActive ||
-            isMadnessPanelActive ||
-            isArtistPanelActive ||
-            isAmnesiacPanelActive ||
-            isDamselPanelActive ||
-            isSlayerPanelActive ||
-            isPsychopathPanelActive ||
-            isBianlianshiPanelActive
-          "
-          :is-midgame-evil-twin-task="isMidgameEvilTwinTask"
-          :evil-twin-task-alignment="evilTwinTaskAlignment"
-          :evil-twin-medallion-tone="evilTwinMedallionTone"
-          :evil-twin-task-title="evilTwinTaskTitle"
-          :is-night="isNight"
-          :step-cue-summary="stepCueSummary"
-          :undo-tooltip="undoTooltip"
-          :is-bianlianshi-panel-active="isBianlianshiPanelActive"
-          @launch-step-cue="launchStepCue"
-          @close-bianlianshi="closeBianlianshiPanel"
-          @undo-evil-twin-trigger="undoEvilTwinTrigger"
-          @undo-last-day-execution="undoLastDayExecution"
-        />
-
-        <!-- NIGHT PHASE -->
-        <NightPhasePanel
-          v-else-if="isNight"
-          :current-step-medallion-tone="currentStepMedallionTone"
-          :step-cue-summary="stepCueSummary"
-          :undo-tooltip="undoTooltip"
-          :is-ability-skip-selected="isAbilitySkipSelected"
-          :can-complete-current="canCompleteCurrent"
-          @launch-step-cue="launchStepCue"
-          @previous="previous"
-          @skip-current="skipCurrent"
-          @complete-current="completeCurrent"
-          @begin-day="beginDay"
-          @select-philosopher-skip="selectPhilosopherSkip"
-          @open-philosopher-choice="openPhilosopherChoice"
-          @select-current-ability-skip="selectCurrentAbilitySkip"
-          @confirm-current-ability-use="confirmCurrentAbilityUse"
-          @open-character-slot-choice="openCharacterSlotChoice"
-          @open-character-choice="openCharacterChoice"
-          @open-lunatic-bluffs="openLunaticBluffsChoice"
-        />
-
-        <!-- DAY PHASE: Dawn Announcement + Execution Flow -->
-        <DayPhasePanel
-          ref="dayPhasePanel"
-          v-else-if="storyteller.phase === 'day'"
-          :undo-tooltip="undoTooltip"
-          :show-day-summary="false"
-          @previous="previous"
-          @begin-night="beginNight"
-        />
-
-        <!-- ENDED PHASE -->
-        <div v-else class="phase-content ended">
-          <div
-            class="winner-crest"
-            :class="storyteller.winner === '善良' ? 'good' : 'evil'"
-          >
-            <font-awesome-icon
-              :icon="storyteller.winner === '善良' ? 'sun' : 'skull'"
-            />
-            <h2>{{ storyteller.winner }}阵营获胜</h2>
-            <p>{{ storyteller.resultReason }}</p>
+            <!-- ENDED PHASE -->
+            <div v-else class="phase-content ended">
+              <div
+                class="winner-crest"
+                :class="storyteller.winner === '善良' ? 'good' : 'evil'"
+              >
+                <font-awesome-icon
+                  :icon="storyteller.winner === '善良' ? 'sun' : 'skull'"
+                />
+                <h2>{{ storyteller.winner }}阵营获胜</h2>
+                <p>{{ storyteller.resultReason }}</p>
+              </div>
+              <div class="hub-actions">
+                <button
+                  v-if="canUndo"
+                  type="button"
+                  class="hub-btn secondary"
+                  :title="undoTooltip"
+                  @click="undoGameEnd"
+                >
+                  <font-awesome-icon icon="undo" />
+                  <span>撤销终局</span>
+                </button>
+                <button
+                  type="button"
+                  class="hub-btn primary grow"
+                  @click="restartGame"
+                >
+                  <font-awesome-icon icon="redo-alt" />
+                  <span>重新开始</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="hub-actions">
-            <button
-              v-if="canUndo"
-              type="button"
-              class="hub-btn secondary"
-              :title="undoTooltip"
-              @click="undoGameEnd"
-            >
-              <font-awesome-icon icon="undo" />
-              <span>撤销终局</span>
-            </button>
-            <button
-              type="button"
-              class="hub-btn primary grow"
-              @click="restartGame"
-            >
-              <font-awesome-icon icon="redo-alt" />
-              <span>重新开始</span>
-            </button>
-          </div>
-        </div>
-      </div>
 
-      <div class="hub-ornament bottom" aria-hidden="true"></div>
+          <div class="hub-ornament bottom" aria-hidden="true"></div>
         </div>
 
         <div

@@ -1669,9 +1669,7 @@ export default {
           (p) => getPlayerRealRoleId(p, this.roles) === "lunatic",
         );
         if (lunaticIdx >= 0) {
-          warnings.push(
-            `疯子在场：${this.formatPlayerLabel(lunaticIdx)}`,
-          );
+          warnings.push(`疯子在场：${this.formatPlayerLabel(lunaticIdx)}`);
         }
       }
       if (step.team === "demon" && step.roleId !== "lunatic") {

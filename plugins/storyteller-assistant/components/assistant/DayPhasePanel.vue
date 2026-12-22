@@ -1942,11 +1942,7 @@ export default {
   color: #fff3d6;
   padding: 2px 8px;
   border-radius: 99px;
-  background: linear-gradient(
-    135deg,
-    rgba($gold, 0.34),
-    rgba(#9a712d, 0.28)
-  );
+  background: linear-gradient(135deg, rgba($gold, 0.34), rgba(#9a712d, 0.28));
   border: 1px solid rgba($gold-bright, 0.7);
   cursor: pointer;
   transition:

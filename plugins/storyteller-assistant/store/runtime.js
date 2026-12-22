@@ -486,10 +486,7 @@ export default (store) => {
 
     if (type === "storyteller/startRoleChangeAnimation") {
       if (!preRoleHealthMap) {
-        preRoleHealthMap = captureHealthMap(
-          state.players.players,
-          state.roles,
-        );
+        preRoleHealthMap = captureHealthMap(state.players.players, state.roles);
       }
       scheduleHealthStatusCheck(false);
     }

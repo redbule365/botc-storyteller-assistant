@@ -283,7 +283,9 @@ export default {
   startRoleChangeAnimation(state, payload) {
     const isArrayPayload = Array.isArray(payload);
     const playerKeys = isArrayPayload ? payload : payload?.playerKeys || [];
-    const delayMs = isArrayPayload ? 0 : Math.max(0, Number(payload?.delayMs) || 0);
+    const delayMs = isArrayPayload
+      ? 0
+      : Math.max(0, Number(payload?.delayMs) || 0);
     state.roleChangeAnimationKeys = [
       ...new Set([...state.roleChangeAnimationKeys, ...playerKeys]),
     ];

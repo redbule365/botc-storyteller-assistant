@@ -31,7 +31,10 @@ export const resolveCannibalDerivedRole = ({
   roles = null,
 }) => {
   if (!player || player.isDead || !hasCannibalAbility(player)) return null;
-  if (!isPlayerAbilityActive(player, roles) || isPlayerPoisoned(player, roles)) {
+  if (
+    !isPlayerAbilityActive(player, roles) ||
+    isPlayerPoisoned(player, roles)
+  ) {
     return null;
   }
   const executedIndex = getCannibalExecutedIndex(players, roles);
