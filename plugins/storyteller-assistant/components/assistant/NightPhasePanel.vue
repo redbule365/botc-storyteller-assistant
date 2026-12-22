@@ -388,9 +388,18 @@
 
       <!-- Interactive Target / Ability Controls -->
       <div v-if="showInteractiveCard" class="interactive-zone">
-        <template v-if="currentStep.roleId === 'philosopher'">
+        <template
+          v-if="
+            currentStep.roleId === 'philosopher' ||
+            currentStep.roleId === 'courtier'
+          "
+        >
           <div class="inline-prompt">
-            {{ copyText("philosopherPrompt") }}
+            {{
+              currentStep.roleId === "philosopher"
+                ? copyText("philosopherPrompt")
+                : copyText("oncePerGamePrompt")
+            }}
           </div>
           <div class="hub-actions compact">
             <button
@@ -415,7 +424,9 @@
                 {{
                   selectedActionCharacterName
                     ? `角色：${selectedActionCharacterName}`
-                    : "选择善良角色"
+                    : currentStep.roleId === "philosopher"
+                      ? "选择善良角色"
+                      : "选择角色"
                 }}
               </span>
             </button>
@@ -511,7 +522,7 @@
                       displayedTargetIndexes.length === requiredTargetCount,
                   }"
                 >
-                  <font-awesome-icon icon="bullseye" />
+                  <font-awesome-icon icon="hand-point-right" />
                   目标 {{ displayedTargetIndexes.length }}/{{
                     requiredTargetCount
                   }}
@@ -523,7 +534,27 @@
                     class="target-chip"
                     :class="{
                       danger: isSageStep && isSageDemonChip(idx),
+                      'is-selectable': innkeeperDrunkChoiceVisible,
+                      'is-drunk-picked':
+                        innkeeperDrunkChoiceVisible &&
+                        effectiveInnkeeperDrunkIndex === idx,
                     }"
+                    :role="innkeeperDrunkChoiceVisible ? 'button' : null"
+                    :tabindex="innkeeperDrunkChoiceVisible ? 0 : null"
+                    :aria-pressed="
+                      innkeeperDrunkChoiceVisible
+                        ? effectiveInnkeeperDrunkIndex === idx
+                        : null
+                    "
+                    @click="
+                      innkeeperDrunkChoiceVisible && setBmrSecondaryIndex(idx)
+                    "
+                    @keydown.enter.prevent="
+                      innkeeperDrunkChoiceVisible && setBmrSecondaryIndex(idx)
+                    "
+                    @keydown.space.prevent="
+                      innkeeperDrunkChoiceVisible && setBmrSecondaryIndex(idx)
+                    "
                   >
                     <span
                       v-if="isAlHadikhiaStep"
@@ -532,7 +563,15 @@
                       {{ orderIdx + 1 }}
                     </span>
                     <font-awesome-icon
-                      v-if="isSageStep"
+                      v-if="
+                        innkeeperDrunkChoiceVisible &&
+                        effectiveInnkeeperDrunkIndex === idx
+                      "
+                      icon="beer"
+                      class="target-chip-icon"
+                    />
+                    <font-awesome-icon
+                      v-else-if="isSageStep"
                       :icon="
                         isSageLockedChip(idx)
                           ? 'lock'
@@ -833,24 +872,10 @@
               </div>
             </div>
 
-            <div v-if="innkeeperDrunkChoiceVisible" class="tb-imp-branch">
-              <div class="inline-prompt">
+            <div v-if="innkeeperDrunkChoiceVisible" class="tb-imp-branch innkeeper-hint-row">
+              <div class="inline-prompt is-subtle">
                 <font-awesome-icon icon="beer" />
-                <span>选择醉酒玩家</span>
-              </div>
-              <div class="tb-choice-chips">
-                <button
-                  v-for="idx in currentSelection.playerIndexes"
-                  :key="'ik-' + idx"
-                  type="button"
-                  class="tb-choice-chip"
-                  :class="{
-                    active: effectiveInnkeeperDrunkIndex === idx,
-                  }"
-                  @click="setBmrSecondaryIndex(idx)"
-                >
-                  {{ formatPlayerLabel(idx) }}
-                </button>
+                <span>点击上方目标选择醉酒玩家</span>
               </div>
             </div>
 
@@ -1453,6 +1478,7 @@ export default {
       if (!this.currentStep) return false;
       return Boolean(
         this.currentStep.roleId === "philosopher" ||
+          this.currentStep.roleId === "courtier" ||
           this.isEngineerStep ||
           this.requiresUseConfirmation ||
           (this.currentStep.action &&
@@ -2253,6 +2279,15 @@ export default {
   flex-direction: column;
   gap: 6px;
   margin-top: 6px;
+
+  &.innkeeper-hint-row {
+    margin-top: 4px;
+  }
+}
+
+.inline-prompt.is-subtle {
+  gap: 4px;
+  font-size: 62%;
 }
 
 .tb-choice-chips {
@@ -2312,6 +2347,29 @@ export default {
       rgba(94, 24, 30, 0.44)
     );
     color: #ffe0e0;
+  }
+}
+
+.target-chip {
+  &.is-selectable {
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+
+    &:hover {
+      border-color: rgba(#e4b566, 0.78);
+      color: #fff3d6;
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(#e4b566, 0.8);
+      outline-offset: 1px;
+    }
+  }
+
+  &.is-drunk-picked {
+    border-color: #e4b566;
+    background: rgba(216, 162, 74, 0.28);
+    color: #fff6e0;
   }
 }
 

@@ -1650,66 +1650,6 @@ export default {
   updateGossipNote({ commit }, note) {
     commit("setGossipNote", note);
   },
-  triggerTinkerDayDeath({ state, rootState, commit, dispatch }, tinkerIndex) {
-    if (state.phase !== "day") return false;
-    const players = rootState.players.players || [];
-    const tinker = players[tinkerIndex];
-    if (!tinker || tinker.role?.id !== "tinker" || tinker.isDead) return false;
-
-    const beforeUndo = captureUndoSnapshot(state, rootState);
-    const previousPlayers = snapshotPlayers(players);
-    const tinkerRole = rootState.roles.get("tinker");
-    const deadName = tinkerRole?.reminders?.[0] || "死亡";
-    const label = formatPlayerLabel(tinker, tinkerIndex);
-
-    commit("setApplyingTransaction", true);
-    commit(
-      "players/update",
-      { player: tinker, property: "isDead", value: true },
-      { root: true },
-    );
-    commit(
-      "players/setManagedReminder",
-      {
-        playerIndex: tinkerIndex,
-        reminder: {
-          role: "tinker",
-          imageAlt: "tinker",
-          name: deadName,
-          lifecycle: "event",
-          effect: "tinkerDead",
-          storytellerNight: state.night,
-          storytellerKey: `tinker-dead-${getPlayerKey(tinker, tinkerIndex)}`,
-        },
-      },
-      { root: true },
-    );
-    markDayDeathReminders(commit, {
-      players,
-      targetIndex: tinkerIndex,
-      target: tinker,
-      roles: rootState.roles,
-      night: state.night,
-    });
-    commit("addEvent", {
-      type: "death",
-      text: `修补匠（${label}）于白天突然死亡`,
-    });
-    dispatch("reconcileGameState", {
-      mutationType: "storyteller/triggerTinkerDayDeath",
-      previousPlayers,
-    });
-    commit(
-      "pushUndoEntry",
-      createUndoEntry({
-        kind: "tinker-death",
-        label: `修补匠白天死亡：${label}`,
-        before: beforeUndo,
-      }),
-    );
-    commit("setApplyingTransaction", false);
-    return true;
-  },
   beginDayMoonchild({ state, commit }, moonchildIndex) {
     if (
       state.phase !== "day" ||

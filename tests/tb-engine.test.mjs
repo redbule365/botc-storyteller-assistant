@@ -215,6 +215,27 @@ test("2. Drunk setup disguise, manual reminder recognition, info policy, and Vir
   washer.reminders.push({ role: "drunk", name: "是酒鬼" });
   assert.equal(isPlayerTheDrunk(washer, store.state.roles), true);
   assert.equal(isPlayerDrunk(washer, store.state.roles), true);
+
+  // Applying "是酒鬼" via changeRole swaps role to drunk and preserves previous role as gainedRole
+  const chefStore = createTestStore("tb", [
+    "washerwoman",
+    "chef",
+    "monk",
+    "poisoner",
+    "imp",
+  ]);
+  const prevRole = chefStore.state.players.players[1].role;
+  chefStore.commit("players/changeRole", {
+    playerIndex: 1,
+    role: chefStore.state.roles.get("drunk"),
+    gainedRole: prevRole,
+    roles: chefStore.state.roles,
+  });
+  const converted = chefStore.state.players.players[1];
+  assert.equal(converted.role.id, "drunk");
+  assert.equal(converted.gainedRole.id, "chef");
+  assert.equal(converted.reminders.length, 0);
+  assert.equal(isPlayerTheDrunk(converted, chefStore.state.roles), true);
 });
 
 test("3. Fortune Teller Red Herring setup, calculation, and Recluse/Spy interference", () => {

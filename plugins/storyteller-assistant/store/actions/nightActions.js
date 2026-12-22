@@ -30,7 +30,10 @@ import {
   findActiveGoonTrigger,
   getTeaLadyProtectedTargets,
 } from "../../engine/roles/bmrProtection";
-import { defaultSailorDrunkMode } from "../../engine/roles/bmrTownsfolk";
+import {
+  defaultSailorDrunkMode,
+  resolveGrandmotherDemonKillCascades,
+} from "../../engine/roles/bmrTownsfolk";
 import {
   SUSPENDED_EFFECTS_KEY,
   keepDemonKillReminder,
@@ -61,6 +64,7 @@ import {
   cloneState,
   SHROUD_DROP_SETTLE_MS,
   DEMON_KILL_SETTLE_MS,
+  DEMON_KILL_ANIMATION_DURATION_MS,
   PRE_ROLE_STATUS_BEAT_MS,
 } from "../helpers/state";
 import {
@@ -1655,6 +1659,56 @@ export default {
     if (effectiveAbilityActive && effects.eventText) {
       commit("addEvent", { type: "night", text: effects.eventText });
     }
+    if (step.team === "demon" && effectiveAbilityActive) {
+      const gmCascades = resolveGrandmotherDemonKillCascades({
+        players: rootState.players.players,
+        roles: rootState.roles,
+        night: state.night,
+        roleStates: state.roleStates,
+      });
+      const gmAnimatedIndexes = [];
+      gmCascades.forEach((cascade) => {
+        const gmPlayer = rootState.players.players[cascade.playerIndex];
+        if (!gmPlayer) return;
+        if (cascade.consumesFool) {
+          applyFoolUsedReminder(commit, {
+            playerIndex: cascade.playerIndex,
+            player: gmPlayer,
+            roles: rootState.roles,
+            night: state.night,
+          });
+        }
+        if (cascade.dies) {
+          commit(
+            "players/update",
+            { player: gmPlayer, property: "isDead", value: true },
+            { root: true },
+          );
+          if (cascade.reminder) {
+            commit(
+              "players/setManagedReminder",
+              {
+                playerIndex: cascade.playerIndex,
+                reminder: cascade.reminder,
+              },
+              { root: true },
+            );
+          }
+          gmAnimatedIndexes.push(cascade.playerIndex);
+        }
+        if (cascade.eventText) {
+          commit("addEvent", { type: "night", text: cascade.eventText });
+        }
+      });
+      if (gmAnimatedIndexes.length) {
+        dispatch("animateDemonKills", {
+          playerIndexes: gmAnimatedIndexes,
+          delayMs: demonKillAnimatedIndexes.length
+            ? DEMON_KILL_ANIMATION_DURATION_MS
+            : 0,
+        });
+      }
+    }
     if (effectiveAbilityActive && effects.arbitraryDeathsTonight) {
       commit("setArbitraryDeathsTonight", {
         active: true,
@@ -1774,10 +1828,30 @@ export default {
       );
       return;
     }
+    if (getters.isMoonchildPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setMoonchildSelection",
+        state.moonchildSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
+    if (getters.isMezephelesPanelActive) {
+      if (!getters.canSelectPlayer(playerIndex)) return;
+      commit(
+        "setMezephelesSelection",
+        state.mezephelesSelection === playerIndex ? -1 : playerIndex,
+      );
+      return;
+    }
     if (
       getters.isMadnessPanelActive ||
       getters.isArtistPanelActive ||
-      getters.isAmnesiacPanelActive
+      getters.isAmnesiacPanelActive ||
+      getters.isTinkerPanelActive ||
+      getters.isFishermanPanelActive ||
+      getters.isGossipPanelActive ||
+      getters.isGoblinPanelActive
     ) {
       return;
     }

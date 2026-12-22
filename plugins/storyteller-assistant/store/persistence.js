@@ -59,6 +59,14 @@ export default (store) => {
     "storyteller/setMadnessSelectionKey",
     "storyteller/setArtistPanelOpen",
     "storyteller/setAmnesiacPanelOpen",
+    "storyteller/setTinkerPanelOpen",
+    "storyteller/setMoonchildPanelOpen",
+    "storyteller/setMoonchildSelection",
+    "storyteller/setFishermanPanelOpen",
+    "storyteller/setGossipPanelOpen",
+    "storyteller/setGoblinPanelOpen",
+    "storyteller/setMezephelesPanelOpen",
+    "storyteller/setMezephelesSelection",
     "storyteller/setNominationMode",
     "storyteller/setNominationDrag",
     "storyteller/setTbIntroDraft",
@@ -124,6 +132,14 @@ export default (store) => {
       delete persisted.slayerSelection;
       delete persisted.artistPanelOpen;
       delete persisted.amnesiacPanelOpen;
+      delete persisted.tinkerPanelOpen;
+      delete persisted.moonchildPanelOpen;
+      delete persisted.moonchildSelection;
+      delete persisted.fishermanPanelOpen;
+      delete persisted.gossipPanelOpen;
+      delete persisted.goblinPanelOpen;
+      delete persisted.mezephelesPanelOpen;
+      delete persisted.mezephelesSelection;
       delete persisted.nominationMode;
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;

@@ -358,6 +358,201 @@
         <font-awesome-icon icon="theater-masks" />
         <span>变脸师</span>
       </button>
+
+      <button
+        v-if="showRightDockTinker"
+        type="button"
+        class="hub-top-arbitrary-btn is-sweetheart"
+        :class="{
+          active: !storyteller.collapsed && isTinkerPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isTinkerPanelActive) &&
+            !tinkerWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isTinkerPanelActive &&
+            tinkerWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isTinkerPanelActive
+            ? isNight
+              ? currentStep
+                ? '再次点击返回步骤'
+                : '再次点击返回复核'
+              : '再次点击返回白天'
+            : tinkerWindowInfo.handled
+            ? '修补匠（已触发死亡）'
+            : '修补匠（随时可能死亡）'
+        "
+        :aria-label="
+          !storyteller.collapsed && isTinkerPanelActive
+            ? isNight
+              ? '修补匠（再次点击返回夜晚）'
+              : '修补匠（再次点击返回白天）'
+            : tinkerWindowInfo.handled
+            ? '修补匠（已触发死亡）'
+            : '修补匠（随时可能死亡）'
+        "
+        :aria-pressed="!storyteller.collapsed && isTinkerPanelActive"
+        @click="$emit('toggle-tinker')"
+      >
+        <font-awesome-icon icon="wrench" />
+        <span>修补匠</span>
+      </button>
+
+      <button
+        v-if="showRightDockMoonchild"
+        type="button"
+        class="hub-top-arbitrary-btn is-sweetheart"
+        :class="{
+          active: !storyteller.collapsed && isMoonchildPanelActive,
+          'needs-attention':
+            (storyteller.collapsed || !isMoonchildPanelActive) &&
+            !moonchildWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isMoonchildPanelActive &&
+            moonchildWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isMoonchildPanelActive
+            ? '再次点击返回白天'
+            : moonchildWindowInfo.handled
+            ? '月之子（已公开选择）'
+            : '月之子（待公开选择）'
+        "
+        :aria-pressed="!storyteller.collapsed && isMoonchildPanelActive"
+        @click="$emit('toggle-moonchild')"
+      >
+        <font-awesome-icon icon="moon" />
+        <span>月之子</span>
+        <span
+          v-if="
+            (storyteller.collapsed || !isMoonchildPanelActive) &&
+            !moonchildWindowInfo.handled
+          "
+          class="arbitrary-alert-dot"
+          aria-hidden="true"
+        ></span>
+      </button>
+
+      <button
+        v-if="showRightDockFisherman"
+        type="button"
+        class="hub-top-arbitrary-btn is-artist"
+        :class="{
+          active: !storyteller.collapsed && isFishermanPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isFishermanPanelActive) &&
+            !fishermanWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isFishermanPanelActive &&
+            fishermanWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isFishermanPanelActive
+            ? '再次点击返回白天'
+            : fishermanWindowInfo.handled
+            ? '渔夫（本局已使用建议）'
+            : '渔夫（每局一次获取建议）'
+        "
+        :aria-pressed="!storyteller.collapsed && isFishermanPanelActive"
+        @click="$emit('toggle-fisherman')"
+      >
+        <font-awesome-icon icon="book-open" />
+        <span>渔夫</span>
+      </button>
+
+      <button
+        v-if="showRightDockGossip"
+        type="button"
+        class="hub-top-arbitrary-btn is-artist"
+        :class="{
+          active: !storyteller.collapsed && isGossipPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isGossipPanelActive) &&
+            !gossipWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isGossipPanelActive &&
+            gossipWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isGossipPanelActive
+            ? '再次点击返回白天'
+            : gossipWindowInfo.handled
+            ? '造谣者（今日声明为真）'
+            : '造谣者（记录公开声明）'
+        "
+        :aria-pressed="!storyteller.collapsed && isGossipPanelActive"
+        @click="$emit('toggle-gossip')"
+      >
+        <font-awesome-icon icon="bullhorn" />
+        <span>造谣者</span>
+      </button>
+
+      <button
+        v-if="showRightDockGoblin"
+        type="button"
+        class="hub-top-arbitrary-btn is-madness"
+        :class="{
+          active: !storyteller.collapsed && isGoblinPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isGoblinPanelActive) &&
+            !goblinWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isGoblinPanelActive &&
+            goblinWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isGoblinPanelActive
+            ? '再次点击返回白天'
+            : goblinWindowInfo.handled
+            ? '哥布林（已公开宣称）'
+            : '哥布林（标记公开宣称）'
+        "
+        :aria-pressed="!storyteller.collapsed && isGoblinPanelActive"
+        @click="$emit('toggle-goblin')"
+      >
+        <font-awesome-icon icon="mask" />
+        <span>哥布林</span>
+      </button>
+
+      <button
+        v-if="showRightDockMezepheles"
+        type="button"
+        class="hub-top-arbitrary-btn is-madness"
+        :class="{
+          active: !storyteller.collapsed && isMezephelesPanelActive,
+          'is-standby':
+            (storyteller.collapsed || !isMezephelesPanelActive) &&
+            !mezephelesWindowInfo.handled,
+          'is-handled':
+            !storyteller.collapsed &&
+            !isMezephelesPanelActive &&
+            mezephelesWindowInfo.handled,
+        }"
+        :title="
+          !storyteller.collapsed && isMezephelesPanelActive
+            ? isNight
+              ? currentStep
+                ? '再次点击返回步骤'
+                : '再次点击返回复核'
+              : '再次点击返回白天'
+            : mezephelesWindowInfo.used
+            ? '灵言师（已转化邪恶）'
+            : mezephelesWindowInfo.handled
+            ? '灵言师（已标记说出秘密词）'
+            : '灵言师（标记说出秘密词）'
+        "
+        :aria-pressed="!storyteller.collapsed && isMezephelesPanelActive"
+        @click="$emit('toggle-mezepheles')"
+      >
+        <font-awesome-icon icon="key" />
+        <span>灵言师</span>
+      </button>
     </div>
   </aside>
 </template>
@@ -417,6 +612,30 @@ export default {
       type: Boolean,
       default: false,
     },
+    showTinkerEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showMoonchildEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showFishermanEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showGossipEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showGoblinEvent: {
+      type: Boolean,
+      default: false,
+    },
+    showMezephelesEvent: {
+      type: Boolean,
+      default: false,
+    },
     isBianlianshiPanelActive: {
       type: Boolean,
       default: false,
@@ -445,6 +664,18 @@ export default {
       "slayerWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
+      "isTinkerPanelActive",
+      "tinkerWindowInfo",
+      "isMoonchildPanelActive",
+      "moonchildWindowInfo",
+      "isFishermanPanelActive",
+      "fishermanWindowInfo",
+      "isGossipPanelActive",
+      "gossipWindowInfo",
+      "isGoblinPanelActive",
+      "goblinWindowInfo",
+      "isMezephelesPanelActive",
+      "mezephelesWindowInfo",
       "bianlianshiWindowInfo",
     ]),
     showRightDockArbitraryDeath() {
@@ -497,6 +728,36 @@ export default {
     showRightDockBianlianshi() {
       return Boolean(this.showBianlianshiEvent);
     },
+    showRightDockTinker() {
+      return Boolean(
+        this.showTinkerEvent &&
+          (!this.storyteller.collapsed || !this.tinkerWindowInfo.handled),
+      );
+    },
+    showRightDockMoonchild() {
+      return Boolean(
+        this.showMoonchildEvent &&
+          (!this.storyteller.collapsed || !this.moonchildWindowInfo.handled),
+      );
+    },
+    showRightDockFisherman() {
+      return Boolean(
+        this.showFishermanEvent &&
+          (!this.storyteller.collapsed || !this.fishermanWindowInfo.handled),
+      );
+    },
+    showRightDockGossip() {
+      return Boolean(this.showGossipEvent);
+    },
+    showRightDockGoblin() {
+      return Boolean(this.showGoblinEvent);
+    },
+    showRightDockMezepheles() {
+      return Boolean(
+        this.showMezephelesEvent &&
+          (!this.storyteller.collapsed || !this.mezephelesWindowInfo.handled),
+      );
+    },
     hasRightDockInstantEvents() {
       return Boolean(
         this.showRightDockArbitraryDeath ||
@@ -508,7 +769,13 @@ export default {
           this.showRightDockDamsel ||
           this.showSlayerEvent ||
           this.showRightDockPsychopath ||
-          this.showRightDockBianlianshi,
+          this.showRightDockBianlianshi ||
+          this.showRightDockTinker ||
+          this.showRightDockMoonchild ||
+          this.showRightDockFisherman ||
+          this.showRightDockGossip ||
+          this.showRightDockGoblin ||
+          this.showRightDockMezepheles,
       );
     },
   },

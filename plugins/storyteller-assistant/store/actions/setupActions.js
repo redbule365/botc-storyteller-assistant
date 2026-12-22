@@ -32,6 +32,7 @@ import {
 import {
   cloneState,
   DEMON_KILL_SHROUD_DELAY_MS,
+  DEMON_KILL_ANIMATION_DURATION_MS,
   DEMON_KILL_SETTLE_MS,
   ROLE_CHANGE_FLIP_DURATION_MS,
   pendingDemonKillTimers,
@@ -59,7 +60,6 @@ import {
   shouldShowDemonBluffs,
 } from "../helpers/autoSetup";
 
-const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
 const FAKE_DEATH_SOLID_PAUSE_MS = 460;
 const FAKE_DEATH_ENTER_DURATION_MS = 1220;
 const FAKE_DEATH_DIRECT_DURATION_MS = 1320;
@@ -74,6 +74,9 @@ export default {
       ? payload
       : payload?.playerIndexes || [];
     const variant = isArrayPayload ? "claw" : payload?.variant || "claw";
+    const delayMs = isArrayPayload
+      ? 0
+      : Math.max(0, Number(payload?.delayMs) || 0);
     const playerKeys = [...new Set(playerIndexes)]
       .map((playerIndex) => {
         const player = rootState.players.players[playerIndex];
@@ -87,23 +90,33 @@ export default {
       demonKillAnimationSeq += 1;
       entries[playerKey] = {
         seq: demonKillAnimationSeq,
-        stage: "slash",
+        stage: delayMs > 0 ? "waiting" : "slash",
         variant,
       };
       seqMap[playerKey] = demonKillAnimationSeq;
     });
     commit("setDemonKillAnimations", entries);
+    if (delayMs > 0) {
+      const slashTimer = setTimeout(() => {
+        pendingDemonKillTimers.delete(slashTimer);
+        commit("advanceDemonKillAnimations", {
+          entries: seqMap,
+          stage: "slash",
+        });
+      }, delayMs);
+      pendingDemonKillTimers.add(slashTimer);
+    }
     const shroudTimer = setTimeout(() => {
       pendingDemonKillTimers.delete(shroudTimer);
       commit("advanceDemonKillAnimations", {
         entries: seqMap,
         stage: "shroud",
       });
-    }, DEMON_KILL_SHROUD_DELAY_MS);
+    }, delayMs + DEMON_KILL_SHROUD_DELAY_MS);
     const cleanupTimer = setTimeout(() => {
       pendingDemonKillTimers.delete(cleanupTimer);
       commit("clearDemonKillAnimations", seqMap);
-    }, DEMON_KILL_ANIMATION_DURATION_MS);
+    }, delayMs + DEMON_KILL_ANIMATION_DURATION_MS);
     pendingDemonKillTimers.add(shroudTimer);
     pendingDemonKillTimers.add(cleanupTimer);
   },

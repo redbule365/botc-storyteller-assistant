@@ -48,7 +48,10 @@
                 v-if="getPluginStatusTransient(player, index).icon === 'both'"
               >
                 <font-awesome-icon
-                  icon="flask"
+                  :icon="
+                    getPluginStatusTransient(player, index).poisonIcon ||
+                    'flask'
+                  "
                   class="status-fx-icon is-poison"
                 />
                 <font-awesome-icon

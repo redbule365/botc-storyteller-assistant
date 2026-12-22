@@ -5,16 +5,24 @@
         <span class="phase-dot" aria-hidden="true">
           <font-awesome-icon :icon="phaseIcon" />
         </span>
-        <strong class="phase-label">{{ phaseTitle }} · 流程</strong>
+        <strong class="phase-label">{{ phaseTitle }}</strong>
+        <button
+          type="button"
+          class="phase-count is-interactive"
+          title="翻回当前步骤 (Esc)"
+          aria-label="翻回当前步骤"
+          @click="$emit('close')"
+        >
+          {{ progress.current }}/{{ progress.total }}
+        </button>
       </div>
       <button
         type="button"
-        class="phase-count is-interactive is-open overview-back-btn"
+        class="overview-back-btn"
         title="翻回当前步骤 (Esc)"
         aria-label="翻回当前步骤"
         @click="$emit('close')"
       >
-        <span>{{ progress.current }}/{{ progress.total }}</span>
         <font-awesome-icon icon="undo" class="flip-back-icon" />
       </button>
     </header>
@@ -179,6 +187,30 @@ export default {
   white-space: nowrap;
 }
 
+.phase-count {
+  font-size: 68%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgba($gold-bright, 0.9);
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+
+  &.is-interactive {
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      text-shadow 160ms ease;
+
+    &:hover {
+      color: #fff4d6;
+      text-shadow: 0 0 8px rgba($gold, 0.55);
+    }
+  }
+}
+
 .hub-ornament {
   height: 1px;
   width: 100%;
@@ -206,23 +238,23 @@ export default {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 64%;
+  font-size: 68%;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #fff3d6;
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: linear-gradient(135deg, rgba($gold, 0.34), rgba(#9a712d, 0.28));
-  border: 1px solid rgba($gold-bright, 0.7);
+  letter-spacing: 0.04em;
+  color: rgba($gold-bright, 0.92);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  border: none;
   cursor: pointer;
   transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    color 160ms ease,
+    text-shadow 160ms ease;
 
   &:hover {
-    border-color: #fff0c7;
-    box-shadow: 0 0 10px rgba($gold, 0.42);
+    color: #fff4d6;
+    text-shadow: 0 0 8px rgba($gold, 0.55);
   }
 
   .flip-back-icon {

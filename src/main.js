@@ -8,7 +8,13 @@ import { library } from "@fortawesome/fontawesome-svg-core";
 import { fas } from "@fortawesome/free-solid-svg-icons";
 import { fab } from "@fortawesome/free-brands-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
-import { faDemonSigil, faMinionSigil } from "./icons/customIcons";
+import {
+  faDemonSigil,
+  faMinionSigil,
+  faPoisonNodashii,
+  faPoisonVigormortis,
+  faPoisonPukka,
+} from "./icons/customIcons";
 
 const faIcons = [
   "AddressCard",
@@ -74,6 +80,7 @@ const faIcons = [
   "ShieldAlt",
   "Skull",
   "SkullCrossbones",
+  "Spider",
   "Square",
   "Star",
   "Sun",
@@ -102,6 +109,9 @@ library.add(
   ...fabIcons.map((i) => fab["fa" + i]),
   faDemonSigil,
   faMinionSigil,
+  faPoisonNodashii,
+  faPoisonVigormortis,
+  faPoisonPukka,
 );
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 pluginHost.installVue(Vue);

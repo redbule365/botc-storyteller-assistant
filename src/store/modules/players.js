@@ -172,6 +172,7 @@ const mutations = {
     {
       playerIndex,
       role,
+      gainedRole = null,
       preserveAlignment = true,
       sourceRoleId = "",
       abilityProjection = false,
@@ -193,7 +194,7 @@ const mutations = {
     }
     player.role = role;
     if (!abilityProjection) {
-      player.gainedRole = {};
+      player.gainedRole = gainedRole && gainedRole.id ? gainedRole : {};
     }
     if (!preserveAlignment) {
       player.alignment = defaultAlignmentForRole(role);

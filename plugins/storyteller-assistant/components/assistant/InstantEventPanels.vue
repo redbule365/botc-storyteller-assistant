@@ -963,6 +963,577 @@
     </div>
   </div>
 
+  <!-- INSTANT EVENT: TINKER DEATH -->
+  <div v-else-if="isTinkerPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion outsider">
+        <Token v-if="tinkerRole" :role="tinkerRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="wrench" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">修补匠</h2>
+          <span class="team-pill outsider">随时死亡</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ tinkerWindowInfo.tinkerLabel }}
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="
+        !tinkerWindowInfo.handled &&
+        tinkerWindowInfo.healthStatus !== 'healthy'
+      "
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          tinkerWindowInfo.healthStatus === "both"
+            ? "修补匠当前同时中毒且醉酒，能力通常失效"
+            : tinkerWindowInfo.healthStatus === "poisoned"
+            ? "修补匠当前处于中毒状态，能力通常失效"
+            : "修补匠当前处于醉酒状态，能力通常失效"
+        }}
+      </span>
+    </div>
+
+    <div
+      v-if="
+        !tinkerWindowInfo.handled &&
+        tinkerWindowInfo.protection &&
+        !tinkerWindowInfo.protection.dies
+      "
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="shield-alt" />
+      <span>
+        当前受{{ tinkerWindowInfo.protection.reason }}保护，触发后不会死亡
+      </span>
+    </div>
+
+    <div v-if="!tinkerWindowInfo.handled" class="interactive-zone">
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeTinkerPanel"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn danger grow"
+            @click="confirmTinkerDeath"
+          >
+            <font-awesome-icon icon="skull" />
+            <span>令修补匠死亡</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>{{ tinkerWindowInfo.tinkerLabel }} 已触发死亡</span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeTinkerPanel"
+          >
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="undoTinkerDeath"
+          >
+            <font-awesome-icon icon="undo" />
+            <span>撤销</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: MOONCHILD PUBLIC CHOICE -->
+  <div v-else-if="isMoonchildPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion outsider">
+        <Token v-if="moonchildRole" :role="moonchildRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="moon" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">月之子</h2>
+          <span class="team-pill outsider">公开选择</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ moonchildWindowInfo.moonchildLabel }}
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="
+        !moonchildWindowInfo.handled &&
+        moonchildWindowInfo.healthStatus !== 'healthy'
+      "
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          moonchildWindowInfo.healthStatus === "both"
+            ? "月之子当前同时中毒且醉酒，能力可能失效"
+            : moonchildWindowInfo.healthStatus === "poisoned"
+            ? "月之子当前处于中毒状态，能力可能失效"
+            : "月之子当前处于醉酒状态，能力可能失效"
+        }}
+      </span>
+    </div>
+
+    <div v-if="!moonchildWindowInfo.handled" class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="hand-point-right" />
+        <span>点选圆桌中一名存活玩家</span>
+      </div>
+      <div class="target-row">
+        <div
+          v-if="moonchildWindowInfo.pendingTargetIndex >= 0"
+          class="target-chips"
+        >
+          <span class="target-chip">
+            {{ formatPlayerLabel(moonchildWindowInfo.pendingTargetIndex) }}
+          </span>
+        </div>
+        <span v-else class="target-empty">请点击圆桌存活玩家</span>
+      </div>
+      <div v-if="moonchildPreviewText" class="alert-pill warning compact">
+        <font-awesome-icon icon="moon" />
+        <span>{{ moonchildPreviewText }}</span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeMoonchildPanel"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            :disabled="moonchildWindowInfo.pendingTargetIndex < 0"
+            @click="confirmMoonchildChoice"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认选择</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>
+          已选择 {{ moonchildWindowInfo.targetLabel }}（{{
+            moonchildWindowInfo.targetIsGood ? "善良：今晚死亡" : "邪恶：无人死亡"
+          }}）
+        </span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeMoonchildPanel"
+          >
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="undoMoonchildChoice"
+          >
+            <font-awesome-icon icon="undo" />
+            <span>撤销</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: FISHERMAN -->
+  <div v-else-if="isFishermanPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <Token v-if="fishermanRole" :role="fishermanRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="book-open" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">渔夫</h2>
+          <span class="team-pill townsfolk">每局一次</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ fishermanWindowInfo.fishermanLabel }}
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="
+        !fishermanWindowInfo.handled &&
+        fishermanWindowInfo.healthStatus !== 'healthy'
+      "
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          fishermanWindowInfo.healthStatus === "both"
+            ? "渔夫当前同时中毒且醉酒，可给出任意建议"
+            : fishermanWindowInfo.healthStatus === "poisoned"
+            ? "渔夫当前处于中毒状态，可给出任意建议"
+            : "渔夫当前处于醉酒状态，可给出任意建议"
+        }}
+      </span>
+    </div>
+
+    <div v-if="!fishermanWindowInfo.handled" class="interactive-zone">
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeFishermanPanel"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            @click="confirmFishermanAdvice"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认已给建议</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>本局建议能力已使用</span>
+        <button
+          type="button"
+          class="arbitrary-undo-btn"
+          title="撤销渔夫建议记录"
+          aria-label="撤销渔夫建议记录"
+          @click="undoFishermanAbility"
+        >
+          <font-awesome-icon icon="undo" />
+          <span>撤销</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: GOSSIP -->
+  <div v-else-if="isGossipPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <Token v-if="gossipRole" :role="gossipRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="bullhorn" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">造谣者</h2>
+          <span class="team-pill townsfolk">公开声明</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ gossipWindowInfo.gossipLabel }}
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="gossipWindowInfo.healthStatus !== 'healthy'"
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          gossipWindowInfo.healthStatus === "both"
+            ? "造谣者当前同时中毒且醉酒，今晚可能不触发死亡"
+            : gossipWindowInfo.healthStatus === "poisoned"
+            ? "造谣者当前处于中毒状态，今晚可能不触发死亡"
+            : "造谣者当前处于醉酒状态，今晚可能不触发死亡"
+        }}
+      </span>
+    </div>
+
+    <div class="interactive-zone amnesiac-note-zone">
+      <input
+        :value="storyteller.gossipNote"
+        type="text"
+        class="teensy-note-input"
+        placeholder="记录今日公开声明（可选）…"
+        @input="onGossipNoteInput($event.target.value)"
+      />
+    </div>
+
+    <div class="interactive-zone">
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeGossipPanel"
+          >
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn grow"
+            :class="gossipWindowInfo.statementTrue ? 'secondary' : 'primary'"
+            @click="toggleGossipStatement"
+          >
+            <font-awesome-icon
+              :icon="
+                gossipWindowInfo.statementTrue ? 'times' : 'check'
+              "
+            />
+            <span>{{
+              gossipWindowInfo.statementTrue ? "取消为真" : "标记声明为真"
+            }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: GOBLIN -->
+  <div v-else-if="isGoblinPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion minion">
+        <Token v-if="goblinRole" :role="goblinRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="mask" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">哥布林</h2>
+          <span class="team-pill minion">被提名宣称</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ goblinWindowInfo.goblinLabel }}
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="goblinWindowInfo.healthStatus !== 'healthy'"
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          goblinWindowInfo.healthStatus === "both"
+            ? "哥布林当前同时中毒且醉酒，被处决不会获胜"
+            : goblinWindowInfo.healthStatus === "poisoned"
+            ? "哥布林当前处于中毒状态，被处决不会获胜"
+            : "哥布林当前处于醉酒状态，被处决不会获胜"
+        }}
+      </span>
+    </div>
+
+    <div
+      v-if="goblinWindowInfo.claimed"
+      class="alert-pill danger compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>已公开宣称，今日被处决将使邪恶获胜</span>
+    </div>
+
+    <div class="interactive-zone">
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeGoblinPanel"
+          >
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn grow"
+            :class="goblinWindowInfo.claimed ? 'secondary' : 'danger'"
+            @click="confirmGoblinClaimToggle"
+          >
+            <font-awesome-icon
+              :icon="goblinWindowInfo.claimed ? 'times' : 'bullhorn'"
+            />
+            <span>{{
+              goblinWindowInfo.claimed ? "取消宣称" : "标记已公开宣称"
+            }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: MEZEPHELES SECRET WORD -->
+  <div v-else-if="isMezephelesPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="role-medallion minion">
+        <Token v-if="mezephelesRole" :role="mezephelesRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="key" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">灵言师</h2>
+          <span class="team-pill minion">秘密词</span>
+        </div>
+        <p class="instant-sub-meta">
+          {{ mezephelesWindowInfo.mezephelesLabel
+          }}{{
+            mezephelesWindowInfo.secretWord
+              ? ` · 秘密词「${mezephelesWindowInfo.secretWord}」`
+              : ""
+          }}
+        </p>
+      </div>
+    </div>
+
+    <div
+      v-if="
+        !mezephelesWindowInfo.used &&
+        mezephelesWindowInfo.healthStatus !== 'healthy'
+      "
+      class="alert-pill warning compact"
+    >
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>
+        {{
+          mezephelesWindowInfo.healthStatus === "both"
+            ? "灵言师当前同时中毒且醉酒，能力可能失效"
+            : mezephelesWindowInfo.healthStatus === "poisoned"
+            ? "灵言师当前处于中毒状态，能力可能失效"
+            : "灵言师当前处于醉酒状态，能力可能失效"
+        }}
+      </span>
+    </div>
+
+    <div v-if="!mezephelesWindowInfo.handled" class="interactive-zone">
+      <div class="inline-prompt">
+        <font-awesome-icon icon="hand-point-right" />
+        <span>点选说出秘密词的善良玩家</span>
+      </div>
+      <div class="target-row">
+        <div
+          v-if="mezephelesWindowInfo.selectedIndex >= 0"
+          class="target-chips"
+        >
+          <span class="target-chip">
+            {{ formatPlayerLabel(mezephelesWindowInfo.selectedIndex) }}
+          </span>
+        </div>
+        <span v-else class="target-empty">请点击圆桌善良玩家</span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeMezephelesPanel"
+          >
+            <span>取消</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn primary grow"
+            :disabled="mezephelesWindowInfo.selectedIndex < 0"
+            @click="confirmMezephelesSpoken"
+          >
+            <font-awesome-icon icon="check" />
+            <span>标记已说出</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="mezephelesWindowInfo.used" class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>
+          {{
+            mezephelesWindowInfo.convertedPlayerLabel
+              ? `${mezephelesWindowInfo.convertedPlayerLabel} 已转为邪恶`
+              : "本局已转化完成"
+          }}
+        </span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="closeMezephelesPanel"
+          >
+            <span>返回</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="arbitrary-killed-section">
+      <div class="arbitrary-killed-head">
+        <span>
+          已标记 {{ mezephelesWindowInfo.pendingTargetLabel }}，今晚转为邪恶
+        </span>
+      </div>
+      <div class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions">
+          <button
+            type="button"
+            class="hub-btn secondary"
+            @click="closeMezephelesPanel"
+          >
+            <span>返回</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="undoMezephelesSpoken"
+          >
+            <font-awesome-icon icon="undo" />
+            <span>撤销</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- INSTANT EVENT: BIANLIANSHI DAY MADNESS -->
   <div v-else-if="isBianlianshiPanelActive" class="phase-content instant-event">
     <div class="step-hero">
@@ -1128,8 +1699,50 @@ export default {
       "slayerWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
+      "isTinkerPanelActive",
+      "tinkerWindowInfo",
+      "isMoonchildPanelActive",
+      "moonchildWindowInfo",
+      "isFishermanPanelActive",
+      "fishermanWindowInfo",
+      "isGossipPanelActive",
+      "gossipWindowInfo",
+      "isGoblinPanelActive",
+      "goblinWindowInfo",
+      "isMezephelesPanelActive",
+      "mezephelesWindowInfo",
       "bianlianshiWindowInfo",
     ]),
+    tinkerRole() {
+      return this.roles.get("tinker") || null;
+    },
+    moonchildRole() {
+      return this.roles.get("moonchild") || null;
+    },
+    fishermanRole() {
+      return this.roles.get("fisherman") || null;
+    },
+    gossipRole() {
+      return this.roles.get("gossip") || null;
+    },
+    goblinRole() {
+      return this.roles.get("goblin") || null;
+    },
+    mezephelesRole() {
+      return this.roles.get("mezepheles") || null;
+    },
+    moonchildPreviewText() {
+      const idx = this.moonchildWindowInfo?.pendingTargetIndex;
+      if (!Number.isInteger(idx) || idx < 0 || !this.players[idx]) return "";
+      const target = this.players[idx];
+      const isEvil =
+        target.alignment === "evil" ||
+        (!target.alignment &&
+          ["minion", "demon"].includes(target.role?.team || ""));
+      return isEvil
+        ? `${this.formatPlayerLabel(idx)} 为邪恶阵营，今晚无人死亡`
+        : `${this.formatPlayerLabel(idx)} 为善良阵营，今晚将死亡`;
+    },
     bianlianshiRole() {
       return this.roles.get("bianlianshi") || null;
     },
@@ -1263,6 +1876,57 @@ export default {
     },
     confirmPsychopathKill() {
       this.$store.dispatch("storyteller/confirmPsychopathKill");
+    },
+    closeTinkerPanel() {
+      this.$store.dispatch("storyteller/closeTinkerPanel");
+    },
+    confirmTinkerDeath() {
+      this.$store.dispatch("storyteller/confirmTinkerDeath");
+    },
+    undoTinkerDeath() {
+      this.$store.dispatch("storyteller/undoTinkerDeath");
+    },
+    closeMoonchildPanel() {
+      this.$store.dispatch("storyteller/closeMoonchildPanel");
+    },
+    confirmMoonchildChoice() {
+      this.$store.dispatch("storyteller/confirmMoonchildChoice");
+    },
+    undoMoonchildChoice() {
+      this.$store.dispatch("storyteller/undoMoonchildChoice");
+    },
+    closeFishermanPanel() {
+      this.$store.dispatch("storyteller/closeFishermanPanel");
+    },
+    confirmFishermanAdvice() {
+      this.$store.dispatch("storyteller/confirmFishermanAdvice");
+    },
+    undoFishermanAbility() {
+      this.$store.dispatch("storyteller/undoFishermanAbility");
+    },
+    closeGossipPanel() {
+      this.$store.dispatch("storyteller/closeGossipPanel");
+    },
+    toggleGossipStatement() {
+      this.$store.dispatch("storyteller/toggleGossipStatement");
+    },
+    onGossipNoteInput(value) {
+      this.$store.dispatch("storyteller/updateGossipNote", value);
+    },
+    closeGoblinPanel() {
+      this.$store.dispatch("storyteller/closeGoblinPanel");
+    },
+    confirmGoblinClaimToggle() {
+      this.$store.dispatch("storyteller/confirmGoblinClaimToggle");
+    },
+    closeMezephelesPanel() {
+      this.$store.dispatch("storyteller/closeMezephelesPanel");
+    },
+    confirmMezephelesSpoken() {
+      this.$store.dispatch("storyteller/confirmMezephelesSpoken");
+    },
+    undoMezephelesSpoken() {
+      this.$store.dispatch("storyteller/undoMezephelesSpoken");
     },
     toggleBianlianshiRole(playerIndex, roleId, currentPendingRoleId) {
       const nextRoleId = currentPendingRoleId === roleId ? "" : roleId;

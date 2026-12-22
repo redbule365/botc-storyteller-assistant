@@ -13,6 +13,20 @@ export default {
   id: "mezepheles",
   reminders,
   action: { optional: true, mezephelesMode: true },
+  getStepConfig({ phase, players = [], runtime = {} }) {
+    if (phase !== "otherNight") return {};
+    const targetKey = runtime.mezephelesSpokenTargetKey || "";
+    if (!targetKey) return {};
+    const targetIndex = players.findIndex(
+      (p, idx) => (p?.storytellerId || p?.id || String(idx)) === targetKey,
+    );
+    if (targetIndex < 0 || !players[targetIndex]) return {};
+    const label = formatPlayerLabel(players[targetIndex], targetIndex);
+    const wordText = runtime.secretWord ? `「${runtime.secretWord}」` : "秘密词";
+    return {
+      reminder: `白日已标记 ${label} 说出${wordText}，请选中该玩家确认其今夜转为邪恶阵营。`,
+    };
+  },
   onUse({
     players = [],
     roles,
@@ -56,7 +70,12 @@ export default {
         storytellerNight: night,
       },
     });
-    const patch = { used: true, usedNight: night };
+    const patch = {
+      used: true,
+      usedNight: night,
+      mezephelesSpokenTargetKey: "",
+      mezephelesSpokenTargetIndex: -1,
+    };
     const used = makeReminder(sourceIndex, 1, "失去能力");
     if (!allowed) {
       return {

@@ -1,4 +1,5 @@
 import { getRoleBehavior } from "../../engine/roles";
+import { evaluateNightKillProtection } from "../../engine/roles/bmrProtection";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
@@ -11,6 +12,7 @@ import {
   findPlayerIndexByKey,
   clearStorytellerReminder,
   markDayDeathReminders,
+  applyFoolUsedReminder,
 } from "../helpers/reminders";
 import { cloneState, getPhaseInstanceKey } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
@@ -1034,6 +1036,438 @@ export default {
       createUndoEntry({
         kind: "psychopath-kill",
         label: `精神病患者公开杀人：${formatPlayerLabel(target, targetIndex)}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  openTinkerPanel({ state, getters, commit }) {
+    if (
+      !["firstNight", "otherNight", "day"].includes(state.phase) ||
+      !getters.tinkerWindowInfo.active
+    ) {
+      return;
+    }
+    commit("setNominationMode", false);
+    commit("setTinkerPanelOpen", true);
+  },
+  closeTinkerPanel({ commit }) {
+    commit("setTinkerPanelOpen", false);
+  },
+  confirmTinkerDeath({ state, rootState, getters, commit, dispatch }) {
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
+      return false;
+    }
+    const info = getters.tinkerWindowInfo;
+    if (!info.active || info.handled || info.tinkerIndex < 0) return false;
+    const players = rootState.players.players || [];
+    const tinkerIndex = info.tinkerIndex;
+    const tinker = players[tinkerIndex];
+    if (!tinker || tinker.role?.id !== "tinker" || tinker.isDead) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const label = formatPlayerLabel(tinker, tinkerIndex);
+    const isDay = state.phase === "day";
+
+    const protection = evaluateNightKillProtection({
+      target: tinker,
+      targetIndex: tinkerIndex,
+      roles: rootState.roles,
+      roleStates: state.roleStates,
+      isDemonKill: false,
+    });
+
+    commit("setApplyingTransaction", true);
+    if (!protection.dies) {
+      if (protection.consumesFool) {
+        applyFoolUsedReminder(commit, {
+          playerIndex: tinkerIndex,
+          player: tinker,
+          roles: rootState.roles,
+          night: state.night,
+        });
+      }
+      commit("addEvent", {
+        type: "status",
+        text: `说书人尝试令修补匠（${label}）死亡，但因${protection.reason}未死亡`,
+      });
+      commit("setTinkerPanelOpen", false);
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/confirmTinkerDeath",
+        previousPlayers,
+        previousRoleStates,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "tinker-death",
+          label: `修补匠免死：${label}`,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return true;
+    }
+
+    const tinkerRole = rootState.roles.get("tinker");
+    const deadName = tinkerRole?.reminders?.[0] || "死亡";
+    commit(
+      "players/update",
+      { player: tinker, property: "isDead", value: true },
+      { root: true },
+    );
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: tinkerIndex,
+        reminder: {
+          role: "tinker",
+          imageAlt: "tinker",
+          name: deadName,
+          lifecycle: "event",
+          effect: "tinkerDead",
+          storytellerNight: state.night,
+          storytellerKey: `tinker-dead-${getPlayerKey(tinker, tinkerIndex)}`,
+        },
+      },
+      { root: true },
+    );
+    if (isDay) {
+      markDayDeathReminders(commit, {
+        players,
+        targetIndex: tinkerIndex,
+        target: tinker,
+        roles: rootState.roles,
+        night: state.night,
+      });
+    }
+    commit("addEvent", {
+      type: "death",
+      text: `修补匠（${label}）于${isDay ? "白天" : "夜晚"}突然死亡`,
+    });
+    commit("setTinkerPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmTinkerDeath",
+      previousPlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "tinker-death",
+        label: `修补匠${isDay ? "白天" : "夜晚"}死亡：${label}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  undoTinkerDeath({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.tinkerWindowInfo;
+    if (!info.active || !info.handled || info.tinkerIndex < 0) return false;
+
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "tinker-death") {
+      dispatch("undoLastAction");
+      commit("setTinkerPanelOpen", true);
+      return true;
+    }
+
+    const players = rootState.players.players || [];
+    const tinker = players[info.tinkerIndex];
+    if (!tinker || !tinker.isDead) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const previousPlayers = snapshotPlayers(players);
+    const previousRoleStates = cloneState(state.roleStates);
+    const tinkerKey = getPlayerKey(tinker, info.tinkerIndex);
+    const label = formatPlayerLabel(tinker, info.tinkerIndex);
+
+    commit("setApplyingTransaction", true);
+    commit(
+      "players/update",
+      { player: tinker, property: "isDead", value: false },
+      { root: true },
+    );
+    clearStorytellerReminder(commit, {
+      key: `tinker-dead-${tinkerKey}`,
+    });
+    clearStorytellerReminder(commit, {
+      key: `godfather-outsider-died-${tinkerKey}`,
+    });
+    commit("addEvent", {
+      type: "status",
+      text: `撤销修补匠死亡：${label}`,
+    });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/undoTinkerDeath",
+      previousPlayers,
+      previousRoleStates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "tinker-death-undo",
+        label: `撤销修补匠死亡：${label}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  openMoonchildPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.moonchildWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setMoonchildPanelOpen", true);
+  },
+  closeMoonchildPanel({ commit }) {
+    commit("setMoonchildPanelOpen", false);
+  },
+  clearMoonchildSelection({ commit }) {
+    commit("setMoonchildSelection", -1);
+  },
+  confirmMoonchildChoice({ state, rootState, getters, commit }) {
+    if (state.phase !== "day") return false;
+    const info = getters.moonchildWindowInfo;
+    if (!info.active || info.handled || info.pendingTargetIndex < 0) {
+      return false;
+    }
+    const players = rootState.players.players || [];
+    const moonchild = players[info.moonchildIndex];
+    const targetIndex = info.pendingTargetIndex;
+    const target = players[targetIndex];
+    if (!moonchild || !target || target.isDead) return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const targetKey = getPlayerKey(target, targetIndex);
+    const targetLabel = formatPlayerLabel(target, targetIndex);
+    const isGood = getPlayerAlignment(target) === "good";
+
+    commit("setApplyingTransaction", true);
+    commit("patchRoleState", {
+      playerKey: info.moonchildKey,
+      patch: {
+        moonchildChosen: true,
+        moonchildTargetKey: targetKey,
+        moonchildTargetIndex: targetIndex,
+      },
+    });
+    commit("setMoonchildSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: `月之子公开选择了 ${targetLabel}（${
+        isGood ? "善良：今晚结算死亡" : "邪恶：今晚无人死亡"
+      }）`,
+    });
+    commit("setMoonchildPanelOpen", false);
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "moonchild-choice",
+        label: `月之子公开选择：${targetLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  undoMoonchildChoice({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.moonchildWindowInfo;
+    if (!info.active || !info.handled) return false;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "moonchild-choice") {
+      dispatch("undoLastAction");
+      commit("setMoonchildPanelOpen", true);
+      return true;
+    }
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    commit("patchRoleState", {
+      playerKey: info.moonchildKey,
+      patch: {
+        moonchildChosen: false,
+        moonchildTargetKey: "",
+        moonchildTargetIndex: -1,
+      },
+    });
+    commit("setMoonchildSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: `撤销月之子公开选择：${info.moonchildLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "moonchild-choice-undo",
+        label: `撤销月之子选择：${info.moonchildLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  openFishermanPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.fishermanWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setFishermanPanelOpen", true);
+  },
+  closeFishermanPanel({ commit }) {
+    commit("setFishermanPanelOpen", false);
+  },
+  confirmFishermanAdvice({ state, getters, commit, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.fishermanWindowInfo;
+    if (!info.active || info.handled || info.fishermanIndex < 0) return false;
+    dispatch("useFishermanAbility", info.fishermanIndex);
+    commit("setFishermanPanelOpen", false);
+    return true;
+  },
+  undoFishermanAbility({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.fishermanWindowInfo;
+    if (!info.active || !info.handled) return false;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "fisherman") {
+      dispatch("undoLastAction");
+      commit("setFishermanPanelOpen", true);
+      return true;
+    }
+    const players = rootState.players.players || [];
+    const fisherman = players[info.fishermanIndex];
+    if (!fisherman) return false;
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    clearStorytellerReminder(commit, {
+      key: `ability-used-${info.fishermanIndex}-fisherman`,
+    });
+    commit("clearRoleAbilityUsed", {
+      playerIndex: info.fishermanIndex,
+      playerKey: info.fishermanKey,
+    });
+    commit("addEvent", {
+      type: "day",
+      text: `撤销渔夫建议记录：${info.fishermanLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "fisherman-undo",
+        label: `撤销渔夫建议：${info.fishermanLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  openGossipPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.gossipWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setGossipPanelOpen", true);
+  },
+  closeGossipPanel({ commit }) {
+    commit("setGossipPanelOpen", false);
+  },
+  openGoblinPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.goblinWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setGoblinPanelOpen", true);
+  },
+  closeGoblinPanel({ commit }) {
+    commit("setGoblinPanelOpen", false);
+  },
+  confirmGoblinClaimToggle({ state, getters, commit, dispatch }) {
+    if (state.phase !== "day") return false;
+    const info = getters.goblinWindowInfo;
+    if (!info.active || info.goblinIndex < 0) return false;
+    dispatch("toggleGoblinClaim", info.goblinIndex);
+    commit("setGoblinPanelOpen", false);
+    return true;
+  },
+  openMezephelesPanel({ state, getters, commit }) {
+    if (
+      !["day", "otherNight"].includes(state.phase) ||
+      !getters.mezephelesWindowInfo.active
+    ) {
+      return;
+    }
+    commit("setNominationMode", false);
+    commit("setMezephelesPanelOpen", true);
+  },
+  closeMezephelesPanel({ commit }) {
+    commit("setMezephelesPanelOpen", false);
+  },
+  clearMezephelesSelection({ commit }) {
+    commit("setMezephelesSelection", -1);
+  },
+  confirmMezephelesSpoken({ state, rootState, getters, commit }) {
+    if (!["day", "otherNight"].includes(state.phase)) return false;
+    const info = getters.mezephelesWindowInfo;
+    if (!info.active || info.handled || info.selectedIndex < 0) return false;
+    const players = rootState.players.players || [];
+    const targetIndex = info.selectedIndex;
+    const target = players[targetIndex];
+    if (!target || getPlayerAlignment(target) !== "good") return false;
+
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const targetKey = getPlayerKey(target, targetIndex);
+    const targetLabel = formatPlayerLabel(target, targetIndex);
+    const wordText = info.secretWord ? `「${info.secretWord}」` : "秘密词";
+
+    commit("setApplyingTransaction", true);
+    commit("patchRoleState", {
+      playerKey: info.mezephelesKey,
+      patch: {
+        mezephelesSpokenTargetKey: targetKey,
+        mezephelesSpokenTargetIndex: targetIndex,
+      },
+    });
+    commit("setMezephelesSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: `${targetLabel} 说出了灵言师${wordText}，今晚将变为邪恶阵营`,
+    });
+    commit("setMezephelesPanelOpen", false);
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "mezepheles-spoken",
+        label: `灵言师秘密词：${targetLabel}`,
+        before: beforeUndo,
+      }),
+    );
+    commit("setApplyingTransaction", false);
+    return true;
+  },
+  undoMezephelesSpoken({ state, rootState, getters, commit, dispatch }) {
+    const info = getters.mezephelesWindowInfo;
+    if (!info.active || info.used || info.pendingTargetIndex < 0) return false;
+    const topUndo = state.undoStack?.[state.undoStack.length - 1];
+    if (topUndo?.kind === "mezepheles-spoken") {
+      dispatch("undoLastAction");
+      commit("setMezephelesPanelOpen", true);
+      return true;
+    }
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    commit("setApplyingTransaction", true);
+    commit("patchRoleState", {
+      playerKey: info.mezephelesKey,
+      patch: {
+        mezephelesSpokenTargetKey: "",
+        mezephelesSpokenTargetIndex: -1,
+      },
+    });
+    commit("setMezephelesSelection", -1);
+    commit("addEvent", {
+      type: "day",
+      text: `撤销灵言师秘密词记录：${info.pendingTargetLabel}`,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({
+        kind: "mezepheles-spoken-undo",
+        label: `撤销灵言师秘密词：${info.pendingTargetLabel}`,
         before: beforeUndo,
       }),
     );

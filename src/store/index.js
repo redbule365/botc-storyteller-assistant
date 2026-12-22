@@ -242,8 +242,14 @@ const store = new Vuex.Store({
 
       return resolvedAssignments.length;
     },
-    changePlayerRole({ state, commit }, { playerIndex, role }) {
-      const preserveAlignment = pluginHost.isGameInProgress(state);
+    changePlayerRole(
+      { state, commit },
+      { playerIndex, role, gainedRole = null, preserveAlignment },
+    ) {
+      const resolvedPreserveAlignment =
+        typeof preserveAlignment === "boolean"
+          ? preserveAlignment
+          : pluginHost.isGameInProgress(state);
       const currentPlayer = state.players.players[playerIndex];
       const sourceRoleId = pluginHost.resolvePlayerSourceRoleId(
         currentPlayer,
@@ -252,7 +258,8 @@ const store = new Vuex.Store({
       commit("players/changeRole", {
         playerIndex,
         role,
-        preserveAlignment,
+        gainedRole,
+        preserveAlignment: resolvedPreserveAlignment,
         sourceRoleId:
           sourceRoleId && sourceRoleId !== currentPlayer?.role?.id
             ? sourceRoleId
@@ -268,6 +275,44 @@ const store = new Vuex.Store({
         playerIndex,
         player,
       });
+    },
+    applyPerceivedRoleReminder(
+      { state, commit, dispatch },
+      { playerIndex, roleId },
+    ) {
+      const FALLBACK_GLOBAL_NAMES = {
+        drunk: ["是酒鬼", "Drunk"],
+        marionette: ["是提线木偶", "Is the Marionette"],
+      };
+      const fallbackNames = FALLBACK_GLOBAL_NAMES[roleId];
+      const player = state.players.players[playerIndex];
+      const targetRole = state.roles.get(roleId);
+      if (!fallbackNames || !player || !targetRole) return false;
+      const globalNames = targetRole.remindersGlobal || [];
+      const isMatchingGlobalReminder = (item) =>
+        item &&
+        item.role === roleId &&
+        (globalNames.includes(item.name) || fallbackNames.includes(item.name));
+      const filteredReminders = (player.reminders || []).filter(
+        (item) => !isMatchingGlobalReminder(item),
+      );
+      if (filteredReminders.length !== (player.reminders || []).length) {
+        commit("players/update", {
+          player,
+          property: "reminders",
+          value: filteredReminders,
+        });
+      }
+      const previousRole = player.role;
+      if (previousRole?.id !== roleId) {
+        dispatch("changePlayerRole", {
+          playerIndex,
+          role: targetRole,
+          gainedRole: previousRole?.id ? previousRole : null,
+          preserveAlignment: roleId === "marionette" ? false : undefined,
+        });
+      }
+      return true;
     },
     async setNight(
       { state, commit, dispatch },

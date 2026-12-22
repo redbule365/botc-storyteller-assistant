@@ -736,19 +736,8 @@
         </span>
       </div>
 
-      <div
-        v-if="
-          !activeVote &&
-          (availableVirgin ||
-            aliveGoblin ||
-            availableFisherman ||
-            aliveGossip ||
-            aliveTinker)
-        "
-        class="tb-day-skills"
-      >
+      <div v-if="!activeVote && availableVirgin" class="tb-day-skills">
         <button
-          v-if="availableVirgin"
           type="button"
           class="hub-btn secondary grow"
           @click="beginDayVirgin"
@@ -756,61 +745,7 @@
           <font-awesome-icon icon="shield-alt" />
           <span>触发贞洁者</span>
         </button>
-        <button
-          v-if="aliveGoblin"
-          type="button"
-          class="hub-btn grow"
-          :class="aliveGoblin.claimed ? 'danger' : 'secondary'"
-          @click="toggleGoblinClaim"
-        >
-          <font-awesome-icon icon="bullhorn" />
-          <span>{{
-            aliveGoblin.claimed ? "取消哥布林宣称" : "标记哥布林已宣称"
-          }}</span>
-        </button>
-        <button
-          v-if="availableFisherman"
-          type="button"
-          class="hub-btn secondary grow"
-          @click="useFishermanAbility"
-        >
-          <font-awesome-icon icon="check-circle" />
-          <span>渔夫已用建议</span>
-        </button>
-        <button
-          v-if="aliveGossip"
-          type="button"
-          class="hub-btn grow"
-          :class="storyteller.gossipStatementTrue ? 'primary' : 'secondary'"
-          @click="toggleGossipStatement"
-        >
-          <font-awesome-icon
-            :icon="storyteller.gossipStatementTrue ? 'check-square' : 'square'"
-          />
-          <span>{{
-            storyteller.gossipStatementTrue ? "造谣声明为真" : "标记造谣为真"
-          }}</span>
-        </button>
-        <button
-          v-if="aliveTinker"
-          type="button"
-          class="hub-btn secondary grow"
-          @click="triggerTinkerDayDeath"
-        >
-          <font-awesome-icon icon="wrench" />
-          <span>修补匠死亡</span>
-        </button>
       </div>
-
-      <button
-        v-if="deadMoonchild && !activeVote"
-        type="button"
-        class="hub-btn cue full"
-        @click="beginDayMoonchild"
-      >
-        <font-awesome-icon icon="moon" />
-        <span>触发月之子公开选择</span>
-      </button>
 
       <!-- Today's Nominations (full list while nominating or if none marked; marked record only after ending nominations) -->
       <div
@@ -1473,19 +1408,6 @@ export default {
           text: `茶艺师保护：${names}`,
         });
       }
-      const goonIdx = this.players.findIndex(
-        (p) => p.role?.id === "goon" && !p.isDead,
-      );
-      if (goonIdx >= 0) {
-        const goonAlign = getPlayerAlignment(this.players[goonIdx]);
-        badges.push({
-          id: "bmr-goon",
-          tone: goonAlign === "evil" ? "evil" : "good",
-          text: `莽夫（${this.formatPlayerLabel(goonIdx)}）：${
-            goonAlign === "evil" ? "邪恶" : "善良"
-          }`,
-        });
-      }
       if (
         this.players.some((p) => p.role?.id === "godfather" && !p.isDead) &&
         hasOutsiderDiedToday(this.players, this.roles)
@@ -1514,13 +1436,6 @@ export default {
         this.players,
         this.storyteller.roleStates,
       );
-    },
-    aliveTinker() {
-      if (this.storyteller.phase !== "day") return null;
-      const index = this.players.findIndex(
-        (p) => p.role?.id === "tinker" && !p.isDead,
-      );
-      return index >= 0 ? { index, player: this.players[index] } : null;
     },
     aliveGossip() {
       if (this.storyteller.phase !== "day") return null;
@@ -1551,7 +1466,11 @@ export default {
         roleStates: this.storyteller.roleStates,
         pacifistSaves: this.pacifistSaves,
       });
-      const notes = [...survival.reasons];
+      const notes = survival.pacifistEligible
+        ? survival.reasons.filter(
+            (reason) => reason !== "和平主义者能力生效，善良玩家免于处决死亡",
+          )
+        : [...survival.reasons];
 
       const mastermindDayRes = evaluateMastermindDayExecution({
         players: this.players,
@@ -1798,13 +1717,6 @@ export default {
     },
     toggleGossipStatement() {
       this.$store.dispatch("storyteller/toggleGossipStatement");
-    },
-    triggerTinkerDayDeath() {
-      if (!this.aliveTinker) return;
-      this.$store.dispatch(
-        "storyteller/triggerTinkerDayDeath",
-        this.aliveTinker.index,
-      );
     },
     beginDayMoonchild() {
       if (!this.deadMoonchild) return;

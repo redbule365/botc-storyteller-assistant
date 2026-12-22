@@ -35,6 +35,8 @@ export const EXCLUDED_AUTO_BLUFF_ROLE_IDS = new Set([
   "lunatic",
 ]);
 
+const EXCLUDED_AUTO_GRANDCHILD_ROLE_IDS = new Set(["drunk", "lunatic"]);
+
 const pickRandom = (items = [], random = Math.random) => {
   if (!items.length) return undefined;
   const idx = Math.min(
@@ -709,6 +711,9 @@ export const pickGrandchildIndex = ({
         Boolean(p) &&
         idx !== gmIndex &&
         p.role?.team !== "traveler" &&
+        !EXCLUDED_AUTO_GRANDCHILD_ROLE_IDS.has(
+          getPlayerRealRoleId(p, roles),
+        ) &&
         (isDrunkDisguise || getPlayerAlignment(p, roles) === "good"),
     )
     .map(({ idx }) => idx);

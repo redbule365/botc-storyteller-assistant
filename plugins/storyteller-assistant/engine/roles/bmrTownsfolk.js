@@ -43,6 +43,74 @@ export const isGrandchildKilledByDemonTonight = ({
   );
 };
 
+export const resolveGrandmotherDemonKillCascades = ({
+  players = [],
+  roles,
+  night = 1,
+  roleStates = {},
+}) => {
+  if (night <= 1) return [];
+  const gmRole = roles?.get?.("grandmother");
+  if (!gmRole) return [];
+  const deadName = gmRole.reminders?.[1] || "死亡";
+  const results = [];
+  players.forEach((player, playerIndex) => {
+    if (!player || player.isDead) return;
+    const isNativeGrandmother =
+      getPlayerRealRoleId(player, roles) === "grandmother";
+    const isGainedGrandmother = player.gainedRole?.id === "grandmother";
+    if (!isNativeGrandmother && !isGainedGrandmother) return;
+    if (!isPlayerAbilityActive(player, roles)) return;
+    const sourceKey = getPlayerKey(player, playerIndex);
+    const alreadyHandledTonight = (player.reminders || []).some(
+      (reminder) =>
+        reminder.storytellerNight === night &&
+        reminderHasEffect(reminder, "grandmotherDead", roles),
+    );
+    if (alreadyHandledTonight) return;
+    if (
+      !isGrandchildKilledByDemonTonight({ players, roles, night, sourceKey })
+    ) {
+      return;
+    }
+    const protection = evaluateNightKillProtection({
+      target: player,
+      targetIndex: playerIndex,
+      roles,
+      roleStates,
+      isDemonKill: false,
+    });
+    if (!protection.dies) {
+      results.push({
+        playerIndex,
+        dies: false,
+        consumesFool: Boolean(protection.consumesFool),
+        eventText: `祖母孙子今夜被恶魔杀害，但祖母因${protection.reason}未死亡`,
+      });
+      return;
+    }
+    results.push({
+      playerIndex,
+      dies: true,
+      consumesFool: false,
+      reminder: {
+        role: "grandmother",
+        imageAlt: "grandmother",
+        name: deadName,
+        lifecycle: "event",
+        effect: "grandmotherDead",
+        storytellerNight: night,
+        storytellerKey: `grandmother-dead-${sourceKey}`,
+      },
+      eventText: `祖母（${formatPlayerLabel(
+        player,
+        playerIndex,
+      )}）因孙子被恶魔杀害而一同死亡`,
+    });
+  });
+  return results;
+};
+
 export const grandmotherBehavior = {
   id: "grandmother",
   information: true,
@@ -77,16 +145,8 @@ export const grandmotherBehavior = {
       grandchildIndex: grandchildIdx,
     };
   },
-  shouldWake({ phase, player, playerIndex, players, roles, night }) {
-    if (phase === "firstNight") return true;
-    if (player.isDead) return false;
-    if (!isPlayerAbilityActive(player, roles)) return false;
-    return isGrandchildKilledByDemonTonight({
-      players,
-      roles,
-      night,
-      sourceKey: getPlayerKey(player, playerIndex),
-    });
+  shouldWake({ phase }) {
+    return phase === "firstNight";
   },
   onUse({
     players,
@@ -690,7 +750,6 @@ export const courtierBehavior = {
   consumesWhenInactive: true,
   usedReminderIndex: 3,
   action: {
-    confirmBeforeUse: true,
     characters: 1,
     selectionMode: "courtier",
   },

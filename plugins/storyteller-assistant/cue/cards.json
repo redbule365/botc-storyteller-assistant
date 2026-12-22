@@ -1,18 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-21T17:45:33.210Z",
+  "updatedAt": "2026-12-22T17:50:00.000Z",
   "cards": [
-    {
-      "id": "marionette_reveal",
-      "title": "提线木偶",
-      "content": "{{marionetteSeat}}是你的提线木偶",
-      "icon": "🧵",
-      "fontSize": 48,
-      "boundRoles": ["marionette"],
-      "showTokens": false,
-      "tokenRoles": ["marionette"],
-      "isDefault": false
-    },
     {
       "id": "custom_1796916176162_z10s",
       "title": "恶魔信息",
@@ -591,7 +580,7 @@
     {
       "id": "grandmother_grandchild",
       "title": "祖母得知孙子",
-      "content": "你的孙子是\n<span style=\"color: #4b7db4\">{{targetPlayers}}</span>\n角色为 <span style=\"color: #4b7db4\">{{targetRole}}</span>",
+      "content": "你的孙子是<span style=\"color: #d89454\">{{targetPlayers}}</span>\n角色为 <span style=\"color: #4b7db4\">{{targetRole}}</span>",
       "icon": "👵",
       "fontSize": 44,
       "boundRoles": [
@@ -883,6 +872,188 @@
         "lunatic"
       ],
       "isDefault": true
+    },
+    {
+      "id": "custom_1797955371911_sln0",
+      "title": "魔鬼代言人",
+      "content": "保护一名玩家\n他明日不会死于处决",
+      "icon": "📋",
+      "fontSize": 48,
+      "boundRoles": [
+        "devilsadvocate"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "innkeeper_choose",
+      "title": "旅店老板",
+      "content": "选择两名玩家\n他们今晚不会死亡\n其中一人<span style=\"color: #d89454\">醉酒</span>",
+      "icon": "🍺",
+      "fontSize": 48,
+      "boundRoles": [
+        "innkeeper"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "monk_choose",
+      "title": "僧侣",
+      "content": "选择一名其他玩家\n今晚保护他免受<span style=\"color: #d64545\">恶魔</span>杀害",
+      "icon": "🛡️",
+      "fontSize": 48,
+      "boundRoles": [
+        "monk"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "butler_choose",
+      "title": "管家",
+      "content": "选择一名其他玩家\n作为明日的<span style=\"color: #d89454\">主人</span>",
+      "icon": "🛎️",
+      "fontSize": 48,
+      "boundRoles": [
+        "butler"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "poisoner_choose",
+      "title": "投毒者",
+      "content": "选择一名玩家\n他<span style=\"color: #7a6b8e\">中毒</span>",
+      "icon": "☠️",
+      "fontSize": 48,
+      "boundRoles": [
+        "poisoner"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "sailor_choose",
+      "title": "水手",
+      "content": "选择一名存活玩家\n你或他今晚<span style=\"color: #d89454\">醉酒</span>",
+      "icon": "⚓",
+      "fontSize": 48,
+      "boundRoles": [
+        "sailor"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "gambler_choose",
+      "title": "赌徒",
+      "content": "选择一名玩家\n并猜测他的<span style=\"color: #4b7db4\">角色</span>",
+      "icon": "🎲",
+      "fontSize": 48,
+      "boundRoles": [
+        "gambler"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "courtier_choose",
+      "title": "侍臣",
+      "content": "是否使用能力？\n选择一名<span style=\"color: #d89454\">角色</span>使其醉酒",
+      "icon": "🍷",
+      "fontSize": 48,
+      "boundRoles": [
+        "courtier"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "professor_choose",
+      "title": "教授",
+      "content": "是否使用能力？\n选择一名<span style=\"color: #4b7db4\">死亡玩家</span>",
+      "icon": "🎓",
+      "fontSize": 48,
+      "boundRoles": [
+        "professor"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "assassin_choose",
+      "title": "刺客",
+      "content": "是否使用能力？\n选择一名玩家，<span style=\"color: #d64545\">他死亡</span>",
+      "icon": "🗡️",
+      "fontSize": 48,
+      "boundRoles": [
+        "assassin"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "zombuul_choose",
+      "title": "僵怖",
+      "content": "选择一名玩家，<span style=\"color: #d64545\">他死亡</span>",
+      "icon": "🧟",
+      "fontSize": 48,
+      "boundRoles": [
+        "zombuul"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "pukka_choose",
+      "title": "普卡",
+      "content": "选择一名玩家\n他<span style=\"color: #7a6b8e\">中毒</span>",
+      "icon": "🐍",
+      "fontSize": 48,
+      "boundRoles": [
+        "pukka"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "shabaloth_choose",
+      "title": "沙巴洛斯",
+      "content": "选择两名玩家，<span style=\"color: #d64545\">他们死亡</span>",
+      "icon": "🦷",
+      "fontSize": 48,
+      "boundRoles": [
+        "shabaloth"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
+      "id": "po_choose",
+      "title": "珀",
+      "content": "选择一名玩家，<span style=\"color: #d64545\">他死亡</span>\n或<span style=\"color: #d89454\">跳过</span>今晚以蓄力",
+      "icon": "🩸",
+      "fontSize": 48,
+      "boundRoles": [
+        "po"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
     }
   ]
 }

@@ -71,6 +71,11 @@ const mapReminder =
     name,
   });
 
+const PERCEIVED_GLOBAL_REMINDERS = {
+  drunk: ["是酒鬼", "Drunk"],
+  marionette: ["是提线木偶", "Is the Marionette"],
+};
+
 export default {
   components: { Modal },
   props: ["playerIndex"],
@@ -99,10 +104,15 @@ export default {
         }
         // add global reminders
         if (role.remindersGlobal && role.remindersGlobal.length) {
-          reminders = [
-            ...reminders,
-            ...role.remindersGlobal.map(mapReminder(role)),
-          ];
+          const hideConvertedGlobal =
+            Boolean(PERCEIVED_GLOBAL_REMINDERS[role.id]) &&
+            players.some((p) => p.role && p.role.id === role.id);
+          if (!hideConvertedGlobal) {
+            reminders = [
+              ...reminders,
+              ...role.remindersGlobal.map(mapReminder(role)),
+            ];
+          }
         }
       });
       // add fabled reminders
@@ -140,8 +150,27 @@ export default {
       if (len <= 7) return 18;
       return 15;
     },
+    isPerceivedGlobalReminder(reminder) {
+      const fallbackNames =
+        reminder && PERCEIVED_GLOBAL_REMINDERS[reminder.role];
+      if (!fallbackNames) return false;
+      const targetRole = this.$store.state.roles.get(reminder.role);
+      const globalNames = targetRole?.remindersGlobal || [];
+      return (
+        globalNames.includes(reminder.name) ||
+        fallbackNames.includes(reminder.name)
+      );
+    },
     addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
+      if (this.isPerceivedGlobalReminder(reminder)) {
+        this.$store.dispatch("applyPerceivedRoleReminder", {
+          playerIndex: this.playerIndex,
+          roleId: reminder.role,
+        });
+        this.$store.commit("toggleModal", "reminder");
+        return;
+      }
       let value;
       if (reminder.role === "custom") {
         const name = prompt("请输入自定义提醒内容");

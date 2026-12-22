@@ -11,12 +11,55 @@ import {
   formatPlayerLabel,
   getPlayerAlignment,
   getPlayerHealthStatus,
+  getPlayerPoisonSources,
   isPlayerFakeDead,
   reminderHasEffect,
 } from "./engine/rules";
 import { triggerBluffsFullscreen } from "./cue/storage";
 import { hasDemonBluffs } from "@/teensyville";
 import "./styles/player-highlights.scss";
+
+const POISON_SOURCE_META = {
+  nodashii: {
+    icon: "poison-nodashii",
+    label: "诺-达鲺",
+  },
+  widow: {
+    icon: "spider",
+    label: "寡妇",
+  },
+  vigormortis: {
+    icon: "poison-vigormortis",
+    label: "亡骨魔",
+  },
+  pukka: {
+    icon: "poison-pukka",
+    label: "普卡",
+  },
+};
+
+const POISON_SOURCE_PRIORITY = ["nodashii", "widow", "vigormortis", "pukka"];
+
+const resolvePoisonVisual = (player, roles) => {
+  const sources = getPlayerPoisonSources(player, roles);
+  const customSource = POISON_SOURCE_PRIORITY.find((id) =>
+    sources.includes(id),
+  );
+  const icon = customSource ? POISON_SOURCE_META[customSource].icon : "flask";
+  const sourceLabels = [];
+  sources.forEach((roleId) => {
+    const name =
+      roles?.get?.(roleId)?.name || POISON_SOURCE_META[roleId]?.label || "";
+    if (name && !sourceLabels.includes(name)) {
+      sourceLabels.push(name);
+    }
+  });
+  return {
+    icon,
+    sourceId: customSource || "",
+    sourceText: sourceLabels.join("、"),
+  };
+};
 
 const STATUS_EFFECT_META = {
   poisoned: {
@@ -313,6 +356,7 @@ export default {
         "storyteller-status-fx-drunk": transient?.status === "drunk",
         "storyteller-status-fx-both": transient?.status === "both",
         "storyteller-status-fx-healthy": transient?.status === "healthy",
+        "storyteller-demon-kill-waiting": demonKillAnim?.stage === "waiting",
         "storyteller-demon-kill-slash": demonKillAnim?.stage === "slash",
         "storyteller-shot-kill-slash":
           demonKillAnim?.stage === "slash" && demonKillAnim?.variant === "shot",
@@ -396,6 +440,22 @@ export default {
           ? badgeSource
           : "";
       const persistentMeta = persistent ? STATUS_EFFECT_META[persistent] : null;
+      const poisonVisual = resolvePoisonVisual(player, store.state.roles);
+      const resolveBadgeTitle = (status, meta) => {
+        if (!meta) return "";
+        if (!poisonVisual.sourceText) return meta.badgeTitle;
+        if (status === "poisoned") {
+          return `中毒（${poisonVisual.sourceText}）`;
+        }
+        if (status === "both") {
+          return `中毒（${poisonVisual.sourceText}） + 醉酒`;
+        }
+        return meta.badgeTitle;
+      };
+      const persistentIcon =
+        persistent === "poisoned"
+          ? poisonVisual.icon
+          : persistentMeta?.icon || "";
       const activeTransient =
         transientRaw && !transientRaw.pending ? transientRaw : null;
       const transientMeta = activeTransient
@@ -408,18 +468,24 @@ export default {
         }
         return meta.label;
       };
+      const transientIcon =
+        activeTransient?.status === "poisoned"
+          ? poisonVisual.icon
+          : transientMeta?.icon || "";
       if (!persistent && !activeTransient) return null;
       return {
         persistent,
-        persistentLabel: persistentMeta?.badgeTitle || "",
-        persistentIcon: persistentMeta?.icon || "",
+        persistentLabel: resolveBadgeTitle(persistent, persistentMeta),
+        persistentIcon,
+        persistentPoisonIcon: poisonVisual.icon,
         persistentGlyph: persistentMeta?.glyph || "",
         transient:
           activeTransient && transientMeta
             ? {
                 status: activeTransient.status,
                 seq: activeTransient.seq,
-                icon: transientMeta.icon || "",
+                icon: transientIcon,
+                poisonIcon: poisonVisual.icon,
                 label: resolveTransientLabel(activeTransient, transientMeta),
               }
             : null,
@@ -437,7 +503,7 @@ export default {
       const playerKey = getPlayerKey(player, index);
       const entry =
         store.state.storyteller?.demonKillAnimations?.[playerKey] || null;
-      if (!entry) return null;
+      if (!entry || entry.stage === "waiting") return null;
       return {
         seq: entry.seq,
         stage: entry.stage,

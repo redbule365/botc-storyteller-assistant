@@ -10,14 +10,11 @@
       >
         <span class="dawn-toast-text">
           <template v-if="dawnAnnouncement.kind === 'execution'">
-            <span>今天 </span>
             <span class="dawn-toast-names">{{ dawnAnnouncement.name }}</span>
-            <span> 被</span>
-            <span class="dawn-toast-word is-death">处决</span>
-            <span>了</span>
+            <span class="dawn-toast-word is-death">被处决了</span>
             <template v-if="dawnAnnouncement.survived">
               <span class="dawn-toast-sep">，</span>
-              <span>但没有死亡</span>
+              <span>但不知为何没有死亡</span>
             </template>
           </template>
           <template v-else-if="dawnAnnouncement.kind === 'death'">
@@ -456,6 +453,7 @@ $gold-bright: #f5dfb0;
 }
 
 .dawn-toast-names {
+  margin: 0 0.25em;
   font-weight: 700;
   color: $gold-bright;
 }

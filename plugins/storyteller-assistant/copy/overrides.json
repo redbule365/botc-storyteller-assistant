@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T01:48:16.216Z",
+  "updatedAt": "2026-12-22T18:08:31.538Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -94,11 +94,25 @@
     "balloonist": {
       "firstNightReminder": "说书人选择一名玩家，并告知气球驾驶员",
       "otherNightReminder": "说书人选择一名玩家，并告知气球驾驶员"
+    },
+    "courtier": {
+      "firstNightReminder": "侍臣可以选择一个角色，当晚开始醉酒三夜三天。",
+      "otherNightReminder": "侍臣可以选择一个角色，当晚开始醉酒三夜三天。"
+    },
+    "grandmother": {
+      "firstNightReminder": "指向她的孙子，并告知其孙子的角色。",
+      "otherNightReminder": "如果孙子被恶魔杀死，祖母也会一同死亡。"
+    },
+    "innkeeper": {
+      "otherNightReminder": "选择两名玩家今夜免于死亡，但其中一人醉酒至下个黄昏。"
+    },
+    "exorcist": {
+      "otherNightReminder": "选择一名玩家（与上一夜不同）。如果选中了恶魔，唤醒恶魔指向驱魔人。"
     }
   },
   "system": {
     "demon-info": {
-      "reminder": "唤醒恶魔，指向所有爪牙；展示恶魔的伪装"
+      "reminder": "指向所有爪牙，并展示恶魔的伪装"
     },
     "minion-info": {
       "reminder": "唤醒所有爪牙，指向恶魔。"

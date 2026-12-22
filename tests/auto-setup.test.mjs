@@ -17,6 +17,7 @@ import {
   getRedHerringPlayerIndex,
 } from "../plugins/storyteller-assistant/engine/grimoire";
 import { findGrandchildIndex } from "../plugins/storyteller-assistant/engine/roles/bmrTownsfolk";
+import { pickGrandchildIndex } from "../plugins/storyteller-assistant/store/helpers/autoSetup";
 
 Vue.use(Vuex);
 
@@ -323,4 +324,58 @@ test("autoSetup excludes drunk, atheist, and lunatic from demon and lunatic bluf
       });
     }
   }
+});
+
+test("pickGrandchildIndex excludes drunk and lunatic for real and disguised grandmother", () => {
+  const roles = new Map(
+    rolesJSON.map((role) => [role.id, localizeRole(role)]),
+  );
+  const players = [
+    { role: roles.get("grandmother"), alignment: "good" },
+    { role: roles.get("drunk"), gainedRole: roles.get("empath"), alignment: "good" },
+    { role: roles.get("lunatic"), gainedRole: roles.get("imp"), alignment: "good" },
+    { role: roles.get("chambermaid"), alignment: "good" },
+    { role: roles.get("pukka"), alignment: "evil" },
+  ];
+
+  for (const isDrunkDisguise of [false, true]) {
+    const picked = new Set();
+    const random = makeSeededRandom(isDrunkDisguise ? 1201 : 1200);
+    for (let i = 0; i < 40; i += 1) {
+      picked.add(
+        pickGrandchildIndex({
+          players,
+          roles,
+          gmIndex: 0,
+          isDrunkDisguise,
+          random,
+        }),
+      );
+    }
+    assert.equal(picked.has(1), false, "should never pick drunk as grandchild");
+    assert.equal(picked.has(2), false, "should never pick lunatic as grandchild");
+    assert.equal(picked.has(3), true, "should allow valid townsfolk as grandchild");
+    if (isDrunkDisguise) {
+      assert.equal(picked.has(4), true, "disguised grandmother can pick evil");
+    } else {
+      assert.equal(picked.has(4), false, "real grandmother cannot pick evil");
+    }
+  }
+
+  const onlyExcluded = [
+    { role: roles.get("grandmother"), alignment: "good" },
+    { role: roles.get("drunk"), gainedRole: roles.get("empath"), alignment: "good" },
+    { role: roles.get("lunatic"), gainedRole: roles.get("imp"), alignment: "good" },
+    { role: roles.get("pukka"), alignment: "evil" },
+  ];
+  assert.equal(
+    pickGrandchildIndex({
+      players: onlyExcluded,
+      roles,
+      gmIndex: 0,
+      isDrunkDisguise: false,
+      random: makeSeededRandom(1300),
+    }),
+    -1,
+  );
 });

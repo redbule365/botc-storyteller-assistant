@@ -315,6 +315,7 @@ export const buildNightSteps = (state, rootState) => {
     const wakePhase = firstWake ? "firstNight" : state.phase;
     if (!role[wakePhase] || (puppet && role.id === "lunatic")) return;
     if (role.id === "damsel" && state.phase === "otherNight") return;
+    if (role.id === "tinker") return;
     if (
       role.id === "mezepheles" &&
       state.phase === "otherNight" &&
@@ -504,12 +505,14 @@ export const buildNightSteps = (state, rootState) => {
         !fakeDeadZombuul &&
         !hasRetainedAbility(player, rootState.roles),
       ability: role.ability,
-      reminder: resolveRoleReminder(
-        state.copyOverrides,
-        role.id,
-        wakePhase,
-        role[`${wakePhase}Reminder`] || "",
-      ),
+      reminder:
+        stepConfig.reminder ||
+        resolveRoleReminder(
+          state.copyOverrides,
+          role.id,
+          wakePhase,
+          role[`${wakePhase}Reminder`] || "",
+        ),
       actorIndexes,
       sourcePlayerIndex: index,
       killerIndex,

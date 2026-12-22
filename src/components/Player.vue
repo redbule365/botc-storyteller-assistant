@@ -80,7 +80,10 @@
         >
           <template v-if="pluginStatusEffect.persistentIcon === 'both'">
             <span class="status-split-half is-tl">
-              <font-awesome-icon icon="flask" class="status-badge-icon" />
+              <font-awesome-icon
+                :icon="pluginStatusEffect.persistentPoisonIcon || 'flask'"
+                class="status-badge-icon"
+              />
             </span>
             <span class="status-split-half is-br">
               <font-awesome-icon icon="beer" class="status-badge-icon" />
@@ -1505,6 +1508,12 @@ export default {
 #townsquare .player .token.role-change-enter-active {
   transition: transform 180ms ease-in-out;
   animation-delay: 0s;
+
+  .ability {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transition: none !important;
+  }
 }
 
 #townsquare .player .token.role-change-leave-to {

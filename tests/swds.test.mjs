@@ -670,3 +670,24 @@ test("钟表匠与神谕者仅提示可错认的陌客，神谕者只考虑死�
     assert.ok(!warns("oracle") && !warns("clockmaker"));
   }
 });
+
+test("使用「是提线木偶」转为提线木偶并保留原角色徽章与邪恶阵营", () => {
+  const store = createTestStore();
+  const players = store.state.players.players;
+  players[0].role = roles.get("pukka");
+  players[1].role = roles.get("artist");
+  players[1].alignment = "good";
+  const prevRole = players[1].role;
+  store.commit("players/changeRole", {
+    playerIndex: 1,
+    role: roles.get("marionette"),
+    gainedRole: prevRole,
+    preserveAlignment: false,
+    roles,
+  });
+  assert.equal(players[1].role.id, "marionette");
+  assert.equal(players[1].gainedRole.id, "artist");
+  assert.equal(players[1].alignment, "evil");
+  assert.equal(players[1].reminders.length, 0);
+  assert.equal(isPlayerTheMarionette(players[1], roles), true);
+});

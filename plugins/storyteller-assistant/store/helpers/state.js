@@ -3,6 +3,7 @@ import { emptySelection } from "./nightSteps";
 
 export const SHROUD_DROP_SETTLE_MS = 350;
 export const DEMON_KILL_SHROUD_DELAY_MS = 550;
+export const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
 export const DEMON_KILL_SETTLE_MS = 900;
 export const PRE_ROLE_STATUS_BEAT_MS = 900;
 export const ROLE_CHANGE_FLIP_DURATION_MS = 450;
@@ -93,6 +94,14 @@ export const initialState = () => ({
   slayerRegisterRecluse: false,
   psychopathPanelOpen: false,
   psychopathSelection: -1,
+  tinkerPanelOpen: false,
+  moonchildPanelOpen: false,
+  moonchildSelection: -1,
+  fishermanPanelOpen: false,
+  gossipPanelOpen: false,
+  goblinPanelOpen: false,
+  mezephelesPanelOpen: false,
+  mezephelesSelection: -1,
   reviewStep: null,
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],

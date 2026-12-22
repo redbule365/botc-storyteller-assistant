@@ -610,3 +610,295 @@ test("猎手面板撤销保留后续操作并恢复被射杀的目标", () => {
   assert.equal(store.getters["storyteller/slayerWindowInfo"].handled, false);
   assert.deepEqual(state.demonKillAnimations, {});
 });
+
+test("10. Tinker instant event works across night/day, excludes night step, respects protection, supports undo, and hides on external death", () => {
+  const store = createTestStore("bmr", [
+    "tinker",
+    "tealady",
+    "pacifist",
+    "gossip",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // First Night: Tea Lady (1) protects good neighbors Tinker (0) & Pacifist (2)
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].active, true);
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].handled, false);
+  assert.equal(
+    store.getters["storyteller/tinkerWindowInfo"].protection.dies,
+    false,
+  );
+  assert.equal(
+    store.getters["storyteller/nightSteps"].some((s) => s.roleId === "tinker"),
+    false,
+  );
+
+  // Triggering while protected records non-death and keeps Tinker alive
+  store.dispatch("storyteller/openTinkerPanel");
+  assert.equal(store.getters["storyteller/isTinkerPanelActive"], true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false);
+  store.dispatch("storyteller/confirmTinkerDeath");
+  assert.equal(
+    store.state.players.players[0].isDead,
+    false,
+    "Protected Tinker should survive instant event death",
+  );
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].handled, false);
+  assert.equal(store.getters["storyteller/isTinkerPanelActive"], false);
+
+  // Day 1: Execute Tea Lady (1) so Tinker loses protection -> Tinker can die on Day
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/executeDayTarget", { targetIndex: 1 });
+  assert.equal(store.state.players.players[1].isDead, true);
+  assert.equal(
+    store.getters["storyteller/tinkerWindowInfo"].protection.dies,
+    true,
+  );
+  store.dispatch("storyteller/openTinkerPanel");
+  store.dispatch("storyteller/confirmTinkerDeath");
+  assert.equal(store.state.players.players[0].isDead, true);
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].handled, true);
+
+  // Undo death -> Tinker revives and becomes available again
+  store.dispatch("storyteller/openTinkerPanel");
+  store.dispatch("storyteller/undoTinkerDeath");
+  assert.equal(store.state.players.players[0].isDead, false);
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].handled, false);
+
+  // External death (without tinkerDead reminder) -> hides instant event
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "isDead",
+    value: true,
+  });
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].active, false);
+
+  // Revive Tinker -> instant event reappears; Night 2 excludes tinker step & supports night death + undo
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "isDead",
+    value: false,
+  });
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].active, true);
+  store.dispatch("storyteller/beginNight");
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].active, true);
+  assert.equal(
+    store.getters["storyteller/nightSteps"].some((s) => s.roleId === "tinker"),
+    false,
+  );
+  store.dispatch("storyteller/openTinkerPanel");
+  store.dispatch("storyteller/confirmTinkerDeath");
+  assert.equal(store.state.players.players[0].isDead, true);
+  assert.equal(store.getters["storyteller/tinkerWindowInfo"].handled, true);
+  store.dispatch("storyteller/openTinkerPanel");
+  store.dispatch("storyteller/undoTinkerDeath");
+  assert.equal(store.state.players.players[0].isDead, false);
+});
+
+test("11. Moonchild, Gossip instant events work in day with selection, note, toggle, and undo", () => {
+  const store = createTestStore("bmr", [
+    "moonchild",
+    "gossip",
+    "pacifist",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  // Alive Moonchild is not active; alive Gossip is active
+  assert.equal(store.getters["storyteller/moonchildWindowInfo"].active, false);
+  assert.equal(store.getters["storyteller/gossipWindowInfo"].active, true);
+  assert.equal(store.getters["storyteller/gossipWindowInfo"].handled, false);
+
+  // Gossip instant event: note + toggle true/false
+  store.dispatch("storyteller/openGossipPanel");
+  assert.equal(store.getters["storyteller/isGossipPanelActive"], true);
+  store.dispatch("storyteller/updateGossipNote", "3号是善良");
+  store.dispatch("storyteller/toggleGossipStatement");
+  assert.equal(store.getters["storyteller/gossipWindowInfo"].handled, true);
+  assert.equal(store.getters["storyteller/gossipWindowInfo"].note, "3号是善良");
+  store.dispatch("storyteller/toggleGossipStatement");
+  assert.equal(store.getters["storyteller/gossipWindowInfo"].handled, false);
+  store.dispatch("storyteller/closeGossipPanel");
+
+  // Execute Moonchild (0) -> Moonchild instant event activates
+  store.dispatch("storyteller/executeDayTarget", { targetIndex: 0 });
+  assert.equal(store.state.players.players[0].isDead, true);
+  assert.equal(store.getters["storyteller/moonchildWindowInfo"].active, true);
+  assert.equal(store.getters["storyteller/moonchildWindowInfo"].handled, false);
+
+  store.dispatch("storyteller/openMoonchildPanel");
+  assert.equal(store.getters["storyteller/isMoonchildPanelActive"], true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.dispatch("storyteller/confirmMoonchildChoice");
+  assert.equal(store.getters["storyteller/moonchildWindowInfo"].handled, true);
+  assert.equal(store.getters["storyteller/moonchildWindowInfo"].targetIndex, 2);
+  assert.equal(
+    store.getters["storyteller/moonchildWindowInfo"].targetIsGood,
+    true,
+  );
+
+  // Undo Moonchild choice -> back to unhandled
+  store.dispatch("storyteller/openMoonchildPanel");
+  store.dispatch("storyteller/undoMoonchildChoice");
+  assert.equal(store.getters["storyteller/moonchildWindowInfo"].handled, false);
+});
+
+test("12. Fisherman and Goblin instant events work in LUF day phase with confirm and undo", () => {
+  const roles = new Map();
+  rolesJSON
+    .filter((r) =>
+      ["fisherman", "goblin", "artist", "balloonist", "leviathan"].includes(
+        r.id,
+      ),
+    )
+    .map((r) => localizeRole(r))
+    .forEach((r) => roles.set(r.id, r));
+  const store = new Vuex.Store({
+    modules: {
+      players: { ...playersModule, state: playersModule.state() },
+      session: {
+        namespaced: true,
+        state: () => ({ isSpectator: false, markedPlayer: -1, nomination: false }),
+        mutations: { setMarkedPlayer(s, i) { s.markedPlayer = i; } },
+      },
+      storyteller: { ...storytellerModule, state: storytellerModule.state() },
+    },
+    state: {
+      edition: { id: "luf", name: "窃窃私语", isTeensyville: true },
+      grimoire: { isNight: false, isPublic: false },
+      roles,
+    },
+    mutations: {
+      toggleNight(s, v) { s.grimoire.isNight = typeof v === "boolean" ? v : !s.grimoire.isNight; },
+      toggleGrimoire(s, v) { s.grimoire.isPublic = typeof v === "boolean" ? v : !s.grimoire.isPublic; },
+    },
+  });
+  ["fisherman", "goblin", "artist", "balloonist", "leviathan"].forEach(
+    (id, idx) => {
+      store.commit("players/add", `玩家${idx + 1}`);
+      store.commit("players/update", {
+        player: store.state.players.players[idx],
+        property: "role",
+        value: roles.get(id),
+      });
+    },
+  );
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  // Fisherman instant event: confirm & undo
+  assert.equal(store.getters["storyteller/fishermanWindowInfo"].active, true);
+  assert.equal(store.getters["storyteller/fishermanWindowInfo"].handled, false);
+  store.dispatch("storyteller/openFishermanPanel");
+  assert.equal(store.getters["storyteller/isFishermanPanelActive"], true);
+  store.dispatch("storyteller/confirmFishermanAdvice");
+  assert.equal(store.getters["storyteller/fishermanWindowInfo"].handled, true);
+  assert.equal(store.getters["storyteller/isFishermanPanelActive"], false);
+  store.dispatch("storyteller/openFishermanPanel");
+  store.dispatch("storyteller/undoFishermanAbility");
+  assert.equal(store.getters["storyteller/fishermanWindowInfo"].handled, false);
+
+  // Goblin instant event: toggle claim & cancel claim
+  assert.equal(store.getters["storyteller/goblinWindowInfo"].active, true);
+  assert.equal(store.getters["storyteller/goblinWindowInfo"].claimed, false);
+  store.dispatch("storyteller/openGoblinPanel");
+  assert.equal(store.getters["storyteller/isGoblinPanelActive"], true);
+  store.dispatch("storyteller/confirmGoblinClaimToggle");
+  assert.equal(store.getters["storyteller/goblinWindowInfo"].claimed, true);
+  assert.equal(store.getters["storyteller/goblinWindowInfo"].handled, true);
+  store.dispatch("storyteller/openGoblinPanel");
+  store.dispatch("storyteller/confirmGoblinClaimToggle");
+  assert.equal(store.getters["storyteller/goblinWindowInfo"].claimed, false);
+});
+
+test("13. Mezepheles instant event tracks spoken secret word in day, restricts to good players, supports undo, and surfaces reminder in otherNight", () => {
+  const roles = new Map();
+  rolesJSON
+    .filter((r) =>
+      ["mezepheles", "noble", "farmer", "clockmaker", "imp"].includes(r.id),
+    )
+    .map((r) => localizeRole(r))
+    .forEach((r) => roles.set(r.id, r));
+  const store = new Vuex.Store({
+    modules: {
+      players: { ...playersModule, state: playersModule.state() },
+      session: {
+        namespaced: true,
+        state: () => ({ isSpectator: false, markedPlayer: -1, nomination: false }),
+        mutations: { setMarkedPlayer(s, i) { s.markedPlayer = i; } },
+      },
+      storyteller: { ...storytellerModule, state: storytellerModule.state() },
+    },
+    state: {
+      edition: { id: "custom", name: "自定义" },
+      grimoire: { isNight: false, isPublic: false },
+      roles,
+    },
+    mutations: {
+      toggleNight(s, v) { s.grimoire.isNight = typeof v === "boolean" ? v : !s.grimoire.isNight; },
+      toggleGrimoire(s, v) { s.grimoire.isPublic = typeof v === "boolean" ? v : !s.grimoire.isPublic; },
+    },
+  });
+  ["mezepheles", "noble", "farmer", "clockmaker", "imp"].forEach((id, idx) => {
+    store.commit("players/add", `玩家${idx + 1}`);
+    store.commit("players/update", {
+      player: store.state.players.players[idx],
+      property: "role",
+      value: roles.get(id),
+    });
+  });
+
+  store.dispatch("storyteller/startGame");
+  // First night: Mezepheles instant event is not active yet; record secret word in roleState
+  assert.equal(store.getters["storyteller/mezephelesWindowInfo"].active, false);
+  const mezKey =
+    store.state.players.players[0].storytellerId ||
+    store.state.players.players[0].id ||
+    "0";
+  store.commit("storyteller/patchRoleState", {
+    playerKey: mezKey,
+    patch: { secretWord: "玫瑰" },
+  });
+
+  // Day 1: active with secretWord, only good players selectable
+  store.dispatch("storyteller/beginDay");
+  const info = store.getters["storyteller/mezephelesWindowInfo"];
+  assert.equal(info.active, true);
+  assert.equal(info.secretWord, "玫瑰");
+  assert.equal(info.handled, false);
+
+  store.dispatch("storyteller/openMezephelesPanel");
+  assert.equal(store.getters["storyteller/isMezephelesPanelActive"], true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false); // evil mezepheles
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), false); // evil imp
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), true); // good noble
+
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/confirmMezephelesSpoken");
+  assert.equal(store.getters["storyteller/mezephelesWindowInfo"].handled, true);
+  assert.equal(
+    store.getters["storyteller/mezephelesWindowInfo"].pendingTargetIndex,
+    1,
+  );
+
+  // Undo & re-mark
+  store.dispatch("storyteller/openMezephelesPanel");
+  store.dispatch("storyteller/undoMezephelesSpoken");
+  assert.equal(store.getters["storyteller/mezephelesWindowInfo"].handled, false);
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/confirmMezephelesSpoken");
+
+  // Night 2: Mezepheles night step reminder mentions the spoken target & secret word
+  store.dispatch("storyteller/beginNight");
+  const mezStep = store.getters["storyteller/nightSteps"].find(
+    (s) => s.roleId === "mezepheles",
+  );
+  assert.ok(mezStep);
+  assert.match(mezStep.reminder, /玫瑰/);
+  assert.match(mezStep.reminder, /玩家2/);
+});

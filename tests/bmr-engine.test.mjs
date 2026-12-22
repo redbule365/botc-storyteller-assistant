@@ -193,7 +193,7 @@ test("2. Grandmother first-night grandchild, cue card, and other-night demon-kil
     ),
   );
 
-  // Night 2: Shabaloth kills Grandchild (1) & Chambermaid (2) -> Grandmother (0) wakes & dies!
+  // Night 2: Shabaloth kills Grandchild (1) & Chambermaid (2) -> Grandmother (0) dies immediately with delayed animation, no otherNight step!
   store.dispatch("storyteller/beginDay");
   store.dispatch("storyteller/beginNight");
 
@@ -204,12 +204,34 @@ test("2. Grandmother first-night grandchild, cue card, and other-night demon-kil
   store.dispatch("storyteller/completeNightStep", shabStep);
   assert.equal(store.state.players.players[1].isDead, true);
   assert.equal(store.state.players.players[2].isDead, true);
-
-  const gmON = advanceUntilRole(store, "grandmother");
-  assert.ok(gmON, "Grandmother should resolve on otherNight after Demon killed Grandchild");
-  assert.equal(gmON.playerWoke, false);
-  store.dispatch("storyteller/completeNightStep", gmON);
   assert.equal(store.state.players.players[0].isDead, true);
+  assert.ok(
+    store.state.players.players[0].reminders.some(
+      (r) => r.role === "grandmother" && r.effect === "grandmotherDead",
+    ),
+  );
+  const gmKey =
+    store.state.players.players[0].storytellerId ||
+    store.state.players.players[0].id ||
+    "0";
+  const gcKey =
+    store.state.players.players[1].storytellerId ||
+    store.state.players.players[1].id ||
+    "1";
+  assert.equal(
+    store.state.storyteller.demonKillAnimations[gcKey]?.stage,
+    "slash",
+  );
+  assert.equal(
+    store.state.storyteller.demonKillAnimations[gmKey]?.stage,
+    "waiting",
+  );
+
+  const gmON = store.getters["storyteller/nightSteps"].find(
+    (s) => s.roleId === "grandmother",
+  );
+  assert.equal(gmON, undefined, "Grandmother should not have an otherNight step");
+  store.commit("storyteller/clearDemonKillAnimations");
 });
 
 test("3. Sailor drunk self/target choice & death immunity (night and execution)", () => {
@@ -342,11 +364,15 @@ test("5. Exorcist different-from-last-night, suppresses Demon wake, and Chamberm
   const remainingRoles = store.getters["storyteller/remainingNightSteps"].map((s) => s.roleId);
   assert.ok(!remainingRoles.includes("po"), "Exorcised Demon must not wake tonight");
 
-  // Complete passive ST steps (Gossip skip, Tinker skip) and check Chambermaid
+  // Complete passive ST step (Gossip skip); Tinker is now an instant event, not a night step
   const gossipStep = advanceUntilRole(store, "gossip");
   store.dispatch("storyteller/skipNightStep", gossipStep);
-  const tinkerStep = advanceUntilRole(store, "tinker");
-  store.dispatch("storyteller/skipNightStep", tinkerStep);
+  assert.ok(
+    !store.getters["storyteller/remainingNightSteps"].some(
+      (s) => s.roleId === "tinker",
+    ),
+    "Tinker should not appear in otherNight steps",
+  );
 
   // Chambermaid: Exorcist (0) woke, Po (6) did NOT wake due to own ability!
   const woke = store.getters["storyteller/wokeTonightPlayerIndexes"];
@@ -421,7 +447,6 @@ test("7. Courtier 3-night/3-day drunk countdown & Professor resurrection", () =>
   // Night 1: Courtier chooses "po" -> Po gets 醉酒3 and Courtier gets 失去能力
   const courtierStep = advanceUntilRole(store, "courtier");
   assert.ok(courtierStep);
-  store.commit("storyteller/confirmSelectionAbility", courtierStep.id);
   store.commit("storyteller/setSelectionCharacter", {
     stepId: courtierStep.id,
     characterId: "po",
@@ -560,9 +585,11 @@ test("9. Tinker day/night death, Moonchild public choice -> good target dies ton
   assert.match(gfBoundCues[0].content, /月之子/);
   store.dispatch("storyteller/completeNightStep", gfFN);
 
-  // Day 1: Tinker dies during Day -> triggers Godfather's 死于今日!
+  // Day 1: Tinker dies during Day via instant event -> triggers Godfather's 死于今日!
   store.dispatch("storyteller/beginDay");
-  store.dispatch("storyteller/triggerTinkerDayDeath", 0);
+  store.dispatch("storyteller/openTinkerPanel");
+  assert.equal(store.getters["storyteller/isTinkerPanelActive"], true);
+  store.dispatch("storyteller/confirmTinkerDeath");
   assert.equal(store.state.players.players[0].isDead, true);
 
   // Execute Moonchild (1) -> Moonchild publicly picks good Pacifist (2)

@@ -20,6 +20,7 @@ import {
 } from "../engine/grimoire";
 import { isBianlianshiChoice } from "../engine/roles/bianlianshi";
 import { findGrandchildIndex } from "../engine/roles/bmrTownsfolk";
+import { evaluateNightKillProtection } from "../engine/roles/bmrProtection";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
   getImpMayorBounceCandidates,
@@ -46,6 +47,7 @@ import {
   canUsePsychopathDayKill,
   findAlivePsychopathIndex,
 } from "../engine/roles/psychopath";
+import { hasGoblinClaimed } from "../engine/roles/goblin";
 import { resolveAlHadikhiaOutcome } from "../engine/roles/alhadikhia";
 import {
   getPlayerKey,
@@ -318,6 +320,42 @@ export default {
         state.psychopathPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isTinkerPanelActive: (state, getters) =>
+    Boolean(
+      getters.tinkerWindowInfo.active &&
+        state.tinkerPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isMoonchildPanelActive: (state, getters) =>
+    Boolean(
+      getters.moonchildWindowInfo.active &&
+        state.moonchildPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isFishermanPanelActive: (state, getters) =>
+    Boolean(
+      getters.fishermanWindowInfo.active &&
+        state.fishermanPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isGossipPanelActive: (state, getters) =>
+    Boolean(
+      getters.gossipWindowInfo.active &&
+        state.gossipPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isGoblinPanelActive: (state, getters) =>
+    Boolean(
+      getters.goblinWindowInfo.active &&
+        state.goblinPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
+  isMezephelesPanelActive: (state, getters) =>
+    Boolean(
+      getters.mezephelesWindowInfo.active &&
+        state.mezephelesPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
   isAtheistEdition: (_state, _getters, rootState) =>
     isAtheistInEdition(rootState.edition, rootState.roles),
   redHerringSourceIndex: (state, getters, rootState) => {
@@ -448,6 +486,34 @@ export default {
     if (getters.isPsychopathPanelActive) {
       return state.psychopathSelection >= 0 ? [state.psychopathSelection] : [];
     }
+    if (getters.isTinkerPanelActive) {
+      return [];
+    }
+    if (getters.isMoonchildPanelActive) {
+      const info = getters.moonchildWindowInfo;
+      if (info.handled) {
+        return info.targetIndex >= 0 ? [info.targetIndex] : [];
+      }
+      return info.pendingTargetIndex >= 0 ? [info.pendingTargetIndex] : [];
+    }
+    if (
+      getters.isFishermanPanelActive ||
+      getters.isGossipPanelActive ||
+      getters.isGoblinPanelActive
+    ) {
+      return [];
+    }
+    if (getters.isMezephelesPanelActive) {
+      const info = getters.mezephelesWindowInfo;
+      if (info.handled) {
+        return info.pendingTargetIndex >= 0
+          ? [info.pendingTargetIndex]
+          : info.convertedPlayerIndex >= 0
+          ? [info.convertedPlayerIndex]
+          : [];
+      }
+      return info.selectedIndex >= 0 ? [info.selectedIndex] : [];
+    }
     return getters.currentSelection.playerIndexes;
   },
   canSelectPlayer: (state, getters, rootState) => (playerIndex) => {
@@ -570,6 +636,24 @@ export default {
     }
     if (getters.isPsychopathPanelActive) {
       return Boolean(player && !player.isDead);
+    }
+    if (getters.isTinkerPanelActive) {
+      return false;
+    }
+    if (getters.isMoonchildPanelActive) {
+      if (getters.moonchildWindowInfo.handled) return false;
+      return Boolean(player && !player.isDead);
+    }
+    if (
+      getters.isFishermanPanelActive ||
+      getters.isGossipPanelActive ||
+      getters.isGoblinPanelActive
+    ) {
+      return false;
+    }
+    if (getters.isMezephelesPanelActive) {
+      if (getters.mezephelesWindowInfo.handled) return false;
+      return Boolean(player && getPlayerAlignment(player) === "good");
     }
     const step = getters.activeActionStep;
     const action = step && step.action;
@@ -1157,6 +1241,316 @@ export default {
       selectedIndex: state.psychopathSelection,
     };
   },
+  tinkerWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      tinkerIndex: -1,
+      tinkerKey: "",
+      tinkerLabel: "",
+      healthStatus: "healthy",
+      protection: { dies: true, reason: "", consumesFool: false },
+    };
+    if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
+      return empty;
+    }
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const tinkerIndex = players.findIndex((p) => p && p.role?.id === "tinker");
+    if (tinkerIndex < 0) return empty;
+    const tinker = players[tinkerIndex];
+    const hasTinkerDeadReminder = (tinker.reminders || []).some((r) =>
+      reminderHasEffect(r, "tinkerDead"),
+    );
+    if (tinker.isDead && !hasTinkerDeadReminder) {
+      return empty;
+    }
+    const handled = Boolean(tinker.isDead && hasTinkerDeadReminder);
+    const protection = handled
+      ? { dies: true, reason: "", consumesFool: false }
+      : evaluateNightKillProtection({
+          target: tinker,
+          targetIndex: tinkerIndex,
+          roles,
+          roleStates: state.roleStates,
+          isDemonKill: false,
+        });
+    return {
+      active: true,
+      panelOpen: Boolean(state.tinkerPanelOpen && !getters.activeEvilTwinTask),
+      handled,
+      tinkerIndex,
+      tinkerKey: getPlayerKey(tinker, tinkerIndex),
+      tinkerLabel: formatPlayerLabel(tinker, tinkerIndex),
+      healthStatus: getPlayerHealthStatus(tinker, roles),
+      protection,
+    };
+  },
+  moonchildWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      moonchildIndex: -1,
+      moonchildKey: "",
+      moonchildLabel: "",
+      healthStatus: "healthy",
+      pendingTargetIndex: -1,
+      targetIndex: -1,
+      targetLabel: "",
+      targetIsGood: false,
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const isMoonchildSeat = (player) =>
+      Boolean(
+        player &&
+          player.isDead &&
+          (player.role?.id === "moonchild" ||
+            (player.role?.id === "bianlianshi" &&
+              player.gainedRole?.id === "moonchild")),
+      );
+    let moonchildIndex = players.findIndex((p, idx) => {
+      if (!isMoonchildSeat(p)) return false;
+      const rt = state.roleStates?.[getPlayerKey(p, idx)] || {};
+      return !rt.moonchildChosen && !rt.deathHandled;
+    });
+    if (moonchildIndex < 0) {
+      moonchildIndex = players.findIndex((p, idx) => {
+        if (!isMoonchildSeat(p)) return false;
+        const rt = state.roleStates?.[getPlayerKey(p, idx)] || {};
+        return Boolean(rt.moonchildChosen && !rt.deathHandled);
+      });
+    }
+    if (moonchildIndex < 0) return empty;
+    const moonchild = players[moonchildIndex];
+    const moonchildKey = getPlayerKey(moonchild, moonchildIndex);
+    const runtime = state.roleStates?.[moonchildKey] || {};
+    const handled = Boolean(runtime.moonchildChosen);
+    const pendingTarget =
+      !handled &&
+      Number.isInteger(state.moonchildSelection) &&
+      state.moonchildSelection >= 0
+        ? players[state.moonchildSelection]
+        : null;
+    const pendingTargetIndex =
+      pendingTarget && !pendingTarget.isDead ? state.moonchildSelection : -1;
+    let targetIndex = -1;
+    if (handled && runtime.moonchildTargetKey) {
+      targetIndex = findPlayerIndexByKey(players, runtime.moonchildTargetKey);
+      if (targetIndex < 0 && Number.isInteger(runtime.moonchildTargetIndex)) {
+        targetIndex = runtime.moonchildTargetIndex;
+      }
+    }
+    const targetPlayer = targetIndex >= 0 ? players[targetIndex] : null;
+    return {
+      active: true,
+      panelOpen: Boolean(
+        state.moonchildPanelOpen && !getters.activeEvilTwinTask,
+      ),
+      handled,
+      moonchildIndex,
+      moonchildKey,
+      moonchildLabel: formatPlayerLabel(moonchild, moonchildIndex),
+      healthStatus: getPlayerHealthStatus(moonchild, roles),
+      pendingTargetIndex,
+      targetIndex,
+      targetLabel: targetPlayer
+        ? formatPlayerLabel(targetPlayer, targetIndex)
+        : "",
+      targetIsGood: targetPlayer
+        ? getPlayerAlignment(targetPlayer) === "good"
+        : false,
+    };
+  },
+  fishermanWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      fishermanIndex: -1,
+      fishermanKey: "",
+      fishermanLabel: "",
+      healthStatus: "healthy",
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const fishermanIndex = players.findIndex(
+      (p) => p && p.role?.id === "fisherman",
+    );
+    if (fishermanIndex < 0) return empty;
+    const fisherman = players[fishermanIndex];
+    const fishermanKey = getPlayerKey(fisherman, fishermanIndex);
+    const runtime = state.roleStates?.[fishermanKey] || {};
+    const role = roles?.get?.("fisherman");
+    const usedReminderName = role?.reminders?.[0] || "失去能力";
+    const hasUsedReminder = (fisherman.reminders || []).some(
+      (r) => r.role === "fisherman" && r.name === usedReminderName,
+    );
+    const handled = Boolean(runtime.used || hasUsedReminder);
+    if (fisherman.isDead && !handled) return empty;
+    return {
+      active: true,
+      panelOpen: Boolean(
+        state.fishermanPanelOpen && !getters.activeEvilTwinTask,
+      ),
+      handled,
+      fishermanIndex,
+      fishermanKey,
+      fishermanLabel: formatPlayerLabel(fisherman, fishermanIndex),
+      healthStatus: getPlayerHealthStatus(fisherman, roles),
+    };
+  },
+  gossipWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      gossipIndex: -1,
+      gossipKey: "",
+      gossipLabel: "",
+      healthStatus: "healthy",
+      statementTrue: false,
+      note: "",
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const gossipIndex = players.findIndex(
+      (p) => p && p.role?.id === "gossip" && !p.isDead,
+    );
+    if (gossipIndex < 0) return empty;
+    const gossip = players[gossipIndex];
+    return {
+      active: true,
+      panelOpen: Boolean(state.gossipPanelOpen && !getters.activeEvilTwinTask),
+      handled: Boolean(state.gossipStatementTrue),
+      gossipIndex,
+      gossipKey: getPlayerKey(gossip, gossipIndex),
+      gossipLabel: formatPlayerLabel(gossip, gossipIndex),
+      healthStatus: getPlayerHealthStatus(gossip, roles),
+      statementTrue: Boolean(state.gossipStatementTrue),
+      note: state.gossipNote || "",
+    };
+  },
+  goblinWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      claimed: false,
+      goblinIndex: -1,
+      goblinKey: "",
+      goblinLabel: "",
+      healthStatus: "healthy",
+    };
+    if (state.phase !== "day") return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const goblinIndex = players.findIndex(
+      (p) => p && p.role?.id === "goblin" && !p.isDead,
+    );
+    if (goblinIndex < 0) return empty;
+    const goblin = players[goblinIndex];
+    const claimed = hasGoblinClaimed(goblin, roles);
+    return {
+      active: true,
+      panelOpen: Boolean(state.goblinPanelOpen && !getters.activeEvilTwinTask),
+      handled: Boolean(claimed),
+      claimed: Boolean(claimed),
+      goblinIndex,
+      goblinKey: getPlayerKey(goblin, goblinIndex),
+      goblinLabel: formatPlayerLabel(goblin, goblinIndex),
+      healthStatus: getPlayerHealthStatus(goblin, roles),
+    };
+  },
+  mezephelesWindowInfo: (state, getters, rootState) => {
+    const empty = {
+      active: false,
+      panelOpen: false,
+      handled: false,
+      used: false,
+      mezephelesIndex: -1,
+      mezephelesKey: "",
+      mezephelesLabel: "",
+      secretWord: "",
+      healthStatus: "healthy",
+      selectedIndex: -1,
+      pendingTargetIndex: -1,
+      pendingTargetLabel: "",
+      convertedPlayerIndex: -1,
+      convertedPlayerLabel: "",
+    };
+    if (!["day", "otherNight"].includes(state.phase)) return empty;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const mezephelesIndex = players.findIndex(
+      (p) => p && p.role?.id === "mezepheles",
+    );
+    if (mezephelesIndex < 0) return empty;
+    const mezepheles = players[mezephelesIndex];
+    const mezephelesKey = getPlayerKey(mezepheles, mezephelesIndex);
+    const runtime = state.roleStates?.[mezephelesKey] || {};
+    const used = Boolean(runtime.used);
+    let pendingTargetIndex = -1;
+    if (!used && runtime.mezephelesSpokenTargetKey) {
+      pendingTargetIndex = findPlayerIndexByKey(
+        players,
+        runtime.mezephelesSpokenTargetKey,
+      );
+      if (
+        pendingTargetIndex < 0 &&
+        Number.isInteger(runtime.mezephelesSpokenTargetIndex)
+      ) {
+        pendingTargetIndex = runtime.mezephelesSpokenTargetIndex;
+      }
+    }
+    const handled = Boolean(used || pendingTargetIndex >= 0);
+    if (mezepheles.isDead && !handled) return empty;
+    const selectedPlayer =
+      !handled &&
+      Number.isInteger(state.mezephelesSelection) &&
+      state.mezephelesSelection >= 0
+        ? players[state.mezephelesSelection]
+        : null;
+    const selectedIndex =
+      selectedPlayer && getPlayerAlignment(selectedPlayer) === "good"
+        ? state.mezephelesSelection
+        : -1;
+    const pendingPlayer =
+      pendingTargetIndex >= 0 ? players[pendingTargetIndex] : null;
+    const convertedPlayerIndex =
+      used && Number.isInteger(runtime.convertedPlayerIndex)
+        ? runtime.convertedPlayerIndex
+        : -1;
+    const convertedPlayer =
+      convertedPlayerIndex >= 0 ? players[convertedPlayerIndex] : null;
+    return {
+      active: true,
+      panelOpen: Boolean(
+        state.mezephelesPanelOpen && !getters.activeEvilTwinTask,
+      ),
+      handled,
+      used,
+      mezephelesIndex,
+      mezephelesKey,
+      mezephelesLabel: formatPlayerLabel(mezepheles, mezephelesIndex),
+      secretWord: runtime.secretWord || "",
+      healthStatus: getPlayerHealthStatus(mezepheles, roles),
+      selectedIndex,
+      pendingTargetIndex,
+      pendingTargetLabel: pendingPlayer
+        ? formatPlayerLabel(pendingPlayer, pendingTargetIndex)
+        : "",
+      convertedPlayerIndex,
+      convertedPlayerLabel: convertedPlayer
+        ? formatPlayerLabel(convertedPlayer, convertedPlayerIndex)
+        : "",
+    };
+  },
   bianlianshiWindowInfo: (state, _getters, rootState) => {
     const { roles, edition } = rootState;
     const actors = [];
@@ -1529,6 +1923,30 @@ export default {
       const idx = getters.psychopathKillWindowInfo.psychopathIndex;
       return idx >= 0 ? [idx] : [];
     }
+    if (getters.isTinkerPanelActive) {
+      const idx = getters.tinkerWindowInfo.tinkerIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isMoonchildPanelActive) {
+      const idx = getters.moonchildWindowInfo.moonchildIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isFishermanPanelActive) {
+      const idx = getters.fishermanWindowInfo.fishermanIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isGossipPanelActive) {
+      const idx = getters.gossipWindowInfo.gossipIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isGoblinPanelActive) {
+      const idx = getters.goblinWindowInfo.goblinIndex;
+      return idx >= 0 ? [idx] : [];
+    }
+    if (getters.isMezephelesPanelActive) {
+      const idx = getters.mezephelesWindowInfo.mezephelesIndex;
+      return idx >= 0 ? [idx] : [];
+    }
     return getters.activeActionStep && !getters.activeActionStep.skipDead
       ? getters.activeActionStep.playerIndexes
       : [];
@@ -1545,7 +1963,13 @@ export default {
       getters.isAmnesiacPanelActive ||
       getters.isDamselPanelActive ||
       getters.isSlayerPanelActive ||
-      getters.isPsychopathPanelActive
+      getters.isPsychopathPanelActive ||
+      getters.isTinkerPanelActive ||
+      getters.isMoonchildPanelActive ||
+      getters.isFishermanPanelActive ||
+      getters.isGossipPanelActive ||
+      getters.isGoblinPanelActive ||
+      getters.isMezephelesPanelActive
     ) {
       return { team: "", playerIndexes: [] };
     }

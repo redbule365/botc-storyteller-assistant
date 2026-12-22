@@ -402,7 +402,7 @@
                   activeTbIntroDraft.playerIndexes.length === introTargetCount,
               }"
             >
-              <font-awesome-icon icon="bullseye" />
+              <font-awesome-icon icon="hand-point-right" />
               目标 {{ activeTbIntroDraft.playerIndexes.length }}/{{
                 introTargetCount
               }}

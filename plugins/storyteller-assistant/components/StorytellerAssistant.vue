@@ -60,6 +60,12 @@
       :show-slayer-event="showSlayerEvent"
       :show-psychopath-event="showPsychopathEvent"
       :show-bianlianshi-event="showBianlianshiEvent"
+      :show-tinker-event="showTinkerEvent"
+      :show-moonchild-event="showMoonchildEvent"
+      :show-fisherman-event="showFishermanEvent"
+      :show-gossip-event="showGossipEvent"
+      :show-goblin-event="showGoblinEvent"
+      :show-mezepheles-event="showMezephelesEvent"
       :is-bianlianshi-panel-active="isBianlianshiPanelActive"
       @toggle-arbitrary-death="toggleArbitraryDeathPanel"
       @toggle-sweetheart="toggleSweetheartPanel"
@@ -71,6 +77,12 @@
       @toggle-slayer="toggleSlayerPanel"
       @toggle-psychopath="togglePsychopathPanel"
       @toggle-bianlianshi="toggleBianlianshiPanel"
+      @toggle-tinker="toggleTinkerPanel"
+      @toggle-moonchild="toggleMoonchildPanel"
+      @toggle-fisherman="toggleFishermanPanel"
+      @toggle-gossip="toggleGossipPanel"
+      @toggle-goblin="toggleGoblinPanel"
+      @toggle-mezepheles="toggleMezephelesPanel"
     />
 
     <!-- Centered Grimoire Hub (yields automatically during daytime voting) -->
@@ -471,6 +483,177 @@
                 />
                 <span v-if="!isBianlianshiPanelActive">变脸师</span>
               </button>
+
+              <button
+                v-if="showTinkerEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-sweetheart"
+                :class="{
+                  active: isTinkerPanelActive,
+                  'is-standby':
+                    !isTinkerPanelActive && !tinkerWindowInfo.handled,
+                  'is-handled':
+                    !isTinkerPanelActive && tinkerWindowInfo.handled,
+                }"
+                :title="
+                  isTinkerPanelActive
+                    ? isNight
+                      ? '返回夜晚'
+                      : '返回白天'
+                    : tinkerWindowInfo.handled
+                    ? '修补匠（已触发死亡）'
+                    : '修补匠（随时可能死亡）'
+                "
+                :aria-label="
+                  isTinkerPanelActive
+                    ? isNight
+                      ? '返回夜晚'
+                      : '返回白天'
+                    : tinkerWindowInfo.handled
+                    ? '修补匠（已触发死亡）'
+                    : '修补匠（随时可能死亡）'
+                "
+                @click="toggleTinkerPanel"
+              >
+                <font-awesome-icon
+                  :icon="isTinkerPanelActive ? 'undo' : 'wrench'"
+                />
+                <span v-if="!isTinkerPanelActive">修补匠</span>
+              </button>
+
+              <button
+                v-if="showMoonchildEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-sweetheart"
+                :class="{
+                  active: isMoonchildPanelActive,
+                  'needs-attention':
+                    !isMoonchildPanelActive && !moonchildWindowInfo.handled,
+                  'is-handled':
+                    !isMoonchildPanelActive && moonchildWindowInfo.handled,
+                }"
+                :title="
+                  isMoonchildPanelActive
+                    ? '返回白天'
+                    : moonchildWindowInfo.handled
+                    ? '月之子（已公开选择）'
+                    : '月之子（待公开选择）'
+                "
+                @click="toggleMoonchildPanel"
+              >
+                <font-awesome-icon
+                  :icon="isMoonchildPanelActive ? 'undo' : 'moon'"
+                />
+                <span v-if="!isMoonchildPanelActive">月之子</span>
+              </button>
+
+              <button
+                v-if="showFishermanEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-artist"
+                :class="{
+                  active: isFishermanPanelActive,
+                  'is-standby':
+                    !isFishermanPanelActive && !fishermanWindowInfo.handled,
+                  'is-handled':
+                    !isFishermanPanelActive && fishermanWindowInfo.handled,
+                }"
+                :title="
+                  isFishermanPanelActive
+                    ? '返回白天'
+                    : fishermanWindowInfo.handled
+                    ? '渔夫（本局已使用建议）'
+                    : '渔夫（每局一次获取建议）'
+                "
+                @click="toggleFishermanPanel"
+              >
+                <font-awesome-icon
+                  :icon="isFishermanPanelActive ? 'undo' : 'book-open'"
+                />
+                <span v-if="!isFishermanPanelActive">渔夫</span>
+              </button>
+
+              <button
+                v-if="showGossipEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-artist"
+                :class="{
+                  active: isGossipPanelActive,
+                  'is-standby':
+                    !isGossipPanelActive && !gossipWindowInfo.handled,
+                  'is-handled':
+                    !isGossipPanelActive && gossipWindowInfo.handled,
+                }"
+                :title="
+                  isGossipPanelActive
+                    ? '返回白天'
+                    : gossipWindowInfo.handled
+                    ? '造谣者（今日声明为真）'
+                    : '造谣者（记录公开声明）'
+                "
+                @click="toggleGossipPanel"
+              >
+                <font-awesome-icon
+                  :icon="isGossipPanelActive ? 'undo' : 'bullhorn'"
+                />
+                <span v-if="!isGossipPanelActive">造谣者</span>
+              </button>
+
+              <button
+                v-if="showGoblinEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-madness"
+                :class="{
+                  active: isGoblinPanelActive,
+                  'is-standby':
+                    !isGoblinPanelActive && !goblinWindowInfo.handled,
+                  'is-handled':
+                    !isGoblinPanelActive && goblinWindowInfo.handled,
+                }"
+                :title="
+                  isGoblinPanelActive
+                    ? '返回白天'
+                    : goblinWindowInfo.handled
+                    ? '哥布林（已公开宣称）'
+                    : '哥布林（标记公开宣称）'
+                "
+                @click="toggleGoblinPanel"
+              >
+                <font-awesome-icon
+                  :icon="isGoblinPanelActive ? 'undo' : 'mask'"
+                />
+                <span v-if="!isGoblinPanelActive">哥布林</span>
+              </button>
+
+              <button
+                v-if="showMezephelesEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-madness"
+                :class="{
+                  active: isMezephelesPanelActive,
+                  'is-standby':
+                    !isMezephelesPanelActive && !mezephelesWindowInfo.handled,
+                  'is-handled':
+                    !isMezephelesPanelActive && mezephelesWindowInfo.handled,
+                }"
+                :title="
+                  isMezephelesPanelActive
+                    ? isNight
+                      ? '返回夜晚'
+                      : '返回白天'
+                    : mezephelesWindowInfo.used
+                    ? '灵言师（已转化邪恶）'
+                    : mezephelesWindowInfo.handled
+                    ? '灵言师（已标记说出秘密词）'
+                    : '灵言师（标记说出秘密词）'
+                "
+                @click="toggleMezephelesPanel"
+              >
+                <font-awesome-icon
+                  :icon="isMezephelesPanelActive ? 'undo' : 'key'"
+                />
+                <span v-if="!isMezephelesPanelActive">灵言师</span>
+              </button>
             </div>
           </header>
 
@@ -523,6 +706,12 @@
                 isDamselPanelActive ||
                 isSlayerPanelActive ||
                 isPsychopathPanelActive ||
+                isTinkerPanelActive ||
+                isMoonchildPanelActive ||
+                isFishermanPanelActive ||
+                isGossipPanelActive ||
+                isGoblinPanelActive ||
+                isMezephelesPanelActive ||
                 isBianlianshiPanelActive
               "
               :is-midgame-evil-twin-task="isMidgameEvilTwinTask"
@@ -856,6 +1045,18 @@ export default {
       "slayerWindowInfo",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
+      "isTinkerPanelActive",
+      "tinkerWindowInfo",
+      "isMoonchildPanelActive",
+      "moonchildWindowInfo",
+      "isFishermanPanelActive",
+      "fishermanWindowInfo",
+      "isGossipPanelActive",
+      "gossipWindowInfo",
+      "isGoblinPanelActive",
+      "goblinWindowInfo",
+      "isMezephelesPanelActive",
+      "mezephelesWindowInfo",
       "bianlianshiWindowInfo",
       "canUndo",
       "nextUndoLabel",
@@ -932,6 +1133,24 @@ export default {
       if (this.isSlayerPanelActive) return "猎手";
       if (this.isPsychopathPanelActive) {
         return `${this.phaseTitle} · 精神病患者`;
+      }
+      if (this.isTinkerPanelActive) {
+        return `${this.phaseTitle} · 修补匠`;
+      }
+      if (this.isMoonchildPanelActive) {
+        return `${this.phaseTitle} · 月之子`;
+      }
+      if (this.isFishermanPanelActive) {
+        return `${this.phaseTitle} · 渔夫`;
+      }
+      if (this.isGossipPanelActive) {
+        return `${this.phaseTitle} · 造谣者`;
+      }
+      if (this.isGoblinPanelActive) {
+        return `${this.phaseTitle} · 哥布林`;
+      }
+      if (this.isMezephelesPanelActive) {
+        return `${this.phaseTitle} · 灵言师`;
       }
       if (this.isBianlianshiPanelActive) {
         return `${this.phaseTitle} · 变脸师`;
@@ -1019,6 +1238,44 @@ export default {
           !this.isMidgameEvilTwinTask,
       );
     },
+    showTinkerEvent() {
+      return Boolean(
+        this.tinkerWindowInfo.active && !this.isMidgameEvilTwinTask,
+      );
+    },
+    showMoonchildEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.moonchildWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    showFishermanEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.fishermanWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    showGossipEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.gossipWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    showGoblinEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.goblinWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
+      );
+    },
+    showMezephelesEvent() {
+      return Boolean(
+        this.mezephelesWindowInfo.active && !this.isMidgameEvilTwinTask,
+      );
+    },
     isBianlianshiPanelActive() {
       return Boolean(
         this.bianlianshiPanelOpen &&
@@ -1037,7 +1294,13 @@ export default {
           this.isAmnesiacPanelActive ||
           this.isDamselPanelActive ||
           this.isSlayerPanelActive ||
-          this.isPsychopathPanelActive,
+          this.isPsychopathPanelActive ||
+          this.isTinkerPanelActive ||
+          this.isMoonchildPanelActive ||
+          this.isFishermanPanelActive ||
+          this.isGossipPanelActive ||
+          this.isGoblinPanelActive ||
+          this.isMezephelesPanelActive,
       );
     },
     canToggleDaySummary() {
@@ -1058,7 +1321,13 @@ export default {
           this.showDamselEvent ||
           this.showSlayerEvent ||
           this.showPsychopathEvent ||
-          this.showBianlianshiEvent,
+          this.showBianlianshiEvent ||
+          this.showTinkerEvent ||
+          this.showMoonchildEvent ||
+          this.showFishermanEvent ||
+          this.showGossipEvent ||
+          this.showGoblinEvent ||
+          this.showMezephelesEvent,
       );
     },
     isMidgameEvilTwinTask() {
@@ -1139,10 +1408,13 @@ export default {
       return "";
     },
     isAbilitySkipSelected() {
-      const isPhil = this.currentStep?.roleId === "philosopher";
+      const isDirectOnce =
+        this.currentStep?.roleId === "philosopher" ||
+        this.currentStep?.roleId === "courtier";
       const hasConfirm = Boolean(this.currentStep?.action?.confirmBeforeUse);
       return Boolean(
-        (isPhil || hasConfirm) && this.abilitySkipStepId === this.currentStepId,
+        (isDirectOnce || hasConfirm) &&
+          this.abilitySkipStepId === this.currentStepId,
       );
     },
     canCompleteCurrent() {
@@ -1183,7 +1455,10 @@ export default {
           : "";
         return `${roleName}选择${teamLabel}角色`;
       }
-      if (this.characterChoiceMode === "philosopher") {
+      if (
+        this.characterChoiceMode === "philosopher" &&
+        this.actionStep?.roleId === "philosopher"
+      ) {
         return "哲学家变身角色";
       }
       if (this.activeCharacterSlot) {
@@ -1742,6 +2017,90 @@ export default {
         this.$store.dispatch("storyteller/openPsychopathPanel");
       }
     },
+    toggleTinkerPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isTinkerPanelActive) {
+          this.$store.dispatch("storyteller/openTinkerPanel");
+        }
+        return;
+      }
+      if (this.isTinkerPanelActive) {
+        this.$store.dispatch("storyteller/closeTinkerPanel");
+      } else {
+        this.$store.dispatch("storyteller/openTinkerPanel");
+      }
+    },
+    toggleMoonchildPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isMoonchildPanelActive) {
+          this.$store.dispatch("storyteller/openMoonchildPanel");
+        }
+        return;
+      }
+      if (this.isMoonchildPanelActive) {
+        this.$store.dispatch("storyteller/closeMoonchildPanel");
+      } else {
+        this.$store.dispatch("storyteller/openMoonchildPanel");
+      }
+    },
+    toggleFishermanPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isFishermanPanelActive) {
+          this.$store.dispatch("storyteller/openFishermanPanel");
+        }
+        return;
+      }
+      if (this.isFishermanPanelActive) {
+        this.$store.dispatch("storyteller/closeFishermanPanel");
+      } else {
+        this.$store.dispatch("storyteller/openFishermanPanel");
+      }
+    },
+    toggleGossipPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isGossipPanelActive) {
+          this.$store.dispatch("storyteller/openGossipPanel");
+        }
+        return;
+      }
+      if (this.isGossipPanelActive) {
+        this.$store.dispatch("storyteller/closeGossipPanel");
+      } else {
+        this.$store.dispatch("storyteller/openGossipPanel");
+      }
+    },
+    toggleGoblinPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isGoblinPanelActive) {
+          this.$store.dispatch("storyteller/openGoblinPanel");
+        }
+        return;
+      }
+      if (this.isGoblinPanelActive) {
+        this.$store.dispatch("storyteller/closeGoblinPanel");
+      } else {
+        this.$store.dispatch("storyteller/openGoblinPanel");
+      }
+    },
+    toggleMezephelesPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isMezephelesPanelActive) {
+          this.$store.dispatch("storyteller/openMezephelesPanel");
+        }
+        return;
+      }
+      if (this.isMezephelesPanelActive) {
+        this.$store.dispatch("storyteller/closeMezephelesPanel");
+      } else {
+        this.$store.dispatch("storyteller/openMezephelesPanel");
+      }
+    },
     closeOtherInstantEventPanelsForBianlianshi() {
       if (this.isArbitraryDeathPanelActive) {
         this.$store.dispatch("storyteller/closeArbitraryDeathPanel");
@@ -1770,6 +2129,24 @@ export default {
       if (this.isPsychopathPanelActive) {
         this.$store.dispatch("storyteller/closePsychopathPanel");
       }
+      if (this.isTinkerPanelActive) {
+        this.$store.dispatch("storyteller/closeTinkerPanel");
+      }
+      if (this.isMoonchildPanelActive) {
+        this.$store.dispatch("storyteller/closeMoonchildPanel");
+      }
+      if (this.isFishermanPanelActive) {
+        this.$store.dispatch("storyteller/closeFishermanPanel");
+      }
+      if (this.isGossipPanelActive) {
+        this.$store.dispatch("storyteller/closeGossipPanel");
+      }
+      if (this.isGoblinPanelActive) {
+        this.$store.dispatch("storyteller/closeGoblinPanel");
+      }
+      if (this.isMezephelesPanelActive) {
+        this.$store.dispatch("storyteller/closeMezephelesPanel");
+      }
     },
     toggleBianlianshiPanel() {
       if (this.storyteller.collapsed) {
@@ -1789,7 +2166,11 @@ export default {
       this.bianlianshiPanelOpen = false;
     },
     selectPhilosopherSkip() {
-      if (this.currentStep?.roleId !== "philosopher") return;
+      if (
+        this.currentStep?.roleId !== "philosopher" &&
+        this.currentStep?.roleId !== "courtier"
+      )
+        return;
       this.selectActionCharacter("");
       this.abilitySkipStepId = this.currentStepId;
     },
@@ -1924,7 +2305,8 @@ export default {
     confirmPhilosopherChoice(characterId) {
       if (
         !this.currentStep ||
-        this.currentStep.roleId !== "philosopher" ||
+        (this.currentStep.roleId !== "philosopher" &&
+          this.currentStep.roleId !== "courtier") ||
         !characterId
       )
         return;
@@ -3359,41 +3741,29 @@ export default {
   }
 
   .phase-count {
-    font-size: 64%;
+    font-size: 68%;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: $gold-bright;
-    padding: 1px 6px;
-    border-radius: 99px;
-    background: rgba(0, 0, 0, 0.42);
-    border: 1px solid rgba($gold, 0.28);
+    letter-spacing: 0.04em;
+    color: rgba($gold-bright, 0.9);
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
 
     &.is-interactive {
       cursor: pointer;
-      padding: 2px 8px;
-      background: rgba($gold, 0.14);
-      border-color: rgba($gold, 0.44);
       transition:
-        background-color 160ms ease,
-        border-color 160ms ease,
-        box-shadow 160ms ease,
-        color 160ms ease;
+        color 160ms ease,
+        text-shadow 160ms ease;
 
       &:hover {
         color: #fff4d6;
-        background: rgba($gold, 0.26);
-        border-color: rgba($gold-bright, 0.78);
-        box-shadow: 0 0 10px rgba($gold, 0.36);
+        text-shadow: 0 0 8px rgba($gold, 0.55);
       }
 
       &.is-open {
         color: #fff4d6;
-        background: linear-gradient(
-          135deg,
-          rgba($gold, 0.34),
-          rgba(#9a712d, 0.28)
-        );
-        border-color: rgba($gold-bright, 0.76);
       }
     }
   }
@@ -3714,13 +4084,17 @@ export default {
 }
 
 .grimoire-hub.team-townsfolk .hub-phase .phase-dot,
-.grimoire-hub.team-outsider .hub-phase .phase-dot {
+.grimoire-hub.team-outsider .hub-phase .phase-dot,
+.grimoire-hub.team-townsfolk ::v-deep .night-overview-back .hub-phase .phase-dot,
+.grimoire-hub.team-outsider ::v-deep .night-overview-back .hub-phase .phase-dot {
   color: #9ec0ff;
   filter: drop-shadow(0 0 6px rgba($townsfolk, 0.55));
 }
 
 .grimoire-hub.team-minion .hub-phase .phase-dot,
-.grimoire-hub.team-demon .hub-phase .phase-dot {
+.grimoire-hub.team-demon .hub-phase .phase-dot,
+.grimoire-hub.team-minion ::v-deep .night-overview-back .hub-phase .phase-dot,
+.grimoire-hub.team-demon ::v-deep .night-overview-back .hub-phase .phase-dot {
   color: #ff9c9c;
   filter: drop-shadow(0 0 6px rgba($demon, 0.55));
 }

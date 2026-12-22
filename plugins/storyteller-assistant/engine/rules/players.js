@@ -1,4 +1,8 @@
-import { countPlayerEffect, playerHasEffect } from "./reminders";
+import {
+  countPlayerEffect,
+  playerHasEffect,
+  reminderHasEffect,
+} from "./reminders";
 
 const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
 const EVIL_TEAMS = new Set(["minion", "demon"]);
@@ -160,6 +164,18 @@ export const isPlayerDrunk = (player, roles) =>
 
 export const isPlayerPoisoned = (player, roles) =>
   playerHasEffect(player, "poisoned", roles);
+
+export const getPlayerPoisonSources = (player, roles) => {
+  const sources = [];
+  (player?.reminders || []).forEach((reminder) => {
+    if (!reminderHasEffect(reminder, "poisoned", roles)) return;
+    const roleId = reminder?.role || "";
+    if (roleId && !sources.includes(roleId)) {
+      sources.push(roleId);
+    }
+  });
+  return sources;
+};
 
 export const isPlayerSoberAndHealthy = (player, roles) =>
   !isPlayerDrunk(player, roles) && !isPlayerPoisoned(player, roles);

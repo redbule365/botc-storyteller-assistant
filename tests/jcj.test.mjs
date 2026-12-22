@@ -1,5 +1,8 @@
 import { findPendingMoonchildSeat } from "../plugins/storyteller-assistant/engine/roles/bmrOutsidersMinions";
-import { findGrandchildIndex } from "../plugins/storyteller-assistant/engine/roles/bmrTownsfolk";
+import {
+  findGrandchildIndex,
+  resolveGrandmotherDemonKillCascades,
+} from "../plugins/storyteller-assistant/engine/roles/bmrTownsfolk";
 import { calculateFortuneTellerInfo } from "../plugins/storyteller-assistant/engine/roles/tbInfo";
 import { canRegisterAsEvil } from "../plugins/storyteller-assistant/engine/rules/players";
 import test from "node:test";
@@ -356,16 +359,24 @@ test("祖母只响应自己的孙子被恶魔杀害，兼容无来源标记", as
       storytellerNight: 2,
     });
   };
-  const native = () =>
+  const cascades = () =>
+    resolveGrandmotherDemonKillCascades({
+      players,
+      roles,
+      night: 2,
+      roleStates: store.state.storyteller.roleStates,
+    }).filter((c) => c.playerIndex === 2);
+  assert.equal(
     store.getters["storyteller/nightSteps"].find(
       (s) => s.sourceRoleId === "grandmother",
-    );
+    ),
+    undefined,
+  );
   kill(3);
-  assert.equal(native(), undefined);
+  assert.equal(cascades().length, 0);
   kill(5);
-  assert.equal(native().grandchildIndex, 5);
-  await resolveStep(store, native());
-  assert.ok(players[2].isDead);
+  assert.equal(cascades().length, 1);
+  assert.equal(cascades()[0].dies, true);
   players[5].reminders = [
     { role: "grandmother", name: roles.get("grandmother").reminders[0] },
   ];
