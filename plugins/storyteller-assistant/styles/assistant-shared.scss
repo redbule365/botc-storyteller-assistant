@@ -426,6 +426,15 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   );
 }
 
+.system-sigil-demon {
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: screen;
+  filter: sepia(0.65) saturate(2.1) hue-rotate(4deg) brightness(1.05);
+}
+
 .step-identity {
   min-width: 0;
   flex: 1;

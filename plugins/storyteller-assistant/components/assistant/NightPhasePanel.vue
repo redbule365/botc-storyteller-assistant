@@ -147,11 +147,17 @@
             :alignment="currentStepAlignment"
           />
           <div v-else class="system-sigil">
+            <img
+              v-if="currentStep.team === 'demon'"
+              src="@/assets/demon-head2.png"
+              class="system-sigil-demon"
+              alt=""
+              aria-hidden="true"
+            />
             <font-awesome-icon
+              v-else
               :icon="
-                currentStep.team === 'demon'
-                  ? 'skull'
-                  : currentStep.roleId === 'teensyville-info'
+                currentStep.roleId === 'teensyville-info'
                   ? 'book-open'
                   : 'user-friends'
               "
