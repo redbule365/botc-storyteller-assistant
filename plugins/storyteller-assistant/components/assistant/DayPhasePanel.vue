@@ -1,7 +1,28 @@
 <template>
-  <div class="phase-content day">
+  <div class="phase-content day" :class="{ 'is-summary-back': showDaySummary }">
     <template v-if="showDaySummary">
-      <div class="day-summary-view">
+      <header class="hub-top summary-back-top">
+        <div class="hub-phase">
+          <span class="phase-dot" aria-hidden="true">
+            <font-awesome-icon :icon="phaseIcon" />
+          </span>
+          <strong class="phase-label">{{ phaseTitle }} · 记录</strong>
+        </div>
+        <button
+          type="button"
+          class="summary-back-btn"
+          title="翻回白天操作 (Esc)"
+          aria-label="翻回白天操作"
+          @click="$emit('close-day-summary')"
+        >
+          <span>返回</span>
+          <font-awesome-icon icon="undo" class="flip-back-icon" />
+        </button>
+      </header>
+
+      <div class="hub-ornament top" aria-hidden="true"></div>
+
+      <div ref="summaryScroll" class="day-summary-view day-summary-scroll">
         <!-- Dawn Announcement (hidden on peaceful Day 1) -->
         <div
           v-if="showDawnBannerInSummary"
@@ -62,7 +83,10 @@
               <span>今日提名（{{ dayNominationEntries.length }}）</span>
             </span>
           </div>
-          <ul class="nomination-list">
+          <ul
+            class="nomination-list"
+            :class="{ 'has-marked': hasMarkedNomination }"
+          >
             <li
               v-for="(item, idx) in dayNominationEntries"
               :key="item.id"
@@ -76,20 +100,27 @@
                 <div class="nomination-item-main">
                   <span class="nomination-pair">
                     <template v-if="item.isSelf">
-                      {{ formatPlayerLabel(item.resolvedNominatorIndex) }} ·
-                      自提
+                      <span class="nomination-seat is-nominator">{{
+                        formatPlayerLabel(item.resolvedNominatorIndex)
+                      }}</span>
+                      <span class="nomination-arrow-glyph">·</span>
+                      <span class="nomination-seat is-nominee">自提</span>
                     </template>
                     <template v-else>
-                      {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
+                      <span class="nomination-seat is-nominator">{{
+                        formatPlayerLabel(item.resolvedNominatorIndex)
+                      }}</span>
                       <span class="nomination-arrow-glyph">→</span>
-                      {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
+                      <span class="nomination-seat is-nominee">{{
+                        formatPlayerLabel(item.resolvedNomineeIndex)
+                      }}</span>
                     </template>
                   </span>
                   <button
                     v-if="
                       item.id !== storyteller.activeVoteEntryId &&
                       item.voteStatus === 'locked' &&
-                      item.voteCount > 0
+                      item.voterIndexes.length > 0
                     "
                     type="button"
                     class="nomination-vote-toggle"
@@ -112,16 +143,6 @@
                       }}
                       ·
                     </span>
-                    <span
-                      v-else-if="
-                        standing.isTied &&
-                        !item.isMarked &&
-                        item.voteCount >= item.threshold &&
-                        item.voteCount === standing.highest
-                      "
-                    >
-                      平票 ·
-                    </span>
                     <span>{{ item.voteCount }}票</span>
                     <svg
                       class="vote-summary-chevron"
@@ -141,6 +162,7 @@
                   <span
                     v-else-if="item.id !== storyteller.activeVoteEntryId"
                     class="nomination-vote-meta"
+                    :class="{ 'is-locked': item.voteStatus === 'locked' }"
                   >
                     <span v-if="item.isExile">
                       放逐{{
@@ -185,7 +207,7 @@
                   <button
                     v-if="item.nominee.role.team !== 'traveler'"
                     type="button"
-                    class="mini-action icon-only nomination-mark-btn"
+                    class="nomination-mark-btn"
                     :class="{ 'is-active': item.isMarked }"
                     @click="
                       toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
@@ -197,7 +219,7 @@
                       item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
                     "
                   >
-                    <font-awesome-icon icon="gavel" />
+                    <font-awesome-icon icon="skull" />
                   </button>
                   <button
                     type="button"
@@ -272,15 +294,9 @@
         >
           今日暂无记录
         </div>
-
-        <button
-          type="button"
-          class="hub-btn secondary full"
-          @click="$emit('close-day-summary')"
-        >
-          <span>收起</span>
-        </button>
       </div>
+
+      <div class="hub-ornament bottom" aria-hidden="true"></div>
     </template>
 
     <template v-else-if="isExecutingDay">
@@ -595,47 +611,106 @@
             >{{ activeVote.resolvedNomineeIndex + 1 }}号
             <span v-if="activeVote.isExile" class="vote-exile-tag">放逐</span>
           </span>
-          <span
-            class="vote-count-ratio"
-            :class="
-              activeVote.voteCount >= activeVote.threshold
-                ? 'is-valid'
-                : 'is-invalid'
-            "
-          >
-            {{ activeVote.voteCount }} / {{ activeVote.threshold }}
-          </span>
+          <div class="vote-head-right">
+            <button
+              type="button"
+              class="vote-mode-toggle"
+              :class="{ 'is-active': activeVote.voteCountOnly }"
+              :aria-pressed="String(Boolean(activeVote.voteCountOnly))"
+              :title="
+                activeVote.voteCountOnly
+                  ? '切回点圆牌记票型'
+                  : '仅计票数（不记录投票人）'
+              "
+              :aria-label="
+                activeVote.voteCountOnly
+                  ? '切回点圆牌记票型'
+                  : '仅计票数（不记录投票人）'
+              "
+              @click="$store.dispatch('storyteller/toggleActiveVoteCountOnly')"
+            >
+              <font-awesome-icon icon="exchange-alt" />
+            </button>
+            <span
+              class="vote-count-ratio"
+              :class="
+                activeVote.voteCount >= activeVote.threshold
+                  ? 'is-valid'
+                  : 'is-invalid'
+              "
+            >
+              {{ activeVote.voteCount }} / {{ activeVote.threshold }}
+            </span>
+          </div>
         </div>
-        <div class="vote-chips">
+        <div class="vote-card-body">
+          <div v-if="activeVote.voteCountOnly" class="vote-count-stepper">
+            <button
+              type="button"
+              class="vote-step-btn"
+              :disabled="activeVote.voteCount <= 0"
+              aria-label="减少一票"
+              title="减少一票"
+              @click="$store.dispatch('storyteller/adjustActiveVoteCount', -1)"
+            >
+              <font-awesome-icon icon="minus-circle" />
+            </button>
+            <span class="vote-step-value">{{ activeVote.voteCount }}</span>
+            <button
+              type="button"
+              class="vote-step-btn"
+              :disabled="activeVote.voteCount >= maxActiveVoteCount"
+              aria-label="增加一票"
+              title="增加一票"
+              @click="$store.dispatch('storyteller/adjustActiveVoteCount', 1)"
+            >
+              <font-awesome-icon icon="plus-circle" />
+            </button>
+          </div>
+          <div v-else class="vote-chips">
+            <button
+              v-for="i in activeVote.voterIndexes"
+              :key="i"
+              type="button"
+              class="vote-chip"
+              @click="
+                $store.dispatch('storyteller/toggleVoteForActiveNomination', i)
+              "
+            >
+              <span class="vote-chip-label">{{ i + 1 }}号</span>
+              <span class="vote-chip-x" aria-hidden="true">×</span>
+            </button>
+            <span v-if="!activeVote.voteCount" class="vote-chips-empty"
+              >点圆牌投票</span
+            >
+          </div>
           <button
-            v-for="i in activeVote.voterIndexes"
-            :key="i"
+            v-if="activeVote.voteCount > 0"
             type="button"
-            class="vote-chip"
-            @click="
-              $store.dispatch('storyteller/toggleVoteForActiveNomination', i)
+            class="vote-clear-btn"
+            :title="activeVote.voteCountOnly ? '清零票数' : '清除已选投票人'"
+            :aria-label="
+              activeVote.voteCountOnly ? '清零票数' : '清除已选投票人'
             "
+            @click="$store.dispatch('storyteller/clearActiveNominationVotes')"
           >
-            <span class="vote-chip-label">{{ i + 1 }}号</span>
-            <span class="vote-chip-x" aria-hidden="true">×</span>
+            <font-awesome-icon icon="trash-alt" />
           </button>
-          <span v-if="!activeVote.voteCount" class="vote-chips-empty"
-            >点圆牌投票</span
-          >
         </div>
         <div class="vote-card-footer">
           <button
             type="button"
-            class="vote-footer-btn is-skip"
-            @click="
-              $store.dispatch('storyteller/cancelOrSkipActiveNominationVote')
-            "
+            class="hub-btn secondary icon-compact vote-footer-btn"
+            :title="undoTooltip"
+            aria-label="返回"
+            :disabled="!canUndo"
+            @click="$emit('previous')"
           >
-            跳过
+            <font-awesome-icon icon="undo" />
           </button>
           <button
             type="button"
-            class="vote-footer-btn is-confirm"
+            class="hub-btn cue icon-compact vote-footer-btn is-confirm"
             aria-label="完成计票"
             title="完成计票"
             @click="$store.dispatch('storyteller/confirmActiveNominationVote')"
@@ -737,24 +812,33 @@
         <span>触发月之子公开选择</span>
       </button>
 
-      <!-- Today's Nominations (visible in main panel during nomination mode) -->
+      <!-- Today's Nominations (full list while nominating or if none marked; marked record only after ending nominations) -->
       <div
-        v-if="isNominatingDay && !activeVote && dayNominationEntries.length"
+        v-if="!activeVote && mainNominationEntries.length"
         class="nomination-card"
       >
         <div class="nomination-card-head">
           <span class="nomination-card-title">
-            <font-awesome-icon icon="bullhorn" />
-            <span>今日提名（{{ dayNominationEntries.length }}）</span>
+            <font-awesome-icon
+              :icon="isShowingPendingExecutionOnly ? 'skull' : 'bullhorn'"
+            />
+            <span>{{
+              isShowingPendingExecutionOnly
+                ? "待处决"
+                : `今日提名（${mainNominationEntries.length}）`
+            }}</span>
           </span>
         </div>
-        <ul class="nomination-list">
+        <ul
+          class="nomination-list"
+          :class="{ 'has-marked': hasMarkedNomination }"
+        >
           <li
-            v-for="(item, idx) in dayNominationEntries"
+            v-for="(item, idx) in mainNominationEntries"
             :key="item.id"
             class="nomination-item"
             :class="{
-              'is-latest': idx === dayNominationEntries.length - 1,
+              'is-latest': idx === mainNominationEntries.length - 1,
               'is-marked': item.isMarked,
             }"
           >
@@ -762,19 +846,27 @@
               <div class="nomination-item-main">
                 <span class="nomination-pair">
                   <template v-if="item.isSelf">
-                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }} · 自提
+                    <span class="nomination-seat is-nominator">{{
+                      formatPlayerLabel(item.resolvedNominatorIndex)
+                    }}</span>
+                    <span class="nomination-arrow-glyph">·</span>
+                    <span class="nomination-seat is-nominee">自提</span>
                   </template>
                   <template v-else>
-                    {{ formatPlayerLabel(item.resolvedNominatorIndex) }}
+                    <span class="nomination-seat is-nominator">{{
+                      formatPlayerLabel(item.resolvedNominatorIndex)
+                    }}</span>
                     <span class="nomination-arrow-glyph">→</span>
-                    {{ formatPlayerLabel(item.resolvedNomineeIndex) }}
+                    <span class="nomination-seat is-nominee">{{
+                      formatPlayerLabel(item.resolvedNomineeIndex)
+                    }}</span>
                   </template>
                 </span>
                 <button
                   v-if="
                     item.id !== storyteller.activeVoteEntryId &&
                     item.voteStatus === 'locked' &&
-                    item.voteCount > 0
+                    item.voterIndexes.length > 0
                   "
                   type="button"
                   class="nomination-vote-toggle"
@@ -797,16 +889,6 @@
                     }}
                     ·
                   </span>
-                  <span
-                    v-else-if="
-                      standing.isTied &&
-                      !item.isMarked &&
-                      item.voteCount >= item.threshold &&
-                      item.voteCount === standing.highest
-                    "
-                  >
-                    平票 ·
-                  </span>
                   <span>{{ item.voteCount }}票</span>
                   <svg
                     class="vote-summary-chevron"
@@ -826,6 +908,7 @@
                 <span
                   v-else-if="item.id !== storyteller.activeVoteEntryId"
                   class="nomination-vote-meta"
+                  :class="{ 'is-locked': item.voteStatus === 'locked' }"
                 >
                   <span v-if="item.isExile">
                     放逐{{
@@ -867,7 +950,7 @@
                 <button
                   v-if="item.nominee.role.team !== 'traveler'"
                   type="button"
-                  class="mini-action icon-only nomination-mark-btn"
+                  class="nomination-mark-btn"
                   :class="{ 'is-active': item.isMarked }"
                   @click="
                     toggleMarkNomineeForExecution(item.resolvedNomineeIndex)
@@ -879,7 +962,7 @@
                     item.isMarked ? '取消待处决标记' : '标记被提名者为待处决'
                   "
                 >
-                  <font-awesome-icon icon="gavel" />
+                  <font-awesome-icon icon="skull" />
                 </button>
                 <button
                   type="button"
@@ -1064,7 +1147,7 @@
       </div>
 
       <!-- Inline Finish Game Form -->
-      <div v-if="showFinish" class="finish-form">
+      <div v-if="showFinish && !activeVote" class="finish-form">
         <div class="finish-row">
           <select v-model="winner" aria-label="选择获胜阵营">
             <option value="">获胜阵营</option>
@@ -1089,7 +1172,10 @@
       </div>
 
       <!-- Day Actions -->
-      <div v-if="!confirmPeacefulNight" class="hub-actions day-actions-bar">
+      <div
+        v-if="!confirmPeacefulNight && !activeVote"
+        class="hub-actions day-actions-bar"
+      >
         <button
           type="button"
           class="hub-btn secondary icon-compact"
@@ -1123,7 +1209,7 @@
 </template>
 
 <script>
-import { executionStanding } from "../../engine/rules/voting";
+import { canVote } from "../../engine/rules/voting";
 import { mapGetters, mapState } from "vuex";
 import {
   formatPlayerLabel,
@@ -1152,6 +1238,10 @@ import {
 } from "../../engine/roles/bmrOutsidersMinions";
 import { hasSomeoneDiedToday } from "../../engine/roles/bmrDemons";
 import { hasGoblinClaimed } from "../../engine/roles/goblin";
+import {
+  hasCannibalAbility,
+  resolveCannibalDerivedRole,
+} from "../../engine/roles/cannibal";
 
 export default {
   name: "DayPhasePanel",
@@ -1161,6 +1251,18 @@ export default {
       default: "撤销上一步 (Ctrl+Z)",
     },
     showDaySummary: {
+      type: Boolean,
+      default: false,
+    },
+    phaseTitle: {
+      type: String,
+      default: "白天",
+    },
+    phaseIcon: {
+      type: String,
+      default: "sun",
+    },
+    visible: {
       type: Boolean,
       default: false,
     },
@@ -1201,8 +1303,29 @@ export default {
       "leviathanStatus",
       "isMastermindDay",
     ]),
-    standing() {
-      return executionStanding(this.dayNominationEntries);
+    maxActiveVoteCount() {
+      return (this.players || []).filter(canVote).length;
+    },
+    markedNominationEntries() {
+      return this.dayNominationEntries.filter((item) => item.isMarked);
+    },
+    hasMarkedNomination() {
+      return this.markedNominationEntries.length > 0;
+    },
+    isShowingPendingExecutionOnly() {
+      return (
+        !this.isNominatingDay &&
+        !this.dayExecutionEntries.length &&
+        this.hasMarkedNomination
+      );
+    },
+    mainNominationEntries() {
+      if (!this.dayNominationEntries.length) return [];
+      if (this.isNominatingDay) return this.dayNominationEntries;
+      if (this.dayExecutionEntries.length) return [];
+      return this.hasMarkedNomination
+        ? this.markedNominationEntries
+        : this.dayNominationEntries;
     },
     selectedPlayersLabel() {
       if (!this.currentSelection.playerIndexes.length) return "尚未选择";
@@ -1267,24 +1390,43 @@ export default {
           text: `利维坦：第 ${dayNum}/5 天 · 善良处决 ${goodExec}/1`,
         });
       }
-      const cannibal = this.players.find(
-        (p) => p.role?.id === "cannibal" && !p.isDead,
-      );
-      if (cannibal) {
-        if (isPlayerPoisoned(cannibal, this.roles)) {
-          badges.push({
-            id: "cannibal-poisoned",
-            tone: "warning",
-            text: "食人族当前中毒（上次处决了邪恶玩家）",
-          });
-        } else if (cannibal.gainedRole?.name) {
-          badges.push({
-            id: "cannibal-gained",
-            tone: "info",
-            text: `食人族当前能力：${cannibal.gainedRole.name}`,
-          });
-        }
-      }
+      this.players
+        .filter((p) => hasCannibalAbility(p) && !p.isDead)
+        .forEach((cannibal, idx) => {
+          const isDirect = cannibal.role?.id === "cannibal";
+          const label = isDirect
+            ? "食人族"
+            : `${cannibal.role?.name || "哲学家"}（食人族）`;
+          if (isPlayerPoisoned(cannibal, this.roles)) {
+            badges.push({
+              id: `cannibal-poisoned-${idx}`,
+              tone: "warning",
+              text: `${label}当前中毒（上次处决了邪恶玩家）`,
+            });
+            return;
+          }
+          if (!isPlayerAbilityActive(cannibal, this.roles)) return;
+          const activeAbility = isDirect
+            ? cannibal.gainedRole?.name
+              ? cannibal.gainedRole
+              : resolveCannibalDerivedRole({
+                  player: cannibal,
+                  players: this.players,
+                  roles: this.roles,
+                })
+            : resolveCannibalDerivedRole({
+                player: cannibal,
+                players: this.players,
+                roles: this.roles,
+              });
+          if (activeAbility?.name) {
+            badges.push({
+              id: `cannibal-gained-${idx}`,
+              tone: "info",
+              text: `${label}当前能力：${activeAbility.name}`,
+            });
+          }
+        });
       if (this.aliveGoblin?.claimed) {
         badges.push({
           id: "goblin-claimed",
@@ -1739,6 +1881,15 @@ export default {
         this.confirmPeacefulNight = false;
       }
     },
+    visible(isVisible) {
+      if (isVisible && this.showDaySummary) {
+        this.$nextTick(() => {
+          if (this.$refs.summaryScroll) {
+            this.$refs.summaryScroll.scrollTop = 0;
+          }
+        });
+      }
+    },
   },
 };
 </script>
@@ -1746,10 +1897,110 @@ export default {
 <style scoped lang="scss">
 @import "../../styles/assistant-shared.scss";
 
+.phase-content.day.is-summary-back {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  gap: 0;
+}
+
+.summary-back-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+
+  .hub-phase {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .phase-dot {
+    font-size: 72%;
+    color: $gold-bright;
+    filter: drop-shadow(0 0 6px rgba($gold, 0.55));
+  }
+
+  .phase-label {
+    font-family: PiratesBay, "Papyrus", serif;
+    font-size: 86%;
+    letter-spacing: 0.05em;
+    color: #fff8e8;
+    white-space: nowrap;
+  }
+}
+
+.summary-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 64%;
+  font-weight: 700;
+  color: #fff3d6;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: linear-gradient(
+    135deg,
+    rgba($gold, 0.34),
+    rgba(#9a712d, 0.28)
+  );
+  border: 1px solid rgba($gold-bright, 0.7);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+
+  &:hover {
+    border-color: #fff0c7;
+    box-shadow: 0 0 10px rgba($gold, 0.42);
+  }
+
+  .flip-back-icon {
+    font-size: 88%;
+    opacity: 0.9;
+  }
+}
+
+.hub-ornament {
+  height: 1px;
+  width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba($gold, 0.45) 28%,
+    rgba($gold-bright, 0.65) 50%,
+    rgba($gold, 0.45) 72%,
+    transparent 100%
+  );
+
+  &.top {
+    margin: 6px 0 8px;
+  }
+
+  &.bottom {
+    margin-top: 8px;
+    opacity: 0.65;
+  }
+}
+
 .day-summary-view {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.day-summary-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  @include assistant-thin-scrollbar;
 }
 
 .day-summary-empty {
@@ -2125,6 +2376,70 @@ export default {
   font-weight: 600;
 }
 
+.vote-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vote-card-body {
+  position: relative;
+}
+
+.vote-clear-btn {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(246, 239, 224, 0.5);
+  font-size: 66%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+
+  &:hover {
+    color: $gold-bright;
+    background: rgba($gold, 0.16);
+  }
+}
+
+.vote-mode-toggle {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(246, 239, 224, 0.54);
+  font-size: 66%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+
+  &:hover {
+    background: rgba($gold, 0.14);
+    color: $gold-bright;
+  }
+
+  &.is-active {
+    color: $gold-bright;
+  }
+}
+
 .vote-count-ratio {
   font-size: 74%;
   font-weight: 700;
@@ -2142,6 +2457,56 @@ export default {
   }
 }
 
+.vote-count-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 36px;
+  padding: 8px 34px;
+}
+
+.vote-step-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba($gold-bright, 0.82);
+  font-size: 86%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    transform 110ms ease;
+
+  &:hover:not(:disabled) {
+    color: #fff8e7;
+    transform: scale(1.08);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  &:disabled {
+    opacity: 0.28;
+    cursor: not-allowed;
+  }
+}
+
+.vote-step-value {
+  min-width: 26px;
+  text-align: center;
+  font-size: 92%;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: $ink;
+}
+
 .vote-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2149,7 +2514,7 @@ export default {
   justify-content: center;
   gap: 2px 6px;
   min-height: 36px;
-  padding: 8px 12px;
+  padding: 8px 34px;
 }
 
 .vote-chip {
@@ -2209,65 +2574,46 @@ export default {
 }
 
 .vote-card-footer {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-top: 1px solid rgba($gold, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid rgba($gold, 0.14);
 }
 
 .vote-footer-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 33px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
+  min-height: 34px;
+  height: 34px;
+  min-width: 34px;
+  width: 34px;
+  padding: 0;
   font-size: 64%;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-
-  &.is-skip {
-    color: rgba(246, 239, 224, 0.68);
-    border-right: 1px solid rgba($gold, 0.18);
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.06);
-      color: $ink;
-    }
-  }
 
   &.is-confirm {
-    background: rgba($gold, 0.14);
-    color: $gold-bright;
-
-    &:hover {
-      background: rgba($gold, 0.26);
-      color: #fff8e7;
-    }
-  }
-
-  &:active {
-    filter: brightness(0.92);
+    width: auto;
+    min-width: 54px;
+    padding: 0 14px;
   }
 }
-.nomination-vote-toggle {
+.nomination-vote-toggle,
+.nomination-vote-meta {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   padding: 1px 4px;
+  font-size: 86%;
+  line-height: 1.35;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.nomination-vote-toggle {
   border: none;
   border-radius: 4px;
   background: transparent;
   color: #e4c890;
-  font-size: 86%;
   font-weight: 600;
-  line-height: 1.35;
-  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -2284,13 +2630,13 @@ export default {
 }
 
 .nomination-vote-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
   color: rgba(228, 200, 144, 0.72);
-  font-size: 86%;
   font-weight: 500;
-  white-space: nowrap;
+
+  &.is-locked {
+    color: #e4c890;
+    font-weight: 600;
+  }
 }
 
 .vote-summary-chevron {
@@ -2333,28 +2679,40 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 148px;
-  overflow-y: auto;
-  @include assistant-thin-scrollbar;
 }
 
 .nomination-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 6px 8px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.04);
+  transition:
+    opacity 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
 
   &.is-latest {
-    border-color: rgba($gold, 0.36);
     background: rgba($gold, 0.08);
   }
 
   &.is-marked {
-    border-color: rgba(#ff8484, 0.5);
-    background: rgba(#5a0f14, 0.28);
+    z-index: 2;
+    border-color: rgba(#ff8484, 0.42);
+    background: rgba(#5a0f14, 0.32);
+    box-shadow: 0 0 10px rgba(#8b1d24, 0.25);
+  }
+}
+
+.nomination-list.has-marked .nomination-item:not(.is-marked) {
+  opacity: 0.45;
+  background: rgba(255, 255, 255, 0.03);
+
+  &:hover {
+    opacity: 0.85;
   }
 }
 
@@ -2379,12 +2737,36 @@ export default {
 }
 
 .nomination-pair {
-  word-break: break-word;
+  display: grid;
+  grid-template-columns: 2.8em 14px 2.8em;
+  align-items: center;
+  column-gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.nomination-seat {
+  white-space: nowrap;
+
+  &.is-nominator {
+    justify-self: end;
+    text-align: right;
+  }
+
+  &.is-nominee {
+    justify-self: start;
+    text-align: left;
+  }
 }
 
 .nomination-arrow-glyph {
   color: #f5cf74;
+  text-align: center;
   margin: 0 3px;
+}
+
+.nomination-pair .nomination-arrow-glyph {
+  justify-self: center;
+  margin: 0;
 }
 
 .nomination-tags {
@@ -2416,7 +2798,7 @@ export default {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
@@ -2426,25 +2808,13 @@ export default {
   color: #fff4d2;
 }
 
-.nomination-mark-btn.icon-only {
-  width: 24px;
-  height: 24px;
-  min-height: 24px;
-  font-size: 64%;
-}
-
-.nomination-mark-btn.is-active {
-  border-color: rgba(#ff8484, 0.72);
-  background: rgba(#8b1d24, 0.55);
-  color: #ffe1e1;
-}
-
 .nomination-recount-btn,
+.nomination-mark-btn,
 .nomination-remove-btn {
   width: 22px;
   height: 22px;
   padding: 0;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
   color: rgba($ink-muted, 0.78);
@@ -2455,11 +2825,48 @@ export default {
   cursor: pointer;
   transition:
     color 0.15s ease,
-    background 0.15s ease;
+    background 0.15s ease,
+    border-color 0.15s ease;
 
   &:hover {
     color: $gold-bright;
     background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.nomination-mark-btn {
+  position: relative;
+  overflow: visible;
+
+  svg {
+    transition:
+      transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1),
+      filter 0.2s ease;
+  }
+}
+
+.nomination-mark-btn.is-active {
+  z-index: 3;
+  border-color: transparent;
+  background: transparent;
+  color: rgba(255, 232, 232, 0.56);
+
+  svg {
+    transform: scale(2.15);
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72))
+      drop-shadow(0 0 8px rgba(220, 38, 38, 0.42));
+  }
+
+  &:hover {
+    border-color: transparent;
+    background: transparent;
+    color: rgba(255, 244, 244, 0.8);
+
+    svg {
+      transform: scale(2.28);
+      filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.82))
+        drop-shadow(0 0 10px rgba(248, 113, 113, 0.6));
+    }
   }
 }
 

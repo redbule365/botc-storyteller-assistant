@@ -331,8 +331,8 @@
 }
 
 /***** Transient status-change animation (Poisoned / Drunk / Healthy) *****/
-#townsquare:not(.public):not(.spectator) .circle > li.status-fx-active,
-#townsquare:not(.public):not(.spectator) .circle > li.status-fx-active:hover {
+#townsquare:not(.public):not(.spectator) .circle > li.status-fx-active:not(.menu-open),
+#townsquare:not(.public):not(.spectator) .circle > li.status-fx-active:not(.menu-open):hover {
   z-index: 30 !important;
 }
 
@@ -1032,7 +1032,7 @@
   }
 
   .player.storyteller-role-change-delayed .token.role-change-leave-active {
-    transition-delay: 550ms;
+    transition-delay: var(--storyteller-role-change-delay, 550ms);
   }
 }
 

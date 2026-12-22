@@ -6,6 +6,7 @@ import { emptySelection } from "./helpers/nightSteps";
 import {
   clearPendingDemonKillTimers,
   clearPendingFakeDeathTimers,
+  clearPendingRoleChangeTimers,
   initialState,
   makeEvent,
   cloneState,
@@ -143,6 +144,7 @@ export default {
       psychopathPanelOpen: false,
       psychopathSelection: -1,
       roleChangeAnimationKeys: [],
+      roleChangeAnimationDelays: {},
       statusChangeAnimations: {},
       demonKillAnimations: {},
       fakeDeathAnimations: {},
@@ -278,16 +280,33 @@ export default {
   setApplyingTransaction(state, value) {
     state.isApplyingTransaction = Boolean(value);
   },
-  startRoleChangeAnimation(state, playerKeys) {
+  startRoleChangeAnimation(state, payload) {
+    const isArrayPayload = Array.isArray(payload);
+    const playerKeys = isArrayPayload ? payload : payload?.playerKeys || [];
+    const delayMs = isArrayPayload ? 0 : Math.max(0, Number(payload?.delayMs) || 0);
     state.roleChangeAnimationKeys = [
-      ...new Set([...state.roleChangeAnimationKeys, ...(playerKeys || [])]),
+      ...new Set([...state.roleChangeAnimationKeys, ...playerKeys]),
     ];
+    const nextDelays = { ...(state.roleChangeAnimationDelays || {}) };
+    playerKeys.forEach((playerKey) => {
+      if (delayMs > 0) {
+        nextDelays[playerKey] = delayMs;
+      } else {
+        delete nextDelays[playerKey];
+      }
+    });
+    state.roleChangeAnimationDelays = nextDelays;
   },
   finishRoleChangeAnimation(state, playerKeys) {
     const finished = new Set(playerKeys || []);
     state.roleChangeAnimationKeys = state.roleChangeAnimationKeys.filter(
       (playerKey) => !finished.has(playerKey),
     );
+    const nextDelays = { ...(state.roleChangeAnimationDelays || {}) };
+    finished.forEach((playerKey) => {
+      delete nextDelays[playerKey];
+    });
+    state.roleChangeAnimationDelays = nextDelays;
   },
   setPhaseTransitioning(state, active) {
     state.phaseTransitioning = Boolean(active);
@@ -423,6 +442,7 @@ export default {
     if (!snapshot || !step) return;
     clearPendingDemonKillTimers();
     clearPendingFakeDeathTimers();
+    clearPendingRoleChangeTimers();
     const transactions = state.stepTransactions;
     const undoStack = state.undoStack;
     Object.assign(state, cloneState(snapshot), {
@@ -448,6 +468,7 @@ export default {
       psychopathPanelOpen: false,
       psychopathSelection: -1,
       roleChangeAnimationKeys: [],
+      roleChangeAnimationDelays: {},
       statusChangeAnimations: {},
       demonKillAnimations: {},
       fakeDeathAnimations: {},
@@ -473,6 +494,7 @@ export default {
     if (!snapshot) return;
     clearPendingDemonKillTimers();
     clearPendingFakeDeathTimers();
+    clearPendingRoleChangeTimers();
     const undoStack = state.undoStack;
     const transactions = state.stepTransactions;
     const nextRoleEditLocked =
@@ -503,6 +525,7 @@ export default {
       psychopathPanelOpen: false,
       psychopathSelection: -1,
       roleChangeAnimationKeys: [],
+      roleChangeAnimationDelays: {},
       statusChangeAnimations: {},
       demonKillAnimations: {},
       fakeDeathAnimations: {},
@@ -1532,6 +1555,7 @@ export default {
     const copyOverrides = state.copyOverrides || loadCopyOverrides();
     clearPendingDemonKillTimers();
     clearPendingFakeDeathTimers();
+    clearPendingRoleChangeTimers();
     Object.assign(state, initialState(), { enabled, copyOverrides });
   },
 };

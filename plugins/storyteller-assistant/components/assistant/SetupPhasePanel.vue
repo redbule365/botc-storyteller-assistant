@@ -393,13 +393,48 @@
           </span>
         </div>
 
+        <div class="target-row">
+          <div class="target-row-main">
+            <span
+              class="target-counter"
+              :class="{
+                ready:
+                  activeTbIntroDraft.playerIndexes.length === introTargetCount,
+              }"
+            >
+              <font-awesome-icon icon="bullseye" />
+              目标 {{ activeTbIntroDraft.playerIndexes.length }}/{{
+                introTargetCount
+              }}
+            </span>
+            <div
+              v-if="activeTbIntroDraft.playerIndexes.length"
+              class="target-chips"
+            >
+              <span
+                v-for="idx in activeTbIntroDraft.playerIndexes"
+                :key="idx"
+                class="target-chip"
+              >
+                {{ formatPlayerLabel(idx) }}
+              </span>
+            </div>
+            <span v-else class="target-empty">{{
+              introTargetCount === 0
+                ? "无需选择目标"
+                : `请点选圆桌 ${introTargetCount} 名玩家`
+            }}</span>
+          </div>
+        </div>
+
         <div
-          v-if="activeTbIntroDraft.roleId === 'librarian'"
-          class="tb-zero-outsiders-row"
+          v-if="activeTbIntroDraft.roleId !== 'noble'"
+          class="hub-actions compact"
         >
           <button
+            v-if="activeTbIntroDraft.roleId === 'librarian'"
             type="button"
-            class="hub-btn full"
+            class="hub-btn grow"
             :class="activeTbIntroDraft.zeroOutsiders ? 'primary' : 'secondary'"
             @click="toggleTbIntroDraftZeroOutsiders"
           >
@@ -408,70 +443,33 @@
                 activeTbIntroDraft.zeroOutsiders ? 'check-square' : 'square'
               "
             />
-            <span>无外来者在场（展示 0）</span>
+            <span>无外来者</span>
+          </button>
+          <button
+            type="button"
+            class="hub-btn grow"
+            :class="activeTbIntroDraftRoleName ? 'primary' : 'secondary'"
+            :disabled="
+              activeTbIntroDraft.roleId === 'librarian' &&
+              activeTbIntroDraft.zeroOutsiders
+            "
+            @click="$emit('open-tb-intro-choice')"
+          >
+            <font-awesome-icon icon="id-badge" />
+            <span>
+              {{
+                activeTbIntroDraftRoleName
+                  ? `角色：${activeTbIntroDraftRoleName}`
+                  : `选择${activeTbIntroDraftTeamLabel}角色`
+              }}
+            </span>
           </button>
         </div>
 
-        <template v-if="!activeTbIntroDraft.zeroOutsiders">
-          <div class="target-row">
-            <div class="target-row-main">
-              <span
-                class="target-counter"
-                :class="{
-                  ready:
-                    activeTbIntroDraft.playerIndexes.length ===
-                    introTargetCount,
-                }"
-              >
-                <font-awesome-icon icon="bullseye" />
-                目标 {{ activeTbIntroDraft.playerIndexes.length }}/{{
-                  introTargetCount
-                }}
-              </span>
-              <div
-                v-if="activeTbIntroDraft.playerIndexes.length"
-                class="target-chips"
-              >
-                <span
-                  v-for="idx in activeTbIntroDraft.playerIndexes"
-                  :key="idx"
-                  class="target-chip"
-                >
-                  {{ formatPlayerLabel(idx) }}
-                </span>
-              </div>
-              <span v-else class="target-empty"
-                >请点选圆桌 {{ introTargetCount }} 名玩家</span
-              >
-            </div>
-          </div>
-
-          <div
-            v-if="activeTbIntroDraft.roleId !== 'noble'"
-            class="hub-actions compact"
-          >
-            <button
-              type="button"
-              class="hub-btn grow"
-              :class="activeTbIntroDraftRoleName ? 'primary' : 'secondary'"
-              @click="$emit('open-tb-intro-choice')"
-            >
-              <font-awesome-icon icon="id-badge" />
-              <span>
-                {{
-                  activeTbIntroDraftRoleName
-                    ? `角色：${activeTbIntroDraftRoleName}`
-                    : `选择${activeTbIntroDraftTeamLabel}角色`
-                }}
-              </span>
-            </button>
-          </div>
-
-          <div v-if="tbIntroDraftMismatchHint" class="setup-intro-soft-warning">
-            <font-awesome-icon icon="info-circle" />
-            <span>{{ tbIntroDraftMismatchHint }}</span>
-          </div>
-        </template>
+        <div v-if="tbIntroDraftMismatchHint" class="setup-intro-soft-warning">
+          <font-awesome-icon icon="info-circle" />
+          <span>{{ tbIntroDraftMismatchHint }}</span>
+        </div>
 
         <div class="hub-actions compact">
           <button
@@ -900,6 +898,12 @@ export default {
       return this.roles.get(draft.characterId)?.name || "";
     },
     introTargetCount() {
+      if (
+        this.activeTbIntroDraft?.roleId === "librarian" &&
+        this.activeTbIntroDraft?.zeroOutsiders
+      ) {
+        return 0;
+      }
       return TB_INTRO_META[this.activeTbIntroDraft?.roleId]?.targetCount || 2;
     },
     canConfirmTbIntroDraft() {

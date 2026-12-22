@@ -8,6 +8,7 @@ import { library } from "@fortawesome/fontawesome-svg-core";
 import { fas } from "@fortawesome/free-solid-svg-icons";
 import { fab } from "@fortawesome/free-brands-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
+import { faDemonSigil, faMinionSigil } from "./icons/customIcons";
 
 const faIcons = [
   "AddressCard",
@@ -99,6 +100,8 @@ const fabIcons = ["Github", "Discord"];
 library.add(
   ...faIcons.map((i) => fas["fa" + i]),
   ...fabIcons.map((i) => fab["fa" + i]),
+  faDemonSigil,
+  faMinionSigil,
 );
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 pluginHost.installVue(Vue);

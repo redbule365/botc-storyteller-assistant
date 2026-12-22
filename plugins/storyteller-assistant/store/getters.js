@@ -73,6 +73,7 @@ import {
 } from "./helpers/nightSteps";
 import { getPhaseInstanceKey } from "./helpers/state";
 import { getSetupAutoStatus } from "./helpers/autoSetup";
+import { buildNightOverviewSteps } from "./helpers/nightOverview";
 
 export default {
   nightSteps: (state, getters, rootState) => buildNightSteps(state, rootState),
@@ -1646,6 +1647,15 @@ export default {
       total,
     };
   },
+  nightOverviewSteps: (state, getters, rootState) =>
+    buildNightOverviewSteps({
+      state,
+      nightSteps: getters.nightSteps,
+      remainingNightSteps: getters.remainingNightSteps,
+      currentStep: getters.currentStep,
+      players: rootState.players.players,
+      roles: rootState.roles,
+    }),
   isMastermindActive: (state) => Boolean(state.mastermindState?.active),
   isMastermindDay: (state) =>
     Boolean(

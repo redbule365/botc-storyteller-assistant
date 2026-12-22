@@ -244,6 +244,9 @@ export default {
       const isRoleFlipping = (
         store.state.storyteller?.roleChangeAnimationKeys || []
       ).includes(playerKey);
+      const roleChangeDelayMs = Number(
+        store.state.storyteller?.roleChangeAnimationDelays?.[playerKey] || 0,
+      );
       const hasActiveRoleChangeAnimation =
         (store.state.storyteller?.roleChangeAnimationKeys || []).length > 0;
       const deferStepHighlight =
@@ -333,7 +336,23 @@ export default {
         "storyteller-fake-death-snap-true":
           fakeDeathAnim?.stage === "snap-true",
         "storyteller-role-change-delayed":
-          hasActiveDemonKillAnimation && isRoleFlipping,
+          isRoleFlipping && (roleChangeDelayMs > 0 || hasActiveDemonKillAnimation),
+      };
+    },
+
+    getPlayerStyles({ store, player, index }) {
+      if (!store.state.storyteller?.enabled) return {};
+      const playerKey = getPlayerKey(player, index);
+      const isRoleFlipping = (
+        store.state.storyteller?.roleChangeAnimationKeys || []
+      ).includes(playerKey);
+      if (!isRoleFlipping) return {};
+      const delayMs = Number(
+        store.state.storyteller?.roleChangeAnimationDelays?.[playerKey] || 0,
+      );
+      if (delayMs <= 0) return {};
+      return {
+        "--storyteller-role-change-delay": `${delayMs}ms`,
       };
     },
 
@@ -353,13 +372,27 @@ export default {
         store.state.storyteller?.roleChangeAnimationKeys || []
       ).includes(playerKey);
       const healthStatus = getPlayerHealthStatus(player, store.state.roles);
+      let effectivePersistentSource = healthStatus;
+      if (isStatusPending) {
+        effectivePersistentSource =
+          transientRaw?.holdStatus !== undefined ? transientRaw.holdStatus : "";
+      } else if (transientRaw?.displayStatus !== undefined) {
+        effectivePersistentSource = transientRaw.displayStatus;
+      }
+      const isDrunkToken = player?.role?.id === "drunk";
+      const badgeSource = isDrunkToken
+        ? effectivePersistentSource === "both"
+          ? "poisoned"
+          : effectivePersistentSource === "drunk"
+            ? ""
+            : effectivePersistentSource
+        : effectivePersistentSource;
       const persistent =
         !isRoleFlipping &&
-        !isStatusPending &&
-        (healthStatus === "poisoned" ||
-          healthStatus === "drunk" ||
-          healthStatus === "both")
-          ? healthStatus
+        (badgeSource === "poisoned" ||
+          badgeSource === "drunk" ||
+          badgeSource === "both")
+          ? badgeSource
           : "";
       const persistentMeta = persistent ? STATUS_EFFECT_META[persistent] : null;
       const activeTransient =
@@ -367,6 +400,13 @@ export default {
       const transientMeta = activeTransient
         ? STATUS_EFFECT_META[activeTransient.status]
         : null;
+      const resolveTransientLabel = (transient, meta) => {
+        if (transient.status === "healthy") {
+          if (transient.prevStatus === "poisoned") return "✨ 恢复健康";
+          if (transient.prevStatus === "drunk") return "✨ 恢复清醒";
+        }
+        return meta.label;
+      };
       if (!persistent && !activeTransient) return null;
       return {
         persistent,
@@ -379,7 +419,7 @@ export default {
                 status: activeTransient.status,
                 seq: activeTransient.seq,
                 icon: transientMeta.icon || "",
-                label: transientMeta.label,
+                label: resolveTransientLabel(activeTransient, transientMeta),
               }
             : null,
       };

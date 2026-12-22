@@ -12,6 +12,8 @@ import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
 import defaultCardsJSON from "../plugins/storyteller-assistant/cue/cards.json";
 import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import { resolveCannibalDerivedRole } from "../plugins/storyteller-assistant/engine/roles/cannibal";
+import { applyCannibalExecutionEffect } from "../plugins/storyteller-assistant/store/helpers/reminders";
 
 Vue.use(Vuex);
 
@@ -287,4 +289,136 @@ test("4. Philosopher with Snake Charmer ability immediately swaps with Demon and
   assert.equal(cards[0].roles[0]?.id, "vortox");
   assert.equal(cards[1].roles[0]?.id, "philosopher");
   assert.match(cards[1].content, /哲学家/);
+});
+
+test("5. Philosopher gaining Cannibal derives Snake Charmer, updates on executions, and restores Cannibal on Demon swap", () => {
+  const store = createTestStore([
+    "philosopher",
+    "clockmaker",
+    "snakecharmer",
+    "witch",
+    "vortox",
+  ]);
+  // Inject Cannibal and Empath into the custom roles map
+  ["cannibal", "empath"].forEach((id) => {
+    const raw = rolesJSON.find((r) => r.id === id);
+    if (raw) store.state.roles.set(id, localizeRole(raw));
+  });
+  // Seat 1 is Cannibal; Seat 2 is dead Snake Charmer executed by Cannibal
+  store.commit("players/update", {
+    player: store.state.players.players[1],
+    property: "role",
+    value: store.state.roles.get("cannibal"),
+  });
+  store.commit("players/update", {
+    player: store.state.players.players[2],
+    property: "isDead",
+    value: true,
+  });
+  applyCannibalExecutionEffect(store.commit, {
+    players: store.state.players.players,
+    targetIndex: 2,
+    target: store.state.players.players[2],
+    roles: store.state.roles,
+  });
+  assert.equal(store.state.players.players[1].gainedRole?.id, "snakecharmer");
+
+  // Philosopher gains Cannibal -> original Cannibal becomes drunk, Philosopher derives Snake Charmer
+  store.commit("players/setGainedRole", {
+    playerIndex: 0,
+    role: store.state.roles.get("cannibal"),
+  });
+  store.dispatch("storyteller/syncPhilosopherDrunk");
+
+  const phil = store.state.players.players[0];
+  const realCannibal = store.state.players.players[1];
+  assert.equal(
+    realCannibal.reminders.some((r) => r.role === "philosopher" && r.effect === "drunk"),
+    true,
+  );
+  assert.equal(
+    resolveCannibalDerivedRole({
+      player: phil,
+      players: store.state.players.players,
+      roles: store.state.roles,
+    })?.id,
+    "snakecharmer",
+  );
+  // Drunk real Cannibal has no active derived role
+  assert.equal(
+    resolveCannibalDerivedRole({
+      player: realCannibal,
+      players: store.state.players.players,
+      roles: store.state.roles,
+    }),
+    null,
+  );
+
+  // Night step resolves chained Philosopher -> Cannibal -> Snake Charmer
+  store.dispatch("storyteller/startGame");
+  const scStep = advanceToStep(store, "snakecharmer");
+  assert.equal(scStep?.roleId, "snakecharmer");
+  assert.equal(scStep?.sourceRoleId, "philosopher");
+  assert.equal(scStep?.sourcePlayerIndex, 0);
+  assert.equal(scStep?.abilityActive, true);
+
+  // Executing an evil player poisons Philosopher without overwriting gainedRole=cannibal
+  applyCannibalExecutionEffect(store.commit, {
+    players: store.state.players.players,
+    targetIndex: 3,
+    target: store.state.players.players[3],
+    roles: store.state.roles,
+  });
+  assert.equal(phil.gainedRole?.id, "cannibal");
+  assert.equal(
+    phil.reminders.some((r) => r.role === "cannibal" && r.effect === "poisoned"),
+    true,
+  );
+  assert.equal(
+    resolveCannibalDerivedRole({
+      player: phil,
+      players: store.state.players.players,
+      roles: store.state.roles,
+    }),
+    null,
+  );
+
+  // Executing dead Snake Charmer again restores derived Snake Charmer cleanly
+  applyCannibalExecutionEffect(store.commit, {
+    players: store.state.players.players,
+    targetIndex: 2,
+    target: store.state.players.players[2],
+    roles: store.state.roles,
+  });
+  assert.equal(
+    phil.reminders.some((r) => r.role === "cannibal" && r.effect === "poisoned"),
+    false,
+  );
+  assert.equal(
+    resolveCannibalDerivedRole({
+      player: phil,
+      players: store.state.players.players,
+      roles: store.state.roles,
+    })?.id,
+    "snakecharmer",
+  );
+
+  // Philosopher uses derived Snake Charmer on Demon -> swaps & real Cannibal sobers up
+  store.dispatch("storyteller/selectPlayer", 4);
+  assert.equal(store.state.players.players[0].role.id, "vortox");
+  assert.equal(store.state.players.players[4].role.id, "philosopher");
+  assert.equal(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "philosopher" && r.effect === "drunk",
+    ),
+    false,
+  );
+  assert.equal(
+    resolveCannibalDerivedRole({
+      player: store.state.players.players[1],
+      players: store.state.players.players,
+      roles: store.state.roles,
+    })?.id,
+    "snakecharmer",
+  );
 });

@@ -2,18 +2,57 @@ import { findReminderHolderIndex } from "../grimoire";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  isPlayerAbilityActive,
+  isPlayerPoisoned,
   isPlayerTheDrunk,
 } from "../rules";
+
+export const hasCannibalAbility = (player) =>
+  Boolean(
+    player &&
+      (player.role?.id === "cannibal" || player.gainedRole?.id === "cannibal"),
+  );
 
 export const getCannibalExecutedIndex = (players = [], roles = null) => {
   const role =
     (roles && typeof roles.get === "function" && roles.get("cannibal")) ||
-    players.find((player) => player.role?.id === "cannibal")?.role;
+    players.find((player) => player.role?.id === "cannibal")?.role ||
+    players.find((player) => player.gainedRole?.id === "cannibal")?.gainedRole;
   const reminderName = role?.reminders?.[1] || "";
   return findReminderHolderIndex(players, {
     roleId: "cannibal",
     reminderName,
   });
+};
+
+export const resolveCannibalDerivedRole = ({
+  player,
+  players = [],
+  roles = null,
+}) => {
+  if (!player || player.isDead || !hasCannibalAbility(player)) return null;
+  if (!isPlayerAbilityActive(player, roles) || isPlayerPoisoned(player, roles)) {
+    return null;
+  }
+  const executedIndex = getCannibalExecutedIndex(players, roles);
+  if (executedIndex < 0) return null;
+  const executee = players[executedIndex];
+  if (!executee || getPlayerAlignment(executee) !== "good") return null;
+  if (isPlayerTheDrunk(executee, roles)) {
+    return (
+      (roles && typeof roles.get === "function" && roles.get("drunk")) ||
+      executee.role ||
+      null
+    );
+  }
+  return (
+    (executee.role?.id &&
+      roles &&
+      typeof roles.get === "function" &&
+      roles.get(executee.role.id)) ||
+    executee.role ||
+    null
+  );
 };
 
 export const evaluateCannibalExecution = ({
@@ -77,20 +116,12 @@ export default {
     },
   },
   resolveNightRole({ baseRole, player, roles, players = [] }) {
-    if (player?.gainedRole?.id) {
+    if (player?.role?.id === "cannibal" && player?.gainedRole?.id) {
       return roles.get(player.gainedRole.id) || player.gainedRole;
     }
-    const executedIndex = getCannibalExecutedIndex(players, roles);
-    if (executedIndex >= 0) {
-      const executee = players[executedIndex];
-      if (executee && getPlayerAlignment(executee) === "good") {
-        const gained = executee.role?.id
-          ? roles.get(executee.role.id) || executee.role
-          : null;
-        if (gained && (gained.firstNight || gained.otherNight)) {
-          return gained;
-        }
-      }
+    const derived = resolveCannibalDerivedRole({ player, players, roles });
+    if (derived && (derived.firstNight || derived.otherNight)) {
+      return derived;
     }
     return baseRole;
   },

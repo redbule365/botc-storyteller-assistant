@@ -111,6 +111,7 @@ export default (store) => {
       delete persisted.statusChangeAnimations;
       delete persisted.demonKillAnimations;
       delete persisted.roleChangeAnimationKeys;
+      delete persisted.roleChangeAnimationDelays;
       delete persisted.phaseTransitioning;
       delete persisted.arbitraryDeathPanelOpen;
       delete persisted.arbitraryDeathSelection;

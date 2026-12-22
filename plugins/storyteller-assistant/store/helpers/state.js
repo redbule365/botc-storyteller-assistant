@@ -1,6 +1,12 @@
 import { loadCopyOverrides } from "../../copy/storage";
 import { emptySelection } from "./nightSteps";
 
+export const SHROUD_DROP_SETTLE_MS = 350;
+export const DEMON_KILL_SHROUD_DELAY_MS = 550;
+export const DEMON_KILL_SETTLE_MS = 900;
+export const PRE_ROLE_STATUS_BEAT_MS = 900;
+export const ROLE_CHANGE_FLIP_DURATION_MS = 450;
+
 export const pendingDemonKillTimers = new Set();
 
 export const clearPendingDemonKillTimers = () => {
@@ -13,6 +19,13 @@ export const pendingFakeDeathTimers = new Set();
 export const clearPendingFakeDeathTimers = () => {
   pendingFakeDeathTimers.forEach((timerId) => clearTimeout(timerId));
   pendingFakeDeathTimers.clear();
+};
+
+export const pendingRoleChangeTimers = new Set();
+
+export const clearPendingRoleChangeTimers = () => {
+  pendingRoleChangeTimers.forEach((timerId) => clearTimeout(timerId));
+  pendingRoleChangeTimers.clear();
 };
 
 export const initialState = () => ({
@@ -83,6 +96,7 @@ export const initialState = () => ({
   reviewStep: null,
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],
+  roleChangeAnimationDelays: {},
   statusChangeAnimations: {},
   demonKillAnimations: {},
   fakeDeathAnimations: {},

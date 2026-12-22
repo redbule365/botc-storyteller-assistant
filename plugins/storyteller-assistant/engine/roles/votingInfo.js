@@ -38,6 +38,10 @@ export function evaluateVotingInfo({
   let counted = 0;
   previousDayNominations.forEach((entry, i) => {
     if (flower && entry.voteStatus !== "locked") return;
+    if (flower && entry.voteCountOnly) {
+      warnings.add("存在仅计票数记录，请自行核对恶魔是否投票");
+      return;
+    }
     counted++;
     const actors = flower
       ? entry.voters ?? (entry.voterKeys || []).map((key) => lookup(key))

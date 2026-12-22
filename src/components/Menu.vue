@@ -42,7 +42,7 @@
         reminderCount
       }}</span>
     </span>
-    <div class="menu" :class="{ open: grimoire.isMenuOpen }">
+    <div class="menu" ref="menu" :class="{ open: grimoire.isMenuOpen }">
       <font-awesome-icon icon="cog" @click="toggleMenu" />
       <ul>
         <li class="tabs" :class="tab">
@@ -337,13 +337,23 @@ export default {
       updateFeedbackTimer: null,
     };
   },
+  mounted() {
+    document.addEventListener("click", this.handleOutsideClick, true);
+  },
   beforeDestroy() {
+    document.removeEventListener("click", this.handleOutsideClick, true);
     if (this.updateFeedbackTimer) {
       clearTimeout(this.updateFeedbackTimer);
       this.updateFeedbackTimer = null;
     }
   },
   methods: {
+    handleOutsideClick(event) {
+      if (!this.grimoire.isMenuOpen) return;
+      const menuEl = this.$refs.menu;
+      if (!menuEl || menuEl.contains(event.target)) return;
+      this.toggleMenu(false);
+    },
     async handleCheckUpdate() {
       if (this.pwaState.isChecking || this.pwaState.isUpdating) return;
       if (this.pwaState.updateAvailable) {

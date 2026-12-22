@@ -224,21 +224,33 @@ export const resolveNightRole = ({
   night,
   players,
 }) => {
-  const behavior = getRoleBehavior(baseRole.id);
-  if (behavior.resolveNightRole) {
-    return behavior.resolveNightRole({
-      baseRole,
+  let currentRole = baseRole;
+  const visited = new Set();
+  for (let depth = 0; depth < 4 && currentRole?.id; depth += 1) {
+    if (visited.has(currentRole.id)) break;
+    visited.add(currentRole.id);
+    const behavior = getRoleBehavior(currentRole.id);
+    if (!behavior.resolveNightRole) {
+      if (depth === 0 && player?.gainedRole?.id) {
+        currentRole = roles.get(player.gainedRole.id) || player.gainedRole;
+        continue;
+      }
+      break;
+    }
+    const nextRole = behavior.resolveNightRole({
+      baseRole: currentRole,
       player,
       runtime,
       roles,
       night,
       players,
     });
+    if (!nextRole || nextRole.id === currentRole.id) {
+      return nextRole || currentRole;
+    }
+    currentRole = nextRole;
   }
-  if (player?.gainedRole?.id) {
-    return roles.get(player.gainedRole.id) || player.gainedRole;
-  }
-  return baseRole;
+  return currentRole;
 };
 
 export const isRoleAbilitySpent = ({

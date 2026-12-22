@@ -31,8 +31,12 @@ import {
 } from "../helpers/evilTwin";
 import {
   cloneState,
+  DEMON_KILL_SHROUD_DELAY_MS,
+  DEMON_KILL_SETTLE_MS,
+  ROLE_CHANGE_FLIP_DURATION_MS,
   pendingDemonKillTimers,
   pendingFakeDeathTimers,
+  pendingRoleChangeTimers,
 } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 import {
@@ -55,7 +59,6 @@ import {
   shouldShowDemonBluffs,
 } from "../helpers/autoSetup";
 
-const DEMON_KILL_SHROUD_DELAY_MS = 550;
 const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
 const FAKE_DEATH_SOLID_PAUSE_MS = 460;
 const FAKE_DEATH_ENTER_DURATION_MS = 1220;
@@ -203,7 +206,11 @@ export default {
     }, FAKE_DEATH_SNAP_DURATION_MS);
     pendingFakeDeathTimers.add(cleanupTimer);
   },
-  animateRoleChanges({ state, rootState, commit }, playerIndexes = []) {
+  animateRoleChanges({ state, rootState, commit }, payload = []) {
+    const isArrayPayload = Array.isArray(payload);
+    const playerIndexes = isArrayPayload
+      ? payload
+      : payload?.playerIndexes || [];
     const playerKeys = [...new Set(playerIndexes)]
       .map((playerIndex) => {
         const player = rootState.players.players[playerIndex];
@@ -213,14 +220,19 @@ export default {
     if (!playerKeys.length) return;
     const hasActiveDemonKill =
       Object.keys(state.demonKillAnimations || {}).length > 0;
-    const durationMs = hasActiveDemonKill
-      ? DEMON_KILL_SHROUD_DELAY_MS + 450
-      : 450;
-    commit("startRoleChangeAnimation", playerKeys);
-    setTimeout(
-      () => commit("finishRoleChangeAnimation", playerKeys),
-      durationMs,
-    );
+    const delayMs =
+      !isArrayPayload && Number.isFinite(payload?.delayMs)
+        ? Math.max(0, payload.delayMs)
+        : hasActiveDemonKill
+        ? DEMON_KILL_SETTLE_MS
+        : 0;
+    const durationMs = delayMs + ROLE_CHANGE_FLIP_DURATION_MS;
+    commit("startRoleChangeAnimation", { playerKeys, delayMs });
+    const cleanupTimer = setTimeout(() => {
+      pendingRoleChangeTimers.delete(cleanupTimer);
+      commit("finishRoleChangeAnimation", playerKeys);
+    }, durationMs);
+    pendingRoleChangeTimers.add(cleanupTimer);
   },
   beginEvilTwinConfiguration(
     { state, rootState, commit },

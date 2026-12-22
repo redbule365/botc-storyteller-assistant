@@ -533,3 +533,59 @@ test("发起流放：仅在有存活旅行者时出现，仅可选存活旅行�
   });
   assert.equal(store.getters["storyteller/hasAliveTraveler"], false);
 });
+
+test("仅计票数模式、清空已选投票人与重开计票", async () => {
+  const store = votingStore();
+  const a = await nominate(store, 0);
+  await toggle(store, 0);
+  await toggle(store, 1);
+  assert.equal(a.voteCount, 2);
+  assert.equal(a.voterKeys.length, 2);
+
+  // Clear tapped voters without exiting voting
+  await store.dispatch("storyteller/clearActiveNominationVotes");
+  assert.equal(a.voteCount, 0);
+  assert.equal(a.voterKeys.length, 0);
+  assert.equal(store.state.storyteller.activeVoteEntryId, a.id);
+
+  // Re-pick 2 seats then switch to count-only -> carries count=2, clears voterKeys
+  await toggle(store, 0);
+  await toggle(store, 2);
+  await store.dispatch("storyteller/toggleActiveVoteCountOnly");
+  assert.equal(a.voteCountOnly, true);
+  assert.equal(a.voteCount, 2);
+  assert.deepEqual(a.voterKeys, []);
+
+  // Clicking seats while in count-only mode does nothing
+  await toggle(store, 3);
+  assert.equal(a.voteCount, 2);
+  assert.deepEqual(a.voterKeys, []);
+
+  // Stepper adjusts count and clamps within [0, maxVotes]
+  await store.dispatch("storyteller/adjustActiveVoteCount", 1);
+  assert.equal(a.voteCount, 3);
+  await store.dispatch("storyteller/adjustActiveVoteCount", 10);
+  assert.equal(a.voteCount, 5);
+  await store.dispatch("storyteller/clearActiveNominationVotes");
+  assert.equal(a.voteCount, 0);
+  await store.dispatch("storyteller/adjustActiveVoteCount", 3);
+
+  // Confirm count-only vote -> locks, marks execution candidate, no voters recorded
+  await store.dispatch("storyteller/confirmActiveNominationVote");
+  assert.equal(a.voteStatus, "locked");
+  assert.equal(a.voteCountOnly, true);
+  assert.equal(a.voteCount, 3);
+  assert.deepEqual(a.voterKeys, []);
+  assert.equal(store.state.session.markedPlayer, 0);
+
+  // Reopening preserves count-only mode and previous count
+  await store.dispatch("storyteller/reopenNominationVote", a.id);
+  assert.equal(store.state.storyteller.activeVoteEntryId, a.id);
+  assert.equal(a.voteCountOnly, true);
+  assert.equal(a.voteCount, 3);
+
+  // Switching back to seat-picking resets count to 0
+  await store.dispatch("storyteller/toggleActiveVoteCountOnly");
+  assert.equal(a.voteCountOnly, false);
+  assert.equal(a.voteCount, 0);
+});

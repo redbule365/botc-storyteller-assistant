@@ -611,6 +611,13 @@ export default {
   }
 }
 
+#townsquare.square > .circle > li.menu-open,
+#townsquare.square > .circle > li.menu-open:hover,
+#townsquare.square > .circle > li.menu-open.status-fx-active,
+#townsquare.square > .circle > li.menu-open.status-fx-active:hover {
+  z-index: 98 !important;
+}
+
 #townsquare > .circle.status-fx-layer {
   position: absolute;
   top: 20px;

@@ -10,19 +10,24 @@ import rolesJSON from "@/roles.json";
 import { localizeRole } from "@/locales";
 import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import storytellerRuntime from "../plugins/storyteller-assistant/store/runtime";
 
 Vue.use(Vuex);
 
 const buildRolesMap = (editionId = "tb") => {
   const map = new Map();
   rolesJSON
-    .filter((role) => role.edition === editionId)
+    .filter((role) => editionId === "all" || role.edition === editionId)
     .map((role) => localizeRole(role))
     .forEach((role) => map.set(role.id, role));
   return map;
 };
 
-const createTestStore = (editionId = "tb", roleIds = []) => {
+const createTestStore = (
+  editionId = "tb",
+  roleIds = [],
+  { withRuntime = false } = {},
+) => {
   const roles = buildRolesMap(editionId);
   const store = new Vuex.Store({
     modules: {
@@ -80,6 +85,10 @@ const createTestStore = (editionId = "tb", roleIds = []) => {
       value: roles.get(roleId) || {},
     });
   });
+
+  if (withRuntime) {
+    storytellerRuntime(store);
+  }
 
   return store;
 };
@@ -307,3 +316,126 @@ for (const undo of ["undoLastAction", "undoSlayerShot"]) {
     assert.deepEqual(state.demonKillAnimations, {});
   });
 }
+
+test("7. No Dashii execution with Scarlet Woman sequences: shroud -> old neighbors healthy -> SW flip -> new neighbors poisoned (including shared neighbor)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = createTestStore(
+    "all",
+    ["washerwoman", "nodashii", "empath", "scarletwoman", "chef", "baron"],
+    { withRuntime: true },
+  );
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  // Flush startGame microtask & clear initial poison FX
+  await Promise.resolve();
+  t.mock.timers.tick(3500);
+  assert.deepEqual(store.state.storyteller.statusChangeAnimations, {});
+
+  const players = store.state.players.players;
+  const oldLeftKey = getPlayerKey(players[0], 0); // washerwoman (old ND only)
+  const sharedKey = getPlayerKey(players[2], 2); // empath (old ND & new ND!)
+  const swKey = getPlayerKey(players[3], 3); // scarletwoman -> new ND
+  const newRightKey = getPlayerKey(players[4], 4); // chef (new ND only)
+
+  // Execute No Dashii (index 1)
+  store.dispatch("storyteller/executeDayTarget", { targetIndex: 1 });
+  await Promise.resolve();
+
+  const st = store.state.storyteller;
+  assert.equal(players[1].isDead, true);
+  assert.equal(players[3].role.id, "nodashii");
+  assert.equal(st.roleChangeAnimationKeys.includes(swKey), true);
+  assert.equal(st.roleChangeAnimationDelays[swKey], 1250);
+
+  // Stage 0 (t=0..349ms): shroud dropping; status FX pending with held badges
+  assert.equal(st.statusChangeAnimations[oldLeftKey]?.pending, true);
+  assert.equal(st.statusChangeAnimations[oldLeftKey]?.holdStatus, "poisoned");
+  assert.equal(st.statusChangeAnimations[sharedKey]?.pending, true);
+  assert.equal(st.statusChangeAnimations[sharedKey]?.holdStatus, "poisoned");
+  assert.equal(st.statusChangeAnimations[newRightKey]?.pending, true);
+  assert.equal(st.statusChangeAnimations[newRightKey]?.holdStatus, "healthy");
+
+  // Stage 1 (t=350ms): old No Dashii neighbors recover healthy
+  t.mock.timers.tick(350);
+  assert.equal(st.statusChangeAnimations[oldLeftKey]?.status, "healthy");
+  assert.equal(Boolean(st.statusChangeAnimations[oldLeftKey]?.pending), false);
+  assert.equal(st.statusChangeAnimations[sharedKey]?.status, "healthy");
+  assert.equal(Boolean(st.statusChangeAnimations[sharedKey]?.pending), false);
+  assert.equal(st.statusChangeAnimations[sharedKey]?.displayStatus, "healthy");
+  assert.equal(st.statusChangeAnimations[newRightKey]?.pending, true);
+  assert.equal(st.roleChangeAnimationKeys.includes(swKey), true);
+
+  // Stage 2 (t=1250..1699ms): Scarlet Woman flipping into No Dashii
+  t.mock.timers.tick(900);
+  assert.equal(st.roleChangeAnimationKeys.includes(swKey), true);
+  assert.equal(st.statusChangeAnimations[newRightKey]?.pending, true);
+
+  // Stage 3 (t=1700ms): SW flip finishes & new No Dashii neighbors become poisoned
+  t.mock.timers.tick(450);
+  assert.equal(st.roleChangeAnimationKeys.includes(swKey), false);
+  assert.equal(st.statusChangeAnimations[sharedKey]?.status, "poisoned");
+  assert.equal(Boolean(st.statusChangeAnimations[sharedKey]?.pending), false);
+  assert.equal(st.statusChangeAnimations[newRightKey]?.status, "poisoned");
+  assert.equal(Boolean(st.statusChangeAnimations[newRightKey]?.pending), false);
+
+  // Stage 1 cleanup (t=3450ms) clears oldLeftKey but preserves sharedKey's Stage 3 poison FX
+  t.mock.timers.tick(1750);
+  assert.equal(st.statusChangeAnimations[oldLeftKey], undefined);
+  assert.equal(st.statusChangeAnimations[sharedKey]?.status, "poisoned");
+  assert.equal(st.statusChangeAnimations[newRightKey]?.status, "poisoned");
+
+  // Stage 3 cleanup (t=4800ms) clears remaining entries
+  t.mock.timers.tick(1350);
+  assert.deepEqual(st.statusChangeAnimations, {});
+});
+
+test("8. No Dashii killed by Slayer shot with Scarlet Woman waits for shot+shroud before healthy -> flip -> poison, and undo cancels mid-sequence", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = createTestStore(
+    "all",
+    ["washerwoman", "nodashii", "empath", "scarletwoman", "chef", "slayer"],
+    { withRuntime: true },
+  );
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  await Promise.resolve();
+  t.mock.timers.tick(3500);
+
+  const players = store.state.players.players;
+  const oldLeftKey = getPlayerKey(players[0], 0);
+  const swKey = getPlayerKey(players[3], 3);
+  const newRightKey = getPlayerKey(players[4], 4);
+
+  store.dispatch("storyteller/openSlayerPanel");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/confirmSlayerShot");
+  await Promise.resolve();
+
+  const st = store.state.storyteller;
+  // 900ms (shot + shroud) + 900ms (pre-role healthy beat) = 1800ms
+  assert.equal(st.roleChangeAnimationDelays[swKey], 1800);
+  assert.equal(st.statusChangeAnimations[oldLeftKey]?.pending, true);
+  assert.equal(st.statusChangeAnimations[newRightKey]?.pending, true);
+
+  // At t=550ms shroud starts dropping, healthy FX still pending
+  t.mock.timers.tick(550);
+  assert.equal(st.statusChangeAnimations[oldLeftKey]?.pending, true);
+
+  // At t=900ms old neighbors recover healthy
+  t.mock.timers.tick(350);
+  assert.equal(st.statusChangeAnimations[oldLeftKey]?.status, "healthy");
+  assert.equal(Boolean(st.statusChangeAnimations[oldLeftKey]?.pending), false);
+  assert.equal(st.statusChangeAnimations[newRightKey]?.pending, true);
+
+  // Undo mid-sequence cancels all pending timers cleanly
+  store.dispatch("storyteller/undoLastAction");
+  await Promise.resolve();
+  assert.deepEqual(st.statusChangeAnimations, {});
+  assert.deepEqual(st.roleChangeAnimationKeys, []);
+  assert.deepEqual(st.roleChangeAnimationDelays, {});
+  assert.deepEqual(st.demonKillAnimations, {});
+
+  t.mock.timers.tick(5000);
+  assert.deepEqual(st.statusChangeAnimations, {});
+  assert.deepEqual(st.roleChangeAnimationKeys, []);
+});

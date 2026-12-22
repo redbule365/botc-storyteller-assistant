@@ -87,6 +87,7 @@
         hubThemeClass,
         {
           'character-choice-open': showCharacterChoice,
+          'is-overview-flipped': isHubFlipped,
           'is-phase-collapsing': phaseTransitionStage === 'collapsing',
           'is-phase-hidden': phaseTransitionStage === 'overlay',
           'is-phase-expanding': phaseTransitionStage === 'expanding',
@@ -96,6 +97,14 @@
     >
       <div class="hub-scrim" aria-hidden="true"></div>
 
+      <div
+        class="hub-flip-stage"
+        :class="{ 'is-flipped': isHubFlipped }"
+      >
+        <div
+          class="hub-face hub-face-front"
+          :aria-hidden="isHubFlipped ? 'true' : undefined"
+        >
       <!-- Minimal Top Utility Bar -->
       <header class="hub-top">
         <div class="hub-phase">
@@ -118,7 +127,18 @@
               <font-awesome-icon :icon="phaseIcon" />
             </span>
             <strong class="phase-label">{{ phaseTitle }}</strong>
-            <span v-if="isNight && progress.total" class="phase-count">
+            <button
+              v-if="canToggleNightOverview"
+              type="button"
+              class="phase-count is-interactive"
+              :class="{ 'is-open': isNightOverviewOpen }"
+              :aria-expanded="String(isNightOverviewOpen)"
+              :title="isNightOverviewOpen ? '翻回当前步骤' : '查看夜晚流程总览'"
+              @click="toggleNightOverview"
+            >
+              {{ progress.current }}/{{ progress.total }}
+            </button>
+            <span v-else-if="isNight && progress.total" class="phase-count">
               {{ progress.current }}/{{ progress.total }}
             </span>
           </template>
@@ -536,8 +556,7 @@
           ref="dayPhasePanel"
           v-else-if="storyteller.phase === 'day'"
           :undo-tooltip="undoTooltip"
-          :show-day-summary="daySummaryOpen"
-          @close-day-summary="closeDaySummary"
+          :show-day-summary="false"
           @previous="previous"
           @begin-night="beginNight"
         />
@@ -578,6 +597,32 @@
       </div>
 
       <div class="hub-ornament bottom" aria-hidden="true"></div>
+        </div>
+
+        <div
+          v-if="hasHubBackFace"
+          class="hub-face hub-face-back"
+          :aria-hidden="!isHubFlipped ? 'true' : undefined"
+        >
+          <NightOverviewBack
+            v-if="canToggleNightOverview"
+            :phase-title="phaseTitle"
+            :phase-icon="phaseIcon"
+            :progress="progress"
+            :steps="nightOverviewSteps"
+            :visible="isNightOverviewOpen"
+            @close="closeNightOverview"
+          />
+          <DayPhasePanel
+            v-else-if="canToggleDaySummary"
+            :show-day-summary="true"
+            :phase-title="phaseTitle"
+            :phase-icon="phaseIcon"
+            :visible="isDaySummaryOpen"
+            @close-day-summary="closeDaySummary"
+          />
+        </div>
+      </div>
     </section>
 
     <CharacterChoiceModal
@@ -617,6 +662,7 @@ import CueDockOverlay from "./CueDockOverlay";
 import DayPhasePanel from "./assistant/DayPhasePanel";
 import InstantEventPanels from "./assistant/InstantEventPanels";
 import InstantEventsDock from "./assistant/InstantEventsDock";
+import NightOverviewBack from "./assistant/NightOverviewBack";
 import NightPhasePanel from "./assistant/NightPhasePanel";
 import NominationOverlay from "./assistant/NominationOverlay";
 import PhaseTransitionOverlay from "./assistant/PhaseTransitionOverlay";
@@ -675,6 +721,7 @@ export default {
     DayPhasePanel,
     InstantEventPanels,
     InstantEventsDock,
+    NightOverviewBack,
     NightPhasePanel,
     NominationOverlay,
     PhaseTransitionOverlay,
@@ -700,6 +747,7 @@ export default {
       showCharacterChoice: false,
       bianlianshiPanelOpen: false,
       daySummaryOpen: false,
+      nightOverviewOpen: false,
       characterChoiceMode: "action",
       drunkSetupSeatIndex: -1,
       activeCharacterSlotKey: "",
@@ -773,6 +821,7 @@ export default {
       "activeEvilTwinTask",
       "isActionComplete",
       "progress",
+      "nightOverviewSteps",
       "isActiveVortox",
       "dayExecutionEntries",
       "dayNominationEntries",
@@ -809,6 +858,28 @@ export default {
     },
     isVoting() {
       return Boolean(this.session.nomination);
+    },
+    canToggleNightOverview() {
+      return Boolean(
+        this.isNight &&
+          this.progress.total &&
+          !this.isMidgameEvilTwinTask &&
+          !this.hasOtherInstantPanelActive &&
+          !this.isArbitraryDeathPanelActive &&
+          !this.isBianlianshiPanelActive,
+      );
+    },
+    isNightOverviewOpen() {
+      return Boolean(this.canToggleNightOverview && this.nightOverviewOpen);
+    },
+    isDaySummaryOpen() {
+      return Boolean(this.canToggleDaySummary && this.daySummaryOpen);
+    },
+    hasHubBackFace() {
+      return this.canToggleNightOverview || this.canToggleDaySummary;
+    },
+    isHubFlipped() {
+      return this.isNightOverviewOpen || this.isDaySummaryOpen;
     },
     phaseTitle() {
       if (this.storyteller.phase === "day")
@@ -1440,6 +1511,26 @@ export default {
     handleDocumentKeydown(event) {
       if (event.key === "Escape" && this.activePhaseTransition) {
         this.skipPhaseTransition();
+        event.preventDefault();
+        return;
+      }
+      if (
+        event.key === "Escape" &&
+        !this.session.isSpectator &&
+        this.storyteller.enabled &&
+        this.isNightOverviewOpen
+      ) {
+        this.closeNightOverview();
+        event.preventDefault();
+        return;
+      }
+      if (
+        event.key === "Escape" &&
+        !this.session.isSpectator &&
+        this.storyteller.enabled &&
+        this.isDaySummaryOpen
+      ) {
+        this.closeDaySummary();
         event.preventDefault();
         return;
       }
@@ -2185,6 +2276,13 @@ export default {
     closeDaySummary() {
       this.daySummaryOpen = false;
     },
+    toggleNightOverview() {
+      if (!this.canToggleNightOverview) return;
+      this.nightOverviewOpen = !this.nightOverviewOpen;
+    },
+    closeNightOverview() {
+      this.nightOverviewOpen = false;
+    },
     isEditionTransitionPendingOrActive() {
       return (
         this.pendingTransitionKind === "edition" ||
@@ -2206,6 +2304,7 @@ export default {
       }
       this.bianlianshiPanelOpen = false;
       this.daySummaryOpen = false;
+      this.nightOverviewOpen = false;
       this.abilitySkipStepId = "";
       this.$refs.dayPhasePanel?.resetLocalUiState?.();
       this.closeCharacterChoice();
@@ -2734,16 +2833,38 @@ export default {
         this.bianlianshiPanelOpen = false;
         this.daySummaryOpen = false;
       }
+      if (!["firstNight", "otherNight"].includes(phase)) {
+        this.nightOverviewOpen = false;
+      }
       this.resetAssistantScroll();
+    },
+    "storyteller.collapsed"(collapsed) {
+      if (collapsed) {
+        this.nightOverviewOpen = false;
+        this.daySummaryOpen = false;
+      }
     },
     hasOtherInstantPanelActive(active) {
       if (active) {
         this.bianlianshiPanelOpen = false;
         this.daySummaryOpen = false;
+        this.nightOverviewOpen = false;
+      }
+    },
+    isArbitraryDeathPanelActive(active) {
+      if (active) {
+        this.nightOverviewOpen = false;
       }
     },
     isBianlianshiPanelActive(active) {
       if (active) {
+        this.daySummaryOpen = false;
+        this.nightOverviewOpen = false;
+      }
+    },
+    showCharacterChoice(open) {
+      if (open) {
+        this.nightOverviewOpen = false;
         this.daySummaryOpen = false;
       }
     },
@@ -3022,6 +3143,52 @@ export default {
   color: $ink;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
   isolation: isolate;
+  perspective: 1100px;
+
+  &.is-overview-flipped .hub-flip-stage {
+    min-height: min(44vmin, 340px);
+  }
+
+  .hub-flip-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    transform-style: preserve-3d;
+    transition: transform 500ms cubic-bezier(0.22, 0.85, 0.32, 1);
+
+    &.is-flipped {
+      transform: rotateY(180deg);
+
+      .hub-face-front {
+        pointer-events: none;
+      }
+
+      .hub-face-back {
+        pointer-events: auto;
+      }
+    }
+  }
+
+  .hub-face {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .hub-face-front {
+    flex: 1 1 auto;
+  }
+
+  .hub-face-back {
+    position: absolute;
+    inset: 0;
+    transform: rotateY(180deg);
+    pointer-events: none;
+  }
 
   &.is-phase-collapsing {
     pointer-events: none;
@@ -3184,11 +3351,41 @@ export default {
   .phase-count {
     font-size: 64%;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: $gold-bright;
     padding: 1px 6px;
     border-radius: 99px;
     background: rgba(0, 0, 0, 0.42);
     border: 1px solid rgba($gold, 0.28);
+
+    &.is-interactive {
+      cursor: pointer;
+      padding: 2px 8px;
+      background: rgba($gold, 0.14);
+      border-color: rgba($gold, 0.44);
+      transition:
+        background-color 160ms ease,
+        border-color 160ms ease,
+        box-shadow 160ms ease,
+        color 160ms ease;
+
+      &:hover {
+        color: #fff4d6;
+        background: rgba($gold, 0.26);
+        border-color: rgba($gold-bright, 0.78);
+        box-shadow: 0 0 10px rgba($gold, 0.36);
+      }
+
+      &.is-open {
+        color: #fff4d6;
+        background: linear-gradient(
+          135deg,
+          rgba($gold, 0.34),
+          rgba(#9a712d, 0.28)
+        );
+        border-color: rgba($gold-bright, 0.76);
+      }
+    }
   }
 
   .phase-vortox-tag {

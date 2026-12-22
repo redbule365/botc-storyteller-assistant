@@ -12,6 +12,7 @@ export const snapshotStepState = (state) => {
         "undoStack",
         "isApplyingTransaction",
         "roleChangeAnimationKeys",
+        "roleChangeAnimationDelays",
         "statusChangeAnimations",
         "demonKillAnimations",
         "fakeDeathAnimations",

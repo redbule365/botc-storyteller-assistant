@@ -76,6 +76,14 @@ const createPluginHost = () => {
       }, {});
     },
 
+    getPlayerStyles(store, player, index) {
+      return plugins.reduce((styles, plugin) => {
+        const hook = getHook(plugin, "getPlayerStyles");
+        if (!hook) return styles;
+        return Object.assign(styles, hook({ store, player, index }) || {});
+      }, {});
+    },
+
     getPlayerStatusEffect(store, player, index) {
       for (const plugin of plugins) {
         const hook = getHook(plugin, "getPlayerStatusEffect");

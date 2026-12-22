@@ -111,7 +111,7 @@ export default {
   toggleVoteForActiveNomination({ getters, rootState, commit }, index) {
     const entry = getters.activeVote;
     const player = rootState.players.players[index];
-    if (!entry || !canVote(player)) return;
+    if (!entry || entry.voteCountOnly || !canVote(player)) return;
     const key = getPlayerKey(player, index);
     const voterKeys = entry.voterKeys.includes(key)
       ? entry.voterKeys.filter((item) => item !== key)
@@ -122,10 +122,68 @@ export default {
       voteCount: voterKeys.length,
     });
   },
+  toggleActiveVoteCountOnly({ getters, commit }, value) {
+    const entry = getters.activeVote;
+    if (!entry) return;
+    const next = typeof value === "boolean" ? value : !entry.voteCountOnly;
+    if (next === Boolean(entry.voteCountOnly)) return;
+    commit("updateVote", {
+      id: entry.id,
+      voteCountOnly: next,
+      voterKeys: [],
+      voteCount: next ? Math.max(0, Number(entry.voteCount) || 0) : 0,
+    });
+  },
+  adjustActiveVoteCount({ getters, rootState, commit }, delta) {
+    const entry = getters.activeVote;
+    if (!entry || !entry.voteCountOnly || !Number.isFinite(delta)) return;
+    const maxVotes = (rootState.players.players || []).filter(canVote).length;
+    const next = Math.max(
+      0,
+      Math.min(maxVotes, (Number(entry.voteCount) || 0) + Math.trunc(delta)),
+    );
+    commit("updateVote", {
+      id: entry.id,
+      voteCount: next,
+    });
+  },
+  clearActiveNominationVotes({ getters, commit }) {
+    const entry = getters.activeVote;
+    if (!entry) return;
+    if (!entry.voteCount && !(entry.voterKeys || []).length) return;
+    commit("updateVote", {
+      id: entry.id,
+      voterKeys: [],
+      voteCount: 0,
+    });
+  },
   confirmActiveNominationVote(context) {
     const entry = context.getters.activeVote;
     if (!entry) return;
     const { players, roles } = context.rootState;
+    if (entry.voteCountOnly) {
+      const threshold = voteThreshold(players.players, entry.isExile);
+      const maxVotes = players.players.filter(canVote).length;
+      const voteCount = Math.max(
+        0,
+        Math.min(maxVotes, Number(entry.voteCount) || 0),
+      );
+      changeVote(
+        context,
+        entry,
+        {
+          threshold,
+          voterKeys: [],
+          voters: [],
+          spentGhostVoterKeys: [],
+          voteCount,
+          voteCountOnly: true,
+          voteStatus: "locked",
+        },
+        (entry.isExile ? "放逐 " : "计票 ") + voteCount + " / " + threshold,
+      );
+      return;
+    }
     const seats = players.players.map((player, index) => ({
       ...identity(player, index, roles),
       isDead: player.isDead,
@@ -136,7 +194,7 @@ export default {
     changeVote(
       context,
       entry,
-      { ...result, voters, voteStatus: "locked" },
+      { ...result, voters, voteCountOnly: false, voteStatus: "locked" },
       (entry.isExile ? "放逐 " : "计票 ") +
         result.voteCount +
         " / " +
@@ -165,16 +223,18 @@ export default {
       return;
     const entry = getters.dayNominationEntries.find((item) => item.id === id);
     if (!entry || entry.endsNomination) return;
-    const voterKeys = entry.voterKeys || [];
+    const voteCountOnly = Boolean(entry.voteCountOnly);
+    const voterKeys = voteCountOnly ? [] : entry.voterKeys || [];
     changeVote(
       context,
       entry,
       {
         voteStatus: "voting",
+        voteCountOnly,
         spentGhostVoterKeys: [],
         voters: [],
         voterKeys,
-        voteCount: voterKeys.length,
+        voteCount: voteCountOnly ? entry.voteCount || 0 : voterKeys.length,
         threshold: voteThreshold(rootState.players.players, entry.isExile),
       },
       "重新计票",
@@ -1120,6 +1180,7 @@ export default {
       isExile: isTravelerNominee,
       nominatorIdentity: identity(nominator, nominatorIndex, rootState.roles),
       voteStatus: "pending",
+      voteCountOnly: false,
       endsNomination: Boolean(golemEval.endsNomination),
       voterKeys: [],
       voters: [],

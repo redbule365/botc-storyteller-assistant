@@ -147,19 +147,13 @@
             :alignment="currentStepAlignment"
           />
           <div v-else class="system-sigil">
-            <img
-              v-if="currentStep.team === 'demon'"
-              src="@/assets/demon-head2.png"
-              class="system-sigil-demon"
-              alt=""
-              aria-hidden="true"
-            />
             <font-awesome-icon
-              v-else
               :icon="
-                currentStep.roleId === 'teensyville-info'
+                currentStep.team === 'demon'
+                  ? 'demon-sigil'
+                  : currentStep.roleId === 'teensyville-info'
                   ? 'book-open'
-                  : 'user-friends'
+                  : 'minion-sigil'
               "
             />
           </div>
@@ -471,31 +465,6 @@
               <div class="sage-guide-text">{{ sageGuidanceText }}</div>
             </div>
             <div
-              v-if="currentStep.action.allowZeroOutsiders"
-              class="tb-zero-outsiders-row"
-            >
-              <button
-                type="button"
-                class="hub-btn full"
-                :class="
-                  currentSelection.librarianZeroOutsiders
-                    ? 'primary'
-                    : 'secondary'
-                "
-                @click="toggleLibrarianZeroOutsiders"
-              >
-                <font-awesome-icon
-                  :icon="
-                    currentSelection.librarianZeroOutsiders
-                      ? 'check-square'
-                      : 'square'
-                  "
-                />
-                <span>无外来者在场（展示 0）</span>
-              </button>
-            </div>
-
-            <div
               v-if="
                 currentStep.action.selectionMode === 'po' &&
                 !currentStep.action.poCharged
@@ -526,7 +495,6 @@
             <div
               v-if="
                 currentStep.action.players &&
-                !currentSelection.librarianZeroOutsiders &&
                 !(
                   currentStep.action.selectionMode === 'po' &&
                   !currentStep.action.poCharged &&
@@ -580,7 +548,9 @@
                     </span>
                   </span>
                 </div>
-                <span v-else class="target-empty">点选玩家座位</span>
+                <span v-else class="target-empty">{{
+                  requiredTargetCount === 0 ? "无需选择目标" : "点选玩家座位"
+                }}</span>
               </div>
             </div>
 
@@ -1096,15 +1066,40 @@
             </div>
 
             <div
-              v-else-if="
-                currentStep.action.characters &&
-                !currentSelection.librarianZeroOutsiders
-              "
+              v-else-if="currentStep.action.characters"
               class="char-pick-row"
+              :class="{
+                'hub-actions compact': currentStep.action.allowZeroOutsiders,
+              }"
             >
               <button
+                v-if="currentStep.action.allowZeroOutsiders"
                 type="button"
-                class="hub-btn secondary full"
+                class="hub-btn grow"
+                :class="
+                  currentSelection.librarianZeroOutsiders
+                    ? 'primary'
+                    : 'secondary'
+                "
+                @click="toggleLibrarianZeroOutsiders"
+              >
+                <font-awesome-icon
+                  :icon="
+                    currentSelection.librarianZeroOutsiders
+                      ? 'check-square'
+                      : 'square'
+                  "
+                />
+                <span>无外来者</span>
+              </button>
+              <button
+                type="button"
+                class="hub-btn secondary"
+                :class="currentStep.action.allowZeroOutsiders ? 'grow' : 'full'"
+                :disabled="
+                  currentStep.action.allowZeroOutsiders &&
+                  currentSelection.librarianZeroOutsiders
+                "
                 @click="$emit('open-character-choice')"
               >
                 <font-awesome-icon icon="id-badge" />
@@ -1406,6 +1401,12 @@ export default {
     requiredTargetCount() {
       const action = this.currentStep?.action;
       if (!action || !action.players) return 0;
+      if (
+        action.allowZeroOutsiders &&
+        this.currentSelection.librarianZeroOutsiders
+      ) {
+        return 0;
+      }
       if (action.selectionMode === "vigormortis") {
         return 1;
       }
@@ -1669,9 +1670,7 @@ export default {
         );
         if (lunaticIdx >= 0) {
           warnings.push(
-            `疯子在场：${this.formatPlayerLabel(
-              lunaticIdx,
-            )}（请先亮牌告知真恶魔）`,
+            `疯子在场：${this.formatPlayerLabel(lunaticIdx)}`,
           );
         }
       }
@@ -1684,7 +1683,7 @@ export default {
           const labels = lunaticAttacks
             .map((idx) => this.formatPlayerLabel(idx))
             .join("、");
-          warnings.push(`疯子今晚选择了：${labels}（请先告知真恶魔）`);
+          warnings.push(`疯子今晚选择了：${labels}`);
         }
       }
 

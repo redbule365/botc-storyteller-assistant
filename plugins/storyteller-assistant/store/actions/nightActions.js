@@ -8,6 +8,7 @@ import {
   evaluateVictory,
   formatPlayerLabel,
   getPlayerAlignment,
+  getPlayerHealthSnapshot,
   hydratePlayerSnapshot,
   isPlayerFakeDead,
   isRoleAbilityActive,
@@ -47,6 +48,7 @@ import {
   applyFoolUsedReminder,
   applyZombuulFakeDeath,
   clearZombuulFakeDeath,
+  syncCannibalPoisonedState,
   applyResurrection,
 } from "../helpers/reminders";
 import { syncEvilTwinTask } from "../helpers/evilTwin";
@@ -55,7 +57,12 @@ import {
   isArbitraryDemonKillStep,
   needsVigormortisPoisonSelection,
 } from "../helpers/nightSteps";
-import { cloneState } from "../helpers/state";
+import {
+  cloneState,
+  SHROUD_DROP_SETTLE_MS,
+  DEMON_KILL_SETTLE_MS,
+  PRE_ROLE_STATUS_BEAT_MS,
+} from "../helpers/state";
 import {
   snapshotStepState,
   captureUndoSnapshot,
@@ -327,29 +334,32 @@ export default {
     });
     currentKeys.sort();
     if (
-      desiredKeys.length === currentKeys.length &&
-      desiredKeys.every((key, index) => key === currentKeys[index])
+      desiredKeys.length !== currentKeys.length ||
+      !desiredKeys.every((key, index) => key === currentKeys[index])
     ) {
-      return;
-    }
-    clearRoleReminder(commit, { role: "philosopher", name: reminderName });
-    desiredTargets.forEach(({ playerIndex, storytellerKey }) => {
-      commit(
-        "players/setManagedReminder",
-        {
-          playerIndex,
-          reminder: {
-            role: "philosopher",
-            imageAlt: "philosopher",
-            name: reminderName,
-            lifecycle: "continuous",
-            effect: "drunk",
-            sourceBound: true,
-            storytellerKey,
+      clearRoleReminder(commit, { role: "philosopher", name: reminderName });
+      desiredTargets.forEach(({ playerIndex, storytellerKey }) => {
+        commit(
+          "players/setManagedReminder",
+          {
+            playerIndex,
+            reminder: {
+              role: "philosopher",
+              imageAlt: "philosopher",
+              name: reminderName,
+              lifecycle: "continuous",
+              effect: "drunk",
+              sourceBound: true,
+              storytellerKey,
+            },
           },
-        },
-        { root: true },
-      );
+          { root: true },
+        );
+      });
+    }
+    syncCannibalPoisonedState(commit, {
+      players: rootState.players.players,
+      roles: rootState.roles,
     });
   },
   syncTeaLadyProtection({ rootState, commit }) {
@@ -962,7 +972,38 @@ export default {
       const { scarletWomanIndex, demonRole } = swTakeover;
       const swPlayer = players[scarletWomanIndex];
       const swRole = rootState.roles.get("scarletwoman");
-      dispatch("animateRoleChanges", [scarletWomanIndex]);
+      const hasActiveDemonKill =
+        Object.keys(state.demonKillAnimations || {}).length > 0;
+      const prevByKey = new Map(
+        previous.map((player, index) => [getPlayerKey(player, index), player]),
+      );
+      const hasNewDeath = players.some((player, index) => {
+        const prev = prevByKey.get(getPlayerKey(player, index));
+        return Boolean(prev && !prev.isDead && player.isDead);
+      });
+      const hasPreRoleHealthChange = players.some((player, index) => {
+        const prev = prevByKey.get(getPlayerKey(player, index));
+        if (!prev) return false;
+        const prevHealth = getPlayerHealthSnapshot(prev, rootState.roles);
+        const currHealth = getPlayerHealthSnapshot(player, rootState.roles);
+        return (
+          prevHealth.status !== currHealth.status ||
+          currHealth.drunkCount > prevHealth.drunkCount ||
+          currHealth.poisonedCount > prevHealth.poisonedCount
+        );
+      });
+      const baseDeathDelayMs = hasActiveDemonKill
+        ? DEMON_KILL_SETTLE_MS
+        : hasNewDeath
+        ? SHROUD_DROP_SETTLE_MS
+        : 0;
+      const roleChangeDelayMs =
+        baseDeathDelayMs +
+        (hasPreRoleHealthChange ? PRE_ROLE_STATUS_BEAT_MS : 0);
+      dispatch("animateRoleChanges", {
+        playerIndexes: [scarletWomanIndex],
+        delayMs: roleChangeDelayMs,
+      });
       commit(
         "players/changeRole",
         {
@@ -992,6 +1033,13 @@ export default {
         },
         { root: true },
       );
+      if (demonRole.id === "nodashii") {
+        if (suspended.nodashii) {
+          delete suspended.nodashii;
+          commit("setSuspendedContinuousEffects", suspended);
+        }
+        dispatch("syncNoDashiiPoison");
+      }
       commit("setScarletWomanNotifyPending", {
         playerKey: getPlayerKey(swPlayer, scarletWomanIndex),
         pending: true,

@@ -6,7 +6,12 @@ import {
   isSourceBoundReminder,
   reminderHasEffect,
 } from "../../engine/rules";
-import { evaluateCannibalExecution } from "../../engine/roles/cannibal";
+import {
+  evaluateCannibalExecution,
+  getCannibalExecutedIndex,
+  hasCannibalAbility,
+} from "../../engine/roles/cannibal";
+import { getPlayerAlignment } from "../../engine/rules";
 import { LEVIATHAN_MAX_DAYS } from "../../engine/roles/leviathan";
 import { COURTIER_DRUNK_INDEX_BY_DAYS } from "../../engine/roles/bmrTownsfolk";
 
@@ -104,7 +109,12 @@ export const applyCannibalExecutionEffect = (
   const cannibalRole = roles?.get("cannibal");
   const cannibals = players
     .map((player, index) => ({ player, index }))
-    .filter(({ player }) => player.role?.id === "cannibal" && !player.isDead);
+    .filter(
+      ({ player }) =>
+        (player.role?.id === "cannibal" ||
+          player.gainedRole?.id === "cannibal") &&
+        !player.isDead,
+    );
   if (!cannibalRole || !cannibals.length || !target) return;
 
   const poisonedReminderName = cannibalRole.reminders?.[0] || "中毒";
@@ -139,12 +149,15 @@ export const applyCannibalExecutionEffect = (
   clearRoleReminder(commit, { role: "cannibal", name: poisonedReminderName });
 
   cannibals.forEach(({ player: cannibal, index: cannibalIndex }) => {
+    const isDirectCannibal = cannibal.role?.id === "cannibal";
     if (evaluation.poisoned) {
-      commit(
-        "players/setGainedRole",
-        { playerIndex: cannibalIndex, role: {} },
-        { root: true },
-      );
+      if (isDirectCannibal) {
+        commit(
+          "players/setGainedRole",
+          { playerIndex: cannibalIndex, role: {} },
+          { root: true },
+        );
+      }
       commit(
         "players/setManagedReminder",
         {
@@ -164,7 +177,7 @@ export const applyCannibalExecutionEffect = (
         },
         { root: true },
       );
-    } else if (evaluation.gainedRole) {
+    } else if (evaluation.gainedRole && isDirectCannibal) {
       commit(
         "players/setGainedRole",
         { playerIndex: cannibalIndex, role: evaluation.gainedRole },
@@ -179,6 +192,71 @@ export const applyCannibalExecutionEffect = (
       text: evaluation.reason,
     });
   }
+};
+
+export const syncCannibalPoisonedState = (
+  commit,
+  { players = [], roles },
+) => {
+  const cannibalRole = roles?.get("cannibal");
+  if (!cannibalRole) return;
+  const poisonedReminderName = cannibalRole.reminders?.[0] || "中毒";
+  const executedIndex = getCannibalExecutedIndex(players, roles);
+  const executee = executedIndex >= 0 ? players[executedIndex] : null;
+  const shouldPoison =
+    Boolean(executee) && getPlayerAlignment(executee) === "evil";
+
+  const desiredTargets = shouldPoison
+    ? players
+        .map((player, index) => ({ player, index }))
+        .filter(({ player }) => hasCannibalAbility(player) && !player.isDead)
+        .map(({ player, index }) => ({
+          playerIndex: index,
+          storytellerKey: `cannibal-poisoned-${getPlayerKey(player, index)}`,
+        }))
+    : [];
+
+  const desiredKeys = desiredTargets
+    .map(({ playerIndex, storytellerKey }) => `${playerIndex}:${storytellerKey}`)
+    .sort();
+  const currentKeys = [];
+  players.forEach((player, playerIndex) => {
+    (player.reminders || []).forEach((reminder) => {
+      if (
+        reminder.role === "cannibal" &&
+        reminder.name === poisonedReminderName
+      ) {
+        currentKeys.push(`${playerIndex}:${reminder.storytellerKey || ""}`);
+      }
+    });
+  });
+  currentKeys.sort();
+  if (
+    desiredKeys.length === currentKeys.length &&
+    desiredKeys.every((key, index) => key === currentKeys[index])
+  ) {
+    return;
+  }
+
+  clearRoleReminder(commit, { role: "cannibal", name: poisonedReminderName });
+  desiredTargets.forEach(({ playerIndex, storytellerKey }) => {
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex,
+        reminder: {
+          role: "cannibal",
+          imageAlt: "cannibal",
+          name: poisonedReminderName,
+          lifecycle: "continuous",
+          effect: "poisoned",
+          sourceBound: true,
+          storytellerKey,
+        },
+      },
+      { root: true },
+    );
+  });
 };
 
 export const applyLeviathanNightDayReminder = (

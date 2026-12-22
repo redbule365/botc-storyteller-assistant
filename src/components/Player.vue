@@ -13,6 +13,7 @@
       ref="player"
       class="player"
       :data-player-index="index"
+      :style="pluginPlayerStyles"
       :class="[
         {
           dead: player.isDead,
@@ -407,7 +408,13 @@
       <div
         v-if="player.gainedRole && player.gainedRole.id"
         class="gained-ability"
-        :class="[player.gainedRole.team, { 'is-perceived': isPerceivedRole }]"
+        :class="[
+          player.gainedRole.team,
+          {
+            'is-perceived': isPerceivedRole,
+            'is-inactive': isGainedRoleInactive,
+          },
+        ]"
         @click.stop="openGainedRoleModal"
       >
         <span
@@ -425,26 +432,37 @@
           }"
         ></span>
         <span
-          v-if="isPerceivedRole"
-          class="perceived-dot is-lg"
-          aria-hidden="true"
-        ></span>
-        <span
-          v-if="isPerceivedRole"
-          class="perceived-dot is-sm"
-          aria-hidden="true"
-        ></span>
-        <div class="gained-tooltip" v-if="player.gainedRole.name">
+          v-if="derivedGainedRole && derivedGainedRole.id"
+          class="gained-derived"
+          :class="[derivedGainedRole.team]"
+        >
+          <span
+            class="gained-derived-icon"
+            :style="{
+              backgroundImage: `url(${
+                derivedGainedRole.image && grimoire.isImageOptIn
+                  ? derivedGainedRole.image
+                  : require(
+                      '../assets/icons/' +
+                        (derivedGainedRole.imageAlt || derivedGainedRole.id) +
+                        '.png',
+                    )
+              })`,
+            }"
+          ></span>
+        </span>
+        <div class="gained-tooltip" v-if="tooltipDisplayRole && tooltipDisplayRole.name">
           <div class="gained-tooltip-header">
             <span
               class="gained-tooltip-icon"
               :style="{
                 backgroundImage: `url(${
-                  player.gainedRole.image && grimoire.isImageOptIn
-                    ? player.gainedRole.image
+                  tooltipDisplayRole.image && grimoire.isImageOptIn
+                    ? tooltipDisplayRole.image
                     : require(
                         '../assets/icons/' +
-                          (player.gainedRole.imageAlt || player.gainedRole.id) +
+                          (tooltipDisplayRole.imageAlt ||
+                            tooltipDisplayRole.id) +
                           '.png',
                       )
                 })`,
@@ -452,15 +470,22 @@
             ></span>
             <div class="gained-tooltip-title">
               <span class="gained-tooltip-tag">{{
-                isPerceivedRole ? "认知覆盖" : "获得能力"
+                isPerceivedRole
+                  ? "认知覆盖"
+                  : derivedGainedRole && derivedGainedRole.id
+                    ? "获得能力 · 链式派生"
+                    : "获得能力"
               }}</span>
-              <strong>{{ player.gainedRole.name }}</strong>
+              <strong>{{
+                derivedGainedRole && derivedGainedRole.id
+                  ? `${player.gainedRole.name} → ${derivedGainedRole.name}`
+                  : player.gainedRole.name
+              }}</strong>
             </div>
           </div>
-          <p class="gained-tooltip-body" v-if="player.gainedRole.ability">
-            {{ player.gainedRole.ability }}
+          <p class="gained-tooltip-body" v-if="tooltipDisplayRole.ability">
+            {{ tooltipDisplayRole.ability }}
           </p>
-          <span class="gained-tooltip-hint">点击更换或清除</span>
         </div>
       </div>
 
@@ -654,6 +679,8 @@
 </template>
 
 <script>
+import { resolveCannibalDerivedRole } from "../../plugins/storyteller-assistant/engine/roles/cannibal";
+import { isPlayerAbilityActive } from "../../plugins/storyteller-assistant/engine/rules";
 import { isPlayerTheMarionette } from "../../plugins/storyteller-assistant/engine/rules/players";
 import Token from "./Token";
 import { mapGetters, mapState } from "vuex";
@@ -687,7 +714,27 @@ export default {
         roleId === "marionette" || roleId === "drunk" || roleId === "lunatic"
       );
     },
+    derivedGainedRole() {
+      if (this.player.gainedRole?.id !== "cannibal") return null;
+      return resolveCannibalDerivedRole({
+        player: this.player,
+        players: this.players,
+        roles: this.$store.state.roles,
+      });
+    },
+    isGainedRoleInactive() {
+      if (!this.player.gainedRole?.id || this.isPerceivedRole) return false;
+      return !isPlayerAbilityActive(this.player, this.$store.state.roles);
+    },
+    tooltipDisplayRole() {
+      return this.derivedGainedRole && this.derivedGainedRole.id
+        ? this.derivedGainedRole
+        : this.player.gainedRole;
+    },
     effectiveNightRole() {
+      if (this.derivedGainedRole && this.derivedGainedRole.id) {
+        return this.derivedGainedRole;
+      }
       return this.player.gainedRole && this.player.gainedRole.id
         ? this.player.gainedRole
         : this.player.role;
@@ -710,6 +757,11 @@ export default {
     pluginPlayerClasses() {
       return this.$plugins
         ? this.$plugins.getPlayerClasses(this.$store, this.player, this.index)
+        : {};
+    },
+    pluginPlayerStyles() {
+      return this.$plugins
+        ? this.$plugins.getPlayerStyles(this.$store, this.player, this.index)
         : {};
     },
     pluginStatusEffect() {
@@ -1179,6 +1231,87 @@ export default {
     pointer-events: none;
   }
 
+  &.is-inactive {
+    opacity: 0.45;
+    filter: grayscale(88%);
+    --gained-glow: rgba(160, 160, 160, 0.16);
+    --gained-ring: rgba(180, 180, 180, 0.36);
+
+    &:hover {
+      opacity: 0.88;
+    }
+  }
+
+  .gained-derived {
+    --derived-glow: rgba(228, 193, 122, 0.5);
+    --derived-ring: rgba(228, 193, 122, 0.72);
+
+    position: absolute;
+    top: 72%;
+    right: -22%;
+    width: 74%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: radial-gradient(
+      circle at 35% 28%,
+      #47362e 0%,
+      #1f1615 70%,
+      #0e0a0a 100%
+    );
+    border: 1.5px solid #f0d28c;
+    box-shadow:
+      0 3px 9px rgba(0, 0, 0, 0.88),
+      0 0 0 1.5px rgba(20, 13, 10, 0.94),
+      0 0 10px var(--derived-glow),
+      inset 0 1px 2px rgba(255, 240, 200, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    pointer-events: none;
+
+    &:after {
+      content: "";
+      position: absolute;
+      inset: 1.5px;
+      border-radius: 50%;
+      border: 1px solid var(--derived-ring);
+      pointer-events: none;
+    }
+
+    &.townsfolk {
+      --derived-glow: rgba(31, 101, 255, 0.58);
+      --derived-ring: rgba(110, 178, 255, 0.82);
+    }
+    &.outsider {
+      --derived-glow: rgba(70, 213, 255, 0.54);
+      --derived-ring: rgba(96, 220, 255, 0.82);
+    }
+    &.minion {
+      --derived-glow: rgba(255, 105, 0, 0.56);
+      --derived-ring: rgba(255, 148, 76, 0.82);
+    }
+    &.demon {
+      --derived-glow: rgba(206, 1, 0, 0.62);
+      --derived-ring: rgba(255, 96, 96, 0.82);
+    }
+    &.traveler {
+      --derived-glow: rgba(204, 4, 255, 0.54);
+      --derived-ring: rgba(220, 108, 255, 0.82);
+    }
+  }
+
+  .gained-derived-icon {
+    position: absolute;
+    inset: 10%;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+    pointer-events: none;
+  }
+
   .gained-tooltip {
     display: flex;
     flex-direction: column;
@@ -1253,13 +1386,6 @@ export default {
       color: rgba(246, 239, 229, 0.92);
     }
 
-    .gained-tooltip-hint {
-      font-size: 82%;
-      color: rgba(226, 196, 136, 0.68);
-      border-top: 1px dashed rgba(228, 193, 122, 0.18);
-      padding-top: 5px;
-    }
-
     &:before {
       content: " ";
       border: 8px solid transparent;
@@ -1287,40 +1413,16 @@ export default {
       rgba(24, 20, 38, 0.95) 70%,
       rgba(14, 12, 24, 0.97) 100%
     );
-    border: 2px dashed #c4b5e8;
+    border: 2px solid #c4b5e8;
     box-shadow:
-      0 3px 10px rgba(0, 0, 0, 0.78),
-      0 0 0 2px rgba(18, 14, 28, 0.86),
-      0 0 14px rgba(167, 139, 250, 0.52),
-      inset 0 0 8px rgba(186, 168, 240, 0.24);
+      0 3px 10px rgba(0, 0, 0, 0.8),
+      0 0 0 2px rgba(18, 14, 28, 0.9),
+      0 0 14px rgba(167, 139, 250, 0.5),
+      inset 0 1px 2px rgba(236, 228, 255, 0.5),
+      inset 0 0 8px rgba(0, 0, 0, 0.6);
 
     &:after {
-      display: none;
-    }
-
-    .perceived-dot {
-      position: absolute;
-      border-radius: 50%;
-      background: #2b2342;
-      pointer-events: none;
-
-      &.is-lg {
-        bottom: -4%;
-        left: -4%;
-        width: 22%;
-        height: 22%;
-        border: 1.5px solid #c4b5e8;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
-      }
-
-      &.is-sm {
-        bottom: -16%;
-        left: -17%;
-        width: 13%;
-        height: 13%;
-        border: 1.2px solid #c4b5e8;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-      }
+      border-color: rgba(196, 181, 232, 0.45);
     }
 
     .gained-tooltip {
@@ -1342,7 +1444,7 @@ export default {
 
       .gained-tooltip-icon {
         background-color: rgba(196, 181, 232, 0.1);
-        border: 1px dashed rgba(196, 181, 232, 0.78);
+        border: 1px solid rgba(196, 181, 232, 0.78);
       }
 
       .gained-tooltip-title {
@@ -1353,11 +1455,6 @@ export default {
         strong {
           color: #ebe4ff;
         }
-      }
-
-      .gained-tooltip-hint {
-        color: rgba(203, 184, 245, 0.68);
-        border-top-color: rgba(196, 181, 232, 0.2);
       }
     }
 

@@ -4,6 +4,12 @@ import {
   snapshotPlayers,
 } from "../engine/rules";
 import { captureUndoSnapshot, createUndoEntry } from "./module";
+import {
+  SHROUD_DROP_SETTLE_MS,
+  DEMON_KILL_SETTLE_MS,
+  ROLE_CHANGE_FLIP_DURATION_MS,
+  clearPendingRoleChangeTimers,
+} from "./helpers/state";
 
 const RELEVANT_MUTATIONS = [
   "players/update",
@@ -167,8 +173,6 @@ const STATUS_WATCH_MUTATIONS = new Set([
 ]);
 
 const STATUS_ANIMATION_DURATION_MS = 3100;
-const ROLE_CHANGE_FOLLOWUP_DELAY_MS = 850;
-const DEMON_KILL_FOLLOWUP_DELAY_MS = 550;
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
@@ -186,7 +190,10 @@ const captureHealthMap = (players = [], roles) => {
 
 const resolveStatusChangeAnimation = (prev, next) => {
   if (!prev || !next) return "";
-  if (prev.status !== next.status) return next.status;
+  if (prev.status !== next.status) {
+    if (prev.status === "both" && next.status !== "healthy") return "";
+    return next.status;
+  }
   const drunkAdded = next.drunkCount > prev.drunkCount;
   const poisonedAdded = next.poisonedCount > prev.poisonedCount;
   if (drunkAdded && poisonedAdded) return "both";
@@ -208,6 +215,8 @@ export default (store) => {
   let tabletopUndoRecordedInTick = false;
   let statusCheckScheduled = false;
   let silentStatusBatch = false;
+  let newlyDeadInTick = false;
+  let preRoleHealthMap = null;
   let animationSeq = 0;
   const pendingStatusTimers = new Set();
 
@@ -226,6 +235,84 @@ export default (store) => {
     pendingStatusTimers.add(cleanupTimer);
   };
 
+  const diffHealthMaps = (fromMap, toMap) => {
+    const entries = {};
+    const cleanup = {};
+    let count = 0;
+    toMap.forEach((nextSnapshot, playerKey) => {
+      if (!fromMap.has(playerKey)) return;
+      const prevSnapshot = fromMap.get(playerKey);
+      const animStatus = resolveStatusChangeAnimation(
+        prevSnapshot,
+        nextSnapshot,
+      );
+      if (animStatus) {
+        animationSeq += 1;
+        entries[playerKey] = {
+          status: animStatus,
+          seq: animationSeq,
+          prevStatus: prevSnapshot.status,
+          nextStatus: nextSnapshot.status,
+        };
+        cleanup[playerKey] = animationSeq;
+        count += 1;
+      }
+    });
+    return { entries, cleanup, count };
+  };
+
+  const buildActiveEntries = (rawEntries, pinnedKeys = null) => {
+    const active = {};
+    Object.entries(rawEntries).forEach(([playerKey, entry]) => {
+      active[playerKey] = {
+        status: entry.status,
+        seq: entry.seq,
+        prevStatus: entry.prevStatus,
+        ...(pinnedKeys && pinnedKeys.has(playerKey)
+          ? { displayStatus: entry.nextStatus }
+          : {}),
+      };
+    });
+    return active;
+  };
+
+  const buildPendingEntries = (rawEntries, skipKeys = null) => {
+    const pending = {};
+    Object.entries(rawEntries).forEach(([playerKey, entry]) => {
+      if (skipKeys && skipKeys.has(playerKey)) return;
+      pending[playerKey] = {
+        status: entry.status,
+        seq: entry.seq,
+        pending: true,
+        holdStatus: entry.prevStatus,
+      };
+    });
+    return pending;
+  };
+
+  const scheduleStatusWave = ({
+    entries,
+    cleanup,
+    delayMs = 0,
+    skipPendingKeys = null,
+    pinnedKeys = null,
+  }) => {
+    const activeEntries = buildActiveEntries(entries, pinnedKeys);
+    if (delayMs > 0) {
+      const pendingEntries = buildPendingEntries(entries, skipPendingKeys);
+      if (Object.keys(pendingEntries).length) {
+        store.commit("storyteller/setStatusChangeAnimations", pendingEntries);
+      }
+      const delayTimer = setTimeout(() => {
+        pendingStatusTimers.delete(delayTimer);
+        commitStatusAnimations(activeEntries, cleanup);
+      }, delayMs);
+      pendingStatusTimers.add(delayTimer);
+    } else {
+      commitStatusAnimations(activeEntries, cleanup);
+    }
+  };
+
   const scheduleHealthStatusCheck = (isSilent) => {
     if (isSilent) {
       silentStatusBatch = true;
@@ -237,6 +324,10 @@ export default (store) => {
       statusCheckScheduled = false;
       const shouldBeSilent = silentStatusBatch;
       silentStatusBatch = false;
+      const hadNewDeath = newlyDeadInTick;
+      newlyDeadInTick = false;
+      const midHealthMap = preRoleHealthMap;
+      preRoleHealthMap = null;
 
       const state = store.state;
       const nextHealthMap = captureHealthMap(
@@ -248,6 +339,7 @@ export default (store) => {
 
       if (shouldBeSilent) {
         clearPendingStatusTimers();
+        clearPendingRoleChangeTimers();
         if (
           state.storyteller &&
           Object.keys(state.storyteller.statusChangeAnimations || {}).length
@@ -260,59 +352,75 @@ export default (store) => {
         ) {
           store.commit("storyteller/clearDemonKillAnimations");
         }
+        if (
+          state.storyteller &&
+          (state.storyteller.roleChangeAnimationKeys || []).length
+        ) {
+          store.commit(
+            "storyteller/finishRoleChangeAnimation",
+            state.storyteller.roleChangeAnimationKeys,
+          );
+        }
         return;
       }
 
       if (!state.storyteller?.enabled) return;
 
-      const changedEntries = {};
-      const cleanupEntries = {};
-      let hasChanges = false;
-
-      nextHealthMap.forEach((nextSnapshot, playerKey) => {
-        if (!baseline.has(playerKey)) return;
-        const prevSnapshot = baseline.get(playerKey);
-        const animStatus = resolveStatusChangeAnimation(
-          prevSnapshot,
-          nextSnapshot,
-        );
-        if (animStatus) {
-          animationSeq += 1;
-          changedEntries[playerKey] = {
-            status: animStatus,
-            seq: animationSeq,
-          };
-          cleanupEntries[playerKey] = animationSeq;
-          hasChanges = true;
-        }
-      });
-
-      if (!hasChanges) return;
-
       const hasActiveRoleChange =
         (state.storyteller.roleChangeAnimationKeys || []).length > 0;
       const hasActiveDemonKill =
         Object.keys(state.storyteller.demonKillAnimations || {}).length > 0;
-      if (hasActiveRoleChange || hasActiveDemonKill) {
-        const delayMs =
-          hasActiveDemonKill && hasActiveRoleChange
-            ? DEMON_KILL_FOLLOWUP_DELAY_MS + 500
-            : hasActiveRoleChange
-            ? ROLE_CHANGE_FOLLOWUP_DELAY_MS
-            : DEMON_KILL_FOLLOWUP_DELAY_MS;
-        const pendingEntries = {};
-        Object.entries(changedEntries).forEach(([playerKey, entry]) => {
-          pendingEntries[playerKey] = { ...entry, pending: true };
-        });
-        store.commit("storyteller/setStatusChangeAnimations", pendingEntries);
-        const delayTimer = setTimeout(() => {
-          pendingStatusTimers.delete(delayTimer);
-          commitStatusAnimations(changedEntries, cleanupEntries);
-        }, delayMs);
-        pendingStatusTimers.add(delayTimer);
-      } else {
-        commitStatusAnimations(changedEntries, cleanupEntries);
+      const hasActiveFakeDeath =
+        Object.keys(state.storyteller.fakeDeathAnimations || {}).length > 0;
+      const roleDelays = Object.values(
+        state.storyteller.roleChangeAnimationDelays || {},
+      );
+      const maxRoleDelayMs = roleDelays.length ? Math.max(...roleDelays) : 0;
+      const shroudDelayMs = hasActiveDemonKill
+        ? DEMON_KILL_SETTLE_MS
+        : hadNewDeath && !hasActiveFakeDeath
+        ? SHROUD_DROP_SETTLE_MS
+        : 0;
+
+      if (hasActiveRoleChange && midHealthMap) {
+        const preWave = diffHealthMaps(baseline, midHealthMap);
+        const postWave = diffHealthMaps(midHealthMap, nextHealthMap);
+        if (!preWave.count && !postWave.count) return;
+        const postKeys = new Set(Object.keys(postWave.entries));
+        const preKeys = new Set(Object.keys(preWave.entries));
+        if (preWave.count) {
+          scheduleStatusWave({
+            entries: preWave.entries,
+            cleanup: preWave.cleanup,
+            delayMs: shroudDelayMs,
+            pinnedKeys: postKeys,
+          });
+        }
+        if (postWave.count) {
+          const postDelayMs = Math.max(
+            shroudDelayMs,
+            maxRoleDelayMs + ROLE_CHANGE_FLIP_DURATION_MS,
+          );
+          scheduleStatusWave({
+            entries: postWave.entries,
+            cleanup: postWave.cleanup,
+            delayMs: postDelayMs,
+            skipPendingKeys: preKeys,
+          });
+        }
+        return;
       }
+
+      const wave = diffHealthMaps(baseline, nextHealthMap);
+      if (!wave.count) return;
+      const delayMs = hasActiveRoleChange
+        ? Math.max(shroudDelayMs, maxRoleDelayMs + ROLE_CHANGE_FLIP_DURATION_MS)
+        : shroudDelayMs;
+      scheduleStatusWave({
+        entries: wave.entries,
+        cleanup: wave.cleanup,
+        delayMs,
+      });
     });
   };
 
@@ -354,6 +462,36 @@ export default (store) => {
 
     if (shouldRefreshGlobal) {
       previousGlobalSnapshot = currentGlobalSnapshot;
+    }
+
+    if (!SILENT_STATUS_MUTATIONS.has(type) && beforeMutation.length) {
+      const prevDeadByKey = new Map(
+        beforeMutation.map((player, index) => [
+          getPlayerKey(player, index),
+          Boolean(player?.isDead),
+        ]),
+      );
+      const diedNow = currentPlayers.some((player, index) => {
+        const key = getPlayerKey(player, index);
+        return (
+          prevDeadByKey.has(key) &&
+          !prevDeadByKey.get(key) &&
+          Boolean(player?.isDead)
+        );
+      });
+      if (diedNow) {
+        newlyDeadInTick = true;
+      }
+    }
+
+    if (type === "storyteller/startRoleChangeAnimation") {
+      if (!preRoleHealthMap) {
+        preRoleHealthMap = captureHealthMap(
+          state.players.players,
+          state.roles,
+        );
+      }
+      scheduleHealthStatusCheck(false);
     }
 
     if (STATUS_WATCH_MUTATIONS.has(type)) {
