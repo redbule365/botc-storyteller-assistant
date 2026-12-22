@@ -711,9 +711,7 @@ export const pickGrandchildIndex = ({
         Boolean(p) &&
         idx !== gmIndex &&
         p.role?.team !== "traveler" &&
-        !EXCLUDED_AUTO_GRANDCHILD_ROLE_IDS.has(
-          getPlayerRealRoleId(p, roles),
-        ) &&
+        !EXCLUDED_AUTO_GRANDCHILD_ROLE_IDS.has(getPlayerRealRoleId(p, roles)) &&
         (isDrunkDisguise || getPlayerAlignment(p, roles) === "good"),
     )
     .map(({ idx }) => idx);

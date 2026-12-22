@@ -22,7 +22,9 @@ export default {
     );
     if (targetIndex < 0 || !players[targetIndex]) return {};
     const label = formatPlayerLabel(players[targetIndex], targetIndex);
-    const wordText = runtime.secretWord ? `「${runtime.secretWord}」` : "秘密词";
+    const wordText = runtime.secretWord
+      ? `「${runtime.secretWord}」`
+      : "秘密词";
     return {
       reminder: `白日已标记 ${label} 说出${wordText}，请选中该玩家确认其今夜转为邪恶阵营。`,
     };

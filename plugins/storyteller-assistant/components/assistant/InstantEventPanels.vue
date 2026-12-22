@@ -985,8 +985,7 @@
 
     <div
       v-if="
-        !tinkerWindowInfo.handled &&
-        tinkerWindowInfo.healthStatus !== 'healthy'
+        !tinkerWindowInfo.handled && tinkerWindowInfo.healthStatus !== 'healthy'
       "
       class="alert-pill warning compact"
     >
@@ -1149,7 +1148,9 @@
       <div class="arbitrary-killed-head">
         <span>
           已选择 {{ moonchildWindowInfo.targetLabel }}（{{
-            moonchildWindowInfo.targetIsGood ? "善良：今晚死亡" : "邪恶：无人死亡"
+            moonchildWindowInfo.targetIsGood
+              ? "善良：今晚死亡"
+              : "邪恶：无人死亡"
           }}）
         </span>
       </div>
@@ -1316,9 +1317,7 @@
             @click="toggleGossipStatement"
           >
             <font-awesome-icon
-              :icon="
-                gossipWindowInfo.statementTrue ? 'times' : 'check'
-              "
+              :icon="gossipWindowInfo.statementTrue ? 'times' : 'check'"
             />
             <span>{{
               gossipWindowInfo.statementTrue ? "取消为真" : "标记声明为真"
@@ -1365,10 +1364,7 @@
       </span>
     </div>
 
-    <div
-      v-if="goblinWindowInfo.claimed"
-      class="alert-pill danger compact"
-    >
+    <div v-if="goblinWindowInfo.claimed" class="alert-pill danger compact">
       <font-awesome-icon icon="exclamation-triangle" />
       <span>已公开宣称，今日被处决将使邪恶获胜</span>
     </div>

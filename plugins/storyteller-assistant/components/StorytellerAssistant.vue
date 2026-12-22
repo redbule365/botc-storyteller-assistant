@@ -4085,8 +4085,16 @@ export default {
 
 .grimoire-hub.team-townsfolk .hub-phase .phase-dot,
 .grimoire-hub.team-outsider .hub-phase .phase-dot,
-.grimoire-hub.team-townsfolk ::v-deep .night-overview-back .hub-phase .phase-dot,
-.grimoire-hub.team-outsider ::v-deep .night-overview-back .hub-phase .phase-dot {
+.grimoire-hub.team-townsfolk
+  ::v-deep
+  .night-overview-back
+  .hub-phase
+  .phase-dot,
+.grimoire-hub.team-outsider
+  ::v-deep
+  .night-overview-back
+  .hub-phase
+  .phase-dot {
   color: #9ec0ff;
   filter: drop-shadow(0 0 6px rgba($townsfolk, 0.55));
 }

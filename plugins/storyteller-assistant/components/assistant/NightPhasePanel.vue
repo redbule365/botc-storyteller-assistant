@@ -425,8 +425,8 @@
                   selectedActionCharacterName
                     ? `角色：${selectedActionCharacterName}`
                     : currentStep.roleId === "philosopher"
-                      ? "选择善良角色"
-                      : "选择角色"
+                    ? "选择善良角色"
+                    : "选择角色"
                 }}
               </span>
             </button>
@@ -872,7 +872,10 @@
               </div>
             </div>
 
-            <div v-if="innkeeperDrunkChoiceVisible" class="tb-imp-branch innkeeper-hint-row">
+            <div
+              v-if="innkeeperDrunkChoiceVisible"
+              class="tb-imp-branch innkeeper-hint-row"
+            >
               <div class="inline-prompt is-subtle">
                 <font-awesome-icon icon="beer" />
                 <span>点击上方目标选择醉酒玩家</span>
@@ -2353,7 +2356,10 @@ export default {
 .target-chip {
   &.is-selectable {
     cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease,
+      color 0.15s ease;
 
     &:hover {
       border-color: rgba(#e4b566, 0.78);
