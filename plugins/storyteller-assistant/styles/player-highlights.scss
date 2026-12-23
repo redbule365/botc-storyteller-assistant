@@ -918,6 +918,7 @@
       cubic-bezier(0.15, 0.85, 0.35, 1) 145ms forwards;
   }
 
+  /* Slayer shot kill — Quick Lock + Silver Bullet Impact */
   &.is-shot .shot-impact {
     width: 100%;
     height: 100%;
@@ -925,19 +926,55 @@
     filter: drop-shadow(0 1px 2px #280306);
 
     .shot-sight {
-      transform-origin: center;
-      animation: storyteller-shot-lock 300ms ease-out both;
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-lock 180ms cubic-bezier(0.18, 0.88, 0.26, 1)
+        both;
     }
 
-    .shot-bolt {
-      filter: drop-shadow(0 0 2px #ffe59c);
-      animation: storyteller-shot-bolt 110ms 140ms ease-in both;
+    .shot-vignette {
+      transform-origin: 64px 64px;
+      animation: storyteller-shot-vignette 480ms 155ms ease-out both;
+    }
+
+    .shot-flash {
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-flash 165ms 155ms
+        cubic-bezier(0.12, 0.9, 0.2, 1) both;
     }
 
     .shot-wave {
-      transform-origin: center;
-      filter: drop-shadow(0 0 3px #af1018);
-      animation: storyteller-shot-wave 300ms 220ms ease-out both;
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-wave 340ms 165ms
+        cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .shot-hole {
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-hole 780ms 168ms ease-out both;
+    }
+
+    .shot-cracks {
+      stroke-dasharray: 42;
+      stroke-dashoffset: 42;
+      animation: storyteller-shot-cracks 760ms 172ms
+        cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .shot-sparks {
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-sparks 360ms 165ms
+        cubic-bezier(0.12, 0.85, 0.25, 1) both;
+    }
+
+    .shot-blood {
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-blood 500ms 172ms
+        cubic-bezier(0.14, 0.86, 0.28, 1) both;
+    }
+
+    .shot-smoke {
+      transform-origin: 66px 61px;
+      animation: storyteller-shot-smoke 740ms 250ms ease-out both;
     }
   }
 
@@ -1054,7 +1091,8 @@
   }
 
   .player.storyteller-shot-kill-slash .token {
-    animation: storyteller-shot-impact 240ms 220ms ease-out both;
+    animation: storyteller-shot-impact 340ms 155ms
+      cubic-bezier(0.18, 0.9, 0.28, 1) both;
   }
 
   .player.storyteller-blade-kill-slash .token {
@@ -1237,29 +1275,191 @@
 }
 
 @keyframes storyteller-shot-lock {
-  0% { opacity: 0; transform: scale(1.55) rotate(-32deg); }
-  50%, 74% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(.84); }
+  0% {
+    opacity: 0;
+    transform: scale(1.65) rotate(-28deg);
+  }
+  55% {
+    opacity: 0.95;
+    transform: scale(0.96) rotate(0deg);
+  }
+  85% {
+    opacity: 1;
+    transform: scale(0.86);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
 }
 
-@keyframes storyteller-shot-bolt {
-  0% { opacity: 0; transform: translate(-55%, 29%); }
-  25%, 80% { opacity: 1; }
-  80% { transform: translate(0, 0); }
-  100% { opacity: 0; transform: translate(12%, -6%); }
+@keyframes storyteller-shot-vignette {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  18% {
+    opacity: 0.82;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes storyteller-shot-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(-12deg);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.18) rotate(0deg);
+  }
+  55% {
+    opacity: 0.88;
+    transform: scale(0.95) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.55) rotate(12deg);
+  }
 }
 
 @keyframes storyteller-shot-wave {
-  0% { opacity: 1; transform: scale(.08); }
-  32% { opacity: 1; }
-  100% { opacity: 0; transform: scale(1.55); }
+  0% {
+    opacity: 0.95;
+    transform: scale(0.15);
+  }
+  38% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.52);
+  }
+}
+
+@keyframes storyteller-shot-hole {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  8% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  18%,
+  72% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes storyteller-shot-cracks {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 42;
+  }
+  14% {
+    opacity: 0.95;
+    stroke-dashoffset: 0;
+  }
+  72% {
+    opacity: 0.9;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes storyteller-shot-sparks {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(0.85);
+  }
+  70% {
+    opacity: 0.72;
+    transform: scale(1.24);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes storyteller-shot-blood {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  20% {
+    opacity: 0.96;
+    transform: scale(0.92);
+  }
+  65% {
+    opacity: 0.85;
+    transform: scale(1.16);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24) translateY(3px);
+  }
+}
+
+@keyframes storyteller-shot-smoke {
+  0% {
+    opacity: 0;
+    transform: translate(0, 2px) scale(0.45);
+  }
+  25% {
+    opacity: 0.58;
+    transform: translate(-2px, -6px) scale(0.9);
+  }
+  70% {
+    opacity: 0.34;
+    transform: translate(3px, -18px) scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(5px, -28px) scale(1.45);
+  }
 }
 
 @keyframes storyteller-shot-impact {
-  0%, 100% { transform: translate(0, 0); }
-  15% { transform: translate(5%, -3%); }
-  38% { transform: translate(-3%, 2%); }
-  65% { transform: translate(1%, -1%); }
+  0%,
+  100% {
+    transform: perspective(400px) rotateY(0deg) scale(1) translate(0, 0)
+      rotate(0deg);
+  }
+  14% {
+    transform: perspective(400px) rotateY(0deg) scale(0.91)
+      translate(4px, -3px) rotate(1.8deg);
+    filter: brightness(1.35) contrast(1.1);
+  }
+  32% {
+    transform: perspective(400px) rotateY(0deg) scale(1.03)
+      translate(-3.5px, 2.5px) rotate(-1.4deg);
+  }
+  52% {
+    transform: perspective(400px) rotateY(0deg) scale(0.985)
+      translate(2px, -1.5px) rotate(0.7deg);
+  }
+  74% {
+    transform: perspective(400px) rotateY(0deg) scale(1.005)
+      translate(-1px, 0.8px) rotate(-0.3deg);
+  }
 }
 
 @keyframes storyteller-blade-kill-impact {
@@ -1481,7 +1681,9 @@
       transform: perspective(400px) scale(1);
     }
 
-    .player.storyteller-demon-kill-slash .token {
+    .player.storyteller-demon-kill-slash .token,
+    .player.storyteller-shot-kill-slash .token,
+    .player.storyteller-blade-kill-slash .token {
       animation: none;
     }
 

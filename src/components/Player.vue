@@ -253,23 +253,232 @@
         <svg
           v-if="pluginKillEffect.variant === 'shot'"
           class="shot-impact"
-          viewBox="0 0 100 100"
+          viewBox="0 0 128 128"
           fill="none"
           aria-hidden="true"
         >
-          <g class="shot-sight" stroke="#ffdb88" stroke-width="1.6">
-            <circle cx="50" cy="50" r="26" />
-            <circle cx="50" cy="50" r="22" stroke-width=".6" />
-            <path d="M50 12V36 M50 64V88 M12 50H36 M64 50H88" />
-            <path d="M50 45L54 50L50 55L46 50Z" fill="#830d18" />
-          </g>
-          <path class="shot-bolt" d="M6 73L48 48L53 49L50 53Z" fill="#fffbed" />
-          <g class="shot-wave">
-            <circle cx="50" cy="50" r="25" stroke="#a20e20" stroke-width="5" />
-            <circle cx="50" cy="50" r="28" stroke="#ffd481" stroke-width="1" />
+          <defs>
+            <radialGradient
+              :id="`shot-vig-${pluginKillEffect.seq}`"
+              cx="50%"
+              cy="50%"
+              r="50%"
+            >
+              <stop offset="48%" stop-color="#6e050d" stop-opacity="0" />
+              <stop offset="86%" stop-color="#7c0711" stop-opacity="0.52" />
+              <stop offset="100%" stop-color="#2a0206" stop-opacity="0.82" />
+            </radialGradient>
+            <radialGradient
+              :id="`shot-flash-${pluginKillEffect.seq}`"
+              cx="50%"
+              cy="50%"
+              r="50%"
+            >
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="32%" stop-color="#fff0b8" stop-opacity="0.96" />
+              <stop offset="68%" stop-color="#e55a24" stop-opacity="0.62" />
+              <stop offset="100%" stop-color="#9e0c18" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient
+              :id="`shot-scorch-${pluginKillEffect.seq}`"
+              cx="50%"
+              cy="50%"
+              r="50%"
+            >
+              <stop offset="0%" stop-color="#070304" stop-opacity="1" />
+              <stop offset="44%" stop-color="#190508" stop-opacity="0.96" />
+              <stop offset="66%" stop-color="#691216" stop-opacity="0.85" />
+              <stop offset="84%" stop-color="#d49348" stop-opacity="0.32" />
+              <stop offset="100%" stop-color="#1a0406" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient
+              :id="`shot-smoke-${pluginKillEffect.seq}`"
+              cx="50%"
+              cy="50%"
+              r="50%"
+            >
+              <stop offset="0%" stop-color="#d8d2cb" stop-opacity="0.55" />
+              <stop offset="55%" stop-color="#8c8480" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#4a4448" stop-opacity="0" />
+            </radialGradient>
+            <filter
+              :id="`shot-glow-${pluginKillEffect.seq}`"
+              x="-40%"
+              y="-40%"
+              width="180%"
+              height="180%"
+            >
+              <feGaussianBlur stdDeviation="2.4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <circle
+            class="shot-vignette"
+            cx="64"
+            cy="64"
+            r="50"
+            :fill="`url(#shot-vig-${pluginKillEffect.seq})`"
+          />
+          <g
+            class="shot-sight"
+            stroke="#f6d58e"
+            stroke-width="1.5"
+            fill="none"
+          >
+            <circle
+              cx="66"
+              cy="61"
+              r="24"
+              stroke-dasharray="10 6"
+              opacity="0.92"
+            />
+            <circle cx="66" cy="61" r="14" stroke-width="0.9" opacity="0.7" />
             <path
-              d="M50 19L54 44L76 35L56 52L69 70L49 56L26 67L44 49L33 31L47 43Z"
-              fill="#fff1bc"
+              d="M66 30 V43 M66 79 V92 M35 61 H48 M84 61 H97"
+              stroke-linecap="round"
+            />
+          </g>
+          <g class="shot-wave">
+            <circle
+              cx="66"
+              cy="61"
+              r="24"
+              stroke="#b31222"
+              stroke-width="4.2"
+              opacity="0.82"
+            />
+            <circle
+              cx="66"
+              cy="61"
+              r="28"
+              stroke="#f7d688"
+              stroke-width="1.3"
+              opacity="0.9"
+            />
+          </g>
+          <g
+            class="shot-cracks"
+            stroke="#220709"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M66 61 L55 48 L47 45" stroke-width="1.8" />
+            <path d="M66 61 L79 49 L86 42" stroke-width="1.6" />
+            <path d="M66 61 L83 65 L92 71" stroke-width="1.7" />
+            <path d="M66 61 L69 78 L64 89" stroke-width="1.5" />
+            <path d="M66 61 L50 69 L41 77" stroke-width="1.6" />
+            <path d="M66 61 L62 44 L64 36" stroke-width="1.2" opacity="0.8" />
+            <path
+              d="M55 48 L50 53 M79 49 L85 52 M50 69 L48 62"
+              stroke-width="1"
+              opacity="0.72"
+            />
+          </g>
+          <g class="shot-blood" fill="#9c0d1b">
+            <path
+              d="M66 61 C56 54, 46 47, 39 40 C47 44, 57 50, 66 61 Z"
+              opacity="0.88"
+            />
+            <path
+              d="M66 61 C76 52, 85 45, 93 38 C87 48, 78 55, 66 61 Z"
+              opacity="0.86"
+            />
+            <path
+              d="M66 61 C78 65, 88 70, 96 78 C85 73, 75 68, 66 61 Z"
+              opacity="0.84"
+            />
+            <path
+              d="M66 61 C57 71, 49 79, 41 88 C51 80, 59 71, 66 61 Z"
+              opacity="0.82"
+            />
+            <circle cx="37" cy="48" r="2.6" fill="#b51222" />
+            <circle cx="94" cy="52" r="2.2" fill="#b51222" />
+            <circle cx="84" cy="86" r="2.8" fill="#850814" />
+            <circle cx="48" cy="88" r="2.1" fill="#a80f1e" />
+            <circle cx="69" cy="31" r="1.9" fill="#b51222" />
+            <ellipse
+              cx="98"
+              cy="65"
+              rx="3.2"
+              ry="1.6"
+              transform="rotate(18 98 65)"
+              fill="#8f0a17"
+            />
+            <ellipse
+              cx="34"
+              cy="68"
+              rx="2.8"
+              ry="1.4"
+              transform="rotate(-24 34 68)"
+              fill="#9c0d1b"
+            />
+          </g>
+          <g class="shot-hole">
+            <circle
+              cx="66"
+              cy="61"
+              r="16.5"
+              :fill="`url(#shot-scorch-${pluginKillEffect.seq})`"
+            />
+            <path
+              d="M66 51.5 L70 54 L74.5 54.5 L74 59 L76 63.5 L71.8 66.5 L69 70.5 L64.5 69 L60 70 L58.5 65.2 L55.5 61.5 L58.5 57.5 L60.5 53 Z"
+              fill="#0b0305"
+              stroke="#c96f34"
+              stroke-width="1.15"
+              stroke-opacity="0.72"
+            />
+            <circle cx="66" cy="61" r="5.6" fill="#040102" />
+            <circle cx="64.5" cy="59.5" r="2.1" fill="#2d090d" opacity="0.55" />
+          </g>
+          <g
+            class="shot-sparks"
+            stroke="#ffe49e"
+            stroke-linecap="round"
+            :filter="`url(#shot-glow-${pluginKillEffect.seq})`"
+          >
+            <path d="M55 51 L43 41" stroke-width="2" />
+            <path d="M77 50 L89 39" stroke-width="1.8" />
+            <path d="M79 65 L95 70" stroke-width="2" />
+            <path d="M62 74 L56 89" stroke-width="1.7" />
+            <path d="M52 63 L36 66" stroke-width="1.8" />
+            <path d="M70 48 L74 33" stroke-width="1.5" />
+            <circle cx="40" cy="39" r="1.4" fill="#fff7d6" stroke="none" />
+            <circle cx="96" cy="72" r="1.3" fill="#fff7d6" stroke="none" />
+            <circle cx="91" cy="37" r="1.2" fill="#ffd479" stroke="none" />
+          </g>
+          <g class="shot-smoke">
+            <ellipse
+              cx="66"
+              cy="58"
+              rx="11"
+              ry="8"
+              :fill="`url(#shot-smoke-${pluginKillEffect.seq})`"
+            />
+            <path
+              d="M65 58 C61 50, 71 45, 67 36 C64 30, 70 25, 73 20"
+              stroke="#d5cfc6"
+              stroke-width="3.4"
+              stroke-linecap="round"
+              opacity="0.38"
+              :filter="`url(#shot-glow-${pluginKillEffect.seq})`"
+            />
+          </g>
+          <g
+            class="shot-flash"
+            :filter="`url(#shot-glow-${pluginKillEffect.seq})`"
+          >
+            <circle
+              cx="66"
+              cy="61"
+              r="24"
+              :fill="`url(#shot-flash-${pluginKillEffect.seq})`"
+            />
+            <path
+              d="M66 34 L69.5 55 L89 48 L72 60 L87 75 L69 65 L64 87 L62.5 65.5 L42 71 L59.5 59.5 L46 44 L63 55 Z"
+              fill="#fff9e2"
             />
           </g>
         </svg>
