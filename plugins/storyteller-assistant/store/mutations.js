@@ -6,6 +6,7 @@ import { emptySelection } from "./helpers/nightSteps";
 import {
   clearPendingDemonKillTimers,
   clearPendingFakeDeathTimers,
+  clearPendingRevivalTimers,
   clearPendingRoleChangeTimers,
   initialState,
   makeEvent,
@@ -28,6 +29,7 @@ const closeAllInstantPanels = (state) => {
   state.klutzSelection = -1;
   state.madnessPanelOpen = false;
   state.madnessSelectionKey = "";
+  state.alsaahirPanelOpen = false;
   state.artistPanelOpen = false;
   state.amnesiacPanelOpen = false;
   state.damselPanelOpen = false;
@@ -155,6 +157,7 @@ export default {
           : {},
       madnessPanelOpen: false,
       madnessSelectionKey: "",
+      alsaahirPanelOpen: false,
       artistPanelOpen: false,
       amnesiacPanelOpen: false,
       amnesiacGuessRecords:
@@ -182,6 +185,7 @@ export default {
       statusChangeAnimations: {},
       demonKillAnimations: {},
       fakeDeathAnimations: {},
+      revivalAnimations: {},
       phaseTransitioning: false,
       editionRevealActive: false,
       amnesiacNote:
@@ -225,6 +229,16 @@ export default {
     if (state.enabled) {
       state.collapsed = false;
     }
+  },
+  setBoomStage(state, stage) {
+    state.boomStage = stage;
+    state.boomSelection = [];
+  },
+  setBoomSelection(state, indexes) {
+    state.boomSelection = indexes;
+  },
+  setPixiePending(state, roleId) {
+    state.pixiePending = roleId;
   },
   setCollapsed(state, value) {
     state.collapsed = typeof value === "boolean" ? value : !state.collapsed;
@@ -436,6 +450,33 @@ export default {
       state.fakeDeathAnimations = next;
     }
   },
+  setRevivalAnimations(state, entries = {}) {
+    state.revivalAnimations = {
+      ...state.revivalAnimations,
+      ...entries,
+    };
+  },
+  clearRevivalAnimations(state, entries) {
+    if (!entries) {
+      clearPendingRevivalTimers();
+      state.revivalAnimations = {};
+      return;
+    }
+    const next = { ...state.revivalAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.revivalAnimations = next;
+    }
+  },
   clearFakeDeathAnimations(state, entries) {
     if (!entries) {
       clearPendingFakeDeathTimers();
@@ -455,6 +496,33 @@ export default {
     });
     if (changed) {
       state.fakeDeathAnimations = next;
+    }
+  },
+  setRevivalAnimations(state, entries = {}) {
+    state.revivalAnimations = {
+      ...state.revivalAnimations,
+      ...entries,
+    };
+  },
+  clearRevivalAnimations(state, entries) {
+    if (!entries) {
+      clearPendingRevivalTimers();
+      state.revivalAnimations = {};
+      return;
+    }
+    const next = { ...state.revivalAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.revivalAnimations = next;
     }
   },
   saveStepTransaction(
@@ -478,6 +546,7 @@ export default {
     if (!snapshot || !step) return;
     clearPendingDemonKillTimers();
     clearPendingFakeDeathTimers();
+    clearPendingRevivalTimers();
     clearPendingRoleChangeTimers();
     const transactions = state.stepTransactions;
     const undoStack = state.undoStack;
@@ -494,6 +563,7 @@ export default {
       klutzSelection: -1,
       madnessPanelOpen: false,
       madnessSelectionKey: "",
+      alsaahirPanelOpen: false,
       artistPanelOpen: false,
       amnesiacPanelOpen: false,
       damselPanelOpen: false,
@@ -516,6 +586,7 @@ export default {
       statusChangeAnimations: {},
       demonKillAnimations: {},
       fakeDeathAnimations: {},
+      revivalAnimations: {},
       phaseTransitioning: false,
       editionRevealActive: false,
     });
@@ -538,6 +609,7 @@ export default {
     if (!snapshot) return;
     clearPendingDemonKillTimers();
     clearPendingFakeDeathTimers();
+    clearPendingRevivalTimers();
     clearPendingRoleChangeTimers();
     const undoStack = state.undoStack;
     const transactions = state.stepTransactions;
@@ -559,6 +631,7 @@ export default {
       klutzSelection: -1,
       madnessPanelOpen: false,
       madnessSelectionKey: "",
+      alsaahirPanelOpen: false,
       artistPanelOpen: false,
       amnesiacPanelOpen: false,
       damselPanelOpen: false,
@@ -581,6 +654,7 @@ export default {
       statusChangeAnimations: {},
       demonKillAnimations: {},
       fakeDeathAnimations: {},
+      revivalAnimations: {},
       phaseTransitioning: false,
       editionRevealActive: false,
     });
@@ -792,6 +866,15 @@ export default {
   },
   setMadnessSelectionKey(state, key) {
     state.madnessSelectionKey = typeof key === "string" ? key : "";
+  },
+  setAlsaahirPanelOpen(state, open) {
+    const nextOpen = Boolean(open && state.phase === "day");
+    if (nextOpen) {
+      closeAllInstantPanels(state);
+      state.alsaahirPanelOpen = true;
+    } else {
+      state.alsaahirPanelOpen = false;
+    }
   },
   setArtistPanelOpen(state, open) {
     const nextOpen = Boolean(open && state.phase === "day");
@@ -1368,6 +1451,9 @@ export default {
     state.dayNominations = [];
     state.nominationMode = false;
     state.nominationDrag = null;
+    state.boomStage = "";
+    state.boomSelection = [];
+    state.pixiePending = "";
     state.roleStates = {};
     state.stepTransactions = {};
     state.stepHistoryIds = [];
@@ -1390,6 +1476,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     resetSlayer(state);
+    state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
@@ -1445,6 +1532,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     resetSlayer(state);
+    state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
@@ -1498,6 +1586,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     resetSlayer(state);
+    state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
@@ -1546,6 +1635,7 @@ export default {
     state.madnessPanelOpen = false;
     state.madnessSelectionKey = "";
     resetSlayer(state);
+    state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
@@ -1616,6 +1706,7 @@ export default {
     const copyOverrides = state.copyOverrides || loadCopyOverrides();
     clearPendingDemonKillTimers();
     clearPendingFakeDeathTimers();
+    clearPendingRevivalTimers();
     clearPendingRoleChangeTimers();
     Object.assign(state, initialState(), { enabled, copyOverrides });
   },

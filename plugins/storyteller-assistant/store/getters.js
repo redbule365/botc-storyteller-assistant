@@ -1,3 +1,9 @@
+import { pixieHasAbility } from "../engine/roles/pixie";
+import { absentMinions } from "../engine/roles/alchemist";
+import { validYinyangshi } from "../engine/roles/ccml";
+import { awakeningTarget, awakeningRoles } from "../engine/roles/wudaozhe";
+import { directions } from "../engine/roles/shugenja";
+import zealot from "../engine/roles/zealot";
 import { hasEvilRecognition } from "@/teensyville";
 import {
   formatPlayerLabel,
@@ -155,6 +161,18 @@ export default {
         };
       }
     }
+    if (
+      step &&
+      step.roleId === "gossip" &&
+      state.gossipStatementTrue &&
+      state.selection.stepId !== step.id
+    ) {
+      base = {
+        ...emptySelection(),
+        stepId: step.id,
+        abilityConfirmed: true,
+      };
+    }
     if (step?.action?.selectionMode === "sage") {
       const normalizedIndexes = normalizeSageSelectionIndexes(
         step,
@@ -292,6 +310,12 @@ export default {
         state.madnessPanelOpen &&
         !getters.activeEvilTwinTask,
     ),
+  isAlsaahirPanelActive: (state, getters) =>
+    Boolean(
+      getters.alsaahirWindowInfo.active &&
+        state.alsaahirPanelOpen &&
+        !getters.activeEvilTwinTask,
+    ),
   isArtistPanelActive: (state, getters) =>
     Boolean(
       getters.artistWindowInfo.active &&
@@ -314,6 +338,25 @@ export default {
     state.slayerPanelOpen &&
     getters.slayerWindowInfo.active &&
     !getters.activeEvilTwinTask,
+  pendingDeathEvent: (state, getters, rootState) => {
+    if (state.phase === "ended") return null;
+    if (state.boomStage) {
+      const keep = state.boomStage === "keep";
+      return {
+        name: "炸弹人",
+        prompt: keep ? "选择保留的三名存活玩家" : "倒数十声，选择被指最多的存活玩家",
+        count: keep ? 3 : 1,
+        selected: state.boomSelection,
+      };
+    }
+    if (state.pixiePending) return {
+      name: "小精灵",
+      prompt: "是否疯狂地证明自己是" + rootState.roles.get(state.pixiePending)?.name + "？",
+      count: 0,
+      selected: [],
+    };
+    return null;
+  },
   isPsychopathPanelActive: (state, getters) =>
     Boolean(
       getters.psychopathKillWindowInfo.active &&
@@ -436,6 +479,7 @@ export default {
         ? [task.twinPlayerIndex]
         : [];
     }
+    if (getters.pendingDeathEvent) return getters.pendingDeathEvent.selected;
     if (getters.isArbitraryDeathPanelActive) {
       const players = rootState.players.players;
       return (state.arbitraryDeathSelection || []).filter((idx) => {
@@ -470,7 +514,7 @@ export default {
         ? [selected.playerIndex]
         : [];
     }
-    if (getters.isArtistPanelActive) {
+    if (getters.isAlsaahirPanelActive || getters.isArtistPanelActive) {
       return [];
     }
     if (getters.isAmnesiacPanelActive) {
@@ -599,6 +643,8 @@ export default {
       return task.candidateIndexes.includes(playerIndex);
     }
     const player = rootState.players.players[playerIndex];
+    if (getters.pendingDeathEvent)
+      return Boolean(state.boomStage && player && !player.isDead);
     if (getters.isArbitraryDeathPanelActive) {
       if (getters.arbitraryDeathWindowInfo.killedPlayers.length > 0) {
         return false;
@@ -620,7 +666,7 @@ export default {
     if (getters.isMadnessPanelActive) {
       return false;
     }
-    if (getters.isArtistPanelActive) {
+    if (getters.isAlsaahirPanelActive || getters.isArtistPanelActive) {
       return false;
     }
     if (getters.isAmnesiacPanelActive) {
@@ -658,6 +704,8 @@ export default {
     const step = getters.activeActionStep;
     const action = step && step.action;
     if (!action || !player) return false;
+    if (step.roleId === "pixie")
+      return playerIndex !== step.sourcePlayerIndex && player.role?.team === "townsfolk";
     if (action.mezephelesMode) {
       if (state.phase === "firstNight") return false;
       return getPlayerAlignment(player) === "good";
@@ -667,6 +715,12 @@ export default {
       return false;
     if (action.aliveOnly && player.isDead) return false;
     if (action.deadOnly && !player.isDead) return false;
+    if (
+      action.learnAlignment &&
+      step.informationPolicy === "true" &&
+      getPlayerAlignment(player, rootState.roles) !== action.learnAlignment
+    )
+      return false;
     if (action.goodOnly && getPlayerAlignment(player) !== "good") return false;
     if (action.excludeTravelers && player.role.team === "traveler")
       return false;
@@ -1378,9 +1432,12 @@ export default {
     if (state.phase !== "day") return empty;
     const players = rootState.players.players || [];
     const roles = rootState.roles;
-    const fishermanIndex = players.findIndex(
-      (p) => p && p.role?.id === "fisherman",
+    const pixieIndex = players.findIndex(
+      (p) => pixieHasAbility(p, "fisherman") && !p.isDead,
     );
+    const fishermanIndex = pixieIndex >= 0
+      ? pixieIndex
+      : players.findIndex((p) => p.role?.id === "fisherman");
     if (fishermanIndex < 0) return empty;
     const fisherman = players[fishermanIndex];
     const fishermanKey = getPlayerKey(fisherman, fishermanIndex);
@@ -1597,6 +1654,33 @@ export default {
       handled: pendingCount > 0,
     };
   },
+  zealotVoteReminder: (state, getters, rootState) => {
+    if (state.phase !== "day") return "";
+    const players = rootState.players.players;
+    const index = zealot.requiredVoter(players, rootState.roles);
+    return index < 0
+      ? ""
+      : `狂热者 · ${formatPlayerLabel(players[index], index)} 本次必须投票`;
+  },
+  alsaahirWindowInfo: (state, getters, rootState) => {
+    if (state.phase !== "day") return { active: false };
+    const players = rootState.players.players;
+    const index = players.findIndex(
+      (player, i) =>
+        !player.isDead &&
+        (player.role?.id === "alsaahir" ||
+          player.gainedRole?.id === "alsaahir") &&
+        state.roleStates[getPlayerKey(player, i)]?.alsaahirDay !== state.day,
+    );
+    if (index < 0) return { active: false };
+    const actor = players[index];
+    return {
+      active: true,
+      index,
+      enabled: isPlayerAbilityActive(actor, rootState.roles),
+      label: formatPlayerLabel(actor, index),
+    };
+  },
   artistWindowInfo: (state, getters, rootState) => {
     const empty = {
       active: false,
@@ -1734,6 +1818,32 @@ export default {
     const action = step && step.action;
     if (!action) return true;
     const selection = getters.currentSelection;
+    const seats = rootState.players.players;
+    if (
+      awakeningTarget(step, selection.playerIndexes, seats, rootState.roles) >=
+        0 &&
+      !awakeningRoles(seats, rootState.roles).some(
+        (r) => r.id === selection.characterSlots.awaken,
+      )
+    )
+      return false;
+    if (step.roleId === "alchemist")
+      return absentMinions(seats, rootState.roles).some((r) => r.id === selection.characterId);
+    if (step.roleId === "pixie")
+      return selection.playerIndexes.length === 1 &&
+        selection.playerIndexes[0] !== step.sourcePlayerIndex &&
+        seats[selection.playerIndexes[0]]?.role?.team === "townsfolk";
+    if (step.roleId === "langzhong" && !selection.secretWord.trim())
+      return false;
+    if (step.roleId === "shugenja") {
+      const options = directions(
+        seats,
+        step.sourcePlayerIndex,
+        step.informationPolicy,
+        rootState.roles,
+      );
+      return options.length === 1 || options.includes(selection.secretWord);
+    }
     if (action.allowZeroOutsiders && selection.librarianZeroOutsiders) {
       return true;
     }
@@ -1823,6 +1933,8 @@ export default {
         action.characterSlots.length
       ) {
         const slots = selection.characterSlots || {};
+        if (step.roleId === "yinyangshi")
+          return validYinyangshi(step, slots, seats, rootState.roles);
         return action.characterSlots.every((slot) => Boolean(slots[slot.key]));
       }
       return Boolean(selection.characterId);
@@ -1886,6 +1998,7 @@ export default {
     );
   },
   highlightedPlayerIndexes: (state, getters) => {
+    if (getters.pendingDeathEvent) return [];
     const task = getters.activeEvilTwinTask;
     if (task) {
       return task.sourcePlayerIndex >= 0 ? [task.sourcePlayerIndex] : [];
@@ -1903,6 +2016,9 @@ export default {
     }
     if (getters.isMadnessPanelActive) {
       return [];
+    }
+    if (getters.isAlsaahirPanelActive) {
+      return [getters.alsaahirWindowInfo.index];
     }
     if (getters.isArtistPanelActive) {
       const idx = getters.artistWindowInfo.artistIndex;
@@ -1959,10 +2075,12 @@ export default {
       getters.isSweetheartPanelActive ||
       getters.isKlutzPanelActive ||
       getters.isMadnessPanelActive ||
+      getters.isAlsaahirPanelActive ||
       getters.isArtistPanelActive ||
       getters.isAmnesiacPanelActive ||
       getters.isDamselPanelActive ||
       getters.isSlayerPanelActive ||
+      getters.pendingDeathEvent ||
       getters.isPsychopathPanelActive ||
       getters.isTinkerPanelActive ||
       getters.isMoonchildPanelActive ||
@@ -1988,6 +2106,7 @@ export default {
     if (step.roleId === "marionette") {
       return { team: "minion", playerIndexes: [step.marionetteIndex] };
     }
+    if (step.isPoppyGrowerMasked) return { team: "", playerIndexes: [] };
     if (step.roleId === "demon-info") {
       return {
         team: "minion",
@@ -2185,24 +2304,11 @@ export default {
   },
   canExecuteAgain: (state, getters, rootState) => {
     const players = rootState.players.players || [];
-    const roles = rootState.roles;
-    const executedTodayIndexes = new Set(
-      getters.dayExecutionEntries.map((entry) => entry.resolvedIndex),
-    );
-    return players.some((player, index) => {
-      const roleIds = [player.role?.id, player.gainedRole?.id].filter(Boolean);
-      return roleIds.some((roleId) => {
-        if (roleId === "atheist") return true;
-        if (roleId === "butcher") return !player.isDead;
-        if (roleId === "cerenovus") {
-          return !player.isDead || hasRetainedAbility(player, roles);
-        }
-        if (roleId === "mutant") {
-          if (isPlayerTheMarionette(player, roles)) return false;
-          return !player.isDead || executedTodayIndexes.has(index);
-        }
-        return false;
-      });
+    return players.some((player) => {
+      if (player.isDead) return false;
+      return (
+        player.role?.id === "butcher" || player.gainedRole?.id === "butcher"
+      );
     });
   },
   isExecutingDay: (state) =>
@@ -2225,6 +2331,7 @@ export default {
   isNominatingDay: (state, getters, rootState) =>
     Boolean(
       state.phase === "day" &&
+        !getters.pendingDeathEvent &&
         state.nominationMode &&
         !state.manualStep &&
         !rootState.session?.nomination,

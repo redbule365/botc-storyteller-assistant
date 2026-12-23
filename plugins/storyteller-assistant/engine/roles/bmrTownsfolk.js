@@ -652,7 +652,7 @@ export const gossipBehavior = {
     confirmBeforeUse: true,
     confirmPromptKey: "gossipPrompt",
     confirmSkipLabel: "声明为假 / 未声明",
-    confirmUseLabel: "声明为真（选人死亡）",
+    confirmUseLabel: "声明为真",
     confirmUseIcon: "skull",
     selectionMode: "gossip",
   },

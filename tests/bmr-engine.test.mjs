@@ -614,7 +614,7 @@ test("9. Tinker day/night death, Moonchild public choice -> good target dies ton
   assert.equal(store.state.players.players[2].isDead, true);
 });
 
-test("10. Goon first-chooser drunk + alignment flip + intercepts Assassin (while Assassin bypasses Sailor/Fool/Zombuul)", () => {
+test("10. Goon first-chooser drunk + alignment flip + Assassin still kills Goon (and bypasses Sailor/Fool/Zombuul)", () => {
   const store = createBmrStore([
     "goon",
     "sailor",
@@ -628,14 +628,19 @@ test("10. Goon first-chooser drunk + alignment flip + intercepts Assassin (while
   store.dispatch("storyteller/beginDay");
   store.dispatch("storyteller/beginNight");
 
-  // Assassin (5) targets Goon (0) -> Goon intercepts! Assassin becomes drunk & used, Goon turns EVIL & survives!
+  // Assassin (5) targets Goon (0) -> Goon triggers (Assassin becomes drunk, Goon turns EVIL), AND Assassin still kills Goon!
   const assassinStep = advanceUntilRole(store, "assassin");
   assert.ok(assassinStep);
   store.commit("storyteller/confirmSelectionAbility", assassinStep.id);
   store.dispatch("storyteller/selectPlayer", 0);
   store.dispatch("storyteller/completeNightStep", assassinStep);
 
-  assert.equal(store.state.players.players[0].isDead, false, "Goon survives because Assassin became drunk");
+  assert.equal(store.state.players.players[0].isDead, true, "Assassin kills Goon even though Goon makes Assassin drunk");
+  assert.ok(
+    store.state.players.players[0].reminders.some(
+      (r) => r.role === "assassin" && r.name === "死亡",
+    ),
+  );
   assert.equal(getPlayerAlignment(store.state.players.players[0]), "evil");
   assert.equal(isPlayerDrunk(store.state.players.players[5], store.state.roles), true);
   assert.ok(

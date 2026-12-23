@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T17:50:00.000Z",
+  "updatedAt": "2026-12-23T07:34:35.962Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -196,12 +196,13 @@
     {
       "id": "custom_1774285079634",
       "title": "限次能力",
-      "content": "今夜是否使用<span style=\"color: #4b7db4\">限次技能</span>？",
+      "content": "今夜是否发动<span style=\"color: #d8b26e\">限次能力</span>",
       "icon": "✂️",
       "fontSize": 48,
       "boundRoles": [
         "seamstress",
-        "philosopher"
+        "philosopher",
+        "assassin"
       ],
       "showTokens": true,
       "tokenRoles": [],

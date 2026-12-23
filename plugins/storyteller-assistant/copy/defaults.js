@@ -248,7 +248,7 @@ export const DEFAULT_UI_ITEMS = [
     group: "night",
     label: "造谣者夜间裁定标题",
     description: "夜晚结算造谣者白日公开声明真假时的确认标题。",
-    defaultText: "造谣者白日声明是否为真？",
+    defaultText: "声明是否为真",
   },
   {
     key: "tinkerPrompt",

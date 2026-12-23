@@ -1,3 +1,4 @@
+import heretic from "../roles/heretic";
 import {
   getPlayerAlignment,
   isPlayerAbilityActive,
@@ -37,7 +38,7 @@ const activeGoodWinBlocker = (players, roles) => {
   return !players[evilTwinIndex].isDead && !players[goodTwinIndex].isDead;
 };
 
-export const evaluateVictory = ({
+const baseVictory = ({
   players = [],
   roles,
   specialCandidates = [],
@@ -86,6 +87,9 @@ export const evaluateVictory = ({
   const normalWinner = pickWinner(normalCandidates);
   return normalWinner ? { ...normalWinner, priority: "normal" } : null;
 };
+
+export const evaluateVictory = (options) =>
+  heretic.adjustVictory(baseVictory(options), options.players, options.roles);
 
 export const makeRoleWinCandidate = ({
   roleId,

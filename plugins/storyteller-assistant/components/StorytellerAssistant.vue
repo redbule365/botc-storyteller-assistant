@@ -54,6 +54,7 @@
       :show-sweetheart-event="showSweetheartEvent"
       :show-klutz-event="showKlutzEvent"
       :show-madness-event="showMadnessEvent"
+      :show-alsaahir-event="showAlsaahirEvent"
       :show-artist-event="showArtistEvent"
       :show-amnesiac-event="showAmnesiacEvent"
       :show-damsel-event="showDamselEvent"
@@ -71,6 +72,7 @@
       @toggle-sweetheart="toggleSweetheartPanel"
       @toggle-klutz="toggleKlutzPanel"
       @toggle-madness="toggleMadnessPanel"
+      @toggle-alsaahir="toggleAlsaahirPanel"
       @toggle-artist="toggleArtistPanel"
       @toggle-amnesiac="toggleAmnesiacPanel"
       @toggle-damsel="toggleDamselPanel"
@@ -359,6 +361,16 @@
                 <span v-if="!isMadnessPanelActive">疯狂处决</span>
               </button>
 
+              <button
+                v-if="showAlsaahirEvent"
+                type="button"
+                class="hub-top-arbitrary-btn is-artist"
+                :class="{ active: isAlsaahirPanelActive, 'is-standby': !isAlsaahirPanelActive }"
+                @click="toggleAlsaahirPanel"
+              >
+                <font-awesome-icon icon="question" />
+                <span>戏法师</span>
+              </button>
               <button
                 v-if="
                   storyteller.phase === 'day' &&
@@ -697,10 +709,12 @@
 
             <InstantEventPanels
               v-else-if="
+                pendingDeathEvent ||
                 isMidgameEvilTwinTask ||
                 isSweetheartPanelActive ||
                 isKlutzPanelActive ||
                 isMadnessPanelActive ||
+                isAlsaahirPanelActive ||
                 isArtistPanelActive ||
                 isAmnesiacPanelActive ||
                 isDamselPanelActive ||
@@ -758,6 +772,8 @@
               :show-day-summary="false"
               @previous="previous"
               @begin-night="beginNight"
+              @peaceful-day="showPeacefulDayAnnouncement"
+              @open-finish="openFinishGameModal"
             />
 
             <!-- ENDED PHASE -->
@@ -845,6 +861,16 @@
       :dawn-announcement="activeDawnAnnouncement"
     />
 
+    <FinishGameModal
+      :visible="
+        storyteller.enabled &&
+        storyteller.phase === 'day' &&
+        showFinishGameModal
+      "
+      @close="closeFinishGameModal"
+      @confirm="confirmFinishGame"
+    />
+
     <PhaseTransitionOverlay
       :transition="activePhaseTransition"
       :fading-out="phaseTransitionStage === 'expanding'"
@@ -859,6 +885,7 @@ import { mapGetters, mapMutations, mapState } from "vuex";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import CueDockOverlay from "./CueDockOverlay";
 import DayPhasePanel from "./assistant/DayPhasePanel";
+import FinishGameModal from "./assistant/FinishGameModal";
 import InstantEventPanels from "./assistant/InstantEventPanels";
 import InstantEventsDock from "./assistant/InstantEventsDock";
 import NightOverviewBack from "./assistant/NightOverviewBack";
@@ -918,6 +945,7 @@ export default {
     CharacterChoiceModal,
     CueDockOverlay,
     DayPhasePanel,
+    FinishGameModal,
     InstantEventPanels,
     InstantEventsDock,
     NightOverviewBack,
@@ -944,6 +972,7 @@ export default {
       capsuleDragTop: null,
       capsuleSuppressClick: false,
       showCharacterChoice: false,
+      showFinishGameModal: false,
       bianlianshiPanelOpen: false,
       daySummaryOpen: false,
       nightOverviewOpen: false,
@@ -1035,7 +1064,9 @@ export default {
       "klutzDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
+      "isAlsaahirPanelActive",
       "isArtistPanelActive",
+      "alsaahirWindowInfo",
       "artistWindowInfo",
       "isAmnesiacPanelActive",
       "amnesiacWindowInfo",
@@ -1043,6 +1074,7 @@ export default {
       "damselGuessWindowInfo",
       "isSlayerPanelActive",
       "slayerWindowInfo",
+      "pendingDeathEvent",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "isTinkerPanelActive",
@@ -1121,6 +1153,7 @@ export default {
       if (this.isMadnessPanelActive) {
         return `${this.phaseTitle} · 疯狂处决`;
       }
+      if (this.isAlsaahirPanelActive) return `${this.phaseTitle} · 戏法师`;
       if (this.isArtistPanelActive) {
         return `${this.phaseTitle} · 艺术家`;
       }
@@ -1131,6 +1164,7 @@ export default {
         return `${this.phaseTitle} · 落难少女`;
       }
       if (this.isSlayerPanelActive) return "猎手";
+      if (this.pendingDeathEvent) return this.pendingDeathEvent.name;
       if (this.isPsychopathPanelActive) {
         return `${this.phaseTitle} · 精神病患者`;
       }
@@ -1198,6 +1232,13 @@ export default {
     showMadnessEvent() {
       return Boolean(
         this.madnessWindowInfo.active && !this.isMidgameEvilTwinTask,
+      );
+    },
+    showAlsaahirEvent() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.alsaahirWindowInfo.active &&
+          !this.isMidgameEvilTwinTask,
       );
     },
     showArtistEvent() {
@@ -1290,10 +1331,12 @@ export default {
           this.isSweetheartPanelActive ||
           this.isKlutzPanelActive ||
           this.isMadnessPanelActive ||
+          this.isAlsaahirPanelActive ||
           this.isArtistPanelActive ||
           this.isAmnesiacPanelActive ||
           this.isDamselPanelActive ||
           this.isSlayerPanelActive ||
+          this.pendingDeathEvent ||
           this.isPsychopathPanelActive ||
           this.isTinkerPanelActive ||
           this.isMoonchildPanelActive ||
@@ -1316,10 +1359,12 @@ export default {
           this.showSweetheartEvent ||
           this.showKlutzEvent ||
           this.showMadnessEvent ||
+          this.showAlsaahirEvent ||
           this.showArtistEvent ||
           this.showAmnesiacEvent ||
           this.showDamselEvent ||
           this.showSlayerEvent ||
+          this.pendingDeathEvent ||
           this.showPsychopathEvent ||
           this.showBianlianshiEvent ||
           this.showTinkerEvent ||
@@ -1432,6 +1477,8 @@ export default {
     },
     characterChoiceTitle() {
       if (this.characterChoiceMode === "drunk-setup") {
+        if (this.players[this.drunkSetupSeatIndex]?.role?.id === "wudaozhe")
+          return "悟道者认知覆盖";
         return this.players[this.drunkSetupSeatIndex]?.role?.id === "marionette"
           ? "提线木偶认知覆盖"
           : "酒鬼认知覆盖";
@@ -1468,6 +1515,11 @@ export default {
     },
     availableActionCharacters() {
       if (this.characterChoiceMode === "drunk-setup") {
+        if (this.players[this.drunkSetupSeatIndex]?.role?.id === "wudaozhe") {
+          return Array.from(this.roles.values()).filter(
+            (role) => role.team === "outsider",
+          );
+        }
         if (this.players[this.drunkSetupSeatIndex]?.role?.id === "marionette") {
           return Array.from(this.roles.values()).filter((role) =>
             canChooseMarionetteRole(
@@ -1544,6 +1596,10 @@ export default {
           role.id === "philosopher"
         )
           return false;
+        if (this.actionStep.roleId === "yinyangshi" &&
+            Object.entries(this.currentSelection.characterSlots).some(
+              ([key, id]) => key !== slot?.key && id === role.id,
+            )) return false;
         if (excludedDreamerRealRoleId && role.id === excludedDreamerRealRoleId)
           return false;
         if (allowedTeams && !allowedTeams.includes(role.team)) return false;
@@ -1623,11 +1679,11 @@ export default {
       this.setCollapsed(false);
     },
     hasBlockingOverlayOpen() {
-      if (this.showCharacterChoice) return true;
+      if (this.showCharacterChoice || this.showFinishGameModal) return true;
       if (typeof document === "undefined") return false;
       return Boolean(
         document.querySelector(
-          ".player .menu, .bluffs-fullscreen-overlay, .cue-board-backdrop, .cue-fullscreen, .modal-backdrop",
+          ".player .menu, .bluffs-fullscreen-overlay, .cue-board-backdrop, .cue-fullscreen, .modal-backdrop, .finish-modal-backdrop",
         ),
       );
     },
@@ -1710,7 +1766,9 @@ export default {
     openDrunkDisguiseChoice(seatIdx) {
       if (
         seatIdx < 0 ||
-        !["drunk", "marionette"].includes(this.players[seatIdx]?.role?.id)
+        !["drunk", "marionette", "wudaozhe"].includes(
+          this.players[seatIdx]?.role?.id,
+        )
       )
         return;
       this.drunkSetupSeatIndex = seatIdx;
@@ -1793,7 +1851,26 @@ export default {
       this.$store.dispatch("storyteller/undoLastAction");
       this.closeCharacterChoice();
     },
+    openFinishGameModal() {
+      this.daySummaryOpen = false;
+      this.showFinishGameModal = true;
+    },
+    closeFinishGameModal() {
+      this.showFinishGameModal = false;
+    },
+    confirmFinishGame({ winner, reason }) {
+      this.showFinishGameModal = false;
+      this.$store.dispatch("storyteller/finishGame", {
+        winner,
+        reason,
+      });
+    },
     handleDocumentKeydown(event) {
+      if (event.key === "Escape" && this.showFinishGameModal) {
+        this.closeFinishGameModal();
+        event.preventDefault();
+        return;
+      }
       if (event.key === "Escape" && this.activePhaseTransition) {
         this.skipPhaseTransition();
         event.preventDefault();
@@ -1947,6 +2024,20 @@ export default {
         this.$store.dispatch("storyteller/closeMadnessPanel");
       } else {
         this.$store.dispatch("storyteller/openMadnessPanel");
+      }
+    },
+    toggleAlsaahirPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.isAlsaahirPanelActive) {
+          this.$store.dispatch("storyteller/openAlsaahirPanel");
+        }
+        return;
+      }
+      if (this.isAlsaahirPanelActive) {
+        this.$store.dispatch("storyteller/closeAlsaahirPanel");
+      } else {
+        this.$store.dispatch("storyteller/openAlsaahirPanel");
       }
     },
     toggleArtistPanel() {
@@ -2116,6 +2207,9 @@ export default {
       }
       if (this.isSlayerPanelActive) {
         this.$store.dispatch("storyteller/closeSlayerPanel");
+      }
+      if (this.isAlsaahirPanelActive) {
+        this.$store.dispatch("storyteller/closeAlsaahirPanel");
       }
       if (this.isArtistPanelActive) {
         this.$store.dispatch("storyteller/closeArtistPanel");
@@ -2768,6 +2862,18 @@ export default {
       };
       this.dawnAnnouncementShownAt = Date.now();
     },
+    showPeacefulDayAnnouncement() {
+      if (!this.storyteller.enabled || this.session.isSpectator) {
+        return;
+      }
+      this.dismissNominationHint();
+      this.dismissNominationNotice();
+      this.pendingDawnAnnouncement = null;
+      this.activeDawnAnnouncement = {
+        kind: "peacefulDay",
+      };
+      this.dawnAnnouncementShownAt = Date.now();
+    },
     flushPendingDawnAnnouncement() {
       if (
         !this.pendingDawnAnnouncement ||
@@ -3224,6 +3330,7 @@ export default {
       if (phase !== "day") {
         this.bianlianshiPanelOpen = false;
         this.daySummaryOpen = false;
+        this.showFinishGameModal = false;
       }
       if (!["firstNight", "otherNight"].includes(phase)) {
         this.nightOverviewOpen = false;

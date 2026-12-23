@@ -1,13 +1,22 @@
 <template>
   <div class="nomination-overlay-root">
+    <transition name="toast-vignette-fade">
+      <div
+        v-if="hasTopToast"
+        class="nomination-toast-vignette"
+        aria-hidden="true"
+      />
+    </transition>
     <transition name="nomination-hint-fade" mode="out-in">
       <div
         v-if="dawnAnnouncement"
         key="dawn"
         class="nomination-mode-toast is-dawn"
+        :class="dawnToastTone"
         role="status"
         aria-live="polite"
       >
+        <span class="dawn-toast-ornament" aria-hidden="true" />
         <span class="dawn-toast-text">
           <template v-if="dawnAnnouncement.kind === 'execution'">
             <span class="dawn-toast-names">{{ dawnAnnouncement.name }}</span>
@@ -16,6 +25,9 @@
               <span class="dawn-toast-sep">，</span>
               <span>但不知为何没有死亡</span>
             </template>
+          </template>
+          <template v-else-if="dawnAnnouncement.kind === 'peacefulDay'">
+            <span class="dawn-toast-label">今天没有人被处决</span>
           </template>
           <template v-else-if="dawnAnnouncement.kind === 'death'">
             <span class="dawn-toast-names">{{
@@ -54,6 +66,7 @@
           </template>
           <span v-else class="dawn-toast-label">昨夜平安夜，无人死亡</span>
         </span>
+        <span class="dawn-toast-ornament" aria-hidden="true" />
       </div>
       <div
         v-else-if="nominationNotice || (isNominatingDay && showNominationHint)"
@@ -251,6 +264,28 @@ export default {
       "dayNominatorIndexes",
       "dayNomineeIndexes",
     ]),
+    hasTopToast() {
+      return Boolean(
+        this.dawnAnnouncement ||
+          this.nominationNotice ||
+          (this.isNominatingDay && this.showNominationHint),
+      );
+    },
+    dawnToastTone() {
+      const a = this.dawnAnnouncement;
+      if (!a) return "";
+      if (
+        a.kind === "execution" ||
+        a.kind === "death" ||
+        (Array.isArray(a.deaths) && a.deaths.length > 0)
+      ) {
+        return "tone-death";
+      }
+      if (Array.isArray(a.revivals) && a.revivals.length > 0) {
+        return "tone-revival";
+      }
+      return "tone-peace";
+    },
     nominationDragOverlay() {
       const drag = this.nominationDragSession;
       if (!this.isNominatingDay || !drag.active || !drag.hasMoved) return null;
@@ -403,6 +438,30 @@ $gold-bright: #f5dfb0;
   position: static;
 }
 
+.nomination-toast-vignette {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 112px;
+  z-index: 94;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(5, 6, 11, 0.7) 0%,
+    rgba(5, 6, 11, 0.3) 55%,
+    rgba(5, 6, 11, 0) 100%
+  );
+}
+
+.toast-vignette-fade-enter-active,
+.toast-vignette-fade-leave-active {
+  transition: opacity 260ms ease;
+}
+
+.toast-vignette-fade-enter,
+.toast-vignette-fade-leave-to {
+  opacity: 0;
+}
+
 .nomination-mode-toast {
   position: fixed;
   top: 22px;
@@ -414,27 +473,138 @@ $gold-bright: #f5dfb0;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  max-width: min(92vw, 440px);
+  max-width: min(92vw, 460px);
   padding: 9px 16px;
   border-radius: 999px;
-  border: 1px solid rgba($gold-bright, 0.58);
-  background: rgba(14, 15, 24, 0.92);
+  border: 1px solid rgba($gold-bright, 0.56);
+  background: linear-gradient(
+    180deg,
+    rgba(22, 21, 34, 0.94) 0%,
+    rgba(12, 12, 20, 0.94) 100%
+  );
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.52),
-    0 0 18px rgba($gold, 0.2);
+    inset 0 1px 0 rgba($gold-bright, 0.22),
+    0 10px 26px rgba(0, 0, 0, 0.6),
+    0 0 18px rgba($gold, 0.18);
   color: #ffecc0;
   font-size: 74%;
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
 
   &.is-warn {
-    border-color: rgba(#fbbf24, 0.72);
+    border-color: rgba(#fbbf24, 0.75);
+    background: linear-gradient(
+      180deg,
+      rgba(36, 26, 16, 0.95) 0%,
+      rgba(18, 14, 12, 0.95) 100%
+    );
     box-shadow:
-      0 10px 28px rgba(0, 0, 0, 0.56),
-      0 0 18px rgba(#f59e0b, 0.28);
+      inset 0 1px 0 rgba(#fde68a, 0.26),
+      0 12px 28px rgba(0, 0, 0, 0.64),
+      0 0 18px rgba(#f59e0b, 0.24);
     color: #fde68a;
+  }
+
+  &.is-dawn {
+    gap: 10px;
+    padding: 11px 22px;
+    border-radius: 10px;
+    border-color: rgba($gold-bright, 0.62);
+    background:
+      radial-gradient(
+        ellipse at 50% 0%,
+        rgba($gold, 0.16) 0%,
+        transparent 72%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(26, 22, 36, 0.96) 0%,
+        rgba(13, 12, 20, 0.97) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 rgba($gold-bright, 0.34),
+      inset 0 -1px 0 rgba($gold, 0.18),
+      0 16px 36px rgba(0, 0, 0, 0.74),
+      0 0 26px rgba($gold, 0.22);
+    font-size: 80%;
+    letter-spacing: 0.02em;
+
+    &.tone-death {
+      border-color: rgba(232, 168, 144, 0.62);
+      background:
+        radial-gradient(
+          ellipse at 50% 0%,
+          rgba(220, 68, 68, 0.18) 0%,
+          transparent 70%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(30, 18, 26, 0.96) 0%,
+          rgba(14, 11, 18, 0.97) 100%
+        );
+      box-shadow:
+        inset 0 1px 0 rgba(245, 214, 196, 0.28),
+        inset 0 -1px 0 rgba(248, 113, 113, 0.2),
+        0 16px 36px rgba(0, 0, 0, 0.76),
+        0 0 26px rgba(220, 68, 68, 0.2);
+    }
+
+    &.tone-revival {
+      border-color: rgba(154, 230, 196, 0.6);
+      background:
+        radial-gradient(
+          ellipse at 50% 0%,
+          rgba(52, 211, 153, 0.16) 0%,
+          transparent 72%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(18, 28, 28, 0.96) 0%,
+          rgba(11, 16, 18, 0.97) 100%
+        );
+      box-shadow:
+        inset 0 1px 0 rgba(167, 243, 208, 0.28),
+        inset 0 -1px 0 rgba(110, 231, 183, 0.18),
+        0 16px 36px rgba(0, 0, 0, 0.74),
+        0 0 24px rgba(52, 211, 153, 0.18);
+    }
+
+    &.tone-peace {
+      border-color: rgba($gold-bright, 0.72);
+      background:
+        radial-gradient(
+          ellipse at 50% 0%,
+          rgba(245, 215, 140, 0.2) 0%,
+          transparent 72%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(28, 24, 34, 0.96) 0%,
+          rgba(14, 13, 20, 0.97) 100%
+        );
+    }
+  }
+}
+
+.dawn-toast-ornament {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  background: $gold-bright;
+  opacity: 0.78;
+  box-shadow: 0 0 8px rgba($gold-bright, 0.65);
+
+  .tone-death & {
+    background: #fca5a5;
+    box-shadow: 0 0 8px rgba(248, 113, 113, 0.65);
+  }
+
+  .tone-revival & {
+    background: #6ee7b7;
+    box-shadow: 0 0 8px rgba(110, 231, 183, 0.65);
   }
 }
 
@@ -477,14 +647,14 @@ $gold-bright: #f5dfb0;
 .nomination-hint-fade-enter-active,
 .nomination-hint-fade-leave-active {
   transition:
-    opacity 260ms ease,
-    transform 260ms ease;
+    opacity 240ms ease,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .nomination-hint-fade-enter,
 .nomination-hint-fade-leave-to {
   opacity: 0;
-  transform: translate(-50%, -10px);
+  transform: translate(-50%, -10px) scale(0.96);
 }
 
 .nomination-ghost-guide {

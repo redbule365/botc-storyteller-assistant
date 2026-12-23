@@ -1,16 +1,19 @@
 import { formatPlayerLabel, isPlayerAbilityActive } from "../rules";
 
+export const hasPsychopathAbility = (player) =>
+  player?.role?.id === "psychopath" || (["alchemist", "pixie"].includes(player?.role?.id) && player.gainedRole?.id === "psychopath");
+
 export const findActivePsychopathIndex = (players = [], roles = null) =>
   players.findIndex(
     (player) =>
-      player.role?.id === "psychopath" &&
+      hasPsychopathAbility(player) &&
       !player.isDead &&
       isPlayerAbilityActive(player, roles),
   );
 
 export const findAlivePsychopathIndex = (players = []) =>
   players.findIndex(
-    (player) => player.role?.id === "psychopath" && !player.isDead,
+    (player) => hasPsychopathAbility(player) && !player.isDead,
   );
 
 export const canUsePsychopathDayKill = ({
@@ -27,7 +30,7 @@ export const evaluatePsychopathExecution = ({
   roles = null,
   roshamboOutcome = "lose",
 }) => {
-  if (!target || target.role?.id !== "psychopath") {
+  if (!target || !hasPsychopathAbility(target)) {
     return { isPsychopath: false, survives: false, note: "" };
   }
   const active = isPlayerAbilityActive(target, roles);

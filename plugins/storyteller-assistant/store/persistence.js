@@ -48,6 +48,11 @@ export default (store) => {
     "storyteller/setDemonKillAnimations",
     "storyteller/advanceDemonKillAnimations",
     "storyteller/clearDemonKillAnimations",
+    "storyteller/setFakeDeathAnimations",
+    "storyteller/advanceFakeDeathAnimations",
+    "storyteller/clearFakeDeathAnimations",
+    "storyteller/setRevivalAnimations",
+    "storyteller/clearRevivalAnimations",
     "storyteller/startRoleChangeAnimation",
     "storyteller/finishRoleChangeAnimation",
     "storyteller/setPhaseTransitioning",
@@ -57,6 +62,7 @@ export default (store) => {
     "storyteller/setSweetheartSelection",
     "storyteller/setMadnessPanelOpen",
     "storyteller/setMadnessSelectionKey",
+    "storyteller/setAlsaahirPanelOpen",
     "storyteller/setArtistPanelOpen",
     "storyteller/setAmnesiacPanelOpen",
     "storyteller/setTinkerPanelOpen",
@@ -118,6 +124,8 @@ export default (store) => {
       delete persisted.copyOverrides;
       delete persisted.statusChangeAnimations;
       delete persisted.demonKillAnimations;
+      delete persisted.fakeDeathAnimations;
+      delete persisted.revivalAnimations;
       delete persisted.roleChangeAnimationKeys;
       delete persisted.roleChangeAnimationDelays;
       delete persisted.phaseTransitioning;
@@ -130,6 +138,7 @@ export default (store) => {
       delete persisted.slayerPanelOpen;
       delete persisted.slayerRegisterRecluse;
       delete persisted.slayerSelection;
+      delete persisted.alsaahirPanelOpen;
       delete persisted.artistPanelOpen;
       delete persisted.amnesiacPanelOpen;
       delete persisted.tinkerPanelOpen;

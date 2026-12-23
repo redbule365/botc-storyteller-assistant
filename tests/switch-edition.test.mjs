@@ -276,3 +276,44 @@ test("4. Switching from Ravenswood Bluff (>6 players) to Teensyville trims playe
     ["玩家1", "玩家2", "玩家3", "玩家4", "玩家5", "玩家6"],
   );
 });
+
+test("切换到将错就错，加载全部角色及中文标记", async () => {
+  const store = createTestStore("tb");
+  setupActiveTbGame(store);
+  await store.dispatch("switchEdition", { id: "jcjc" });
+  assert.equal(store.state.edition.name, "将错就错");
+  const roles = store.state.roles;
+  assert.equal(roles.size, 18);
+  for (const id of store.state.edition.roles) assert.ok(roles.has(id), id);
+  assert.equal(roles.get("steward").reminders[0], "得知");
+  assert.equal(roles.get("bingbi").reminders[0], "死于今日");
+  assert.equal(roles.get("alsaahir").name, "戏法师");
+  assert.equal(roles.get("zealot").name, "狂热者");
+});
+
+test("切换到风雅集加载全部角色及中文标记", async () => {
+  const store = createTestStore("tb");
+  setupActiveTbGame(store);
+  await store.dispatch("switchEdition", { id: "fyj" });
+  assert.equal(store.state.edition.name, "风雅集");
+  assert.equal(store.state.roles.size, 25);
+  assert.equal(store.state.roles.get("wudaozhe").remindersGlobal[0], "是悟道者");
+});
+
+test("切换到初出茅庐加载 25 个角色和 3 个传奇", async () => {
+  const store = createTestStore("tb");
+  setupActiveTbGame(store);
+  await store.dispatch("switchEdition", { id: "ccml" });
+  assert.equal(store.state.roles.size, 25);
+  assert.equal(store.state.roles.get("lleech").name, "痢蛭");
+  assert.deepEqual(store.state.edition.fabled, ["bootlegger", "huangchengsi", "antiquer"]);
+});
+
+test("切换到嚣张跋扈加载 18 个角色和哨兵", async () => {
+  const store = createTestStore("tb");
+  setupActiveTbGame(store);
+  await store.dispatch("switchEdition", { id: "xzbh" });
+  assert.equal(store.state.roles.size, 18);
+  assert.equal(store.state.roles.get("pixie").name, "小精灵");
+  assert.deepEqual(store.state.edition.fabled, ["sentinel"]);
+});

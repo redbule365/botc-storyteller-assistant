@@ -9,6 +9,10 @@ export const SUPPORTED_EDITIONS = Object.freeze([
   { id: "luf", name: "窃窃私语", shortName: "窃窃私语", isTeensyville: true },
   { id: "wflm", name: "瓦釜雷鸣", shortName: "瓦釜雷鸣", isTeensyville: false },
   { id: "ybkh", name: "夜半狂欢", shortName: "夜半狂欢", isTeensyville: false },
+  { id: "xzbh", name: "嚣张跋扈", shortName: "嚣张跋扈", isTeensyville: false },
+  { id: "ccml", name: "初出茅庐", shortName: "初出茅庐", isTeensyville: false },
+  { id: "fyj", name: "风雅集", shortName: "风雅集", isTeensyville: false },
+  { id: "jcjc", name: "将错就错", shortName: "将错就错", isTeensyville: false },
   { id: "jcj", name: "江城★决", shortName: "江城★决", isTeensyville: false },
   { id: "swds", name: "死无定数", shortName: "死无定数", isTeensyville: false },
 ]);

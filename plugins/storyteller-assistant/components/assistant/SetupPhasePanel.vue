@@ -154,6 +154,23 @@
         </li>
 
         <SetupExpandableItem
+          v-if="wudaozheIndex >= 0"
+          title="悟道者"
+          :meta="wudaozheIndex + 1 + '号'"
+          :done="!needsWudaozheRole"
+          :active="needsWudaozheRole"
+        >
+          <template #main-action>
+            <button
+              class="mini-action"
+              type="button"
+              @click="$emit('open-drunk-disguise', wudaozheIndex)"
+            >
+              {{ (players[wudaozheIndex].gainedRole || {}).name || "外来者" }}
+            </button>
+          </template>
+        </SetupExpandableItem>
+        <SetupExpandableItem
           v-if="marionetteIndex >= 0"
           title="提线木偶"
           :meta="marionetteLabel"
@@ -564,6 +581,9 @@ export default {
       "tbIntroSetupItems",
       "isTbIntroConfigured",
     ]),
+    wudaozheIndex() {
+      return this.players.findIndex((p) => p.role.id === "wudaozhe");
+    },
     isSupportedEdition() {
       return isSupportedEdition(this.edition);
     },
@@ -601,6 +621,7 @@ export default {
         this.players.length <= this.maxPlayers &&
         this.assignedCount === this.players.length &&
         this.isEvilTwinConfigured &&
+        !this.needsWudaozheRole &&
         !this.needsMarionetteRole &&
         !this.hasUnconfiguredDrunk &&
         !this.hasUnconfiguredLunatic &&
@@ -614,6 +635,12 @@ export default {
     },
     marionettePlayer() {
       return this.players[this.marionetteIndex];
+    },
+    needsWudaozheRole() {
+      return (
+        this.wudaozheIndex >= 0 &&
+        !this.players[this.wudaozheIndex].gainedRole?.id
+      );
     },
     needsMarionetteRole() {
       return (
@@ -1093,6 +1120,7 @@ export default {
       if (this.assignedCount !== this.players.length)
         return this.copyText("setupUnassignedHint");
       if (!this.isEvilTwinConfigured) return this.copyText("setupEvilTwinHint");
+      if (this.needsWudaozheRole) return "请为悟道者配置外来者";
       if (this.needsMarionetteRole) return "请为提线木偶配置认知覆盖";
       if (this.hasUnconfiguredDrunk) return "请为酒鬼配置认知覆盖";
       if (this.hasUnconfiguredLunatic) return "请为疯子配置认知覆盖";

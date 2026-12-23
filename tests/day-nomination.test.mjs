@@ -589,3 +589,26 @@ test("仅计票数模式、清空已选投票人与重开计票", async () => {
   assert.equal(a.voteCountOnly, false);
   assert.equal(a.voteCount, 0);
 });
+
+test("处决界面未选目标时确认平安日退出处决并记录日志", async () => {
+  const store = votingStore();
+  store.commit("session/setMarkedPlayer", 1);
+
+  await store.dispatch("storyteller/beginDayExecution");
+  assert.equal(store.getters["storyteller/isExecutingDay"], true);
+  // Marked player is preselected; confirming peaceful day is rejected while a target is selected
+  assert.equal(await store.dispatch("storyteller/confirmPeacefulDay"), false);
+
+  // Deselect the player -> now confirming peaceful day succeeds
+  await store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(store.getters["storyteller/currentSelection"].playerIndexes.length, 0);
+  assert.equal(await store.dispatch("storyteller/confirmPeacefulDay"), true);
+  assert.equal(store.getters["storyteller/isExecutingDay"], false);
+  assert.equal(store.state.session.markedPlayer, -1);
+  assert.equal(store.getters["storyteller/dayExecutionEntries"].length, 0);
+  assert.equal(
+    store.state.storyteller.events[store.state.storyteller.events.length - 1]
+      ?.text,
+    "今天没有人被处决",
+  );
+});

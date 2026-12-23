@@ -5,6 +5,7 @@
       'status-fx-active': Boolean(
         (pluginStatusEffect && pluginStatusEffect.transient) ||
           pluginKillEffect ||
+          pluginRevivalEffect ||
           (pluginFakeDeathEffect && pluginFakeDeathEffect.transient),
       ),
     }"
@@ -32,6 +33,12 @@
           v-if="pluginFakeDeathEffect"
           class="fake-death-shroud"
           :class="[`is-${pluginFakeDeathEffect.alignment}`]"
+          aria-hidden="true"
+        ></span>
+        <span
+          v-if="pluginRevivalEffect"
+          :key="`revival-shroud-${pluginRevivalEffect.seq}`"
+          class="revival-shroud"
           aria-hidden="true"
         ></span>
       </div>
@@ -127,6 +134,113 @@
       </div>
 
       <div
+        v-if="pluginRevivalEffect"
+        :key="`revival-fx-${pluginRevivalEffect.seq}`"
+        class="revival-fx"
+        aria-hidden="true"
+      >
+        <svg
+          class="revival-fx-svg"
+          viewBox="0 0 170 170"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <linearGradient
+              :id="`revival-beam-${pluginRevivalEffect.seq}`"
+              x1="85"
+              y1="148"
+              x2="85"
+              y2="12"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stop-color="#ffd873" stop-opacity="0" />
+              <stop offset="35%" stop-color="#ffe7a3" stop-opacity="0.62" />
+              <stop offset="72%" stop-color="#fff8de" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+            </linearGradient>
+            <radialGradient
+              :id="`revival-glow-${pluginRevivalEffect.seq}`"
+              cx="50%"
+              cy="50%"
+              r="50%"
+            >
+              <stop offset="0%" stop-color="#fff6d6" stop-opacity="0.7" />
+              <stop offset="58%" stop-color="#f5c768" stop-opacity="0.24" />
+              <stop offset="100%" stop-color="#f5c768" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <path
+            class="revival-beam"
+            d="M52 142 L64 16 L106 16 L118 142 Z"
+            :fill="`url(#revival-beam-${pluginRevivalEffect.seq})`"
+          />
+          <circle
+            class="revival-ring-inner"
+            cx="85"
+            cy="85"
+            r="50"
+            :fill="`url(#revival-glow-${pluginRevivalEffect.seq})`"
+            stroke="#fff2c2"
+            stroke-width="1.6"
+            stroke-dasharray="10 7"
+          />
+          <circle
+            class="revival-ring-main"
+            cx="85"
+            cy="85"
+            r="56"
+            stroke="#f7cf72"
+            stroke-width="3.6"
+          />
+          <g>
+            <circle
+              class="revival-mote mote-1"
+              cx="62"
+              cy="96"
+              r="3"
+              fill="#fff6d1"
+            />
+            <circle
+              class="revival-mote mote-2"
+              cx="108"
+              cy="102"
+              r="2.6"
+              fill="#ffd978"
+            />
+            <circle
+              class="revival-mote mote-3"
+              cx="84"
+              cy="90"
+              r="3.4"
+              fill="#ffffff"
+            />
+            <circle
+              class="revival-mote mote-4"
+              cx="54"
+              cy="78"
+              r="2.2"
+              fill="#f7c85c"
+            />
+            <circle
+              class="revival-mote mote-5"
+              cx="114"
+              cy="82"
+              r="2.4"
+              fill="#fff2c2"
+            />
+            <circle
+              class="revival-mote mote-6"
+              cx="76"
+              cy="108"
+              r="2.5"
+              fill="#ffe18c"
+            />
+          </g>
+        </svg>
+      </div>
+
+      <div
         v-if="pluginKillEffect"
         :key="`demon-kill-fx-${pluginKillEffect.seq}`"
         class="demon-kill-fx"
@@ -160,8 +274,7 @@
           </g>
         </svg>
         <template v-else-if="pluginKillEffect.variant === 'blade'">
-          <span class="blade-split-layer blade-split-top"></span>
-          <span class="blade-split-layer blade-split-bot"></span>
+          <span class="blade-impact-vignette"></span>
           <svg
             class="blade-kill-slash"
             viewBox="0 0 144 144"
@@ -171,65 +284,149 @@
             <defs>
               <linearGradient
                 :id="`blade-steel-${pluginKillEffect.seq}`"
+                x1="158"
+                y1="-14"
+                x2="-14"
+                y2="158"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                <stop offset="22%" stop-color="#ffffff" />
+                <stop offset="52%" stop-color="#e4f3ff" />
+                <stop offset="80%" stop-color="#8ecbff" />
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient
+                :id="`blade-aura-${pluginKillEffect.seq}`"
+                x1="154"
+                y1="-10"
+                x2="-10"
+                y2="154"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#b8e2ff" stop-opacity="0" />
+                <stop offset="30%" stop-color="#d8f0ff" stop-opacity="0.95" />
+                <stop offset="68%" stop-color="#ff3848" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#7a040e" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient
+                :id="`blade-blood-${pluginKillEffect.seq}`"
                 x1="126"
                 y1="18"
                 x2="18"
                 y2="126"
                 gradientUnits="userSpaceOnUse"
               >
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.1" />
-                <stop offset="35%" stop-color="#f2f8ff" />
-                <stop offset="65%" stop-color="#b8dcff" />
-                <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-              </linearGradient>
-              <linearGradient
-                :id="`blade-blood-${pluginKillEffect.seq}`"
-                x1="112"
-                y1="32"
-                x2="32"
-                y2="112"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop offset="0%" stop-color="#6b060d" stop-opacity="0" />
-                <stop offset="25%" stop-color="#cf1824" />
-                <stop offset="75%" stop-color="#9e0914" />
-                <stop offset="100%" stop-color="#450207" stop-opacity="0" />
+                <stop offset="0%" stop-color="#480208" stop-opacity="0.15" />
+                <stop offset="24%" stop-color="#e31926" />
+                <stop offset="54%" stop-color="#ff303e" />
+                <stop offset="82%" stop-color="#9e0814" />
+                <stop offset="100%" stop-color="#2e0105" stop-opacity="0.1" />
               </linearGradient>
               <filter
                 :id="`blade-glow-${pluginKillEffect.seq}`"
-                x="-30%"
-                y="-30%"
-                width="160%"
-                height="160%"
+                x="-40%"
+                y="-40%"
+                width="180%"
+                height="180%"
               >
-                <feGaussianBlur stdDeviation="2.2" result="blur" />
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
+              <mask :id="`blade-sweep-mask-${pluginKillEffect.seq}`">
+                <rect
+                  class="blade-sweep-wipe"
+                  x="-32"
+                  y="-32"
+                  width="208"
+                  height="208"
+                  fill="#fff"
+                />
+              </mask>
             </defs>
-            <path
-              class="blade-blood-seam"
-              d="M 114 30 L 30 114"
-              :stroke="`url(#blade-blood-${pluginKillEffect.seq})`"
-              stroke-width="3.5"
-              stroke-linecap="round"
+            <!-- Expanding shockwave ring -->
+            <circle
+              class="blade-shock-ring"
+              cx="72"
+              cy="72"
+              r="42"
+              stroke="#e8f5ff"
+              stroke-width="2.2"
             />
-            <path
-              class="blade-steel-flash"
-              d="M 134 10 L 10 134"
-              :stroke="`url(#blade-steel-${pluginKillEffect.seq})`"
-              stroke-width="5"
-              stroke-linecap="round"
-              stroke-dasharray="180"
-              stroke-dashoffset="185"
-              :filter="`url(#blade-glow-${pluginKillEffect.seq})`"
-            />
-            <g class="blade-impact-spark">
+            <!-- Deep tapered crimson gash that rips open after steel flash -->
+            <g class="blade-blood-gash">
               <path
-                d="M72 56 L74.5 69.5 L88 72 L74.5 74.5 L72 88 L69.5 74.5 L56 72 L69.5 69.5 Z"
-                fill="#f0f7ff"
+                d="M 130 14 C 102 36, 76 62, 14 130 C 44 106, 78 72, 130 14 Z"
+                :fill="`url(#blade-blood-${pluginKillEffect.seq})`"
+              />
+              <path
+                d="M 122 22 C 96 44, 70 70, 22 122 C 48 98, 76 70, 122 22 Z"
+                fill="#260104"
+                opacity="0.88"
+              />
+            </g>
+            <!-- Razor-tapered sweeping steel blade silhouette (overshoots token) -->
+            <g
+              class="blade-steel-sweep"
+              :mask="`url(#blade-sweep-mask-${pluginKillEffect.seq})`"
+              :filter="`url(#blade-glow-${pluginKillEffect.seq})`"
+            >
+              <path
+                d="M 164 -20 C 122 14, 78 58, -20 164 C 24 128, 78 74, 164 -20 Z"
+                :fill="`url(#blade-aura-${pluginKillEffect.seq})`"
+              />
+              <path
+                class="blade-steel-flash"
+                d="M 162 -18 L -18 162"
+                :stroke="`url(#blade-steel-${pluginKillEffect.seq})`"
+                stroke-width="7.5"
+                stroke-linecap="round"
+                stroke-dasharray="260"
+                stroke-dashoffset="265"
+              />
+            </g>
+            <!-- High-velocity directional sparks & blood spray streaks -->
+            <g class="blade-streaks">
+              <path
+                class="blade-streak streak-1"
+                d="M 28 116 L 6 138"
+                stroke="#ff2b3a"
+                stroke-width="2.8"
+                stroke-linecap="round"
+              />
+              <path
+                class="blade-streak streak-2"
+                d="M 38 122 L 18 142"
+                stroke="#fff4f4"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <path
+                class="blade-streak streak-3"
+                d="M 22 104 L 4 120"
+                stroke="#d61220"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              />
+              <path
+                class="blade-streak streak-4"
+                d="M 114 26 L 134 6"
+                stroke="#dff2ff"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </g>
+            <!-- Blinding center cross-glint -->
+            <g
+              class="blade-impact-spark"
+              :filter="`url(#blade-glow-${pluginKillEffect.seq})`"
+            >
+              <path
+                d="M72 40 L75.2 68.8 L104 72 L75.2 75.2 L72 104 L68.8 75.2 L40 72 L68.8 68.8 Z"
+                fill="#ffffff"
               />
             </g>
           </svg>
@@ -717,7 +914,10 @@ export default {
     isPerceivedRole() {
       const roleId = this.player.role && this.player.role.id;
       return (
-        roleId === "marionette" || roleId === "drunk" || roleId === "lunatic"
+        roleId === "wudaozhe" ||
+        roleId === "marionette" ||
+        roleId === "drunk" ||
+        roleId === "lunatic"
       );
     },
     derivedGainedRole() {
@@ -791,6 +991,15 @@ export default {
     pluginFakeDeathEffect() {
       return this.$plugins
         ? this.$plugins.getPlayerFakeDeathEffect(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : null;
+    },
+    pluginRevivalEffect() {
+      return this.$plugins
+        ? this.$plugins.getPlayerRevivalEffect(
             this.$store,
             this.player,
             this.index,
@@ -1031,7 +1240,8 @@ export default {
       pointer-events: none;
     }
 
-    .fake-death-shroud {
+    .fake-death-shroud,
+    .revival-shroud {
       background: url("../assets/shroud.png") center -10px no-repeat;
       background-size: auto 110%;
       position: absolute;

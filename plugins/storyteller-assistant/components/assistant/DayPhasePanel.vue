@@ -3,21 +3,20 @@
     <template v-if="showDaySummary">
       <header class="hub-top summary-back-top">
         <div class="hub-phase">
-          <span class="phase-dot" aria-hidden="true">
-            <font-awesome-icon :icon="phaseIcon" />
-          </span>
-          <strong class="phase-label">{{ phaseTitle }} · 记录</strong>
+          <button
+            type="button"
+            class="phase-toggle-btn is-open"
+            aria-expanded="true"
+            title="返回白天操作 (Esc)"
+            aria-label="返回白天操作"
+            @click="$emit('close-day-summary')"
+          >
+            <span class="phase-dot" aria-hidden="true">
+              <font-awesome-icon :icon="phaseIcon" />
+            </span>
+            <strong class="phase-label">{{ phaseTitle }} · 记录</strong>
+          </button>
         </div>
-        <button
-          type="button"
-          class="summary-back-btn"
-          title="翻回白天操作 (Esc)"
-          aria-label="翻回白天操作"
-          @click="$emit('close-day-summary')"
-        >
-          <span>返回</span>
-          <font-awesome-icon icon="undo" class="flip-back-icon" />
-        </button>
       </header>
 
       <div class="hub-ornament top" aria-hidden="true"></div>
@@ -278,8 +277,7 @@
               :key="item.id"
               class="death-chip"
             >
-              {{ formatPlayerLabel(item.resolvedIndex)
-              }}{{ item.sourceLabel ? `（${item.sourceLabel}）` : "" }}
+              {{ formatPlayerLabel(item.resolvedIndex) }}
             </span>
           </div>
         </div>
@@ -304,14 +302,19 @@
         <div class="inline-prompt execution-prompt">
           <span class="execution-prompt-main">
             <font-awesome-icon icon="gavel" />
-            <span>执行处决 · 点选圆桌玩家</span>
+            <span>执行处决</span>
           </span>
-          <span class="execution-prompt-meta">非旅行者可选</span>
         </div>
         <div class="target-row">
           <span
+            v-if="!currentSelection.playerIndexes.length && isPeacefulDayOption && confirmPeacefulDay"
+            class="target-empty is-peaceful-confirm"
+          >
+            确认今日平安日，无人被处决？
+          </span>
+          <span
             class="target-empty"
-            v-if="!currentSelection.playerIndexes.length"
+            v-else-if="!currentSelection.playerIndexes.length"
           >
             请点击圆桌中被处决的玩家
           </span>
@@ -380,6 +383,15 @@
         </div>
         <div class="hub-actions compact">
           <button
+            v-if="isPeacefulDayOption && confirmPeacefulDay"
+            type="button"
+            class="hub-btn secondary grow"
+            @click="confirmPeacefulDay = false"
+          >
+            <span>返回</span>
+          </button>
+          <button
+            v-else
             type="button"
             class="hub-btn secondary grow"
             @click="cancelDayExecution"
@@ -387,6 +399,25 @@
             <span>取消</span>
           </button>
           <button
+            v-if="isPeacefulDayOption && confirmPeacefulDay"
+            type="button"
+            class="hub-btn cue grow is-peaceful-confirm"
+            @click="confirmDayPeaceful"
+          >
+            <font-awesome-icon icon="check" />
+            <span>确认平安日</span>
+          </button>
+          <button
+            v-else-if="isPeacefulDayOption"
+            type="button"
+            class="hub-btn cue grow"
+            @click="requestPeacefulDay"
+          >
+            <font-awesome-icon icon="sun" />
+            <span>平安日</span>
+          </button>
+          <button
+            v-else
             type="button"
             class="hub-btn cue grow"
             :disabled="!isActionComplete"
@@ -602,6 +633,12 @@
     </template>
 
     <template v-else>
+      <div
+        v-if="(activeVote ? !activeVote.isExile : isNominatingDay) && zealotVoteReminder"
+        class="inline-prompt"
+      >
+        {{ zealotVoteReminder }}
+      </div>
       <div v-if="activeVote" class="nomination-card vote-card">
         <div class="vote-card-head">
           <span class="vote-card-pair">
@@ -700,7 +737,7 @@
         <div class="vote-card-footer">
           <button
             type="button"
-            class="hub-btn secondary icon-compact vote-footer-btn"
+            class="hub-btn secondary icon-compact vote-footer-btn day-back-btn"
             :title="undoTooltip"
             aria-label="返回"
             :disabled="!canUndo"
@@ -979,8 +1016,7 @@
             :key="item.id"
             class="death-chip"
           >
-            {{ formatPlayerLabel(item.resolvedIndex)
-            }}{{ item.sourceLabel ? `（${item.sourceLabel}）` : "" }}
+            {{ formatPlayerLabel(item.resolvedIndex) }}
           </span>
         </div>
       </div>
@@ -993,7 +1029,6 @@
             :class="{ 'is-active': isNominatingDay }"
             @click="toggleNominationMode"
           >
-            <font-awesome-icon :icon="isNominatingDay ? 'times' : 'bullhorn'" />
             <span>{{ isNominatingDay ? "结束提名" : "开始提名" }}</span>
           </button>
           <button
@@ -1012,12 +1047,12 @@
             <span>发起流放</span>
           </button>
           <button
-            v-if="isAtheistEdition"
+            v-if="isAtheistEdition && isNominatingDay"
             type="button"
             class="execution-pill storyteller-exec-pill"
             @click="confirmStorytellerExecution = true"
           >
-            <span>处决说书人</span>
+            <span>提名说书人</span>
           </button>
         </div>
       </div>
@@ -1081,31 +1116,6 @@
         </div>
       </div>
 
-      <!-- Inline Finish Game Form -->
-      <div v-if="showFinish && !activeVote" class="finish-form">
-        <div class="finish-row">
-          <select v-model="winner" aria-label="选择获胜阵营">
-            <option value="">获胜阵营</option>
-            <option value="善良">善良阵营</option>
-            <option value="邪恶">邪恶阵营</option>
-          </select>
-          <input
-            v-model.trim="resultReason"
-            placeholder="获胜原因"
-            @keyup.enter="finishGame"
-          />
-        </div>
-        <button
-          type="button"
-          class="hub-btn danger full"
-          :disabled="!winner || !resultReason"
-          @click="finishGame"
-        >
-          <font-awesome-icon icon="book-dead" />
-          <span>确认结束对局</span>
-        </button>
-      </div>
-
       <!-- Day Actions -->
       <div
         v-if="!confirmPeacefulNight && !activeVote"
@@ -1113,7 +1123,7 @@
       >
         <button
           type="button"
-          class="hub-btn secondary icon-compact"
+          class="hub-btn secondary icon-compact day-back-btn"
           :title="undoTooltip"
           aria-label="撤销上一步"
           :disabled="!canUndo"
@@ -1123,20 +1133,20 @@
         </button>
         <button
           type="button"
-          class="hub-btn secondary end-btn"
-          :class="{ active: showFinish }"
-          @click="toggleFinishForm"
-        >
-          <font-awesome-icon :icon="showFinish ? 'times' : 'book-dead'" />
-          <span>{{ showFinish ? "取消" : "结束" }}</span>
-        </button>
-        <button
-          type="button"
           class="hub-btn night-btn"
           @click="requestBeginNight"
         >
           <font-awesome-icon icon="cloud-moon" />
           <span>入夜</span>
+        </button>
+        <button
+          type="button"
+          class="hub-btn secondary icon-compact day-end-btn"
+          title="结束对局"
+          aria-label="结束对局"
+          @click="openFinishModal"
+        >
+          <font-awesome-icon icon="glass-cheers" />
         </button>
       </div>
     </template>
@@ -1144,6 +1154,7 @@
 </template>
 
 <script>
+import { hasPsychopathAbility } from "../../engine/roles/psychopath";
 import { canVote } from "../../engine/rules/voting";
 import { mapGetters, mapState } from "vuex";
 import {
@@ -1204,10 +1215,8 @@ export default {
   },
   data() {
     return {
-      showFinish: false,
       confirmPeacefulNight: false,
-      winner: "",
-      resultReason: "",
+      confirmPeacefulDay: false,
       virginRegisterSpy: false,
       pacifistSaves: false,
       psychopathRoshambo: "lose",
@@ -1226,6 +1235,7 @@ export default {
       "isActiveVortox",
       "dayExecutionEntries",
       "dayNominationEntries",
+      "zealotVoteReminder",
       "activeVote",
       "canExecuteAgain",
       "isExecutingDay",
@@ -1240,6 +1250,13 @@ export default {
     ]),
     maxActiveVoteCount() {
       return (this.players || []).filter(canVote).length;
+    },
+    isPeacefulDayOption() {
+      return Boolean(
+        this.isExecutingDay &&
+          !this.currentSelection.playerIndexes.length &&
+          !this.dayExecutionEntries.length,
+      );
     },
     markedNominationEntries() {
       return this.dayNominationEntries.filter((item) => item.isMarked);
@@ -1511,7 +1528,7 @@ export default {
       }
 
       const psychopathEligible = Boolean(
-        target.role?.id === "psychopath" &&
+        hasPsychopathAbility(target) &&
           !target.isDead &&
           isPlayerAbilityActive(target, this.roles),
       );
@@ -1615,26 +1632,23 @@ export default {
     },
     resetTransientState() {
       this.confirmPeacefulNight = false;
-      this.showFinish = false;
+      this.confirmPeacefulDay = false;
     },
     resetLocalUiState() {
-      this.showFinish = false;
       this.confirmPeacefulNight = false;
-      this.winner = "";
-      this.resultReason = "";
+      this.confirmPeacefulDay = false;
       this.virginRegisterSpy = false;
       this.pacifistSaves = false;
       this.expandedNominationIds = {};
     },
     beginDayExecution() {
       this.confirmPeacefulNight = false;
-      this.showFinish = false;
+      this.confirmPeacefulDay = false;
       this.pacifistSaves = false;
       this.$store.dispatch("storyteller/beginDayExecution");
     },
     beginDayExile() {
       this.confirmPeacefulNight = false;
-      this.showFinish = false;
       this.$store.dispatch("storyteller/beginDayExile");
     },
     cancelDayExile() {
@@ -1646,7 +1660,6 @@ export default {
     },
     toggleNominationMode() {
       this.confirmPeacefulNight = false;
-      this.showFinish = false;
       this.$store.dispatch("storyteller/toggleNominationMode");
     },
     toggleMarkNomineeForExecution(playerIndex) {
@@ -1670,7 +1683,6 @@ export default {
     beginDayVirgin() {
       if (!this.availableVirgin) return;
       this.confirmPeacefulNight = false;
-      this.showFinish = false;
       this.virginRegisterSpy = false;
       this.$store.dispatch(
         "storyteller/beginDayVirgin",
@@ -1699,11 +1711,27 @@ export default {
       );
     },
     cancelDayExecution() {
+      this.confirmPeacefulDay = false;
       this.pacifistSaves = false;
       this.$store.dispatch("storyteller/cancelDayExecution");
     },
+    requestPeacefulDay() {
+      if (!this.isPeacefulDayOption) return;
+      this.confirmPeacefulDay = true;
+    },
+    async confirmDayPeaceful() {
+      if (!this.isPeacefulDayOption) return;
+      this.confirmPeacefulDay = false;
+      const confirmed = await this.$store.dispatch(
+        "storyteller/confirmPeacefulDay",
+      );
+      if (confirmed) {
+        this.$emit("peaceful-day");
+      }
+    },
     confirmDayExecution() {
       if (!this.isExecutingDay || !this.isActionComplete) return;
+      this.confirmPeacefulDay = false;
       this.$store.dispatch("storyteller/confirmDayExecution", {
         pacifistSaves: this.pacifistSaves,
         psychopathRoshambo: this.psychopathRoshambo,
@@ -1721,7 +1749,6 @@ export default {
     beginDayMoonchild() {
       if (!this.deadMoonchild) return;
       this.confirmPeacefulNight = false;
-      this.showFinish = false;
       this.$store.dispatch(
         "storyteller/beginDayMoonchild",
         this.deadMoonchild.index,
@@ -1731,9 +1758,9 @@ export default {
       if (!this.isActionComplete) return;
       this.$store.dispatch("storyteller/confirmDayMoonchild");
     },
-    toggleFinishForm() {
+    openFinishModal() {
       this.confirmPeacefulNight = false;
-      this.showFinish = !this.showFinish;
+      this.$emit("open-finish");
     },
     cancelManualRole() {
       this.$store.commit("storyteller/finishManualRole");
@@ -1748,7 +1775,6 @@ export default {
     },
     requestBeginNight() {
       if (this.needsPeacefulNightConfirm) {
-        this.showFinish = false;
         this.confirmPeacefulNight = true;
         return;
       }
@@ -1772,14 +1798,6 @@ export default {
       }
       this.$store.dispatch("setNight", payload);
     },
-    finishGame() {
-      if (!this.winner || !this.resultReason) return;
-      this.$store.dispatch("storyteller/finishGame", {
-        winner: this.winner,
-        reason: this.resultReason,
-      });
-      this.showFinish = false;
-    },
   },
   watch: {
     edition() {
@@ -1787,10 +1805,22 @@ export default {
     },
     "storyteller.day"() {
       this.confirmPeacefulNight = false;
+      this.confirmPeacefulDay = false;
+    },
+    "currentSelection.playerIndexes.length"(count) {
+      if (count > 0) {
+        this.confirmPeacefulDay = false;
+      }
+    },
+    isExecutingDay(active) {
+      if (!active) {
+        this.confirmPeacefulDay = false;
+      }
     },
     "dayExecutionEntries.length"(count) {
       if (count > 0) {
         this.confirmPeacefulNight = false;
+        this.confirmPeacefulDay = false;
       }
     },
     visible(isVisible) {
@@ -1830,6 +1860,25 @@ export default {
     min-width: 0;
   }
 
+  .phase-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition: opacity 160ms ease;
+
+    &:hover {
+      .phase-label {
+        color: $gold-bright;
+      }
+    }
+  }
+
   .phase-dot {
     font-size: 72%;
     color: $gold-bright;
@@ -1842,34 +1891,6 @@ export default {
     letter-spacing: 0.05em;
     color: #fff8e8;
     white-space: nowrap;
-  }
-}
-
-.summary-back-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 64%;
-  font-weight: 700;
-  color: #fff3d6;
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: linear-gradient(135deg, rgba($gold, 0.34), rgba(#9a712d, 0.28));
-  border: 1px solid rgba($gold-bright, 0.7);
-  cursor: pointer;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-
-  &:hover {
-    border-color: #fff0c7;
-    box-shadow: 0 0 10px rgba($gold, 0.42);
-  }
-
-  .flip-back-icon {
-    font-size: 88%;
-    opacity: 0.9;
   }
 }
 
@@ -2152,6 +2173,18 @@ export default {
 
   .target-empty {
     text-align: center;
+
+    &.is-peaceful-confirm {
+      color: $gold-bright;
+      font-weight: 700;
+    }
+  }
+
+  .hub-btn.is-peaceful-confirm {
+    border-color: rgba($gold-bright, 0.92);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 245, 220, 0.28),
+      0 0 14px rgba($gold, 0.34);
   }
 
   .target-chips {
@@ -2183,51 +2216,129 @@ export default {
   gap: 6px;
 }
 
+/* 鎏金横幅：淡金光晕 + 菱形分隔，无边框 */
 .execution-pill-row {
+  position: relative;
+  width: fit-content;
+  min-width: 240px;
+  max-width: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  align-items: stretch;
+  background: radial-gradient(
+    ellipse at center,
+    rgba($gold, 0.1) 0%,
+    rgba($gold, 0.03) 55%,
+    transparent 80%
+  );
 }
 
 .execution-pill {
-  min-height: 32px;
-  padding: 4px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba($gold, 0.24);
-  background: rgba(0, 0, 0, 0.28);
-  color: $ink-muted;
-  font-size: 62%;
-  font-weight: 600;
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: rgba($ink, 0.86);
+  font-size: 56%;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
   -webkit-user-select: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
   transition:
-    border-color 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease,
-    box-shadow 150ms ease;
+    color 160ms ease,
+    background 160ms ease,
+    text-shadow 160ms ease;
+
+  > svg {
+    font-size: 90%;
+    color: rgba($gold-bright, 0.72);
+    transition: color 160ms ease;
+  }
+
+  /* 菱形分隔符 */
+  & + &::before {
+    content: "";
+    position: absolute;
+    left: -2.5px;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    transform: translateY(-50%) rotate(45deg);
+    background: rgba($gold-bright, 0.7);
+    box-shadow: 0 0 6px rgba($gold, 0.6);
+    pointer-events: none;
+  }
+
+  /* 底部金色指示线 */
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 0;
+    height: 2px;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      $gold-bright,
+      transparent
+    );
+    transition: width 200ms ease;
+    pointer-events: none;
+  }
 
   &:hover {
-    border-color: rgba($gold-bright, 0.55);
-    color: $ink;
+    color: #fff8e7;
+    background: radial-gradient(
+      ellipse at 50% 100%,
+      rgba($gold, 0.2),
+      transparent 70%
+    );
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.85),
+      0 0 8px rgba($gold, 0.45);
+
+    > svg {
+      color: $gold-bright;
+    }
+
+    &::after {
+      width: 60%;
+    }
   }
 
   &:active {
-    background: rgba($gold, 0.12);
+    filter: brightness(0.9);
   }
 
   &.nomination-pill.is-active {
-    border-color: rgba($gold-bright, 0.82);
-    background: rgba($gold, 0.2);
-    color: #fff4d2;
-    box-shadow: 0 0 12px rgba($gold, 0.32);
+    color: #fff3cf;
+    background: radial-gradient(
+      ellipse at 50% 100%,
+      rgba($gold, 0.3),
+      transparent 72%
+    );
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.85),
+      0 0 10px rgba($gold, 0.6);
+
+    > svg {
+      color: #fff3cf;
+    }
+
+    &::after {
+      width: 80%;
+    }
   }
 }
 
@@ -2744,36 +2855,52 @@ export default {
 
 .nomination-mark-btn {
   position: relative;
-  overflow: visible;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.18s ease;
 
   svg {
     transition:
-      transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1),
+      transform 0.2s cubic-bezier(0.22, 1.35, 0.36, 1),
       filter 0.2s ease;
   }
 }
 
 .nomination-mark-btn.is-active {
   z-index: 3;
-  border-color: transparent;
-  background: transparent;
-  color: rgba(255, 232, 232, 0.56);
+  border-color: rgba(#fca5a5, 0.65);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(185, 38, 48, 0.92),
+    rgba(110, 16, 24, 0.95)
+  );
+  color: #fff1f2;
+  box-shadow:
+    0 0 8px rgba(220, 38, 38, 0.48),
+    inset 0 1px 1px rgba(255, 228, 230, 0.25);
 
   svg {
-    transform: scale(2.15);
-    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.72))
-      drop-shadow(0 0 8px rgba(220, 38, 38, 0.42));
+    transform: scale(1.06);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
   }
 
   &:hover {
-    border-color: transparent;
-    background: transparent;
-    color: rgba(255, 244, 244, 0.8);
+    border-color: rgba(#fecaca, 0.88);
+    background: radial-gradient(
+      circle at 35% 30%,
+      rgba(210, 48, 58, 0.98),
+      rgba(132, 20, 30, 0.98)
+    );
+    color: #ffffff;
+    box-shadow:
+      0 0 11px rgba(248, 113, 113, 0.65),
+      inset 0 1px 1px rgba(255, 228, 230, 0.32);
 
     svg {
-      transform: scale(2.28);
-      filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.82))
-        drop-shadow(0 0 10px rgba(248, 113, 113, 0.6));
+      transform: scale(1.1);
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.62));
     }
   }
 }
@@ -2855,50 +2982,41 @@ export default {
   color: rgba(255, 224, 224, 0.9);
 }
 
-/* Inline Finish Form */
-.finish-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+.day-back-btn,
+.day-end-btn {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: rgba($ink-muted, 0.85);
 
-.finish-row {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 6px;
-}
-
-input:not([type="checkbox"]),
-select {
-  width: 100%;
-  min-height: 34px;
-  padding: 5px 9px;
-  color: $ink;
-  font-size: 68%;
-  border: 1px solid rgba($gold, 0.34);
-  border-radius: 8px;
-  background: rgba(8, 6, 11, 0.82);
-
-  &::placeholder {
-    color: rgba(246, 239, 224, 0.44);
+  &:hover:not(:disabled) {
+    border-color: transparent;
+    background: rgba($gold, 0.14);
+    color: $gold-bright;
   }
 
-  &:focus {
-    outline: none;
-    border-color: $gold-bright;
+  &:active:not(:disabled),
+  &.active {
+    border-color: transparent;
+    background: rgba($gold, 0.22);
+    box-shadow: none;
+    color: $gold-bright;
   }
 }
 
 .hub-actions.day-actions-bar {
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   gap: 8px;
 
-  .end-btn {
-    flex: 0 0 84px;
-    width: 84px;
+  .day-back-btn {
+    grid-column: 1;
+    justify-self: end;
   }
 
   .night-btn {
+    grid-column: 2;
     flex: 0 0 96px;
     width: 96px;
     border-color: rgba(#cbb2f5, 0.72);
@@ -2921,6 +3039,11 @@ select {
       );
       color: #fff;
     }
+  }
+
+  .day-end-btn {
+    grid-column: 3;
+    justify-self: start;
   }
 }
 

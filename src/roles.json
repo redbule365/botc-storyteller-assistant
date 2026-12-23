@@ -1158,6 +1158,58 @@
     "ability": "If you were funny today, you cannot die by exile."
   },
   {
+    "id": "steward",
+    "name": "Steward",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 45,
+    "firstNightReminder": "Point to a good player.",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": ["Know"],
+    "setup": false,
+    "ability": "You start knowing 1 good player."
+  },
+  {
+    "id": "alsaahir",
+    "name": "Alsaahir",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "Each day, you may publicly guess which players are Minions and which are Demons. If correct, good wins."
+  },
+  {
+    "id": "bingbi",
+    "name": "Bing Bi",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 53,
+    "otherNightReminder": "If marked Died today, point to a good player and remove the reminder. If killed tonight, point to an evil player.",
+    "reminders": ["Died today"],
+    "setup": false,
+    "ability": "If you die during the day, you learn a good player tonight. If you die at night, you learn an evil player tonight."
+  },
+  {
+    "id": "zealot",
+    "name": "Zealot",
+    "edition": "",
+    "team": "outsider",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "If 5 or more players live, you must vote on every nomination."
+  },
+  {
     "id": "noble",
     "name": "Noble",
     "edition": "",
@@ -1293,13 +1345,15 @@
     "name": "Nightwatchman",
     "edition": "",
     "team": "townsfolk",
-    "firstNight": 47,
-    "firstNightReminder": "The Nightwatchman may point to a player. Wake that player, show the 'This character selected you' card and the Nightwatchman token, then point to the Nightwatchman player.",
-    "otherNight": 65,
-    "otherNightReminder": "The Nightwatchman may point to a player. Wake that player, show the 'This character selected you' card and the Nightwatchman token, then point to the Nightwatchman player.",
-    "reminders": ["No ability"],
+    "firstNight": 48,
+    "firstNightReminder": "可选择一名玩家，向他指出守夜人。",
+    "otherNight": 66,
+    "otherNightReminder": "可选择一名玩家，向他指出守夜人。",
+    "reminders": [
+      "No ability"
+    ],
     "setup": false,
-    "ability": "Once per game, at night, choose a player: they learn who you are."
+    "ability": "每局游戏限一次，在夜晚时，你可以选择一名玩家：他会得知你是守夜人。"
   },
   {
     "id": "engineer",
@@ -1454,10 +1508,12 @@
     "firstNight": 0,
     "firstNightReminder": "",
     "otherNight": 39,
-    "otherNightReminder": "If a good living neighbour is drunk or poisoned, the Acrobat player dies.",
-    "reminders": ["Dead"],
+    "otherNightReminder": "检查邻近存活善良玩家的醉毒状态。",
+    "reminders": [
+      "Dead"
+    ],
     "setup": false,
-    "ability": "Each night*, if either good living neighbour is drunk or poisoned, you die."
+    "ability": "每个夜晚*，如果与你邻近的存活善良玩家之一醉酒或中毒，你死亡。"
   },
   {
     "id": "puzzlemaster",
@@ -1653,14 +1709,16 @@
     "name": "Lleech",
     "edition": "",
     "team": "demon",
-    "firstNight": 16,
-    "firstNightReminder": "The Lleech points to a player. Place the Poisoned reminder token.",
-    "otherNight": 34,
-    "otherNightReminder": "The Lleech points to a player. That player dies.",
-    "reminders": ["Dead",
-        "Poisoned"],
+    "firstNight": 15,
+    "firstNightReminder": "选择一名存活玩家作为宿主。",
+    "otherNight": 35,
+    "otherNightReminder": "选择一名玩家击杀。",
+    "reminders": [
+      "Dead",
+      "Poisoned"
+    ],
     "setup": false,
-    "ability": "Each night*, choose a player: they die. You start by choosing an alive player: they are poisoned - you die if & only if they die."
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。在你的首个夜晚，你要选择一名存活的玩家：他中毒，只有当他处于死亡状态时你才会立即死亡。"
   },
   {
     "id": "alhadikhia",
@@ -1736,6 +1794,115 @@
     "ability": "Once per day, you may choose to kill an alive neighbour, if your other alive neighbour agrees."
   },
   {
+    "id": "shugenja",
+    "name": "Shugenja",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 46,
+    "firstNightReminder": "告知最近邪恶玩家的方向。",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "在你的首个夜晚，你会得知距离最近的邪恶玩家位于你的顺时针还是逆时针方向。如果两侧的邪恶玩家与你距离相等，你得知的信息由说书人决定。"
+  },
+  {
+    "id": "dianxiaoer",
+    "name": "Dianxiaoer",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 43,
+    "firstNightReminder": "依次选择熟客和醉酒玩家。",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [
+      "Regular",
+      "Drunk"
+    ],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "在你的首个夜晚，你会得知两名善良玩家。他们之中会有一人醉酒，即使你已死亡。"
+  },
+  {
+    "id": "langzhong",
+    "name": "Langzhong",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 41,
+    "firstNightReminder": "选择一名玩家，输入能力相关词语。",
+    "otherNight": 55,
+    "otherNightReminder": "选择一名玩家，输入能力相关词语。",
+    "reminders": [],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "每个夜晚，你要选择一名玩家：你会得知一个与他能力相关的词语。"
+  },
+  {
+    "id": "wudaozhe",
+    "name": "Wudaozhe",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "remindersGlobal": [
+      "Is the Wudaozhe"
+    ],
+    "setup": true,
+    "ability": "你以为你是一个外来者，但你实际上不是。如果有邪恶玩家的能力选择了你或对你产生了影响，在该效果生效前你会变成一个不在场的镇民角色。"
+  },
+  {
+    "id": "hatter",
+    "name": "Hatter",
+    "edition": "",
+    "team": "outsider",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 41,
+    "otherNightReminder": "依次询问爪牙和恶魔是否换角。",
+    "reminders": [
+      "Tea Party Tonight"
+    ],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "如果你死亡，当晚爪牙和恶魔玩家可以选择变成新的爪牙和恶魔角色。"
+  },
+  {
+    "id": "nichen",
+    "name": "Nichen",
+    "edition": "",
+    "team": "outsider",
+    "firstNight": 38,
+    "firstNightReminder": "选择另一名玩家。",
+    "otherNight": 19,
+    "otherNightReminder": "唤醒另一方，告知阵营变化。",
+    "reminders": [
+      "Arch-nemesis"
+    ],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "在你的首个夜晚，你要选择除你以外的一名玩家：如果他先死于处决，你转变为邪恶；如果你先死于处决，他转变为邪恶。"
+  },
+  {
+    "id": "hundun",
+    "name": "Hundun",
+    "edition": "",
+    "team": "demon",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 33,
+    "otherNightReminder": "选择一名玩家，他死亡。",
+    "reminders": [
+      "Dead"
+    ],
+    "remindersGlobal": [],
+    "setup": true,
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。恶魔与爪牙互相不认识。当首次有爪牙死亡时，当晚他们会互相认识。[+1爪牙]"
+  },
+  {
     "id": "bianlianshi",
     "name": "Bianlianshi",
     "edition": "",
@@ -1748,6 +1915,139 @@
     "remindersGlobal": ["Is the Bianlianshi"],
     "setup": false,
     "ability": "Each day, if you are mad about being a good character (different from before), you might gain that character's ability tonight until the next dusk."
+  },
+  {
+    "id": "yinyangshi",
+    "name": "Yinyangshi",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 47,
+    "firstNightReminder": "展示两善两恶，其中两个在场。",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false,
+    "ability": "在你的首个夜晚，你会得知两个善良角色和两个邪恶角色，其中有且只有两个角色在场。"
+  },
+  {
+    "id": "daoshi",
+    "name": "Daoshi",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 22,
+    "otherNightReminder": "选择一名玩家。道士无法保护赌徒因自身能力造成的死亡。",
+    "reminders": [
+      "Dead"
+    ],
+    "setup": false,
+    "ability": "每个夜晚*，你要选择一名玩家：如果他是恶魔，你死亡，并且当晚不会再有其他玩家死亡。"
+  },
+  {
+    "id": "yangguren",
+    "name": "Yangguren",
+    "edition": "",
+    "team": "minion",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 38,
+    "otherNightReminder": "结算提名者死亡。",
+    "reminders": [
+      "Nominated",
+      "Dead"
+    ],
+    "setup": false,
+    "ability": "在你存活时提名你的玩家会在当晚死亡，即使你已死亡。"
+  },
+  {
+    "id": "taowu",
+    "name": "Taowu",
+    "edition": "",
+    "team": "demon",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 34,
+    "otherNightReminder": "选择一名玩家击杀。",
+    "reminders": [
+      "Dead"
+    ],
+    "setup": true,
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。每个夜晚限一次，如果你以这种方式杀死了一名外来者，当晚你可以再次行动。[+1外来者]"
+  },
+  {
+    "id": "alchemist",
+    "name": "Alchemist",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 5,
+    "firstNightReminder": "展示一个不在场的爪牙角色。",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "remindersGlobal": [
+      "Is the Alchemist"
+    ],
+    "setup": true,
+    "ability": "你拥有一个不在场的爪牙角色的能力。"
+  },
+  {
+    "id": "pixie",
+    "name": "Pixie",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 32,
+    "firstNightReminder": "选择一名在场镇民，展示其角色。",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [
+      "Mad",
+      "Has ability"
+    ],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "在你的首个夜晚，你会得知一个在场的镇民角色。如果你“疯狂”地证明你是该角色，当他死亡时你获得该角色的能力。"
+  },
+  {
+    "id": "highpriestess",
+    "name": "High Priestess",
+    "edition": "",
+    "team": "townsfolk",
+    "firstNight": 60,
+    "firstNightReminder": "指出最应该与其交流的玩家。",
+    "otherNight": 70,
+    "otherNightReminder": "指出最应该与其交流的玩家。",
+    "reminders": [],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "每个夜晚，你会得知一名说书人认为你最应该与其交流的玩家。"
+  },
+  {
+    "id": "heretic",
+    "name": "Heretic",
+    "edition": "",
+    "team": "outsider",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "对调胜负结果，即使你已死亡。"
+  },
+  {
+    "id": "boomdandy",
+    "name": "Boomdandy",
+    "edition": "",
+    "team": "minion",
+    "firstNight": 0,
+    "firstNightReminder": "",
+    "otherNight": 0,
+    "otherNightReminder": "",
+    "reminders": [],
+    "remindersGlobal": [],
+    "setup": false,
+    "ability": "如果你被处决，除三名玩家以外的其他所有玩家均会死亡。倒数十声后，被最多玩家手指指着的玩家死亡。"
   }
 ]
-

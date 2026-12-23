@@ -1,5 +1,9 @@
+import alsaahir from "../../engine/roles/alsaahir";
+import boomdandy from "../../engine/roles/boomdandy";
+import pixie from "../../engine/roles/pixie";
+import { makeRoleWinCandidate } from "../../engine/rules/victory";
 import { getRoleBehavior } from "../../engine/roles";
-import { evaluateNightKillProtection } from "../../engine/roles/bmrProtection";
+import { daoshiProtects, evaluateNightKillProtection, isLleechProtected } from "../../engine/roles/bmrProtection";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
@@ -18,6 +22,59 @@ import { cloneState, getPhaseInstanceKey } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 
 export default {
+  resolveDeathEvent({ state, rootState, getters, commit, dispatch }, confirm) {
+    const event = getters.pendingDeathEvent;
+    if (!event) return false;
+    const players = rootState.players.players;
+    const roles = rootState.roles;
+    const before = captureUndoSnapshot(state, rootState);
+    const stage = state.boomStage;
+    const actor = pixie.actor(players, roles);
+    const deaths = stage && boomdandy.deaths(players, stage, state.boomSelection, !confirm);
+    if (stage ? !deaths : actor < 0) return false;
+    commit("setApplyingTransaction", true);
+    let label;
+    if (stage) {
+      for (const targetIndex of deaths) {
+        const target = players[targetIndex];
+        commit("players/update", { player: target, property: "isDead", value: true }, { root: true });
+        markDayDeathReminders(commit, { players, targetIndex, target, roles, night: state.night });
+      }
+      label = deaths.length
+        ? "炸弹人：" + deaths.map((idx) => formatPlayerLabel(players[idx], idx)).join("、") + "死亡"
+        : "炸弹人：平票";
+      commit("setBoomStage", stage === "keep" ? "point" : "");
+    } else {
+      const role = roles.get(state.pixiePending);
+      if (confirm) {
+        if (role.id === "alchemist") {
+          commit("patchRoleState", {
+            playerKey: getPlayerKey(players[actor], actor),
+            patch: { pixieAlchemistNight: state.night + 1 },
+          });
+        }
+        commit("players/setGainedRole", { playerIndex: actor, role }, { root: true });
+        commit("players/setManagedReminder", {
+          playerIndex: actor,
+          reminder: {
+            role: "pixie", imageAlt: "pixie", name: roles.get("pixie").reminders[1],
+            storytellerKey: "pixie-ability", ...pixie.reminders[1],
+          },
+        }, { root: true });
+      }
+      label = confirm ? "小精灵获得" + role.name + "能力" : "小精灵未疯狂";
+      commit("setPixiePending", "");
+    }
+    commit("addEvent", { type: stage ? "death" : "ability", text: label });
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/resolveDeathEvent",
+      previousPlayers: before.players,
+      previousRoleStates: before.storyteller.roleStates,
+    });
+    commit("pushUndoEntry", createUndoEntry({ kind: stage ? "boomdandy" : "pixie", label, before }));
+    commit("setApplyingTransaction", false);
+    return true;
+  },
   setBianlianshiPendingRole(
     { state, rootState, getters, commit },
     { playerIndex, roleId = "" },
@@ -427,6 +484,76 @@ export default {
       closeMadnessPanel: true,
     });
   },
+  openAlsaahirPanel({ state, getters, commit }) {
+    if (state.phase !== "day" || !getters.alsaahirWindowInfo.active) return;
+    commit("setNominationMode", false);
+    commit("setAlsaahirPanelOpen", true);
+  },
+  closeAlsaahirPanel({ commit }) {
+    commit("setAlsaahirPanelOpen", false);
+  },
+  confirmAlsaahirGuess(
+    { state, rootState, getters, commit, dispatch },
+    { demonIndex, minionIndexes = [] } = {},
+  ) {
+    const info = getters.alsaahirWindowInfo;
+    const players = rootState.players.players;
+    if (!Array.isArray(minionIndexes)) return false;
+    const guesses = [demonIndex, ...minionIndexes];
+    if (
+      !info.active ||
+      getters.activeEvilTwinTask ||
+      guesses.some((i) => !Number.isInteger(i) || !players[i]) ||
+      new Set(guesses).size !== guesses.length
+    )
+      return false;
+
+    const before = captureUndoSnapshot(state, rootState);
+    const previousRoleStates = cloneState(state.roleStates);
+    const previousSpecialWinCandidates = [...state.specialWinCandidates];
+    const actor = players[info.index];
+    const correct = alsaahir.matches(
+      players,
+      rootState.roles,
+      demonIndex,
+      minionIndexes,
+    );
+    const label = (i) => formatPlayerLabel(players[i], i);
+    const result = !info.enabled ? "能力无效" : correct ? "猜中" : "猜错";
+    const text = `戏法师（${info.label}）猜测恶魔：${label(
+      demonIndex,
+    )}，爪牙：${minionIndexes.map(label).join("、") || "无"} · ${result}`;
+    commit("patchRoleState", {
+      playerKey: getPlayerKey(actor, info.index),
+      patch: { alsaahirDay: state.day },
+    });
+    if (correct && info.enabled) {
+      commit(
+        "addSpecialWinCandidate",
+        makeRoleWinCandidate({
+          roleId: "alsaahir",
+          player: actor,
+          // 戏法师即便转为邪恶，猜中时仍由善良阵营获胜。
+          loses: getPlayerAlignment(actor, rootState.roles) === "evil",
+          condition: "alsaahirGuessed",
+          reason: "戏法师猜中所有爪牙与恶魔，善良阵营获胜",
+        }),
+      );
+    }
+    commit("addEvent", { type: "day", text });
+    commit("setAlsaahirPanelOpen", false);
+    dispatch("reconcileGameState", {
+      mutationType: "storyteller/confirmAlsaahirGuess",
+      previousPlayers: snapshotPlayers(players),
+      previousRoleStates,
+      previousSpecialWinCandidates,
+    });
+    commit(
+      "pushUndoEntry",
+      createUndoEntry({ kind: "alsaahir", label: text, before }),
+    );
+    return true;
+  },
   openArtistPanel({ state, getters, commit }) {
     if (state.phase !== "day" || !getters.artistWindowInfo.active) return;
     commit("setNominationMode", false);
@@ -556,10 +683,11 @@ export default {
   confirmArbitraryDeathPanel({ state, rootState, commit, dispatch }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
     const players = rootState.players.players;
+    if (daoshiProtects(state.roleStates, state.night)) return;
     const targetIndexes = (state.arbitraryDeathSelection || []).filter(
       (idx) => {
         const target = players[idx];
-        return Boolean(target && !target.isDead);
+        return Boolean(target && !target.isDead && !isLleechProtected(target, players, rootState.roles));
       },
     );
     if (!targetIndexes.length) return;
@@ -1073,6 +1201,7 @@ export default {
     const isDay = state.phase === "day";
 
     const protection = evaluateNightKillProtection({
+      night: state.phase === "otherNight" ? state.night : undefined,
       target: tinker,
       targetIndex: tinkerIndex,
       roles: rootState.roles,

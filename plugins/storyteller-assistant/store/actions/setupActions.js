@@ -35,8 +35,10 @@ import {
   DEMON_KILL_ANIMATION_DURATION_MS,
   DEMON_KILL_SETTLE_MS,
   ROLE_CHANGE_FLIP_DURATION_MS,
+  REVIVAL_ANIMATION_DURATION_MS,
   pendingDemonKillTimers,
   pendingFakeDeathTimers,
+  pendingRevivalTimers,
   pendingRoleChangeTimers,
 } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
@@ -66,6 +68,7 @@ const FAKE_DEATH_DIRECT_DURATION_MS = 1320;
 const FAKE_DEATH_SNAP_DURATION_MS = 560;
 let demonKillAnimationSeq = 0;
 let fakeDeathAnimationSeq = 0;
+let revivalAnimationSeq = 0;
 
 export default {
   animateDemonKills({ rootState, commit }, payload = []) {
@@ -218,6 +221,34 @@ export default {
       commit("clearFakeDeathAnimations", seqMap);
     }, FAKE_DEATH_SNAP_DURATION_MS);
     pendingFakeDeathTimers.add(cleanupTimer);
+  },
+  animateRevivals({ rootState, commit }, payload = []) {
+    const isArrayPayload = Array.isArray(payload);
+    const playerIndexes = isArrayPayload
+      ? payload
+      : payload?.playerIndexes || [];
+    const playerKeys = [...new Set(playerIndexes)]
+      .map((playerIndex) => {
+        const player = rootState.players.players[playerIndex];
+        return player ? getPlayerKey(player, playerIndex) : "";
+      })
+      .filter(Boolean);
+    if (!playerKeys.length) return;
+    const entries = {};
+    const seqMap = {};
+    playerKeys.forEach((playerKey) => {
+      revivalAnimationSeq += 1;
+      entries[playerKey] = {
+        seq: revivalAnimationSeq,
+      };
+      seqMap[playerKey] = revivalAnimationSeq;
+    });
+    commit("setRevivalAnimations", entries);
+    const cleanupTimer = setTimeout(() => {
+      pendingRevivalTimers.delete(cleanupTimer);
+      commit("clearRevivalAnimations", seqMap);
+    }, REVIVAL_ANIMATION_DURATION_MS);
+    pendingRevivalTimers.add(cleanupTimer);
   },
   animateRoleChanges({ state, rootState, commit }, payload = []) {
     const isArrayPayload = Array.isArray(payload);
@@ -463,12 +494,13 @@ export default {
     const player = players[playerIndex];
     const disguiseRole = rootState.roles.get(disguiseRoleId);
     const puppet = player?.role?.id === "marionette";
-    const name = puppet ? "提线木偶" : "酒鬼";
+    const sage = player?.role?.id === "wudaozhe";
+    const name = sage ? "悟道者" : puppet ? "提线木偶" : "酒鬼";
     if (!player || !disguiseRole) return;
     if (
       puppet
         ? !canChooseMarionetteRole(disguiseRole, players, playerIndex)
-        : disguiseRole.team !== "townsfolk"
+        : disguiseRole.team !== (sage ? "outsider" : "townsfolk")
     )
       return;
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -485,6 +517,7 @@ export default {
         },
         { root: true },
       );
+      if (sage) markWudaozhe(commit, playerIndex, player.role);
       if (puppet) {
         (rootState.players.bluffs || []).forEach((role, index) => {
           if (role?.id === disguiseRole.id)
@@ -1182,20 +1215,23 @@ export default {
       // 1. Perceived good roles
       players.forEach((player, playerIndex) => {
         if (
-          ["drunk", "marionette"].includes(player?.role?.id) &&
+          ["drunk", "marionette", "wudaozhe"].includes(player?.role?.id) &&
           !player.gainedRole?.id
         ) {
           const pick =
             player.role.id === "marionette"
               ? pickMarionetteDisguiseRole
               : pickDrunkDisguiseRole;
+          const sage = player.role.id === "wudaozhe";
           const disguiseRole = pick({
+            team: sage ? "outsider" : "townsfolk",
             bluffs: rootState.players.bluffs,
             players,
             roles,
             random,
           });
           if (disguiseRole) {
+            if (sage) markWudaozhe(commit, playerIndex, player.role);
             commit(
               "players/setGainedRole",
               { playerIndex, role: disguiseRole },
@@ -1533,6 +1569,9 @@ export default {
           getPlayerAlignment(player, rootState.roles),
         ),
       });
+      players.forEach((player, i) => {
+        if (player.role.id === "wudaozhe") markWudaozhe(commit, i, player.role);
+      });
       dispatch("initializeGameEffects");
       const hasEvilTwin = players.some(
         (player) => player.role?.id === "eviltwin",
@@ -1601,3 +1640,21 @@ export default {
     }
   },
 };
+
+function markWudaozhe(commit, playerIndex, role) {
+  commit(
+    "players/setManagedReminder",
+    {
+      playerIndex,
+      reminder: {
+        role: role.id,
+        imageAlt: role.id,
+        name: role.remindersGlobal[0],
+        storytellerKey: "wudaozhe-identity",
+        lifecycle: "identity",
+        effect: "wudaozhe",
+      },
+    },
+    { root: true },
+  );
+}

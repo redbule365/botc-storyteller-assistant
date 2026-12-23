@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T18:08:31.538Z",
+  "updatedAt": "2026-12-23T09:12:52.304Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -108,6 +108,15 @@
     },
     "exorcist": {
       "otherNightReminder": "选择一名玩家（与上一夜不同）。如果选中了恶魔，唤醒恶魔指向驱魔人。"
+    },
+    "assassin": {
+      "otherNightReminder": "限一次，刺杀一名玩家。"
+    },
+    "gossip": {
+      "otherNightReminder": "如果白天的声明为真，会有一名玩家死亡。"
+    },
+    "shabaloth": {
+      "otherNightReminder": "让沙巴洛斯选择两名玩家，他们死亡；说书人决定是否复活上夜目标。"
     }
   },
   "system": {

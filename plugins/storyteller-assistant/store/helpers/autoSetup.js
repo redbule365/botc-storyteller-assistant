@@ -160,7 +160,9 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
 
   // Perceived good roles
   const missingDisguise = players.some(
-    (p) => ["drunk", "marionette"].includes(p?.role?.id) && !p?.gainedRole?.id,
+    (p) =>
+      ["drunk", "marionette", "wudaozhe"].includes(p?.role?.id) &&
+      !p?.gainedRole?.id,
   );
   if (missingDisguise) {
     return { canAutoSetup: true, isFullyConfigured: false };
@@ -441,6 +443,7 @@ export const pickMarionetteDisguiseRole = ({
   ) || null;
 
 export const pickDrunkDisguiseRole = ({
+  team = "townsfolk",
   players = [],
   roles,
   random = Math.random,
@@ -450,7 +453,7 @@ export const pickDrunkDisguiseRole = ({
     players.flatMap((p) => [p?.role?.id, p?.gainedRole?.id]).filter(Boolean),
   );
   const townsfolk = Array.from(roles.values()).filter(
-    (role) => role?.team === "townsfolk",
+    (role) => role?.team === team,
   );
   const notInPlay = townsfolk.filter((role) => !inPlayIds.has(role.id));
   return pickRandom(notInPlay.length ? notInPlay : townsfolk, random) || null;

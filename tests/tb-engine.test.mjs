@@ -1072,3 +1072,95 @@ test("14. Drunk Fortune Teller optional Red Herring setup: allows any non-travel
     false,
   );
 });
+
+test("15. Monk protection blocks non-Imp demons (No Dashii / Vortox / Fang Gu / Vigormortis)", () => {
+  const cases = [
+    {
+      demonId: "nodashii",
+      roles: ["clockmaker", "artist", "sweetheart", "witch", "nodashii"],
+      targetIndex: 1,
+    },
+    {
+      demonId: "vortox",
+      roles: ["clockmaker", "artist", "sweetheart", "witch", "vortox"],
+      targetIndex: 1,
+      executeIndex: 0,
+    },
+    {
+      demonId: "fanggu",
+      roles: ["clockmaker", "dreamer", "sweetheart", "witch", "fanggu"],
+      targetIndex: 2,
+    },
+    {
+      demonId: "vigormortis",
+      roles: ["clockmaker", "artist", "sweetheart", "witch", "vigormortis"],
+      targetIndex: 3,
+      extraTargetIndex: 0,
+    },
+  ];
+  for (const {
+    demonId,
+    roles,
+    targetIndex,
+    extraTargetIndex,
+    executeIndex,
+  } of cases) {
+    const store = createTestStore("snv", roles);
+    store.dispatch("storyteller/startGame");
+    store.dispatch("storyteller/beginDay");
+    if (executeIndex !== undefined) {
+      store.dispatch("storyteller/beginDayExecution");
+      store.dispatch("storyteller/selectPlayer", executeIndex);
+      store.dispatch("storyteller/confirmDayExecution");
+    }
+    store.dispatch("storyteller/beginNight", []);
+    const demonStep = advanceToStep(store, demonId);
+    store.commit("players/setManagedReminder", {
+      playerIndex: targetIndex,
+      reminder: {
+        role: "monk",
+        imageAlt: "monk",
+        name: "安全",
+        lifecycle: "duration",
+        effect: "monkProtected",
+        sourceBound: false,
+        expires: "nextDawn",
+        storytellerKey: "test-monk-protected",
+      },
+    });
+    const selected =
+      extraTargetIndex !== undefined
+        ? [targetIndex, extraTargetIndex]
+        : [targetIndex];
+    assert.equal(
+      isPlayerProtectedByMonk(
+        store.state.players.players[targetIndex],
+        store.state.roles,
+      ),
+      true,
+      `target ${targetIndex} should be monkProtected before ${demonId} acts`,
+    );
+    store.commit("storyteller/setSelectionPlayers", {
+      stepId: demonStep.id,
+      playerIndexes: selected,
+    });
+    store.dispatch("storyteller/completeNightStep", demonStep);
+    assert.equal(
+      store.state.players.players[targetIndex].isDead,
+      false,
+      `${demonId} must not kill a Monk-protected target`,
+    );
+    assert.equal(
+      store.state.players.players[4].isDead,
+      false,
+      `${demonId} must not die (e.g. Fang Gu jump) when target is Monk-protected`,
+    );
+    assert.equal(
+      store.state.players.players[targetIndex].reminders.some(
+        (r) => r.effect === "killedByDemon",
+      ),
+      false,
+      `${demonId} must not place killedByDemon reminder on Monk-protected target`,
+    );
+  }
+});

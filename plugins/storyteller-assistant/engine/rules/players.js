@@ -162,6 +162,13 @@ export const isPlayerActuallyAlive = (player, roles) =>
 export const isPlayerDrunk = (player, roles) =>
   isPlayerTheDrunk(player, roles) || playerHasEffect(player, "drunk", roles);
 
+export const getLleechHostIndex = (players, roles) =>
+  players.findIndex((player) =>
+    player.reminders?.some(
+      (r) => r.role === "lleech" && reminderHasEffect(r, "poisoned", roles),
+    ),
+  );
+
 export const isPlayerPoisoned = (player, roles) =>
   playerHasEffect(player, "poisoned", roles);
 

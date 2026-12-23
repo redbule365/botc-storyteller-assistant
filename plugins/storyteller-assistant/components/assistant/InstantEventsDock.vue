@@ -197,6 +197,16 @@
       </button>
 
       <button
+        v-if="showAlsaahirEvent"
+        type="button"
+        class="hub-top-arbitrary-btn is-artist"
+        :class="{ active: isAlsaahirPanelActive, 'is-standby': !isAlsaahirPanelActive }"
+        @click="$emit('toggle-alsaahir')"
+      >
+        <font-awesome-icon icon="question" />
+        <span>戏法师</span>
+      </button>
+      <button
         v-if="showRightDockArtist"
         type="button"
         class="hub-top-arbitrary-btn is-artist"
@@ -311,6 +321,16 @@
         <span>猎手</span>
       </button>
 
+      <button
+        v-if="pendingDeathEvent"
+        type="button"
+        class="hub-top-arbitrary-btn is-madness"
+        :class="{ active: !storyteller.collapsed }"
+        @click="$store.commit('storyteller/setCollapsed', false)"
+      >
+        <font-awesome-icon icon="hand-point-right" />
+        <span>{{ pendingDeathEvent.name }}</span>
+      </button>
       <button
         v-if="showRightDockPsychopath"
         type="button"
@@ -591,6 +611,10 @@ export default {
       type: Boolean,
       default: false,
     },
+    showAlsaahirEvent: {
+      type: Boolean,
+      default: false,
+    },
     showArtistEvent: {
       type: Boolean,
       default: false,
@@ -654,6 +678,7 @@ export default {
       "klutzDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
+      "isAlsaahirPanelActive",
       "isArtistPanelActive",
       "artistWindowInfo",
       "isAmnesiacPanelActive",
@@ -662,6 +687,7 @@ export default {
       "damselGuessWindowInfo",
       "isSlayerPanelActive",
       "slayerWindowInfo",
+      "pendingDeathEvent",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "isTinkerPanelActive",
@@ -764,10 +790,12 @@ export default {
           this.showRightDockSweetheart ||
           this.showRightDockKlutz ||
           this.showRightDockMadness ||
+          this.showAlsaahirEvent ||
           this.showRightDockArtist ||
           this.showRightDockAmnesiac ||
           this.showRightDockDamsel ||
           this.showSlayerEvent ||
+          this.pendingDeathEvent ||
           this.showRightDockPsychopath ||
           this.showRightDockBianlianshi ||
           this.showRightDockTinker ||

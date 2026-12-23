@@ -52,6 +52,7 @@ const faIcons = [
   "Flask",
   "Forward",
   "Gavel",
+  "GlassCheers",
   "HandPaper",
   "HandPointRight",
   "Heart",

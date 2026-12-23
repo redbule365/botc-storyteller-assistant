@@ -1,3 +1,5 @@
+import { validYinyangshi } from "../engine/roles/ccml";
+import { directions } from "../engine/roles/shugenja";
 import projectCards from "./cards.json";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { computeTbInfoHelper } from "../engine/roles/tbInfo";
@@ -211,19 +213,23 @@ const buildStepRuntimeContext = ({
     roles,
     selection?.characterSlots?.evil,
   );
-  const validBluffs = (bluffs || []).filter((role) => role && role.id);
+  const validBluffs = step?.recognitionKey
+    ? []
+    : (bluffs || []).filter((role) => role && role.id);
   const demonSeats = players
     .map((player, idx) =>
       player?.role?.team === "demon" ? formatSeat(players, idx) : "",
     )
     .filter(Boolean);
-  const minionSeats = players
-    .map((player, idx) =>
-      player?.role?.team === "minion" && player.role.id !== "marionette"
-        ? formatSeat(players, idx)
-        : "",
-    )
-    .filter(Boolean);
+  const minionSeats = step?.isPoppyGrowerMasked
+    ? []
+    : players
+        .map((player, idx) =>
+          player?.role?.team === "minion" && player.role.id !== "marionette"
+            ? formatSeat(players, idx)
+            : "",
+        )
+        .filter(Boolean);
 
   const twinIdx = getEvilTwinPlayerIndex(players);
   const goodTwinSeat =
@@ -692,7 +698,7 @@ export const buildStepPresetCards = ({
   if (step.sourceRoleId && step.sourceRoleId !== "marionette")
     matchRoleIds.add(step.sourceRoleId);
 
-  const boundCards = (libraryCards || []).filter(
+  const boundCards = (step.recognitionKey ? [] : libraryCards || []).filter(
     (card) =>
       !(
         step.roleId === "demon-info" &&
@@ -1104,6 +1110,7 @@ export const buildStepPresetCards = ({
               : "请配合手势指向爪牙",
           }),
         );
+      if (step.recognitionKey) break;
       cards.push(
         makePresetCard({
           id: "demon_info_bluffs",
@@ -1374,6 +1381,24 @@ export const buildStepPresetCards = ({
       break;
     }
 
+    case "yinyangshi": {
+      const slots = selection?.characterSlots || {};
+      if (!roles || !validYinyangshi(step, slots, players, roles)) return [];
+      const shown = step.action.characterSlots.map((slot) => roles.get(slots[slot.key]));
+      return [makePresetCard({
+        id: "yinyangshi_roles", title: "阴阳师信息", content: "其中有且只有两个角色在场",
+        roles: shown, storytellerNote: note,
+      })];
+    }
+    case "nightwatchman": {
+      if (!step.abilityActive || !selectedPlayers.length) return [];
+      return [makePresetCard({
+        id: "nightwatchman_reveal", title: "守夜人",
+        content: (step.sourcePlayerIndex + 1) + "号是守夜人",
+        roles: [roles.get("nightwatchman")],
+        storytellerNote: "唤醒" + (selectedPlayers[0] + 1) + "号玩家",
+      })];
+    }
     case "dreamer": {
       const targetPlayer = selectedPlayers.length
         ? players[selectedPlayers[0]]
@@ -1551,6 +1576,81 @@ export const buildStepPresetCards = ({
       break;
     }
 
+    case "shugenja":
+    case "langzhong":
+    case "dianxiaoer": {
+      let content = "";
+      if (step.roleId === "shugenja") {
+        const options = directions(
+          players,
+          step.sourcePlayerIndex,
+          step.informationPolicy,
+          roles,
+        );
+        content =
+          options.length === 1
+            ? options[0]
+            : options.includes(selection?.secretWord)
+            ? selection.secretWord
+            : "";
+      } else if (step.roleId === "langzhong" && selectedPlayers.length === 1) {
+        content = selection?.secretWord?.trim();
+      } else if (step.roleId === "dianxiaoer" && selectedPlayers.length === 2) {
+        content =
+          [...selectedPlayers]
+            .sort((a, b) => a - b)
+            .map((i) => formatSeat(players, i))
+            .join("、") + " 是善良玩家";
+      }
+      if (content)
+        cards.push(
+          makePresetCard({
+            id: step.roleId + "_info",
+            title: step.roleName + "信息",
+            content,
+            storytellerNote: note,
+            fontSize: 44,
+            defaultActive: true,
+          }),
+        );
+      break;
+    }
+    case "highpriestess":
+    case "pixie":
+    case "alchemist": {
+      const role = step.roleId === "alchemist"
+        ? getRoleFromMap(roles, selection.characterId)
+        : players[selectedPlayers[0]]?.role;
+      const point = step.roleId === "highpriestess";
+      if (point ? selectedPlayers.length !== 1 : !role?.id) break;
+      cards.push(makePresetCard({
+        id: step.roleId + "_info",
+        title: step.roleName + "信息",
+        content: point ? "请与" + formatSeat(players, selectedPlayers[0]) + "交流" : role.name,
+        roles: point ? [] : [role],
+        storytellerNote: note,
+        fontSize: 44,
+        defaultActive: true,
+      }));
+      break;
+    }
+    case "steward":
+    case "bingbi": {
+      if (selectedPlayers.length !== 1) break;
+      const alignment = step.action.learnAlignment === "good" ? "善良" : "邪恶";
+      cards.push(
+        makePresetCard({
+          id: `${step.roleId}_info`,
+          title: `${step.roleName}信息`,
+          content: `${formatSeat(players, selectedPlayers[0])} 是${alignment}玩家`,
+          icon: "☞",
+          storytellerNote: note,
+          fontSize: 44,
+          defaultActive: true,
+        }),
+      );
+      break;
+    }
     case "ravenkeeper": {
       const info = computeTbInfoHelper({ step, players, roles, selection });
       const role = info?.targetRole || null;

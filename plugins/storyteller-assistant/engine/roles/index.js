@@ -1,6 +1,24 @@
 import { COMMON_ROLE_ACTIONS } from "./actions";
 import alhadikhia from "./alhadikhia";
 import amnesiac from "./amnesiac";
+import alchemist from "./alchemist";
+import pixie from "./pixie";
+import highpriestess from "./highpriestess";
+import heretic from "./heretic";
+import boomdandy from "./boomdandy";
+import shugenja from "./shugenja";
+import dianxiaoer from "./dianxiaoer";
+import langzhong from "./langzhong";
+import wudaozhe from "./wudaozhe";
+import hatter from "./hatter";
+import nichen from "./nichen";
+import { yinyangshi, daoshi, nightwatchman, acrobat, yangguren, taowu } from "./ccml";
+import lleech from "./lleech";
+import hundun from "./hundun";
+import steward from "./steward";
+import alsaahir from "./alsaahir";
+import bingbi from "./bingbi";
+import zealot from "./zealot";
 import artist from "./artist";
 import atheist from "./atheist";
 import balloonist from "./balloonist";
@@ -86,6 +104,29 @@ import witch from "./witch";
 const getSpecialRoleBehaviors = () => ({
   alhadikhia,
   amnesiac,
+  alchemist,
+  pixie,
+  highpriestess,
+  heretic,
+  boomdandy,
+  shugenja,
+  dianxiaoer,
+  langzhong,
+  wudaozhe,
+  hatter,
+  nichen,
+  yinyangshi,
+  daoshi,
+  nightwatchman,
+  acrobat,
+  yangguren,
+  lleech,
+  taowu,
+  hundun,
+  steward,
+  alsaahir,
+  bingbi,
+  zealot,
   artist,
   assassin: assassinBehavior,
   atheist,

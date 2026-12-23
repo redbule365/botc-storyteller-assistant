@@ -158,6 +158,74 @@
     "isOfficial": false
   },
   {
+    "id": "fyj",
+    "name": "风雅集",
+    "author": "苏通染",
+    "description": "古典雅意与诡谲博弈并存的进阶剧本。修行者、店小二、郎中与悟道者抽丝剥茧，应对帽匠、逆臣的局势突变，以及混沌、诺-达鲺、涡流与小恶魔带来的多重考验。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "librarian",
+      "shugenja",
+      "dianxiaoer",
+      "empath",
+      "fortuneteller",
+      "langzhong",
+      "undertaker",
+      "monk",
+      "savant",
+      "bianlianshi",
+      "artist",
+      "wudaozhe",
+      "ravenkeeper",
+      "hatter",
+      "barber",
+      "drunk",
+      "nichen",
+      "cerenovus",
+      "witch",
+      "marionette",
+      "scarletwoman",
+      "hundun",
+      "nodashii",
+      "imp",
+      "vortox"
+    ],
+    "fabled": [
+      "spiritofivory"
+    ],
+    "isOfficial": false
+  },
+  {
+    "id": "jcjc",
+    "name": "将错就错",
+    "author": "刘中奇",
+    "description": "高信息量与多重认知偏差交织的进阶剧本。事务官、秉笔、戏法师与食人族联手破局，直面酒鬼、疯子、提线木偶与诺-达鲺、涡流的真假迷雾。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "steward",
+      "chef",
+      "chambermaid",
+      "empath",
+      "cannibal",
+      "alsaahir",
+      "flowergirl",
+      "savant",
+      "seamstress",
+      "bingbi",
+      "drunk",
+      "lunatic",
+      "zealot",
+      "scarletwoman",
+      "godfather",
+      "marionette",
+      "nodashii",
+      "vortox"
+    ],
+    "isOfficial": false
+  },
+  {
     "id": "jcj",
     "name": "江城★决",
     "author": "际尘",
@@ -226,5 +294,81 @@
       "pukka"
     ],
     "isOfficial": false
+  },
+  {
+    "id": "ccml",
+    "name": "初出茅庐",
+    "author": "刘中奇",
+    "description": "经典博弈与东方奇术交融的进阶剧本。阴阳师、道士与守夜人携手探明局势，直面养蛊人、魔鬼代言人与痢蛭、梼杌等四大恶魔的致命威胁。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "yinyangshi",
+      "grandmother",
+      "noble",
+      "empath",
+      "flowergirl",
+      "gambler",
+      "daoshi",
+      "savant",
+      "tealady",
+      "fool",
+      "fisherman",
+      "nightwatchman",
+      "oracle",
+      "moonchild",
+      "klutz",
+      "acrobat",
+      "drunk",
+      "yangguren",
+      "devilsadvocate",
+      "godfather",
+      "poisoner",
+      "lleech",
+      "nodashii",
+      "taowu",
+      "imp"
+    ],
+    "fabled": [
+      "bootlegger",
+      "huangchengsi",
+      "antiquer"
+    ],
+    "isOfficial": false
+  },
+  {
+    "id": "xzbh",
+    "name": "嚣张跋扈",
+    "author": "刘中奇",
+    "description": "高爆发与强规则碰撞的进阶剧本。炼金术士、小精灵与食人族轮番借力，精神病患者、炸弹人与异端分子彻底打破常规节奏，痢蛭与小恶魔在暗处掌控生死。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "isOfficial": false,
+    "roles": [
+      "alchemist",
+      "pixie",
+      "sailor",
+      "fortuneteller",
+      "highpriestess",
+      "snakecharmer",
+      "savant",
+      "fisherman",
+      "tealady",
+      "cannibal",
+      "heretic",
+      "damsel",
+      "zealot",
+      "devilsadvocate",
+      "psychopath",
+      "boomdandy",
+      "imp",
+      "lleech"
+    ],
+    "fabled": [
+      "sentinel"
+    ],
+    "jinxes": [
+      "痢蛭&异端分子：如果痢蛭选择异端分子作为宿主，痢蛭死亡时异端分子仍会中毒。"
+    ]
   }
 ]

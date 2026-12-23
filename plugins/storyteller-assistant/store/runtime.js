@@ -73,6 +73,11 @@ const SNAPSHOT_SKIP_STORYTELLER_MUTATIONS = new Set([
   "storyteller/setDemonKillAnimations",
   "storyteller/advanceDemonKillAnimations",
   "storyteller/clearDemonKillAnimations",
+  "storyteller/setFakeDeathAnimations",
+  "storyteller/advanceFakeDeathAnimations",
+  "storyteller/clearFakeDeathAnimations",
+  "storyteller/setRevivalAnimations",
+  "storyteller/clearRevivalAnimations",
   "storyteller/startRoleChangeAnimation",
   "storyteller/finishRoleChangeAnimation",
   "storyteller/setCollapsed",
@@ -351,6 +356,12 @@ export default (store) => {
           Object.keys(state.storyteller.demonKillAnimations || {}).length
         ) {
           store.commit("storyteller/clearDemonKillAnimations");
+        }
+        if (
+          state.storyteller &&
+          Object.keys(state.storyteller.revivalAnimations || {}).length
+        ) {
+          store.commit("storyteller/clearRevivalAnimations");
         }
         if (
           state.storyteller &&

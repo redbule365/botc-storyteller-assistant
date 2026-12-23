@@ -435,8 +435,38 @@
 
         <template v-else>
           <template v-if="hasUseConfirmation">
-            <div class="inline-prompt">
-              {{ confirmPromptText }}
+            <div class="confirm-header-row">
+              <div class="inline-prompt">
+                {{ confirmPromptText }}
+              </div>
+              <div
+                v-if="!requiresUseConfirmation && currentStep.action.players"
+                class="confirm-target-inline"
+              >
+                <span
+                  class="target-counter"
+                  :class="{
+                    ready:
+                      displayedTargetIndexes.length === requiredTargetCount,
+                  }"
+                >
+                  目标 {{ displayedTargetIndexes.length }}/{{
+                    requiredTargetCount
+                  }}
+                </span>
+                <div v-if="displayedTargetIndexes.length" class="target-chips">
+                  <span
+                    v-for="idx in displayedTargetIndexes"
+                    :key="idx"
+                    class="target-chip"
+                  >
+                    {{ formatPlayerLabel(idx) }}
+                  </span>
+                </div>
+                <span v-else-if="requiredTargetCount === 0" class="target-empty">
+                  无需选择目标
+                </span>
+              </div>
             </div>
             <div class="hub-actions compact">
               <button
@@ -463,6 +493,66 @@
           </template>
 
           <template v-if="!requiresUseConfirmation">
+            <div
+              v-if="currentStep.roleId === 'shugenja'"
+              class="hub-actions compact"
+            >
+              <button
+                v-for="direction in directionOptions"
+                :key="direction"
+                type="button"
+                class="hub-btn grow"
+                :class="
+                  directionOptions.length === 1 ||
+                  currentSelection.secretWord === direction
+                    ? 'primary'
+                    : 'secondary'
+                "
+                @click="setNightWord(direction)"
+              >
+                {{ direction }}
+              </button>
+            </div>
+            <div
+              v-if="currentStep.roleId === 'langzhong'"
+              class="tb-imp-branch ybkh-branch"
+            >
+              <input
+                class="ybkh-text-input"
+                placeholder="能力相关词语"
+                :value="currentSelection.secretWord"
+                @input="setNightWord($event.target.value)"
+              />
+            </div>
+            <div
+              v-if="currentStep.roleId === 'dianxiaoer'"
+              class="inline-prompt"
+            >
+              先选熟客，再选醉酒玩家
+            </div>
+            <div
+              v-for="choice in roleChoices"
+              :key="choice.key"
+              class="inline-prompt"
+            >
+              <span>{{ choice.label }}</span>
+              <select
+                class="ybkh-text-input"
+                :value="currentSelection.characterSlots[choice.key] || ''"
+                @change="setRoleChoice(choice.key, $event.target.value)"
+              >
+                <option value="">
+                  {{ choice.key === "awaken" ? "选择镇民" : "保持不变" }}
+                </option>
+                <option
+                  v-for="role in choice.roles"
+                  :key="role.id"
+                  :value="role.id"
+                >
+                  {{ role.name }}
+                </option>
+              </select>
+            </div>
             <div v-if="isSageStep" class="sage-helper-bar">
               <div v-if="sageKillerSummary" class="sage-killer-row">
                 <span class="sage-killer-label">
@@ -505,6 +595,7 @@
 
             <div
               v-if="
+                !hasUseConfirmation &&
                 currentStep.action.players &&
                 !(
                   currentStep.action.selectionMode === 'po' &&
@@ -522,7 +613,6 @@
                       displayedTargetIndexes.length === requiredTargetCount,
                   }"
                 >
-                  <font-awesome-icon icon="hand-point-right" />
                   目标 {{ displayedTargetIndexes.length }}/{{
                     requiredTargetCount
                   }}
@@ -587,9 +677,9 @@
                     </span>
                   </span>
                 </div>
-                <span v-else class="target-empty">{{
-                  requiredTargetCount === 0 ? "无需选择目标" : "点选玩家座位"
-                }}</span>
+                <span v-else-if="requiredTargetCount === 0" class="target-empty">
+                  无需选择目标
+                </span>
               </div>
             </div>
 
@@ -798,7 +888,7 @@
                   class="ybkh-text-input"
                   placeholder="输入告知灵言师的关键词…"
                   :value="currentSelection.secretWord"
-                  @input="setMezephelesSecretWord($event.target.value)"
+                  @input="setNightWord($event.target.value)"
                 />
               </template>
               <template v-else>
@@ -884,13 +974,10 @@
 
             <div
               v-if="shabalothRegurgitateCandidates.length"
-              class="tb-imp-branch"
+              class="tb-imp-branch is-inline-row"
             >
-              <div class="inline-prompt">
-                <font-awesome-icon icon="undo" />
-                <span>反刍复活（可选）</span>
-              </div>
-              <div class="tb-choice-chips">
+              <span class="inline-prompt">反刍</span>
+              <div class="tb-choice-chips is-single-row">
                 <button
                   type="button"
                   class="tb-choice-chip"
@@ -910,8 +997,7 @@
                   }"
                   @click="setBmrSecondaryIndex(cand.playerIndex)"
                 >
-                  {{ cand.label
-                  }}{{ cand.roleName ? `（${cand.roleName}）` : "" }}
+                  {{ cand.label }}
                 </button>
               </div>
             </div>
@@ -1070,6 +1156,7 @@
                 currentStep.action.characterSlots.length
               "
               class="char-pick-slots"
+              :class="{ 'four-slots': currentStep.roleId === 'yinyangshi' }"
             >
               <button
                 v-for="slot in currentStep.action.characterSlots"
@@ -1094,7 +1181,18 @@
             </div>
 
             <div
-              v-else-if="currentStep.action.characters"
+              v-else-if="currentStep.roleId === 'alchemist'"
+              class="hub-actions compact"
+            >
+              <button
+                v-for="role in alchemistChoices"
+                :key="role.id"
+                class="hub-btn grow"
+                :class="currentSelection.characterId === role.id ? 'primary' : 'secondary'"
+                @click="$store.commit('storyteller/setSelectionCharacter', { stepId: currentStep.id, characterId: role.id })"
+              >{{ role.name }}</button>
+            </div>
+            <div v-else-if="currentStep.action.characters"
               class="char-pick-row"
               :class="{
                 'hub-actions compact': currentStep.action.allowZeroOutsiders,
@@ -1224,6 +1322,10 @@
 </template>
 
 <script>
+import { awakeningTarget, awakeningRoles } from "../../engine/roles/wudaozhe";
+import { absentMinions } from "../../engine/roles/alchemist";
+import { directions } from "../../engine/roles/shugenja";
+import { teaGuests } from "../../engine/roles/hatter";
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
 import {
@@ -1330,6 +1432,13 @@ export default {
       if (!this.currentStep || !this.currentStep.roleId) return null;
       if (this.currentStep.isRoleChangeNotify) {
         return this.players[this.currentStep.sourcePlayerIndex]?.role || null;
+      }
+      if (["drunk", "marionette"].includes(this.currentStep.sourceRoleId)) {
+        return (
+          this.roles.get(this.currentStep.sourceRoleId) ||
+          this.roles.get(this.currentStep.roleId) ||
+          null
+        );
       }
       return this.roles.get(this.currentStep.roleId) || null;
     },
@@ -1464,6 +1573,10 @@ export default {
       return info.recommendation || "";
     },
     confirmPromptText() {
+      if (this.currentStep?.roleId === "gossip") {
+        const note = (this.storyteller.gossipNote || "").trim();
+        return note || "声明是否为真";
+      }
       const promptKey =
         this.currentStep?.action?.confirmPromptKey || "oncePerGamePrompt";
       return this.copyText(promptKey);
@@ -1477,10 +1590,56 @@ export default {
     confirmUseIcon() {
       return this.currentStep?.action?.confirmUseIcon || "check";
     },
+    directionOptions() {
+      const step = this.currentStep;
+      return directions(
+        this.players,
+        step.sourcePlayerIndex,
+        step.informationPolicy,
+        this.roles,
+      );
+    },
+    roleChoices() {
+      const step = this.currentStep;
+      const selection = this.currentSelection;
+      if (step.roleId === "hatter") {
+        return teaGuests(this.players, this.roles).map(({ index, team }) => ({
+          key: String(index),
+          label: index + 1 + "号 " + this.players[index].role.name,
+          roles: Array.from(this.roles.values()).filter(
+            (role) =>
+              role.team === team &&
+              !this.players.some((p) => p.role.id === role.id) &&
+              !Object.entries(selection.characterSlots).some(
+                ([key, id]) => key !== String(index) && id === role.id,
+              ),
+          ),
+        }));
+      }
+      const i = awakeningTarget(
+        step,
+        selection.playerIndexes,
+        this.players,
+        this.roles,
+      );
+      return i < 0
+        ? []
+        : [
+            {
+              key: "awaken",
+              label: i + 1 + "号 悟道者",
+              roles: awakeningRoles(this.players, this.roles),
+            },
+          ];
+    },
+    alchemistChoices() {
+      return absentMinions(this.players, this.roles);
+    },
     showInteractiveCard() {
       if (!this.currentStep) return false;
       return Boolean(
-        this.currentStep.roleId === "philosopher" ||
+        ["shugenja", "hatter", "wudaozhe"].includes(this.currentStep.roleId) ||
+          this.currentStep.roleId === "philosopher" ||
           this.currentStep.roleId === "courtier" ||
           this.isEngineerStep ||
           this.requiresUseConfirmation ||
@@ -1683,12 +1842,13 @@ export default {
         night: this.storyteller.night || 1,
       });
       if (goonTrigger) {
+        const isAssassin = step.roleId === "assassin";
         warnings.push(
           `选中莽夫（${goonTrigger.goonLabel}）：确认后 ${
             goonTrigger.actorLabel
           } 将醉酒至黄昏，莽夫转为${
             goonTrigger.newAlignment === "evil" ? "邪恶" : "善良"
-          }阵营，本次能力失效！`,
+          }阵营${isAssassin ? "，但刺客仍会击杀莽夫！" : "，本次能力失效！"}`,
         );
       }
 
@@ -1777,13 +1937,6 @@ export default {
               );
             }
           }
-        }
-      } else if (step.roleId === "gossip") {
-        headline = this.storyteller.gossipStatementTrue
-          ? "白天已标记：造谣者声明为真"
-          : "造谣者白日声明裁定";
-        if (this.storyteller.gossipNote) {
-          detail = `备忘：${this.storyteller.gossipNote}`;
         }
       } else if (step.roleId === "professor") {
         if (selected.length) {
@@ -2183,7 +2336,14 @@ export default {
       return this.roles.get(this.currentSelection.engineerCharacterIds?.[idx])
         ?.name;
     },
-    setMezephelesSecretWord(secretWord) {
+    setRoleChoice(slotKey, characterId) {
+      this.$store.commit("storyteller/setSelectionCharacterSlot", {
+        stepId: this.currentStep.id,
+        slotKey,
+        characterId,
+      });
+    },
+    setNightWord(secretWord) {
       if (!this.currentStep) return;
       this.$store.commit("storyteller/setSelectionSecretWord", {
         stepId: this.currentStep.id,
@@ -2286,6 +2446,21 @@ export default {
   &.innkeeper-hint-row {
     margin-top: 4px;
   }
+
+  &.is-inline-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+
+    .inline-prompt {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .tb-choice-chips.is-single-row {
+      min-width: 0;
+    }
+  }
 }
 
 .inline-prompt.is-subtle {
@@ -2293,10 +2468,36 @@ export default {
   font-size: 62%;
 }
 
+.confirm-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+
+.confirm-target-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
 .tb-choice-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+
+  &.is-single-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+
+    .tb-choice-chip {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+  }
 }
 
 .tb-choice-chip {
@@ -2314,6 +2515,11 @@ export default {
     color: #fff6e0;
     font-weight: 600;
   }
+}
+
+.char-pick-slots.four-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .char-pick-slots {

@@ -1,6 +1,7 @@
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  getLleechHostIndex,
   isPlayerAbilityActive,
   isPlayerActuallyAlive,
   isPlayerProtectedByInnkeeper,
@@ -11,11 +12,23 @@ import {
   isZombuulFakeDead,
   playerHasEffect,
 } from "../rules";
+import { pixieHasAbility } from "./pixie";
 import { hasRoleReminder } from "../grimoire";
 import { findAliveNeighbors } from "./tbInfo";
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);
+
+export const isLleechProtected = (target, players, roles) => {
+  if (target?.role?.id !== "lleech" || !isPlayerAbilityActive(target, roles))
+    return false;
+  const host = players[getLleechHostIndex(players, roles)];
+  return Boolean(host && !host.isDead);
+};
+
+export const daoshiProtects = (roleStates, night) =>
+  night != null &&
+  Object.values(roleStates).some((runtime) => runtime.daoshiNight === night);
 
 export const hasFoolUsedAbility = (
   player,
@@ -70,6 +83,8 @@ export const evaluateNightKillProtection = ({
   targetIndex,
   roles,
   roleStates = {},
+  players = [],
+  night,
   isDemonKill = false,
   bypassProtection = false,
 }) => {
@@ -78,6 +93,18 @@ export const evaluateNightKillProtection = ({
       dies: false,
       outcome: "none",
       reason: "",
+      consumesFool: false,
+      triggersZombuulFakeDeath: false,
+      killsFakeDeadZombuul: false,
+    };
+  }
+
+  const protectedByDao = daoshiProtects(roleStates, night);
+  if (protectedByDao || isLleechProtected(target, players, roles)) {
+    return {
+      dies: false,
+      outcome: "protected",
+      reason: protectedByDao ? "道士保护" : "痢蛭宿主存活",
       consumesFool: false,
       triggersZombuulFakeDeath: false,
       killsFakeDeadZombuul: false,
@@ -185,7 +212,7 @@ export const evaluateNightKillProtection = ({
     };
   }
 
-  if (target.role?.id === "sailor" && isPlayerAbilityActive(target, roles)) {
+  if ((target.role?.id === "sailor" || pixieHasAbility(target, "sailor")) && isPlayerAbilityActive(target, roles)) {
     return {
       dies: false,
       outcome: "protected",
@@ -228,6 +255,52 @@ export const evaluateNightKillProtection = ({
   };
 };
 
+export const resolveNightDeaths = (ctx, indexes, reminderIndex = 0) => {
+  const { players, roles, roleStates, step, night } = ctx;
+  const role = roles.get(step.roleId);
+  const deaths = [],
+    reminders = [],
+    foolUsedIndexes = [];
+  for (const targetIndex of indexes) {
+    const target = players[targetIndex];
+    const result = evaluateNightKillProtection({
+      target,
+      targetIndex,
+      players,
+      roles,
+      roleStates,
+      night,
+      isDemonKill: role.team === "demon",
+    });
+    if (result.consumesFool) foolUsedIndexes.push(targetIndex);
+    if (!result.dies) continue;
+    deaths.push(targetIndex);
+    reminders.push({
+      playerIndex: targetIndex,
+      reminder: {
+        role: role.id,
+        imageAlt: role.id,
+        name: role.reminders[reminderIndex],
+        lifecycle: "event",
+        effect: role.team === "demon" ? "killedByDemon" : "nightDeath",
+        storytellerNight: night,
+        storytellerKey: step.id + "-dead-" + targetIndex,
+      },
+    });
+  }
+  return {
+    deaths,
+    reminders,
+    foolUsedIndexes,
+    suppressDemonKill: true,
+    eventText:
+      role.name +
+      (deaths.length
+        ? "：" + deaths.map((i) => i + 1 + "号死亡").join("、")
+        : "：无人死亡"),
+  };
+};
+
 /**
  * Evaluate BMR daytime execution survival & Zombuul fake death.
  */
@@ -254,12 +327,13 @@ export const evaluateExecutionSurvival = ({
   const fakeDeadZombuul = isZombuulFakeDead(target, roles);
 
   const reasons = [];
+  if (isLleechProtected(target, players, roles)) reasons.push("痢蛭宿主存活");
   if (isPlayerSurvivesExecution(target, roles)) {
     reasons.push("魔鬼代言人「处决不死」生效");
   }
   if (
     !target.isDead &&
-    target.role?.id === "sailor" &&
+    (target.role?.id === "sailor" || pixieHasAbility(target, "sailor")) &&
     isPlayerAbilityActive(target, roles)
   ) {
     reasons.push("水手清醒健康，不会死亡");
@@ -339,7 +413,7 @@ export const getTeaLadyProtectedTargets = (players = [], roles) => {
   const seen = new Set();
   players.forEach((player, index) => {
     if (
-      player.role?.id !== "tealady" ||
+      (player.role?.id !== "tealady" && !pixieHasAbility(player, "tealady")) ||
       !isPlayerAbilityActive(player, roles)
     ) {
       return;
@@ -544,7 +618,7 @@ export const goonBehavior = {
     0: {
       lifecycle: "duration",
       effect: "drunk",
-      sourceBound: true,
+      sourceBound: false,
       expires: "nextDusk",
     },
   },

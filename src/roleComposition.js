@@ -8,6 +8,8 @@ export const COMPOSITION_ROLE_IDS = new Set([
   "vigormortis",
   "balloonist",
   "huntsman",
+  "taowu",
+  "hundun",
   "lilmonsta",
 ]);
 
@@ -46,6 +48,7 @@ const getPreSentinelOutsiderCount = (
   return (
     baseOutsider +
     countRole(roleCounts, "baron") * 2 +
+    countRole(roleCounts, "taowu") +
     countRole(roleCounts, "fanggu") -
     countRole(roleCounts, "vigormortis") +
     balloonistDelta +
@@ -168,7 +171,8 @@ export const adjustCompositionForRoles = (
     ),
   );
   const hasAtheist = countRole(roleCounts, "atheist") > 0;
-  const minionDelta = countRole(roleCounts, "lilmonsta");
+  const minionDelta =
+    countRole(roleCounts, "lilmonsta") + countRole(roleCounts, "hundun");
   const minion = hasAtheist
     ? 0
     : Math.max(

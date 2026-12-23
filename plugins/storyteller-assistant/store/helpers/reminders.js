@@ -1,3 +1,4 @@
+import bingbi from "../../engine/roles/bingbi";
 import {
   formatPlayerLabel,
   getPlayerRealTeam,
@@ -476,6 +477,24 @@ export const markDayDeathReminders = (
 ) => {
   if (!target) return;
   const nextNight = (Number(night) || 1) + 1;
+
+  if (target.role?.id === "bingbi" || target.gainedRole?.id === "bingbi") {
+    commit(
+      "players/setManagedReminder",
+      {
+        playerIndex: targetIndex,
+        reminder: {
+          role: "bingbi",
+          imageAlt: "bingbi",
+          name: roles.get("bingbi").reminders[0],
+          ...bingbi.reminders[0],
+          storytellerNight: nextNight,
+          storytellerKey: `bingbi-day-${getPlayerKey(target, targetIndex)}`,
+        },
+      },
+      { root: true },
+    );
+  }
 
   // Zombuul: track that someone died today
   const zombuulRole = roles?.get?.("zombuul");

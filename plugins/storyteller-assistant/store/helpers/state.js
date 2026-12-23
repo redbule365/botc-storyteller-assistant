@@ -7,6 +7,7 @@ export const DEMON_KILL_ANIMATION_DURATION_MS = 1000;
 export const DEMON_KILL_SETTLE_MS = 900;
 export const PRE_ROLE_STATUS_BEAT_MS = 900;
 export const ROLE_CHANGE_FLIP_DURATION_MS = 450;
+export const REVIVAL_ANIMATION_DURATION_MS = 1150;
 
 export const pendingDemonKillTimers = new Set();
 
@@ -27,6 +28,13 @@ export const pendingRoleChangeTimers = new Set();
 export const clearPendingRoleChangeTimers = () => {
   pendingRoleChangeTimers.forEach((timerId) => clearTimeout(timerId));
   pendingRoleChangeTimers.clear();
+};
+
+export const pendingRevivalTimers = new Set();
+
+export const clearPendingRevivalTimers = () => {
+  pendingRevivalTimers.forEach((timerId) => clearTimeout(timerId));
+  pendingRevivalTimers.clear();
 };
 
 export const initialState = () => ({
@@ -79,11 +87,15 @@ export const initialState = () => ({
   sweetheartPanelOpen: false,
   sweetheartSelection: -1,
   sweetheartHandledRecords: {},
+  boomStage: "",
+  boomSelection: [],
+  pixiePending: "",
   klutzPanelOpen: false,
   klutzSelection: -1,
   klutzHandledRecords: {},
   madnessPanelOpen: false,
   madnessSelectionKey: "",
+  alsaahirPanelOpen: false,
   artistPanelOpen: false,
   amnesiacPanelOpen: false,
   amnesiacGuessRecords: {},
@@ -109,6 +121,7 @@ export const initialState = () => ({
   statusChangeAnimations: {},
   demonKillAnimations: {},
   fakeDeathAnimations: {},
+  revivalAnimations: {},
   phaseTransitioning: false,
   editionRevealActive: false,
   pendingEvilTwinTask: null,

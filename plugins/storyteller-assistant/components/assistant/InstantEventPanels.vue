@@ -1,6 +1,43 @@
 <template>
+  <div v-if="pendingDeathEvent" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="step-identity">
+        <h2 class="role-title">{{ pendingDeathEvent.name }}</h2>
+        <p class="instant-sub-meta">{{ pendingDeathEvent.prompt }}</p>
+      </div>
+    </div>
+    <div class="interactive-zone">
+      <div v-if="pendingDeathEvent.count" class="target-row">
+        <div class="target-chips">
+          <span v-for="index in pendingDeathEvent.selected" :key="index" class="target-chip">
+            {{ formatPlayerLabel(index) }}
+          </span>
+        </div>
+      </div>
+      <div class="hub-actions night-bar">
+        <button
+          class="hub-btn secondary icon-compact"
+          :title="undoTooltip"
+          aria-label="撤销上一步"
+          @click="$store.dispatch('storyteller/undoLastAction')"
+        >
+          <font-awesome-icon icon="undo" />
+        </button>
+        <button
+          v-if="pendingDeathEvent.count !== 3"
+          class="hub-btn secondary"
+          @click="$store.dispatch('storyteller/resolveDeathEvent', false)"
+        >{{ pendingDeathEvent.count ? "平票" : "未疯狂" }}</button>
+        <button
+          class="hub-btn primary grow"
+          :disabled="pendingDeathEvent.selected.length !== pendingDeathEvent.count"
+          @click="$store.dispatch('storyteller/resolveDeathEvent', true)"
+        >{{ pendingDeathEvent.count === 3 ? "保留三人" : pendingDeathEvent.count ? "确认击杀" : "获得能力" }}</button>
+      </div>
+    </div>
+  </div>
   <!-- EVIL TWIN IMMEDIATE INTERRUPTION FLOW (Night & Day) -->
-  <div v-if="isMidgameEvilTwinTask" class="phase-content eviltwin-interrupt">
+  <div v-else-if="isMidgameEvilTwinTask" class="phase-content eviltwin-interrupt">
     <div class="step-hero">
       <div class="role-medallion" :class="[evilTwinMedallionTone]">
         <Token
@@ -583,6 +620,46 @@
             }}
           </span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTANT EVENT: ALSAAHIR -->
+  <div v-else-if="isAlsaahirPanelActive" class="phase-content instant-event">
+    <div class="step-hero">
+      <div class="step-identity">
+        <h2 class="role-title">戏法师</h2>
+        <p class="instant-sub-meta">
+          {{ alsaahirWindowInfo.label }}{{ alsaahirWindowInfo.enabled ? "" : " · 能力无效" }}
+        </p>
+      </div>
+    </div>
+    <div class="interactive-zone">
+      <div class="inline-prompt">
+        {{ guessedDemon < 0 ? "选择恶魔" : "选择爪牙 · 再点恶魔可重选" }}
+      </div>
+      <div class="target-chips">
+        <button
+          v-for="(player, i) in players"
+          :key="i"
+          type="button"
+          class="hub-btn"
+          :class="guessedDemon === i || guessedMinions.includes(i) ? 'primary' : 'secondary'"
+          :title="formatPlayerLabel(i)"
+          @click="toggleAlsaahirGuess(i)"
+        >
+          {{ i + 1 }}号{{ guessedDemon === i ? "恶魔" : guessedMinions.includes(i) ? "爪牙" : "" }}
+        </button>
+      </div>
+    </div>
+    <div class="hub-actions night-bar">
+      <div class="night-bar-right eviltwin-actions">
+        <button type="button" class="hub-btn secondary"
+          @click="$store.dispatch('storyteller/closeAlsaahirPanel')">取消</button>
+        <button type="button" class="hub-btn primary grow" :disabled="guessedDemon < 0"
+          @click="$store.dispatch('storyteller/confirmAlsaahirGuess', {
+            demonIndex: guessedDemon, minionIndexes: guessedMinions
+          })">确认猜测</button>
       </div>
     </div>
   </div>
@@ -1673,6 +1750,15 @@ export default {
       default: false,
     },
   },
+  data() {
+    return { guessedDemon: -1, guessedMinions: [] };
+  },
+  watch: {
+    isAlsaahirPanelActive() {
+      this.guessedDemon = -1;
+      this.guessedMinions = [];
+    },
+  },
   computed: {
     ...mapState(["roles"]),
     ...mapState("players", ["players"]),
@@ -1685,7 +1771,9 @@ export default {
       "klutzDeathWindowInfo",
       "isMadnessPanelActive",
       "madnessWindowInfo",
+      "isAlsaahirPanelActive",
       "isArtistPanelActive",
+      "alsaahirWindowInfo",
       "artistWindowInfo",
       "isAmnesiacPanelActive",
       "amnesiacWindowInfo",
@@ -1693,6 +1781,7 @@ export default {
       "damselGuessWindowInfo",
       "isSlayerPanelActive",
       "slayerWindowInfo",
+      "pendingDeathEvent",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "isTinkerPanelActive",
@@ -1839,6 +1928,18 @@ export default {
     },
     confirmMadnessExecution() {
       this.$store.dispatch("storyteller/confirmMadnessExecution");
+    },
+    toggleAlsaahirGuess(i) {
+      if (this.guessedDemon === i) {
+        this.guessedDemon = -1;
+      } else if (this.guessedDemon < 0) {
+        this.guessedDemon = i;
+        this.guessedMinions = this.guessedMinions.filter((index) => index !== i);
+      } else if (this.guessedMinions.includes(i)) {
+        this.guessedMinions = this.guessedMinions.filter((index) => index !== i);
+      } else {
+        this.guessedMinions.push(i);
+      }
     },
     closeArtistPanel() {
       this.$store.dispatch("storyteller/closeArtistPanel");

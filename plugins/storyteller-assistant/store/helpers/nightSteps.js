@@ -1,3 +1,6 @@
+import { awakeningTarget } from "../../engine/roles/wudaozhe";
+import { getNoDashiiPoisonTargets } from "../../engine/roles/nodashii";
+import { diedByDay } from "../../engine/roles/bingbi";
 import {
   getRoleBehavior,
   isRoleAbilitySpent,
@@ -154,11 +157,58 @@ export const buildNightSteps = (state, rootState) => {
     nonTravelers: nonTravelerCount,
     edition: rootState.edition,
   };
-  if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
-    const poppyBlocking = isPoppyGrowerBlockingRecognition(
-      rootState.players.players,
+  const seats = rootState.players.players;
+  const poisoner = seats.findIndex(
+    (p) =>
+      p.role?.id === "nodashii" && isPlayerAbilityActive(p, rootState.roles),
+  );
+  if (poisoner >= 0 && rootState.roles.has("wudaozhe")) {
+    const target = awakeningTarget(
+      { abilityActive: true, sourcePlayerIndex: poisoner },
+      getNoDashiiPoisonTargets(seats, poisoner, rootState.roles),
+      seats,
       rootState.roles,
     );
+    if (target >= 0)
+      steps.push({
+        id: "nodashii-awaken-" + state.night + "-" + target,
+        order: state.nightCursorOrder,
+        roleId: "wudaozhe",
+        roleName: "悟道者",
+        team: "townsfolk",
+        sourcePlayerIndex: target,
+        awakeningIndex: target,
+        actorIndexes: [target],
+        playerIndexes: [target],
+        abilityActive: true,
+        action: { players: 0 },
+        reminder: "诺-达鲺致毒前，选择不在场镇民。",
+      });
+  }
+  const chaosIndex = seats.findIndex(
+    (p) => p.role?.id === "hundun" && !p.isDead,
+  );
+  const chaos = seats[chaosIndex];
+  const chaosKey =
+    chaos && (chaos.storytellerId || chaos.id || String(chaosIndex));
+  const recognition =
+    !!chaos && !!state.roleStates[chaosKey]?.recognitionPending;
+  const recognitionOrder = Math.max(
+    34,
+    state.roleStates[chaosKey]?.recognitionOrder || 0,
+  );
+  const masked =
+    !!chaos && !recognition && !state.roleStates[chaosKey]?.evilRecognized;
+  if (
+    (state.phase === "firstNight" || recognition) &&
+    hasEvilRecognition(teensyContext)
+  ) {
+    const poppyBlocking =
+      masked ||
+      isPoppyGrowerBlockingRecognition(
+        rootState.players.players,
+        rootState.roles,
+      );
     const minionInfoCopy = resolveSystemStepCopy(
       state.copyOverrides,
       "minion-info",
@@ -176,8 +226,11 @@ export const buildNightSteps = (state, rootState) => {
       .filter((i) => i >= 0);
     if (!poppyBlocking && minionIndexes.length) {
       steps.push({
-        id: "firstNight-minion-info",
-        order: 5,
+        id: recognition
+          ? "hundun-minion-info-" + state.night
+          : "firstNight-minion-info",
+        recognitionKey: recognition ? chaosKey : "",
+        order: recognition ? recognitionOrder : 5,
         roleId: "minion-info",
         roleName: minionInfoCopy.roleName,
         team: "minion",
@@ -190,16 +243,21 @@ export const buildNightSteps = (state, rootState) => {
       .filter((index) => index >= 0);
     if (demonIndexes.length || !poppyBlocking) {
       steps.push({
-        id: "firstNight-demon-info",
-        order: 8,
+        id: recognition
+          ? "hundun-demon-info-" + state.night
+          : "firstNight-demon-info",
+        recognitionKey: recognition ? chaosKey : "",
+        order: recognition ? recognitionOrder + 0.002 : 8,
         roleId: "demon-info",
         roleName: poppyBlocking
           ? `${demonInfoCopy.roleName}（仅伪装）`
           : demonInfoCopy.roleName,
         team: "demon",
         playerIndexes: demonIndexes,
-        reminder: poppyBlocking
-          ? "罂粟种植者在场：跳过恶魔与爪牙互认，仅向恶魔展示 3 个不在场善良角色作为伪装。"
+        reminder: recognition
+          ? "告知恶魔爪牙名单。"
+          : poppyBlocking
+          ? "互认受限：跳过恶魔与爪牙互认，仅向恶魔展示 3 个不在场善良角色作为伪装。"
           : demonInfoCopy.reminder,
         isPoppyGrowerMasked: poppyBlocking,
       });
@@ -207,7 +265,7 @@ export const buildNightSteps = (state, rootState) => {
   }
 
   const revealIndex =
-    state.phase === "firstNight"
+    (state.phase === "firstNight" && !masked) || recognition
       ? findMarionetteIndex(rootState.players.players, rootState.roles)
       : -1;
   rootState.players.players.forEach((player, index) => {
@@ -225,7 +283,7 @@ export const buildNightSteps = (state, rootState) => {
       if (demons.length)
         steps.push({
           id: "firstNight-marionette-reveal-" + playerKey,
-          order: 12,
+          order: recognition ? recognitionOrder + 0.001 : 12,
           roleId: "marionette",
           roleName: "提线木偶",
           team: "minion",
@@ -312,7 +370,9 @@ export const buildNightSteps = (state, rootState) => {
       role.firstNight &&
       (!role.otherNight ||
         ["grandmother", "chef", "investigator"].includes(role.id));
-    const wakePhase = firstWake ? "firstNight" : state.phase;
+    const pixieAlchemist = sourceRoleId === "pixie" && role.id === "alchemist" &&
+      runtime.pixieAlchemistNight === state.night;
+    const wakePhase = firstWake || pixieAlchemist ? "firstNight" : state.phase;
     if (!role[wakePhase] || (puppet && role.id === "lunatic")) return;
     if (role.id === "damsel" && state.phase === "otherNight") return;
     if (role.id === "tinker") return;
@@ -360,6 +420,12 @@ export const buildNightSteps = (state, rootState) => {
       killedByDemonTonight ||
       (player.isDead && !(state.nightDeadPlayerIndexes || []).includes(index));
     if (deathTrigger === "demonKill" && !killedByDemonTonight) return;
+    if (
+      deathTrigger === "bingbiDeath" &&
+      !diedTonight &&
+      !diedByDay(player, state.night)
+    )
+      return;
     if (deathTrigger === "nightDeath" && !diedTonight) return;
     if (deathTrigger && runtime.deathHandled) return;
     if (deathTrigger && !player.isDead) return;
@@ -375,25 +441,31 @@ export const buildNightSteps = (state, rootState) => {
     const configuredTwinIndex = getEvilTwinPlayerIndex(
       rootState.players.players,
     );
-    const actorIndexes =
-      role.id === "barber"
-        ? rootState.players.players
-            .map((candidate, candidateIndex) =>
-              candidate.role.team === "demon" && !candidate.isDead
-                ? candidateIndex
-                : -1,
-            )
-            .filter((candidateIndex) => candidateIndex >= 0)
-        : role.id === "damsel" && state.phase === "firstNight"
-        ? rootState.players.players
-            .map((candidate, candidateIndex) =>
-              candidate.role.team === "minion" &&
-              !isPlayerTheMarionette(candidate, rootState.roles)
-                ? candidateIndex
-                : -1,
-            )
-            .filter((candidateIndex) => candidateIndex >= 0)
-        : [index];
+    const nemesisWake = role.id === "nichen" && wakePhase === "otherNight";
+    const actorIndexes = nemesisWake
+      ? seats.flatMap((p, i) =>
+          (p.storytellerId || p.id || String(i)) === runtime.nemesisWake
+            ? [i]
+            : [],
+        )
+      : role.id === "barber"
+      ? rootState.players.players
+          .map((candidate, candidateIndex) =>
+            candidate.role.team === "demon" && !candidate.isDead
+              ? candidateIndex
+              : -1,
+          )
+          .filter((candidateIndex) => candidateIndex >= 0)
+      : role.id === "damsel" && state.phase === "firstNight"
+      ? rootState.players.players
+          .map((candidate, candidateIndex) =>
+            candidate.role.team === "minion" &&
+            !isPlayerTheMarionette(candidate, rootState.roles)
+              ? candidateIndex
+              : -1,
+          )
+          .filter((candidateIndex) => candidateIndex >= 0)
+      : [index];
     const playerIndexes = [...actorIndexes];
     if (
       state.phase === "firstNight" &&
@@ -475,9 +547,11 @@ export const buildNightSteps = (state, rootState) => {
       state.phase === "firstNight" && role.id === "lunatic"
         ? 7.5
         : role[wakePhase];
+    const extraAttack = role.id === "taowu" && runtime.taowuExtraNight === state.night;
     steps.push({
-      id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}`,
-      order: stepOrder,
+      id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}${extraAttack ? "-extra" : ""}`,
+      extraAttack,
+      order: extraAttack ? stepOrder + 0.01 : stepOrder,
       roleId: role.id,
       sourceRoleId,
       roleName: isGainedAbility
@@ -506,6 +580,7 @@ export const buildNightSteps = (state, rootState) => {
         !hasRetainedAbility(player, rootState.roles),
       ability: role.ability,
       reminder:
+        (extraAttack && "梼杌可再击杀一名玩家。") ||
         stepConfig.reminder ||
         resolveRoleReminder(
           state.copyOverrides,
@@ -535,7 +610,9 @@ export const buildNightSteps = (state, rootState) => {
       informationPolicy,
       healthStatus: getPlayerHealthStatus(player, rootState.roles),
       abilityActive:
-        (worksWhenDead && player.isDead) || fakeDeadZombuul
+        nemesisWake || role.id === "hatter" || role.id === "yangguren"
+          ? true
+          : (worksWhenDead && player.isDead) || fakeDeadZombuul
           ? isPlayerSoberAndHealthy(player, rootState.roles)
           : isPlayerAbilityActive(player, rootState.roles),
       deathTrigger,
@@ -556,6 +633,15 @@ export const buildNightSteps = (state, rootState) => {
     });
   });
 
+  // 完成一步后游标前进 0.0001，同序时保留原角色的顺序。
+  for (const step of steps) {
+    if (
+      ["nichen", "langzhong"].includes(step.roleId) &&
+      steps.some((other) => other !== step && other.order === step.order)
+    ) {
+      step.order += 0.01;
+    }
+  }
   steps.sort((a, b) => a.order - b.order);
 
   return steps;

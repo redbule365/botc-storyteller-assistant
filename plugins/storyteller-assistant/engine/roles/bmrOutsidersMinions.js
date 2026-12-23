@@ -39,6 +39,8 @@ export const tinkerBehavior = {
       targetIndex: sourceIndex,
       roles,
       roleStates,
+      players,
+      night,
       isDemonKill: false,
     });
     if (!protection.dies) {
@@ -155,6 +157,8 @@ export const moonchildBehavior = {
       targetIndex,
       roles,
       roleStates,
+      players,
+      night,
       isDemonKill: false,
     });
     if (protection.triggersZombuulFakeDeath) {
@@ -276,6 +280,8 @@ export const godfatherBehavior = {
       targetIndex,
       roles,
       roleStates,
+      players,
+      night,
       isDemonKill: false,
     });
     if (protection.triggersZombuulFakeDeath) {
@@ -429,6 +435,8 @@ export const assassinBehavior = {
       targetIndex,
       roles,
       roleStates,
+      players,
+      night,
       isDemonKill: false,
       bypassProtection: true,
     });

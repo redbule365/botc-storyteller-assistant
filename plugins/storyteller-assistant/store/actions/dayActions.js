@@ -1,3 +1,5 @@
+import boomdandy from "../../engine/roles/boomdandy";
+import { nichenExecution } from "../../engine/roles/nichen";
 import { getEvilTwinPlayerIndex } from "../../engine/grimoire";
 import {
   formatPlayerLabel,
@@ -248,6 +250,26 @@ export default {
   cancelDayExecution({ state, commit }) {
     if (state.manualStep?.kind !== "execution") return;
     commit("finishManualRole");
+  },
+  confirmPeacefulDay({ state, rootState, getters, commit }) {
+    if (state.phase !== "day" || state.manualStep?.kind !== "execution") {
+      return false;
+    }
+    if (
+      getters.currentSelection.playerIndexes.length ||
+      state.dayExecutions?.length
+    ) {
+      return false;
+    }
+    if (rootState.session.markedPlayer >= 0) {
+      commit("session/setMarkedPlayer", -1, { root: true });
+    }
+    commit("addEvent", {
+      type: "day",
+      text: "今天没有人被处决",
+    });
+    commit("finishManualRole");
+    return true;
   },
   beginDayExile({ state, rootState, commit }) {
     if (state.phase !== "day") return;
@@ -567,6 +589,7 @@ export default {
       ...(source !== "normal" ? { source, sourceLabel } : {}),
     };
 
+    const explosive = boomdandy.triggers(target, rootState.roles);
     const saintLoss = survival.survives
       ? null
       : checkSaintExecutionLoss({
@@ -582,6 +605,7 @@ export default {
     commit("setApplyingTransaction", true);
     commit("addDayExecution", executionEntry);
 
+    const nemesis = nichenExecution(players, targetIndex, rootState.roles);
     let trulyDiedFromExecution = false;
     let visiblyDiedFromExecution = false;
 
@@ -678,6 +702,19 @@ export default {
     }
 
     // Mastermind Day execution decides the game immediately (even if target survived execution!)
+    if (trulyDiedFromExecution && nemesis) {
+      commit("players/filterAllReminders", (m) => m.role !== "nichen", {
+        root: true,
+      });
+      if (nemesis.other >= 0) {
+        commit("patchRoleState", {
+          playerKey: getPlayerKey(players[nemesis.actor], nemesis.actor),
+          patch: {
+            nemesisWake: getPlayerKey(players[nemesis.other], nemesis.other),
+          },
+        });
+      }
+    }
     const mastermindDayResult = evaluateMastermindDayExecution({
       players,
       roles: rootState.roles,
@@ -815,6 +852,10 @@ export default {
         condition: "goodTwinExecuted",
         reason: "镜像双子的对立阵营双子被处决",
       });
+    }
+
+    if (explosive && trulyDiedFromExecution) {
+      commit("setBoomStage", players.filter((p) => !p.isDead).length > 3 ? "keep" : "point");
     }
 
     if (closeManualRole) {
@@ -1209,6 +1250,16 @@ export default {
         });
       }
       commit("addDayNomination", entry);
+      if (nominee.role?.id === "yangguren" && !nominee.isDead &&
+          isPlayerAbilityActive(nominee, rootState.roles)) {
+        commit("players/setManagedReminder", {
+          playerIndex: nominatorIndex,
+          reminder: {
+            role: "yangguren", imageAlt: "yangguren", name: nominee.role.reminders[0],
+            effect: "nominated", lifecycle: "event", storytellerKey: "yangguren-nom-" + entryId,
+          },
+        }, { root: true });
+      }
       commit("addEvent", {
         type: "nomination",
         text: isSelf

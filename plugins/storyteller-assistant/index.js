@@ -267,6 +267,9 @@ export default {
       const fakeDeathAnim = isStorytellerPrivate
         ? store.state.storyteller?.fakeDeathAnimations?.[playerKey] || null
         : null;
+      const revivalAnim = isStorytellerPrivate
+        ? store.state.storyteller?.revivalAnimations?.[playerKey] || null
+        : null;
       const fakeDeadAlignment =
         fakeDeathAnim?.alignment ||
         (getPlayerAlignment(player, store.state.roles) === "good"
@@ -284,6 +287,10 @@ export default {
         isStorytellerPrivate &&
         Object.keys(store.state.storyteller?.fakeDeathAnimations || {}).length >
           0;
+      const hasActiveRevivalAnimation =
+        isStorytellerPrivate &&
+        Object.keys(store.state.storyteller?.revivalAnimations || {}).length >
+          0;
       const isRoleFlipping = (
         store.state.storyteller?.roleChangeAnimationKeys || []
       ).includes(playerKey);
@@ -298,6 +305,7 @@ export default {
         hasActiveRoleChangeAnimation ||
         hasActiveDemonKillAnimation ||
         hasActiveFakeDeathAnimation ||
+        hasActiveRevivalAnimation ||
         isPhaseTransitioning;
       const isCurrent = !deferStepHighlight && highlighted.includes(index);
       const isTarget = !vote && selectedTargets.includes(index);
@@ -379,6 +387,7 @@ export default {
           fakeDeathAnim?.stage === "wait-slash-true",
         "storyteller-fake-death-snap-true":
           fakeDeathAnim?.stage === "snap-true",
+        "storyteller-revival-fx": Boolean(revivalAnim),
         "storyteller-role-change-delayed":
           isRoleFlipping &&
           (roleChangeDelayMs > 0 || hasActiveDemonKillAnimation),
@@ -540,6 +549,23 @@ export default {
               alignment: transient.alignment || alignment,
             }
           : null,
+      };
+    },
+
+    getPlayerRevivalEffect({ store, player, index }) {
+      if (
+        !store.state.storyteller?.enabled ||
+        store.state.session?.isSpectator ||
+        store.state.grimoire?.isPublic
+      ) {
+        return null;
+      }
+      const playerKey = getPlayerKey(player, index);
+      const entry =
+        store.state.storyteller?.revivalAnimations?.[playerKey] || null;
+      if (!entry) return null;
+      return {
+        seq: entry.seq,
       };
     },
 

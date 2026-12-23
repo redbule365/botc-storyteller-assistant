@@ -299,5 +299,25 @@
     "team": "fabled",
     "image": "https://oss.gstonegames.com/data_file/clocktower/upload/202511/c_1795247082671_39af8d57.jpg",
     "ability": "由说书人来为一名或更多玩家派发角色。"
+  },
+  {
+    "id": "huangchengsi",
+    "name": "皇城司",
+    "team": "fabled",
+    "ability": "私聊积极的玩家可能会在夜晚得到有用的建议。阻止私聊的玩家可能会发生不好的事情。",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false
+  },
+  {
+    "id": "antiquer",
+    "name": "古董收藏家",
+    "team": "fabled",
+    "ability": "这个剧本的部分角色能力来自过去。",
+    "firstNightReminder": "",
+    "otherNightReminder": "",
+    "reminders": [],
+    "setup": false
   }
 ]
