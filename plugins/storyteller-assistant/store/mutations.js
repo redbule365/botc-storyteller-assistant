@@ -498,33 +498,6 @@ export default {
       state.fakeDeathAnimations = next;
     }
   },
-  setRevivalAnimations(state, entries = {}) {
-    state.revivalAnimations = {
-      ...state.revivalAnimations,
-      ...entries,
-    };
-  },
-  clearRevivalAnimations(state, entries) {
-    if (!entries) {
-      clearPendingRevivalTimers();
-      state.revivalAnimations = {};
-      return;
-    }
-    const next = { ...state.revivalAnimations };
-    let changed = false;
-    Object.entries(entries).forEach(([playerKey, seq]) => {
-      if (
-        next[playerKey] &&
-        (seq === undefined || next[playerKey].seq === seq)
-      ) {
-        delete next[playerKey];
-        changed = true;
-      }
-    });
-    if (changed) {
-      state.revivalAnimations = next;
-    }
-  },
   saveStepTransaction(
     state,
     { step, before, after, beforeStepState, afterStepState, selection, result },
