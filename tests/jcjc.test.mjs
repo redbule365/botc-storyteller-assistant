@@ -75,7 +75,10 @@ test("将错就错切本加载完整角色", () => {
   assert.equal(SUPPORTED_EDITION_MAP.jcjc.name, "将错就错");
   assert.equal(script.name, "将错就错");
   assert.equal(script.author, "刘中奇");
-  assert.equal(script.playerRange, "支持7 - 15");
+  assert.equal(script.playerRange, "支持7 - 9");
+  assert.equal(script.minPlayers, 7);
+  assert.equal(script.maxPlayers, 9);
+  assert.equal(script.category, "脏镇中型剧本");
   assert.equal(script.level, "进阶");
   assert.equal(script.isOfficial, false);
   assert.deepEqual(
@@ -216,4 +219,66 @@ test("戏法师按真实身份核对提线木偶，阵营改变仍由善良获�
   players[0].reminders.push({ role: "evil" });
   assert.equal(await guess(store, [6, 3, 2]), true);
   assert.equal(store.state.storyteller.winner, "善良");
+});
+
+test("狂热者生效时提名自动点亮为已投票，支持手动取消与重开计票", async () => {
+  const { store, players } = setup("zealot");
+  // 5 alive (>=5): zealot at index 0 is alive & healthy
+  players[5].isDead = players[6].isDead = true;
+
+  const { entry } = await store.dispatch("storyteller/submitDayNomination", {
+    nominatorIndex: 1,
+    nomineeIndex: 2,
+  });
+  let vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, [0]);
+  assert.equal(vote.voteCount, 1);
+
+  // Manual toggle off
+  await store.dispatch("storyteller/toggleVoteForActiveNomination", 0);
+  vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, []);
+  assert.equal(vote.voteCount, 0);
+
+  // Confirm locked with manual cancellation, then reopen keeps manual result
+  await store.dispatch("storyteller/confirmActiveNominationVote");
+  await store.dispatch("storyteller/reopenNominationVote", entry.id);
+  vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, []);
+  assert.equal(vote.voteCount, 0);
+
+  // Skip vote then start voting again pre-lights zealot
+  await store.dispatch("storyteller/cancelOrSkipActiveNominationVote");
+  await store.dispatch("storyteller/reopenNominationVote", entry.id);
+  vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, [0]);
+  assert.equal(vote.voteCount, 1);
+
+  // Switch to count-only and back to seat voting pre-lights zealot
+  await store.dispatch("storyteller/toggleActiveVoteCountOnly", true);
+  await store.dispatch("storyteller/toggleActiveVoteCountOnly", false);
+  vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, [0]);
+  assert.equal(vote.voteCount, 1);
+
+  // <5 alive: does not pre-light zealot
+  players[4].isDead = true;
+  await store.dispatch("storyteller/submitDayNomination", {
+    nominatorIndex: 2,
+    nomineeIndex: 3,
+  });
+  vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, []);
+  assert.equal(vote.voteCount, 0);
+
+  // Drunk zealot with >=5 alive: does not pre-light zealot
+  players[4].isDead = false;
+  players[0].reminders.push({ effect: "drunk" });
+  await store.dispatch("storyteller/submitDayNomination", {
+    nominatorIndex: 3,
+    nomineeIndex: 4,
+  });
+  vote = get(store, "activeVote");
+  assert.deepEqual(vote.voterIndexes, []);
+  assert.equal(vote.voteCount, 0);
 });

@@ -8,7 +8,12 @@ export default {
   id: "dianxiaoer",
   information: true,
   reminders,
-  action: { players: 2, excludeSelf: true, learnAlignment: "good" },
+  action: {
+    players: 2,
+    excludeSelf: true,
+    learnAlignment: "good",
+    selectionMode: "tbIntro",
+  },
   onUse({ step, players, roles, selectedPlayerIndexes: targets }) {
     if (
       targets.length !== 2 ||
@@ -22,7 +27,12 @@ export default {
       )
     )
       return {};
+    const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? 0;
+    const actor = players[actorIndex];
+    const key = actor?.storytellerId || actor?.id || String(actorIndex);
+    const prefix = `tb-intro-${key}-`;
     return {
+      clearStorytellerKeyPrefix: prefix,
       reminders: targets.map((playerIndex, i) => ({
         playerIndex,
         applyWhenInactive: true,
@@ -30,7 +40,7 @@ export default {
           role: "dianxiaoer",
           imageAlt: "dianxiaoer",
           name: roles.get("dianxiaoer").reminders[i],
-          storytellerKey: step.id + "-" + i,
+          storytellerKey: `${prefix}dianxiaoer-${i}`,
           ...reminders[i],
           effect: step.abilityActive ? reminders[i].effect : "seen",
           sourceBound: !!step.abilityActive && i === 1,

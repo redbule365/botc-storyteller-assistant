@@ -272,9 +272,10 @@ export default {
   },
   hundun: {
     name: "混沌",
-    reminders: ["死亡"],
+    setup: false,
+    reminders: ["死亡", "中毒"],
     remindersGlobal: [],
-    ability: "每个夜晚*，你要选择一名玩家：他死亡。恶魔与爪牙互相不认识。当首次有爪牙死亡时，当晚他们会互相认识。[+1爪牙]",
+    ability: "每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式杀死了一名与你邻近的镇民玩家，除旅行者外的所有善良玩家会中毒直到下个黄昏。",
   },
   bianlianshi: {
     name: "变脸师",

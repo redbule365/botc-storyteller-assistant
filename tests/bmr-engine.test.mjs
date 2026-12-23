@@ -823,18 +823,17 @@ test("13. Po charge -> 3 kills & Lunatic BMR 7+ night attack markers cleared aft
     "Lunatic should wake before demon-info on First Night",
   );
 
-  // Night 2: Lunatic chooses 2 targets (never kills them!), real Demon Po chooses to CHARGE
+  // Night 2: Lunatic (perceiving uncharged Po) chooses 1 target (never kills them!), real Demon Po chooses to CHARGE
   store.dispatch("storyteller/beginDay");
   store.dispatch("storyteller/beginNight");
 
   const lunaticN2 = advanceUntilRole(store, "lunatic");
   assert.ok(lunaticN2);
   store.dispatch("storyteller/selectPlayer", 0);
-  store.dispatch("storyteller/selectPlayer", 1);
   store.dispatch("storyteller/completeNightStep", lunaticN2);
 
   assert.equal(store.state.players.players[0].isDead, false, "Lunatic must not kill");
-  assert.deepEqual(getLunaticAttackIndexes(store.state.players.players, store.state.roles), [0, 1]);
+  assert.deepEqual(getLunaticAttackIndexes(store.state.players.players, store.state.roles), [0]);
 
   // Po step sees Lunatic attack cue preset & chooses charge!
   const poN2 = advanceUntilRole(store, "po");
@@ -1045,7 +1044,7 @@ test("16. Lunatic cognitive override setup keeps Lunatic step (never executes re
   assert.equal(lunaticFN.roleId, "lunatic", "Must remain lunatic step, not pukka");
   assert.equal(lunaticFN.roleName, "疯子（普卡）");
   assert.equal(lunaticFN.action?.selectionMode, "lunatic");
-  assert.equal(lunaticFN.action?.maxPlayers, 1);
+  assert.equal(lunaticFN.action?.players, 1);
 
   // Lunatic picks target 0 on N1: must only place lunatic attack marker, NOT Pukka poison!
   const stepN1 = advanceUntilRole(store, "lunatic");
@@ -1246,4 +1245,118 @@ test("17. Lunatic setup fake minions & bluffs + First Night reveal-to-demon cue 
     setup: smallStore.state.storyteller.setup,
   });
   assert.equal(smallLunaticCards.length, 0);
+});
+
+test("18. Lunatic night selection count matches perceived demon (Shabaloth=2, Po=0/1/3, Pukka=1)", () => {
+  // 1) Perceived Shabaloth -> must pick 2 players on Night 2
+  const shabStore = createBmrStore([
+    "sailor",
+    "innkeeper",
+    "gambler",
+    "fool",
+    "lunatic",
+    "godfather",
+    "shabaloth",
+  ]);
+  shabStore.dispatch("storyteller/configureLunaticDemon", {
+    playerIndex: 4,
+    demonRoleId: "shabaloth",
+  });
+  shabStore.dispatch("storyteller/startGame");
+  shabStore.dispatch("storyteller/beginDay");
+  shabStore.dispatch("storyteller/beginNight");
+
+  const shabLunaticN2 = advanceUntilRole(shabStore, "lunatic");
+  assert.ok(shabLunaticN2);
+  assert.equal(shabLunaticN2.action.players, 2);
+  assert.equal(shabStore.getters["storyteller/isActionComplete"], false);
+  shabStore.dispatch("storyteller/selectPlayer", 0);
+  assert.equal(shabStore.getters["storyteller/isActionComplete"], false);
+  shabStore.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(shabStore.getters["storyteller/isActionComplete"], true);
+  shabStore.dispatch("storyteller/selectPlayer", 2);
+  assert.deepEqual(
+    shabStore.getters["storyteller/currentSelection"].playerIndexes,
+    [0, 1],
+    "Shabaloth Lunatic caps selection at 2",
+  );
+
+  // 2) Perceived Po -> Night 2 can charge (0) or pick 1; after charge, Night 3 picks 3; Night 4 resets
+  const poStore = createBmrStore([
+    "sailor",
+    "innkeeper",
+    "gambler",
+    "fool",
+    "lunatic",
+    "godfather",
+    "po",
+  ]);
+  poStore.dispatch("storyteller/configureLunaticDemon", {
+    playerIndex: 4,
+    demonRoleId: "po",
+  });
+  poStore.dispatch("storyteller/startGame");
+  poStore.dispatch("storyteller/beginDay");
+  poStore.dispatch("storyteller/beginNight");
+
+  const poLunaticN2 = advanceUntilRole(poStore, "lunatic");
+  assert.ok(poLunaticN2);
+  assert.equal(poLunaticN2.action.poMode, true);
+  assert.equal(poLunaticN2.action.poCharged, false);
+  assert.equal(poLunaticN2.action.players, 1);
+  assert.equal(poStore.getters["storyteller/isActionComplete"], false);
+
+  // Toggle charge (空刀蓄力)
+  poStore.commit("storyteller/setSelectionBmrOption", {
+    stepId: poLunaticN2.id,
+    option: "charge",
+  });
+  assert.equal(poStore.getters["storyteller/isActionComplete"], true);
+  poStore.dispatch("storyteller/completeNightStep", poLunaticN2);
+
+  // Night 3: charged -> must pick 3 players
+  poStore.dispatch("storyteller/beginDay");
+  poStore.dispatch("storyteller/beginNight");
+  const poLunaticN3 = advanceUntilRole(poStore, "lunatic");
+  assert.ok(poLunaticN3);
+  assert.equal(poLunaticN3.action.poMode, true);
+  assert.equal(poLunaticN3.action.poCharged, true);
+  assert.equal(poLunaticN3.action.players, 3);
+  assert.equal(poStore.getters["storyteller/isActionComplete"], false);
+  poStore.dispatch("storyteller/selectPlayer", 0);
+  poStore.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(poStore.getters["storyteller/isActionComplete"], false);
+  poStore.dispatch("storyteller/selectPlayer", 2);
+  assert.equal(poStore.getters["storyteller/isActionComplete"], true);
+  poStore.dispatch("storyteller/completeNightStep", poLunaticN3);
+
+  // Night 4: charge cleared -> back to 1 or charge
+  poStore.dispatch("storyteller/beginDay");
+  poStore.dispatch("storyteller/beginNight");
+  const poLunaticN4 = advanceUntilRole(poStore, "lunatic");
+  assert.ok(poLunaticN4);
+  assert.equal(poLunaticN4.action.poCharged, false);
+  assert.equal(poLunaticN4.action.players, 1);
+
+  // 3) Perceived Pukka -> requires 1 player on Night 1 and Night 2
+  const pukkaStore = createBmrStore([
+    "sailor",
+    "innkeeper",
+    "gambler",
+    "fool",
+    "lunatic",
+    "godfather",
+    "pukka",
+  ]);
+  pukkaStore.dispatch("storyteller/configureLunaticDemon", {
+    playerIndex: 4,
+    demonRoleId: "pukka",
+  });
+  pukkaStore.dispatch("storyteller/startGame");
+  const pukkaLunaticN1 = advanceUntilRole(pukkaStore, "lunatic");
+  assert.ok(pukkaLunaticN1);
+  assert.equal(pukkaLunaticN1.action.players, 1);
+  assert.equal(pukkaStore.getters["storyteller/isActionComplete"], false);
+  pukkaStore.dispatch("storyteller/selectPlayer", 0);
+  assert.equal(pukkaStore.getters["storyteller/isActionComplete"], true);
 });

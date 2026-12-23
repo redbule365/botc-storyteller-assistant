@@ -5,6 +5,9 @@ import {
 } from "../rules";
 import { isTeensyvilleEdition } from "@/teensyville";
 
+const getPlayerKey = (player, index) =>
+  player?.storytellerId || player?.id || String(index);
+
 export const getLunaticPerceivedDemonId = (lunaticPlayer, players = []) => {
   if (lunaticPlayer?.gainedRole?.team === "demon") {
     return lunaticPlayer.gainedRole.id;
@@ -107,7 +110,15 @@ export default {
   remindersGlobal: {
     0: { lifecycle: "identity", effect: "isLunatic" },
   },
-  getStepConfig({ phase, players, roles, night, nonTravelers, edition }) {
+  getStepConfig({
+    phase,
+    players,
+    roles,
+    runtime = {},
+    night,
+    nonTravelers,
+    edition,
+  }) {
     const info = evaluateLunaticNight({
       players,
       night,
@@ -120,9 +131,7 @@ export default {
         return {
           action: {
             players: 1,
-            multiSelect: true,
-            minPlayers: 0,
-            maxPlayers: 1,
+            aliveOnly: info.perceivedDemonId === "lleech",
             selectionMode: "lunatic",
           },
         };
@@ -130,19 +139,51 @@ export default {
       return { action: null };
     }
     if (info.needsNightAttackChoice) {
+      if (info.perceivedDemonId === "shabaloth") {
+        return {
+          action: {
+            players: 2,
+            selectionMode: "lunatic",
+          },
+        };
+      }
+      if (info.perceivedDemonId === "alhadikhia") {
+        return {
+          action: {
+            players: 3,
+            selectionMode: "lunatic",
+          },
+        };
+      }
+      if (info.perceivedDemonId === "po") {
+        const charged = Boolean(runtime?.lunaticPoCharged);
+        return {
+          poCharged: charged,
+          action: {
+            players: charged ? 3 : 1,
+            selectionMode: "lunatic",
+            poMode: true,
+            poCharged: charged,
+          },
+        };
+      }
       return {
         action: {
-          players: 3,
-          multiSelect: true,
-          minPlayers: 0,
-          maxPlayers: 3,
+          players: 1,
           selectionMode: "lunatic",
         },
       };
     }
     return { action: null };
   },
-  onUse({ players, roles, night, selectedPlayerIndexes = [] }) {
+  onUse({
+    players,
+    roles,
+    step,
+    night,
+    selectedPlayerIndexes = [],
+    bmrOption = "",
+  }) {
     const lunaticRole = roles?.get?.("lunatic");
     const reminderNames = lunaticRole?.reminders?.length
       ? lunaticRole.reminders
@@ -152,7 +193,37 @@ export default {
       name,
     }));
 
-    const picked = selectedPlayerIndexes.slice(0, 3);
+    const sourceIndex = step?.sourcePlayerIndex ?? step?.actorIndexes?.[0];
+    const source =
+      typeof sourceIndex === "number" ? players[sourceIndex] : null;
+    const sourceKey = source ? getPlayerKey(source, sourceIndex) : "";
+    const isPoMode = Boolean(step?.action?.poMode);
+    const poCharged = Boolean(step?.action?.poCharged);
+
+    if (
+      isPoMode &&
+      !poCharged &&
+      (bmrOption === "charge" || !selectedPlayerIndexes.length)
+    ) {
+      return {
+        suppressGenericReminder: true,
+        clearRoleReminders,
+        reminders: [],
+        roleStateUpdates: sourceKey
+          ? [
+              {
+                playerKey: sourceKey,
+                patch: { lunaticPoCharged: true },
+                applyWhenInactive: true,
+              },
+            ]
+          : [],
+        eventText: "疯子本夜空刀蓄力（下夜需选择 3 名玩家）",
+      };
+    }
+
+    const maxTargets = step?.action?.players || 3;
+    const picked = selectedPlayerIndexes.slice(0, maxTargets);
     const reminders = picked.map((targetIdx, slotIdx) => ({
       playerIndex: targetIdx,
       reminder: {
@@ -167,6 +238,17 @@ export default {
       },
     }));
 
+    const roleStateUpdates =
+      isPoMode && poCharged && sourceKey
+        ? [
+            {
+              playerKey: sourceKey,
+              patch: { lunaticPoCharged: false },
+              applyWhenInactive: true,
+            },
+          ]
+        : [];
+
     const labels = picked
       .map((idx) => formatPlayerLabel(players, idx))
       .join("、");
@@ -174,6 +256,7 @@ export default {
       suppressGenericReminder: true,
       clearRoleReminders,
       reminders,
+      roleStateUpdates,
       eventText: picked.length
         ? `疯子今晚选择了 ${labels}（已贴被选择标记，请在真恶魔回合告知真恶魔）`
         : "疯子今晚未选择攻击目标",

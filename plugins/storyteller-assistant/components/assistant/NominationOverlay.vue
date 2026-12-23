@@ -154,6 +154,7 @@
     <div
       v-if="nominationDragOverlay"
       class="nomination-drag-overlay"
+      :class="{ 'is-settled': nominationDragOverlay.isSettled }"
       aria-hidden="true"
     >
       <svg class="nomination-arrow-svg">
@@ -161,34 +162,40 @@
           <marker
             id="nom-arrow-head-aim"
             viewBox="0 0 12 12"
-            refX="9"
+            refX="8.8"
             refY="6"
-            markerWidth="8"
-            markerHeight="8"
+            markerWidth="9.5"
+            markerHeight="9.5"
             orient="auto-start-reverse"
           >
-            <path d="M 1 1.5 L 10.5 6 L 1 10.5 z" fill="#f5cf74" />
+            <path d="M 1 1.2 L 10.8 6 L 1 10.8 z" fill="#f5cf74" />
           </marker>
           <marker
             id="nom-arrow-head-ready"
             viewBox="0 0 12 12"
-            refX="9"
+            refX="8.8"
             refY="6"
-            markerWidth="8"
-            markerHeight="8"
+            markerWidth="9.5"
+            markerHeight="9.5"
             orient="auto-start-reverse"
           >
-            <path d="M 1 1.5 L 10.5 6 L 1 10.5 z" fill="#6ee7b7" />
+            <path d="M 1 1.2 L 10.8 6 L 1 10.8 z" fill="#6ee7b7" />
           </marker>
         </defs>
         <path
           class="nomination-arrow-glow"
-          :class="{ 'is-ready': nominationDragOverlay.hasTarget }"
+          :class="{
+            'is-ready': nominationDragOverlay.hasTarget,
+            'is-settled': nominationDragOverlay.isSettled,
+          }"
           :d="nominationDragOverlay.pathD"
         />
         <path
           class="nomination-arrow-line"
-          :class="{ 'is-ready': nominationDragOverlay.hasTarget }"
+          :class="{
+            'is-ready': nominationDragOverlay.hasTarget,
+            'is-settled': nominationDragOverlay.isSettled,
+          }"
           :d="nominationDragOverlay.pathD"
           :marker-end="
             nominationDragOverlay.hasTarget
@@ -196,16 +203,43 @@
               : 'url(#nom-arrow-head-aim)'
           "
         />
+        <path
+          v-if="nominationDragOverlay.isSettled"
+          class="nomination-arrow-surge"
+          :class="{ 'is-ready': nominationDragOverlay.hasTarget }"
+          :d="nominationDragOverlay.pathD"
+          pathLength="100"
+        />
         <circle
           class="nomination-arrow-origin"
+          :class="{ 'is-settled': nominationDragOverlay.isSettled }"
           :cx="nominationDragOverlay.startX"
           :cy="nominationDragOverlay.startY"
-          r="6"
+          r="7.5"
         />
+        <template v-if="nominationDragOverlay.isSettled">
+          <circle
+            class="nomination-settle-ring"
+            :class="{ 'is-ready': nominationDragOverlay.hasTarget }"
+            :cx="nominationDragOverlay.endX"
+            :cy="nominationDragOverlay.endY"
+            r="34"
+          />
+          <circle
+            class="nomination-settle-ring is-inner"
+            :class="{ 'is-ready': nominationDragOverlay.hasTarget }"
+            :cx="nominationDragOverlay.endX"
+            :cy="nominationDragOverlay.endY"
+            r="28"
+          />
+        </template>
       </svg>
       <div
         class="nomination-drag-badge"
-        :class="{ 'is-ready': nominationDragOverlay.hasTarget }"
+        :class="{
+          'is-ready': nominationDragOverlay.hasTarget,
+          'is-settled': nominationDragOverlay.isSettled,
+        }"
         :style="{
           left: `${nominationDragOverlay.badgeX}px`,
           top: `${nominationDragOverlay.badgeY}px`,
@@ -340,6 +374,7 @@ export default {
         endY,
         pathD,
         hasTarget,
+        isSettled: Boolean(drag.settled),
         label,
         warningText: warnings.join(" · "),
         badgeX,
@@ -826,32 +861,86 @@ $gold-bright: #f5dfb0;
 
 .nomination-arrow-glow {
   fill: none;
-  stroke: rgba(245, 207, 116, 0.34);
-  stroke-width: 10;
+  stroke: rgba(245, 207, 116, 0.4);
+  stroke-width: 15;
   stroke-linecap: round;
 
   &.is-ready {
-    stroke: rgba(110, 231, 183, 0.38);
+    stroke: rgba(110, 231, 183, 0.44);
+  }
+
+  &.is-settled {
+    animation: nomination-settle-glow 680ms ease-out forwards;
   }
 }
 
 .nomination-arrow-line {
   fill: none;
   stroke: #f5cf74;
-  stroke-width: 3.5;
+  stroke-width: 5.2;
   stroke-linecap: round;
-  stroke-dasharray: 8 5;
+  stroke-dasharray: 10 6;
 
   &.is-ready {
     stroke: #6ee7b7;
     stroke-dasharray: none;
   }
+
+  &.is-settled {
+    animation: nomination-settle-fade 680ms ease-out forwards;
+  }
+}
+
+.nomination-arrow-surge {
+  fill: none;
+  stroke: #ffecc0;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: nomination-settle-surge 680ms cubic-bezier(0.22, 1, 0.36, 1)
+    forwards;
+
+  &.is-ready {
+    stroke: #d1fae5;
+  }
 }
 
 .nomination-arrow-origin {
   fill: #f5cf74;
-  stroke: rgba(0, 0, 0, 0.7);
-  stroke-width: 2;
+  stroke: rgba(0, 0, 0, 0.72);
+  stroke-width: 2.2;
+
+  &.is-settled {
+    animation: nomination-settle-fade 680ms ease-out forwards;
+  }
+}
+
+.nomination-settle-ring {
+  fill: none;
+  stroke: #f5cf74;
+  stroke-width: 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: nomination-settle-ring 500ms cubic-bezier(0.14, 0.96, 0.28, 1)
+    160ms both;
+
+  &.is-ready {
+    stroke: #6ee7b7;
+  }
+
+  &.is-inner {
+    fill: none;
+    stroke: #ffecc0;
+    stroke-width: 2.4;
+    animation-duration: 460ms;
+    animation-delay: 230ms;
+
+    &.is-ready {
+      stroke: #a7f3d0;
+    }
+  }
 }
 
 .nomination-drag-badge {
@@ -875,11 +964,120 @@ $gold-bright: #f5dfb0;
     border-color: rgba(110, 231, 183, 0.88);
     color: #d7ffef;
   }
+
+  &.is-settled {
+    animation: nomination-settle-badge 680ms cubic-bezier(0.22, 1, 0.36, 1)
+      forwards;
+  }
 }
 
 .nomination-drag-badge-warn {
   font-size: 80%;
   font-weight: 600;
   color: #fcd34d;
+}
+
+@keyframes nomination-settle-surge {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0.9;
+  }
+  30% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  68% {
+    stroke-dashoffset: 0;
+    opacity: 0.72;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes nomination-settle-glow {
+  0% {
+    opacity: 0.85;
+    stroke-width: 15;
+  }
+  28% {
+    opacity: 1;
+    stroke-width: 22;
+  }
+  68% {
+    opacity: 0.78;
+    stroke-width: 15;
+  }
+  100% {
+    opacity: 0;
+    stroke-width: 12;
+  }
+}
+
+@keyframes nomination-settle-fade {
+  0%,
+  68% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes nomination-settle-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.98;
+    stroke-width: 4.2;
+  }
+  62% {
+    transform: scale(1.65);
+    opacity: 0.45;
+    stroke-width: 1.8;
+  }
+  100% {
+    transform: scale(1.95);
+    opacity: 0;
+    stroke-width: 0.8;
+  }
+}
+
+@keyframes nomination-settle-badge {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  26% {
+    transform: translate(-50%, -50%) scale(1.15);
+    opacity: 1;
+    box-shadow: 0 0 22px rgba(110, 231, 183, 0.55), 0 8px 22px rgba(0, 0, 0, 0.65);
+  }
+  44% {
+    transform: translate(-50%, -50%) scale(1.03);
+    opacity: 1;
+  }
+  72% {
+    transform: translate(-50%, -50%) scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(0.94);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nomination-arrow-surge,
+  .nomination-settle-ring {
+    display: none;
+  }
+
+  .nomination-arrow-glow.is-settled,
+  .nomination-arrow-line.is-settled,
+  .nomination-arrow-origin.is-settled,
+  .nomination-drag-badge.is-settled {
+    animation: none;
+  }
 }
 </style>

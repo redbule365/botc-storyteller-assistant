@@ -201,7 +201,10 @@
     "name": "将错就错",
     "author": "刘中奇",
     "description": "高信息量与多重认知偏差交织的进阶剧本。事务官、秉笔、戏法师与食人族联手破局，直面酒鬼、疯子、提线木偶与诺-达鲺、涡流的真假迷雾。",
-    "playerRange": "支持7 - 15",
+    "playerRange": "支持7 - 9",
+    "minPlayers": 7,
+    "maxPlayers": 9,
+    "category": "脏镇中型剧本",
     "level": "进阶",
     "roles": [
       "steward",
@@ -341,7 +344,10 @@
     "name": "嚣张跋扈",
     "author": "刘中奇",
     "description": "高爆发与强规则碰撞的进阶剧本。炼金术士、小精灵与食人族轮番借力，精神病患者、炸弹人与异端分子彻底打破常规节奏，痢蛭与小恶魔在暗处掌控生死。",
-    "playerRange": "支持7 - 15",
+    "playerRange": "支持7 - 9",
+    "minPlayers": 7,
+    "maxPlayers": 9,
+    "category": "脏镇中型剧本",
     "level": "进阶",
     "isOfficial": false,
     "roles": [

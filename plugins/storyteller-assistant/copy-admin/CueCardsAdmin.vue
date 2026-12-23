@@ -1206,11 +1206,9 @@ export default {
   mounted() {
     this.detectProjectFileSync();
     window.addEventListener("storage", this.handleStorageSync);
-    window.addEventListener("keydown", this.handleKeydown);
   },
   beforeDestroy() {
     window.removeEventListener("storage", this.handleStorageSync);
-    window.removeEventListener("keydown", this.handleKeydown);
   },
   methods: {
     plainPreview(content) {
@@ -1294,24 +1292,6 @@ export default {
     handleStorageSync(event) {
       if (event.key && event.key !== CUE_CARDS_STORAGE_KEY) return;
       this.cards = loadCueConfig().cards;
-    },
-    handleKeydown(event) {
-      if (event.key === "Escape") {
-        if (this.showEnlargeModal) this.showEnlargeModal = false;
-        else if (this.editingCard) this.closeEditModal();
-        else if (this.showExportModal) this.showExportModal = false;
-        return;
-      }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        if (this.fileSyncAvailable) {
-          event.preventDefault();
-          if (this.hasUnsavedProjectChanges) {
-            this.saveToProjectFile();
-          } else {
-            this.notify("亮牌卡片已与项目文件同步");
-          }
-        }
-      }
     },
     selectCard(cardId) {
       this.selectedCardId = cardId;

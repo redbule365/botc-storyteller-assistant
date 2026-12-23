@@ -5,8 +5,6 @@
     aria-modal="true"
     aria-label="夜间亮牌板"
     @click.self="$emit('close')"
-    @keydown.stop="onKeydown"
-    @keyup.stop
   >
     <div class="cue-board-modal" @click.stop>
       <!-- Top Bar -->
@@ -82,7 +80,7 @@
             class="tool-btn close-btn"
             type="button"
             @click="$emit('close')"
-            title="关闭亮牌板 (Esc)"
+            title="关闭亮牌板"
             aria-label="关闭亮牌板"
           >
             <font-awesome-icon icon="times" />
@@ -745,18 +743,6 @@ export default {
       if (event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       this.launchQuickCard();
-    },
-    onKeydown(event) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        if (this.editingCard) {
-          this.closeEditModal();
-        } else if (this.showExportModal) {
-          this.showExportModal = false;
-        } else {
-          this.$emit("close");
-        }
-      }
     },
     launchQuickCard() {
       const text = this.quickText.trim();

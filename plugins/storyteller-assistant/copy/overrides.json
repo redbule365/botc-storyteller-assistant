@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T09:12:52.304Z",
+  "updatedAt": "2026-12-23T16:24:02.600Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -117,6 +117,9 @@
     },
     "shabaloth": {
       "otherNightReminder": "让沙巴洛斯选择两名玩家，他们死亡；说书人决定是否复活上夜目标。"
+    },
+    "chef": {
+      "firstNightReminder": "告知厨师场上邻座邪恶玩家有多少对。"
     }
   },
   "system": {
@@ -140,6 +143,7 @@
     "arbitraryDeathsPanelPrompt": "额外死亡",
     "nightCompleteDesc": "核对玩家状态，唤醒众人迎来黎明。",
     "vortoxAlert": "涡流生效 · 镇民信息必错",
-    "philosopherPrompt": "发动限次能力？"
+    "philosopherPrompt": "发动限次能力？",
+    "nightCompleteTitle": "夜晚结束"
   }
 }

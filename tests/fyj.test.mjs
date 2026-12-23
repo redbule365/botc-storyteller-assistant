@@ -26,9 +26,14 @@ const loadRoles = (script) =>
 const roles = loadRoles(edition("fyj"));
 
 function game(...roleIds) {
+  const gameRoles = new Map(roles);
+  for (const id of roleIds) {
+    if (!gameRoles.has(id))
+      gameRoles.set(id, localizeRole(rawRoles.find((role) => role.id === id)));
+  }
   const store = new Vuex.Store({
     state: {
-      roles,
+      roles: gameRoles,
       edition: edition("fyj"),
       grimoire: { isNight: false, isPublic: false },
     },
@@ -50,7 +55,7 @@ function game(...roleIds) {
     store.commit("players/update", {
       player: players[index],
       property: "role",
-      value: roles.get(id),
+      value: gameRoles.get(id),
     });
   });
   store.commit("storyteller/start", { roleIds });
@@ -62,6 +67,7 @@ import { adjustCompositionForRoles } from "@/roleComposition";
 import { directions } from "../plugins/storyteller-assistant/engine/roles/shugenja";
 import {
   isPlayerDrunk,
+  isPlayerPoisoned,
   getPlayerAlignment,
 } from "../plugins/storyteller-assistant/engine/rules/players";
 const get = (s, k) => s.getters["storyteller/" + k];
@@ -147,6 +153,13 @@ for (const [effect, options] of [
     assert.equal(directions(players, 0, "true", roles).length, 2);
     players[1].alignment = "good";
     assert.deepEqual(directions(players, 0, "true", roles), ["逆时针"]);
+    if (!effect) {
+      assert.ok(
+        (await act(store, "shugenja", [], {}, "顺时针")).some((c) =>
+          c.content.includes("顺时针"),
+        ),
+      );
+    }
   });
 }
 for (const effect of ["", "drunk", "poisoned", "vortox"])
@@ -174,6 +187,22 @@ for (const effect of ["", "drunk", "poisoned", "vortox"])
       assert.ok(isPlayerDrunk(players[4], roles));
     }
   });
+test("店小二准备阶段配置、切换醉酒与首夜预填", () => {
+  const { store, players } = scene("dianxiaoer");
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 0 });
+  store.dispatch("storyteller/toggleTbIntroDraftPlayer", 3);
+  store.dispatch("storyteller/toggleTbIntroDraftPlayer", 4);
+  assert.equal(store.state.storyteller.tbIntroDraft.drunkPlayerIndex, 3);
+  store.dispatch("storyteller/setTbIntroDraftDrunkPlayer", 4);
+  assert.equal(store.state.storyteller.tbIntroDraft.drunkPlayerIndex, 4);
+  store.dispatch("storyteller/confirmTbIntroConfiguration");
+  assert.ok(players[3].reminders.some((m) => m.name === "熟客"));
+  assert.ok(players[4].reminders.some((m) => m.name === "醉酒"));
+  assert.equal(isPlayerDrunk(players[3], roles), false);
+  assert.equal(isPlayerDrunk(players[4], roles), true);
+  store.commit("storyteller/setReviewStep", step(store, "dianxiaoer"));
+  assert.deepEqual(get(store, "currentSelection").playerIndexes, [3, 4]);
+});
 test("郎中两夜记录词语", async () => {
   const { store } = scene("langzhong");
   for (const word of ["死亡", "诅咒"]) {
@@ -222,6 +251,7 @@ test("帽匠夜死、茶会换角并清标", async () => {
   night(store);
   await act(store, "hundun", [0]);
   assert.ok(players[0].reminders.some((m) => m.name === "今晚茶会"));
+  assert.deepEqual(poisonedSeats(players), []);
   await act(store, "hatter", [], { 1: "imp", 2: "cerenovus" });
   assert.deepEqual(
     players.slice(1, 3).map((p) => p.role.id),
@@ -250,42 +280,144 @@ for (const targetIndex of [0, 3])
       night(store);
       assert.ok(!step(store, "nichen"));
     });
-test("混沌配比、隔绝、夜杀及首次爪牙死亡互认", async () => {
-  assert.deepEqual(
-    adjustCompositionForRoles(
-      { townsfolk: 5, outsider: 0, minion: 1, demon: 1 },
-      { hundun: 1 },
-    ),
-    { townsfolk: 4, outsider: 0, minion: 2, demon: 1 },
-  );
-  const { store, players } = scene("cerenovus", "hundun");
-  assert.ok(!step(store, "minion-info"));
-  const x = step(store, "demon-info");
-  assert.ok(x.isPoppyGrowerMasked);
-  const cards = buildStepPresetCards({
-    step: x,
-    players,
-    roles,
-    bluffs: ["hatter", "barber", "drunk"].map((id) => roles.get(id)),
-  });
-  assert.ok(cards.some((c) => c.roles?.length === 3));
-  assert.ok(!cards.some((c) => c.content.includes("爪牙")));
+const hundunMarks = (player) =>
+  player.reminders.filter((m) => m.role === "hundun" && m.name === "中毒");
+const poisonedSeats = (players) =>
+  players.flatMap((player, index) => hundunMarks(player).map(() => index));
+
+test("混沌使用常规配比与首夜互认，爪牙死亡不再补互认", async () => {
+  const role = roles.get("hundun");
+  const raw = rawRoles.find((r) => r.id === "hundun");
+  assert.equal(role.ability, "每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式杀死了一名与你邻近的镇民玩家，除旅行者外的所有善良玩家会中毒直到下个黄昏。");
+  assert.equal(raw.ability, role.ability);
+  assert.equal(raw.setup, false);
+  assert.equal(role.setup, false);
+  assert.deepEqual(role.reminders, ["死亡", "中毒"]);
+  assert.deepEqual(raw.reminders, ["Dead", "Poisoned"]);
+  const base = { townsfolk: 5, outsider: 0, minion: 1, demon: 1 };
+  assert.deepEqual(adjustCompositionForRoles({ ...base }, { hundun: 1 }), base);
+  const { store, players } = scene("marionette", "hundun");
+  assert.ok(step(store, "minion-info"));
+  assert.ok(step(store, "marionette"));
+  assert.equal(step(store, "demon-info").isPoppyGrowerMasked, false);
+  assert.ok(!step(store, "hundun"));
   night(store);
   await act(store, "hundun", [2]);
   assert.ok(players[2].isDead);
-  await act(store, "minion-info");
-  await act(store, "demon-info");
-  night(store);
-  await act(store, "hundun", [0]);
+  assert.deepEqual(poisonedSeats(players), []);
   assert.ok(!step(store, "minion-info"));
   assert.ok(!step(store, "demon-info"));
 });
-test("混沌受僧侣保护限制", async () => {
+
+for (const target of [4, 6, 7])
+  test("混沌双向寻找真实镇民，跳过伪装与旅行者，目标 " + target, async () => {
+    const { store, players } = game(
+      "hundun", "artist", "empath", "witch", "monk",
+      "savant", "artist", "empath", "bureaucrat", "hatter", "imp",
+    );
+    players[1].reminders.push({ role: "drunk", effect: "drunk" });
+    players[2].reminders.push({ role: "marionette", effect: "isMarionette" });
+    players[7].reminders.push({ role: "evil" });
+    players[8].reminders.push({ role: "good" });
+    players[3].reminders.push({ role: "good" });
+    players[10].reminders.push({ role: "good" });
+    players[5].isDead = true;
+    night(store);
+    await act(store, "hundun", [target]);
+    assert.ok(players[target].isDead);
+    const expected = target === 6 ? [] : [1, 3, 4, 5, 6, 9, 10];
+    assert.deepEqual(poisonedSeats(players), expected);
+    players.forEach((p, i) =>
+      assert.equal(isPlayerPoisoned(p, store.state.roles), expected.includes(i)));
+  });
+
+for (const blocked of ["monk", "soldier", "innkeeperProtected", "drunk", "poisoned", "dead", "behind"])
+  test("混沌不触发中毒 " + blocked, async () => {
+    const { store, players } = scene(blocked === "soldier" ? "soldier" : "artist", "hundun");
+    if (blocked === "dead" || blocked === "behind") players[0].isDead = true;
+    if (blocked === "innkeeperProtected") players[0].reminders.push({ effect: blocked });
+    if (["drunk", "poisoned"].includes(blocked)) players[1].reminders.push({ effect: blocked });
+    night(store);
+    if (blocked === "monk") await act(store, "monk", [0]);
+    await act(store, "hundun", [blocked === "behind" ? 6 : 0]);
+    assert.equal(players[0].isDead, ["dead", "behind"].includes(blocked));
+    assert.equal(players[6].isDead, blocked === "behind");
+    assert.deepEqual(poisonedSeats(players), []);
+  });
+
+test("混沌夜杀触发终局时不致毒", async () => {
+  const { store, players } = scene("artist", "hundun");
+  players.slice(3).forEach((p) => { p.isDead = true; });
+  night(store);
+  await act(store, "hundun", [0]);
+  assert.equal(store.state.storyteller.phase, "ended");
+  assert.deepEqual(poisonedSeats(players), []);
+});
+
+for (const id of ["farmer", "sage", "ravenkeeper"])
+  test("混沌等待死亡能力完成或跳过 " + id, async () => {
+    const { store, players } = scene(id, "hundun");
+    night(store);
+    await act(store, "hundun", [0]);
+    assert.deepEqual(poisonedSeats(players), []);
+    assert.ok(step(store, id).abilityActive);
+    if (id === "sage") await store.dispatch("storyteller/skipNightStep", step(store, id));
+    else await act(store, id, [3]);
+    if (id === "farmer") assert.equal(players[3].role.id, "farmer");
+    assert.deepEqual(poisonedSeats(players), [0, 3, 4, 5, 6]);
+    await store.dispatch("storyteller/undoLastAction");
+    assert.deepEqual(poisonedSeats(store.state.players.players), []);
+    assert.ok(step(store, id).abilityActive);
+  });
+
+test("混沌等待小精灵即时事件结算", async () => {
+  const { store, players } = scene("pixie", "hundun");
+  await act(store, "pixie", [3]);
+  night(store);
+  await act(store, "hundun", [3]);
+  assert.ok(get(store, "pendingDeathEvent"));
+  assert.deepEqual(poisonedSeats(players), []);
+  await store.dispatch("storyteller/resolveDeathEvent", true);
+  assert.equal(players[0].gainedRole.id, "artist");
+  assert.deepEqual(poisonedSeats(players), [0, 3, 4, 5, 6]);
+});
+
+test("混沌致毒立即暂停僧侣保护，撤销夜杀恢复", async () => {
   const { store, players } = scene("artist", "hundun");
   night(store);
-  await act(store, "monk", [3]);
+  await act(store, "monk", [4]);
+  const protectedSeat = () => store.state.players.players[4].reminders.some(
+    (r) => r.effect === "monkProtected",
+  );
+  assert.ok(protectedSeat());
+  await act(store, "hundun", [0]);
+  assert.ok(!protectedSeat());
+  await store.dispatch("storyteller/undoLastAction");
+  assert.ok(protectedSeat());
+  assert.ok(!store.state.players.players[0].isDead);
+  await store.dispatch("storyteller/reconcileGameState");
+  assert.deepEqual(poisonedSeats(store.state.players.players), []);
+});
+
+test("混沌跨昼夜同步阵营，黄昏解除，撤销恢复", async () => {
+  const { store, players } = scene("artist", "hundun");
+  night(store);
   await act(store, "hundun", [3]);
-  assert.ok(!players[3].isDead);
+  assert.deepEqual(poisonedSeats(players), [0, 3, 4, 5, 6]);
+  store.commit("storyteller/beginDay", []);
+  players[2].reminders.push({ role: "good" });
+  players[4].reminders.push({ role: "evil" }, { role: "poisoner", effect: "poisoned" });
+  await store.dispatch("storyteller/reconcileGameState");
+  assert.deepEqual(poisonedSeats(players), [0, 2, 3, 5, 6]);
+  assert.ok(isPlayerPoisoned(players[4], roles));
+  await store.dispatch("storyteller/beginNight", [3]);
+  assert.deepEqual(poisonedSeats(players), []);
+  await store.dispatch("storyteller/undoLastAction");
+  assert.deepEqual(poisonedSeats(store.state.players.players), [0, 2, 3, 5, 6]);
+  store.commit("storyteller/restart");
+  store.commit("players/resetGameState");
+  assert.deepEqual(poisonedSeats(store.state.players.players), []);
+  assert.deepEqual(store.state.storyteller.roleStates, {});
 });
 
 test("自动配置悟道者，诺-达鲺先触发变身再致毒", async () => {
@@ -328,24 +460,6 @@ test("同序角色完成后仍能唤醒逆臣与郎中", async () => {
       night(store);
     }
   }
-});
-test("混沌首夜隐藏提线木偶，白天处决爪牙后当夜互认", async () => {
-  const { store } = game(
-    "marionette",
-    "hundun",
-    "witch",
-    "artist",
-    "savant",
-    "empath",
-    "monk",
-  );
-  assert.ok(!step(store, "marionette"));
-  store.commit("storyteller/beginDay", []);
-  await store.dispatch("storyteller/executeDayTarget", { targetIndex: 2 });
-  night(store);
-  assert.ok(step(store, "minion-info"));
-  assert.ok(step(store, "marionette"));
-  assert.ok(step(store, "demon-info"));
 });
 test("中毒帽匠死亡不触发茶会", async () => {
   const { store, players } = scene("hatter", "hundun");

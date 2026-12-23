@@ -167,7 +167,40 @@ function grantBianlianshiRoles(state, rootState, commit, pending) {
   });
 }
 
+const HUNDUN_POISON = "hundun-poison";
+
 export default {
+  syncHundunPoison({ state, rootState, commit }) {
+    const { roles } = rootState;
+    const players = rootState.players.players;
+    const eligible = (player) =>
+      getPlayerRealTeam(player, roles) !== "traveler" &&
+      getPlayerAlignment(player, roles) === "good";
+    commit(
+      "players/filterAllReminders",
+      (reminder, player) =>
+        reminder.storytellerKey !== HUNDUN_POISON || eligible(player),
+      { root: true },
+    );
+    players.forEach((player, playerIndex) => {
+      if (!eligible(player)) return;
+      commit(
+        "players/addReminderIfMissing",
+        {
+          playerIndex,
+          reminder: {
+            role: "hundun",
+            imageAlt: "hundun",
+            name: roles.get("hundun").reminders[1],
+            storytellerKey: HUNDUN_POISON,
+            storytellerNight: state.night,
+            ...getRoleBehavior("hundun").reminders[1],
+          },
+        },
+        { root: true },
+      );
+    });
+  },
   beginNight({ state, rootState, commit, dispatch }, deadPlayerIndexes = []) {
     const beforeUndo = captureUndoSnapshot(state, rootState, {
       isNight: false,
@@ -258,6 +291,8 @@ export default {
         text: "今日平安日，无人被处决",
       });
     }
+    if (state.roleStates[HUNDUN_POISON])
+      commit("clearPlayerRoleState", HUNDUN_POISON);
     const pending = expireBianlianshiRoles(state, rootState, commit);
     commit("beginNight", payload.deadPlayerIndexes || []);
     commit("session/setMarkedPlayer", -1, { root: true });
@@ -585,16 +620,6 @@ export default {
         key: `bingbi-day-${getPlayerKey(rootState.players.players[index], index)}`,
       });
     }
-    if (step.recognitionKey && step.roleId === "demon-info") {
-      commit("patchRoleState", {
-        playerKey: step.recognitionKey,
-        patch: {
-          recognitionPending: false,
-          evilRecognized: true,
-          evilRecognizedNight: state.night,
-        },
-      });
-    }
     if (step.roleId === "nichen" && !step.action) {
       const i = step.sourcePlayerIndex;
       commit("patchRoleState", {
@@ -813,7 +838,7 @@ export default {
     return false;
   },
   reconcileGameState(
-    { state, rootState, commit, dispatch },
+    { state, rootState, getters, commit, dispatch },
     {
       mutationType,
       mutationPayload,
@@ -858,6 +883,8 @@ export default {
       roles: rootState.roles,
       night: state.night,
     });
+    const poison = state.roleStates[HUNDUN_POISON];
+    if (poison?.active) dispatch("syncHundunPoison");
     const sourceRoleIds = new Set();
     players.forEach((player) => {
       (player.reminders || []).forEach((reminder) => {
@@ -879,7 +906,7 @@ export default {
     Object.keys(suspended).forEach((roleId) => sourceRoleIds.add(roleId));
 
     const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
-    if (rootState.roles.has("hatter") || rootState.roles.has("hundun")) {
+    if (rootState.roles.has("hatter")) {
       const before = new Map(previous.map((p, i) => [getPlayerKey(p, i), p]));
       players.forEach((player, index) => {
         const key = getPlayerKey(player, index);
@@ -903,22 +930,6 @@ export default {
             },
             { root: true },
           );
-        }
-        if (getPlayerRealTeam(prior, rootState.roles) !== "minion") return;
-        const demon = players.findIndex(
-          (p) =>
-            p.role.id === "hundun" && isPlayerAbilityActive(p, rootState.roles),
-        );
-        if (demon < 0) return;
-        const playerKey = getPlayerKey(players[demon], demon);
-        const runtime = state.roleStates[playerKey];
-        if (!runtime?.evilRecognized && !runtime?.recognitionPending) {
-          const recognitionOrder =
-            state.phase === "day" ? 0 : state.nightCursorOrder;
-          commit("patchRoleState", {
-            playerKey,
-            patch: { recognitionPending: true, recognitionOrder },
-          });
         }
       });
     }
@@ -1221,6 +1232,29 @@ export default {
       specialCandidates: state.specialWinCandidates,
       mastermindActive: Boolean(state.mastermindState?.active),
     });
+    if (poison && !poison.active) {
+      if (result) commit("clearPlayerRoleState", HUNDUN_POISON);
+      else {
+        const waitingForDeath = getters.nightSteps.some((step) => {
+          const index = step.sourcePlayerIndex;
+          return (
+            step.deathTrigger &&
+            getPlayerKey(players[index], index) === poison.victim
+          );
+        });
+        if (getters.pendingDeathEvent || waitingForDeath) return;
+        commit("patchRoleState", {
+          playerKey: HUNDUN_POISON,
+          patch: { active: true },
+        });
+        // Reconcile once with poison active so source-bound effects stop immediately.
+        return dispatch("reconcileGameState", {
+          mutationType: "storyteller/hundunPoison",
+          previousPlayers: snapshotPlayers(players),
+          previousRoleStates,
+        });
+      }
+    }
     if (!result) return;
 
     commit("setEndUndo", {
@@ -1428,12 +1462,13 @@ export default {
     }
     if (
       effectiveAbilityActive &&
-      (["fanggu", "nodashii", "vigormortis", "vortox"].includes(step.roleId) ||
+      (["fanggu", "hundun", "nodashii", "vigormortis", "vortox"].includes(step.roleId) ||
         (step.roleId === "imp" && rootState.roles.has("daoshi"))) &&
       selectedPlayerIndexes.length
     ) {
       const targetIndex = selectedPlayerIndexes[0];
       const target = rootState.players.players[targetIndex];
+      if (step.roleId === "hundun" && target?.isDead) return;
       if (target) {
         const protection = evaluateNightKillProtection({
           target,
@@ -1588,14 +1623,26 @@ export default {
       const targetIndex = selectedPlayerIndexes[0];
       const target = rootState.players.players[targetIndex];
       if (target) {
-        if (!target.isDead) {
-          demonKillAnimatedIndexes.push(targetIndex);
-        }
+        const wasAlive = !target.isDead;
+        if (wasAlive) demonKillAnimatedIndexes.push(targetIndex);
         commit(
           "players/update",
           { player: target, property: "isDead", value: true },
           { root: true },
         );
+        if (
+          step.roleId === "hundun" &&
+          wasAlive &&
+          target.isDead &&
+          getNoDashiiPoisonTargets(seats, playerIndex, rootState.roles).includes(
+            targetIndex,
+          )
+        ) {
+          commit("patchRoleState", {
+            playerKey: HUNDUN_POISON,
+            patch: { victim: getPlayerKey(target, targetIndex) },
+          });
+        }
       }
     }
     const isBladeKillStep =
@@ -2271,7 +2318,10 @@ export default {
       commit("setSelectionCharacter", { stepId: step.id, characterId: "" });
     }
 
-    if (action.selectionMode === "po" && !action.poCharged) {
+    if (
+      (action.selectionMode === "po" || action.poMode) &&
+      !action.poCharged
+    ) {
       if (state.selection.bmrOption === "charge") {
         commit("setSelectionBmrOption", { stepId: step.id, option: "" });
       }

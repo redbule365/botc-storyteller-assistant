@@ -2,6 +2,7 @@
   <li
     :style="zoom"
     :class="{
+      'menu-open': isMenuOpen,
       'status-fx-active': Boolean(
         (pluginStatusEffect && pluginStatusEffect.transient) ||
           pluginKillEffect ||
@@ -2226,6 +2227,7 @@ li.move:not(.from) .player .overlay svg.move {
   position: absolute;
   left: 110%;
   bottom: -5px;
+  z-index: 50;
   text-align: left;
   white-space: nowrap;
   background: rgba(0, 0, 0, 0.5);

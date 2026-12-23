@@ -2,7 +2,7 @@ import { pixieHasAbility } from "../engine/roles/pixie";
 import { absentMinions } from "../engine/roles/alchemist";
 import { validYinyangshi } from "../engine/roles/ccml";
 import { awakeningTarget, awakeningRoles } from "../engine/roles/wudaozhe";
-import { directions } from "../engine/roles/shugenja";
+import { SHUGENJA_DIRECTIONS, directions } from "../engine/roles/shugenja";
 import zealot from "../engine/roles/zealot";
 import { hasEvilRecognition } from "@/teensyville";
 import {
@@ -131,10 +131,25 @@ export default {
           roleId: step.roleId,
         });
         if (resolved && resolved.valid) {
+          let prefillIndexes = resolved.playerIndexes;
+          if (
+            step.roleId === "dianxiaoer" &&
+            resolved.playerIndexes.length === 2
+          ) {
+            const drunkIdx = resolved.playerIndexes.includes(
+              resolved.drunkPlayerIndex,
+            )
+              ? resolved.drunkPlayerIndex
+              : resolved.playerIndexes[1];
+            const guestIdx = resolved.playerIndexes.find(
+              (idx) => idx !== drunkIdx,
+            );
+            prefillIndexes = [guestIdx, drunkIdx];
+          }
           base = {
             ...emptySelection(),
             stepId: step.id,
-            playerIndexes: resolved.playerIndexes,
+            playerIndexes: prefillIndexes,
             characterId: resolved.characterId,
             librarianZeroOutsiders: Boolean(resolved.zeroOutsiders),
           };
@@ -1842,13 +1857,16 @@ export default {
         step.informationPolicy,
         rootState.roles,
       );
-      return options.length === 1 || options.includes(selection.secretWord);
+      return (
+        options.length === 1 ||
+        SHUGENJA_DIRECTIONS.includes(selection.secretWord)
+      );
     }
     if (action.allowZeroOutsiders && selection.librarianZeroOutsiders) {
       return true;
     }
     if (
-      action.selectionMode === "po" &&
+      (action.selectionMode === "po" || action.poMode) &&
       !action.poCharged &&
       selection.bmrOption === "charge"
     ) {

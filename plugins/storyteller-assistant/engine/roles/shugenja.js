@@ -1,7 +1,9 @@
 import { getPlayerAlignment } from "../rules/players";
 
+export const SHUGENJA_DIRECTIONS = ["顺时针", "逆时针"];
+
 export function directions(players, index, policy, roles) {
-  const both = ["顺时针", "逆时针"];
+  const both = [...SHUGENJA_DIRECTIONS];
   if (policy === "arbitrary") return both;
   for (let d = 1; d <= players.length / 2; d++) {
     const [cw, ccw] = [d, -d].map(

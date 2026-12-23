@@ -1,7 +1,6 @@
 <template>
   <div
     id="app"
-    @keyup="keyup"
     tabindex="-1"
     :class="{
       night: grimoire.isNight,
@@ -101,54 +100,7 @@ export default {
       version: packageInfo.version,
     };
   },
-  methods: {
-    keyup({ key, ctrlKey, metaKey }) {
-      if (ctrlKey || metaKey) return;
-      switch (key.toLocaleLowerCase()) {
-        case "g":
-          this.$store.commit("toggleGrimoire");
-          break;
-        case "a":
-          this.$refs.menu.addPlayer();
-          break;
-        case "h":
-          this.$refs.menu.hostSession();
-          break;
-        case "j":
-          this.$refs.menu.joinSession();
-          break;
-        case "r":
-          this.$store.commit("toggleModal", "reference");
-          break;
-        case "n":
-          this.$store.commit("toggleModal", "nightOrder");
-          break;
-        case "e":
-          if (this.session.isSpectator) return;
-          this.$store.commit("toggleModal", "edition");
-          break;
-        case "c":
-          if (this.session.isSpectator) return;
-          this.$store.commit("toggleModal", "roles");
-          break;
-        case "v":
-          if (this.session.voteHistory.length || !this.session.isSpectator) {
-            this.$store.commit("toggleModal", "voteHistory");
-          }
-          break;
-        case "s":
-          if (this.session.isSpectator) return;
-          this.$refs.menu.toggleNight();
-          break;
-        case "m":
-          if (this.session.isSpectator || this.grimoire.isPublic) return;
-          this.$store.commit("toggleRemindersHidden");
-          break;
-        case "escape":
-          this.$store.commit("toggleModal");
-      }
-    },
-  },
+  methods: {},
 };
 </script>
 

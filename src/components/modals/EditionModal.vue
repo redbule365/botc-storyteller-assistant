@@ -11,6 +11,7 @@
       ></div>
       <h3>{{ introEdition.name }}</h3>
       <div class="intro-meta">
+        <span v-if="introEdition.category">{{ introEdition.category }}</span>
         <span>{{ introEdition.playerRange }}</span>
         <span>难度：{{ introEdition.level }}</span>
       </div>

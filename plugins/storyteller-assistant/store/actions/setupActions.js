@@ -5,6 +5,7 @@ import {
   getPlayerRealRoleId,
   getPlayerRealTeam,
   hasFalseGoodRole,
+  isPlayerSoberAndHealthy,
 } from "../../engine/rules";
 import {
   TB_INTRO_META,
@@ -759,6 +760,7 @@ export default {
       isDrunkDisguise: hasFalseGoodRole(player, rootState.roles),
       playerIndexes: resolved ? [...resolved.playerIndexes] : [],
       characterId: resolved ? resolved.characterId : "",
+      drunkPlayerIndex: resolved ? (resolved.drunkPlayerIndex ?? -1) : -1,
       zeroOutsiders: Boolean(resolved?.zeroOutsiders),
     });
   },
@@ -798,10 +800,28 @@ export default {
         nextCharacterId = candidateRealRoleId;
       }
     }
+    let nextDrunkPlayerIndex = draft.drunkPlayerIndex ?? -1;
+    if (draft.roleId === "dianxiaoer") {
+      if (!nextIndexes.includes(nextDrunkPlayerIndex)) {
+        nextDrunkPlayerIndex = nextIndexes.length === 2 ? nextIndexes[0] : -1;
+      }
+    }
     commit("setTbIntroDraft", {
       ...draft,
       playerIndexes: nextIndexes,
       characterId: nextCharacterId,
+      drunkPlayerIndex: nextDrunkPlayerIndex,
+    });
+  },
+  setTbIntroDraftDrunkPlayer({ state, commit }, playerIndex) {
+    const draft = state.tbIntroDraft;
+    if (!draft || draft.roleId !== "dianxiaoer") return;
+    if (!Array.isArray(draft.playerIndexes) || !draft.playerIndexes.includes(playerIndex)) {
+      return;
+    }
+    commit("setTbIntroDraft", {
+      ...draft,
+      drunkPlayerIndex: playerIndex,
     });
   },
   setTbIntroDraftCharacter({ state, commit }, characterId) {
@@ -833,6 +853,8 @@ export default {
     if (
       draft.roleId === "noble"
         ? draft.playerIndexes.length !== 3
+        : draft.roleId === "dianxiaoer"
+        ? draft.playerIndexes.length !== 2
         : !isZero && (draft.playerIndexes.length !== 2 || !draft.characterId)
     ) {
       return;
@@ -844,6 +866,16 @@ export default {
     const actorPrefix = draft.isDrunkDisguise
       ? `${roleName}（认知覆盖）`
       : roleName;
+    const drunkPlayerIndex =
+      draft.roleId === "dianxiaoer"
+        ? draft.playerIndexes.includes(draft.drunkPlayerIndex)
+          ? draft.drunkPlayerIndex
+          : draft.playerIndexes[0]
+        : -1;
+    const abilityActive =
+      draft.roleId === "dianxiaoer"
+        ? !draft.isDrunkDisguise && isPlayerSoberAndHealthy(actor, roles)
+        : true;
     commit("setApplyingTransaction", true);
     try {
       clearRemindersByKeyPrefix(commit, `tb-intro-${playerKey}-`);
@@ -855,6 +887,8 @@ export default {
           characterId: draft.characterId,
           selectedPlayerIndexes: draft.playerIndexes,
           keyPrefix: `tb-intro-${playerKey}-${draft.roleId}`,
+          drunkPlayerIndex,
+          abilityActive,
         });
         reminders.forEach(({ playerIndex: targetIdx, reminder }) => {
           commit(
@@ -871,6 +905,11 @@ export default {
           ? []
           : draft.playerIndexes.map((idx) => getPlayerKey(players[idx], idx)),
         characterId: isZero ? "" : draft.characterId,
+        drunkPlayerIndex,
+        drunkPlayerKey:
+          drunkPlayerIndex >= 0
+            ? getPlayerKey(players[drunkPlayerIndex], drunkPlayerIndex)
+            : "",
         zeroOutsiders: isZero,
       };
       commit("setTbIntroConfig", { playerKey, config });
@@ -879,10 +918,16 @@ export default {
       const labels = draft.playerIndexes
         .map((idx) => formatPlayerLabel(players, idx))
         .join("、");
+      const guestIndex =
+        draft.roleId === "dianxiaoer"
+          ? draft.playerIndexes.find((idx) => idx !== drunkPlayerIndex)
+          : -1;
       const eventText = isZero
         ? `准备配置 ${actorPrefix}：本局没有外来者在场（0）`
         : draft.roleId === "noble"
         ? `${actorPrefix}得知：${labels}`
+        : draft.roleId === "dianxiaoer"
+        ? `准备配置 ${actorPrefix}：${formatPlayerLabel(players, guestIndex)}（熟客）、${formatPlayerLabel(players, drunkPlayerIndex)}（醉酒）`
         : `准备配置 ${actorPrefix}：${labels} 之一是${targetRoleName}`;
       commit("addEvent", { type: "setup", text: eventText });
       commit(
@@ -1351,6 +1396,14 @@ export default {
 
         clearRemindersByKeyPrefix(commit, `tb-intro-${playerKey}-`);
         if (!picked.zeroOutsiders) {
+          const drunkPlayerIndex =
+            roleId === "dianxiaoer"
+              ? picked.drunkPlayerIndex ?? picked.playerIndexes[1]
+              : -1;
+          const abilityActive =
+            roleId === "dianxiaoer"
+              ? !isDrunkDisguise && isPlayerSoberAndHealthy(player, roles)
+              : true;
           const reminders = buildTbIntroReminders({
             roleId,
             players,
@@ -1358,6 +1411,8 @@ export default {
             characterId: picked.characterId,
             selectedPlayerIndexes: picked.playerIndexes,
             keyPrefix: `tb-intro-${playerKey}-${roleId}`,
+            drunkPlayerIndex,
+            abilityActive,
           });
           reminders.forEach(({ playerIndex: targetIdx, reminder }) => {
             commit(
@@ -1367,6 +1422,10 @@ export default {
             );
           });
         }
+        const drunkIdx =
+          roleId === "dianxiaoer"
+            ? picked.drunkPlayerIndex ?? picked.playerIndexes[1]
+            : -1;
         commit("setTbIntroConfig", {
           playerKey,
           config: {
@@ -1380,6 +1439,9 @@ export default {
                   getPlayerKey(players[idx], idx),
                 ),
             characterId: picked.zeroOutsiders ? "" : picked.characterId,
+            drunkPlayerIndex: drunkIdx,
+            drunkPlayerKey:
+              drunkIdx >= 0 ? getPlayerKey(players[drunkIdx], drunkIdx) : "",
             zeroOutsiders: Boolean(picked.zeroOutsiders),
           },
         });

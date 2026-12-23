@@ -6,8 +6,7 @@
       <span class="button" @click="toggleMenu">
         <font-awesome-icon icon="cog" /> 菜单
       </span>
-      添加玩家，也可以按 <b>[A]</b> 快速添加。按
-      <b>[J]</b> 可以加入联机房间。<br />
+      添加玩家或加入联机房间。<br />
       <div class="footer">
         本项目免费开源，源代码位于
         <a

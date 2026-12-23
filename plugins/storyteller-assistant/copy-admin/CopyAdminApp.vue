@@ -787,8 +787,7 @@
                     v-if="hasUnsavedProjectChanges"
                     class="unsaved-callout"
                   >
-                    当前有尚未写入项目文件的本地修改，点击顶部“保存到项目文件”（或按
-                    Ctrl+S）落盘后提交 Git，其他设备 pull 即可生效。
+                    当前有尚未写入项目文件的本地修改，点击顶部“保存到项目文件”落盘后提交 Git，其他设备 pull 即可生效。
                   </strong>
                   <span v-else class="synced-callout">
                     当前内容已与项目文件一致，可直接提交 Git 或继续编辑。
@@ -961,7 +960,7 @@ export default {
       if (!this.hasUnsavedProjectChanges) {
         return `当前配置已与 ${this.projectFilePath} 同步`;
       }
-      return `写入 ${this.projectFilePath}（快捷键 Ctrl+S），提交 Git 后其他设备 pull 即生效`;
+      return `写入 ${this.projectFilePath}，提交 Git 后其他设备 pull 即生效`;
     },
     lastSavedLabel() {
       if (!this.overrides.updatedAt) return "尚未自定义保存";
@@ -1288,11 +1287,9 @@ export default {
     this.applyDeepLink();
     this.detectProjectFileSync();
     window.addEventListener("storage", this.handleStorageSync);
-    window.addEventListener("keydown", this.handleKeydown);
   },
   beforeDestroy() {
     window.removeEventListener("storage", this.handleStorageSync);
-    window.removeEventListener("keydown", this.handleKeydown);
     if (this.toastTimer) clearTimeout(this.toastTimer);
   },
   methods: {
@@ -1590,19 +1587,6 @@ export default {
         );
       } finally {
         this.isSavingToProject = false;
-      }
-    },
-    handleKeydown(event) {
-      if (this.activeWorkspace !== "copy") return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        if (this.fileSyncAvailable) {
-          event.preventDefault();
-          if (this.hasUnsavedProjectChanges) {
-            this.saveToProjectFile();
-          } else {
-            this.showToast("当前配置已与项目文件同步");
-          }
-        }
       }
     },
     syncUrlParams() {

@@ -102,8 +102,8 @@ const scene = (id, second = "highpriestess") =>
 
 test("嚣张跋扈与哨兵", () => {
   const ed = edition("xzbh");
-  assert.deepEqual([SUPPORTED_EDITION_MAP.xzbh.name, ed.author, ed.level, ed.playerRange, ed.isOfficial],
-    ["嚣张跋扈", "刘中奇", "进阶", "支持7 - 15", false]);
+  assert.deepEqual([SUPPORTED_EDITION_MAP.xzbh.name, ed.author, ed.level, ed.playerRange, ed.minPlayers, ed.maxPlayers, ed.category, ed.isOfficial],
+    ["嚣张跋扈", "刘中奇", "进阶", "支持7 - 9", 7, 9, "脏镇中型剧本", false]);
   assert.deepEqual(ed.roles, "alchemist pixie sailor fortuneteller highpriestess snakecharmer savant fisherman tealady cannibal heretic damsel zealot devilsadvocate psychopath boomdandy imp lleech".split(" "));
   assert.equal(roles.size, 18);
   assert.deepEqual(ed.fabled, ["sentinel"]);

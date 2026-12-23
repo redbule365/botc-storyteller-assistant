@@ -65,14 +65,35 @@ export const resolveSavedTbIntroConfig = (
     });
   }
   const characterId = savedConfig.characterId || "";
+  const limitedIndexes = resolvedIndexes.slice(0, roleId === "noble" ? 3 : 2);
+  let drunkPlayerIndex = -1;
+  if (roleId === "dianxiaoer" && limitedIndexes.length) {
+    if (savedConfig.drunkPlayerKey) {
+      const byKey = findPlayerIndexByKey(players, savedConfig.drunkPlayerKey);
+      if (limitedIndexes.includes(byKey)) drunkPlayerIndex = byKey;
+    }
+    if (
+      drunkPlayerIndex < 0 &&
+      Number.isInteger(savedConfig.drunkPlayerIndex) &&
+      limitedIndexes.includes(savedConfig.drunkPlayerIndex)
+    ) {
+      drunkPlayerIndex = savedConfig.drunkPlayerIndex;
+    }
+    if (drunkPlayerIndex < 0 && limitedIndexes.length === 2) {
+      drunkPlayerIndex = limitedIndexes[1];
+    }
+  }
   return {
     roleId,
-    playerIndexes: resolvedIndexes.slice(0, roleId === "noble" ? 3 : 2),
+    playerIndexes: limitedIndexes,
     characterId,
+    drunkPlayerIndex,
     zeroOutsiders: false,
     valid:
       roleId === "noble"
-        ? resolvedIndexes.length === 3
-        : resolvedIndexes.length === 2 && Boolean(characterId),
+        ? limitedIndexes.length === 3
+        : roleId === "dianxiaoer"
+        ? limitedIndexes.length === 2
+        : limitedIndexes.length === 2 && Boolean(characterId),
   };
 };

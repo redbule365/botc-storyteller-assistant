@@ -7,7 +7,7 @@
             type="button"
             class="phase-toggle-btn is-open"
             aria-expanded="true"
-            title="返回白天操作 (Esc)"
+            title="返回白天操作"
             aria-label="返回白天操作"
             @click="$emit('close-day-summary')"
           >
@@ -1194,7 +1194,7 @@ export default {
   props: {
     undoTooltip: {
       type: String,
-      default: "撤销上一步 (Ctrl+Z)",
+      default: "撤销上一步",
     },
     showDaySummary: {
       type: Boolean,

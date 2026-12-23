@@ -162,8 +162,6 @@
       role="dialog"
       aria-modal="true"
       aria-label="恶魔伪装全屏展示板"
-      @keydown.stop
-      @keyup.stop
     >
       <div class="bluffs-fullscreen-hud" @click.stop>
         <button
@@ -180,7 +178,7 @@
           type="button"
           class="bluffs-hud-btn exit"
           @click="closeBluffsFullscreen"
-          title="关闭全屏并返回魔典 (Esc)"
+          title="关闭全屏并返回魔典"
         >
           <font-awesome-icon icon="times" />
           <span>返回魔典</span>
@@ -309,7 +307,6 @@ export default {
     }
   },
   beforeDestroy() {
-    this.unbindBluffsFullscreenKeys();
     if (typeof document !== "undefined") {
       document.removeEventListener("pointerdown", this.onDocumentPointerDown, {
         passive: true,
@@ -334,36 +331,9 @@ export default {
         this.$plugins.handleShowBluffsFullscreen(this.$store, this.bluffs);
       if (handled) return;
       this.isBluffsFullscreen = true;
-      window.addEventListener("keydown", this.onBluffsFullscreenKeydown, true);
-      window.addEventListener("keyup", this.onBluffsFullscreenKeyup, true);
     },
     closeBluffsFullscreen() {
       this.isBluffsFullscreen = false;
-      this.unbindBluffsFullscreenKeys();
-    },
-    unbindBluffsFullscreenKeys() {
-      window.removeEventListener(
-        "keydown",
-        this.onBluffsFullscreenKeydown,
-        true,
-      );
-      window.removeEventListener("keyup", this.onBluffsFullscreenKeyup, true);
-    },
-    onBluffsFullscreenKeydown(event) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.closeBluffsFullscreen();
-        return;
-      }
-      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.stopImmediatePropagation();
-      }
-    },
-    onBluffsFullscreenKeyup(event) {
-      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.stopImmediatePropagation();
-      }
     },
     toggleFabled() {
       this.isFabledOpen = !this.isFabledOpen;
@@ -712,6 +682,18 @@ export default {
       } @else {
         // second half of players
         z-index: $i - 1;
+      }
+
+      // open menu downward for top-half players to prevent top viewport clipping
+      @if $rot < 90 or $rot > 270 {
+        .player > .menu {
+          top: -5px;
+          bottom: auto;
+          &:before {
+            top: 12px;
+            bottom: auto;
+          }
+        }
       }
 
       > * {

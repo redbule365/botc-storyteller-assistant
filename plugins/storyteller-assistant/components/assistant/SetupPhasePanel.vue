@@ -23,13 +23,13 @@
       <ul class="setup-checklist">
         <li
           :class="{
-            done: players.length >= 5 && players.length <= maxPlayers,
+            done: players.length >= minPlayers && players.length <= maxPlayers,
           }"
         >
           <span class="check-icon">
             <font-awesome-icon
               :icon="
-                players.length >= 5 && players.length <= maxPlayers
+                players.length >= minPlayers && players.length <= maxPlayers
                   ? 'check-square'
                   : 'square'
               "
@@ -63,13 +63,14 @@
 
         <li
           :class="{
-            done: players.length >= 5 && assignedCount === players.length,
+            done:
+              players.length >= minPlayers && assignedCount === players.length,
           }"
         >
           <span class="check-icon">
             <font-awesome-icon
               :icon="
-                players.length >= 5 && assignedCount === players.length
+                players.length >= minPlayers && assignedCount === players.length
                   ? 'check-square'
                   : 'square'
               "
@@ -77,7 +78,7 @@
           </span>
           <span class="check-title">分配角色</span>
           <button
-            v-if="players.length >= 5"
+            v-if="players.length >= minPlayers"
             type="button"
             class="mini-action"
             @click="openRolesModal"
@@ -432,7 +433,40 @@
                 v-for="idx in activeTbIntroDraft.playerIndexes"
                 :key="idx"
                 class="target-chip"
+                :class="{
+                  'is-selectable': dianxiaoerDrunkChoiceVisible,
+                  'is-drunk-picked':
+                    dianxiaoerDrunkChoiceVisible &&
+                    effectiveDianxiaoerDrunkIndex === idx,
+                }"
+                :role="dianxiaoerDrunkChoiceVisible ? 'button' : null"
+                :tabindex="dianxiaoerDrunkChoiceVisible ? 0 : null"
+                :aria-pressed="
+                  dianxiaoerDrunkChoiceVisible
+                    ? effectiveDianxiaoerDrunkIndex === idx
+                    : null
+                "
+                @click="
+                  dianxiaoerDrunkChoiceVisible &&
+                    setTbIntroDraftDrunkPlayer(idx)
+                "
+                @keydown.enter.prevent="
+                  dianxiaoerDrunkChoiceVisible &&
+                    setTbIntroDraftDrunkPlayer(idx)
+                "
+                @keydown.space.prevent="
+                  dianxiaoerDrunkChoiceVisible &&
+                    setTbIntroDraftDrunkPlayer(idx)
+                "
               >
+                <font-awesome-icon
+                  v-if="
+                    dianxiaoerDrunkChoiceVisible &&
+                    effectiveDianxiaoerDrunkIndex === idx
+                  "
+                  icon="beer"
+                  class="target-chip-icon"
+                />
                 {{ formatPlayerLabel(idx) }}
               </span>
             </div>
@@ -442,10 +476,13 @@
                 : `请点选圆桌 ${introTargetCount} 名玩家`
             }}</span>
           </div>
+          <div v-if="dianxiaoerDrunkChoiceVisible" class="target-row-hint">
+            点选醉酒玩家
+          </div>
         </div>
 
         <div
-          v-if="activeTbIntroDraft.roleId !== 'noble'"
+          v-if="!['noble', 'dianxiaoer'].includes(activeTbIntroDraft.roleId)"
           class="hub-actions compact"
         >
           <button
@@ -499,7 +536,7 @@
           <button
             v-if="
               (activeTbIntroDraft.isDrunkDisguise ||
-                activeTbIntroDraft.roleId === 'noble') &&
+                ['noble', 'dianxiaoer'].includes(activeTbIntroDraft.roleId)) &&
               isActiveTbIntroDraftSaved
             "
             type="button"
@@ -557,7 +594,11 @@ import { TB_INTRO_META } from "../../engine/roles/tbInfo";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import { resolveUiCopy } from "../../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../../editions";
-import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
+import {
+  getEditionMaxPlayers,
+  getEditionMinPlayers,
+  hasDemonBluffs,
+} from "@/teensyville";
 import SetupExpandableItem from "./SetupExpandableItem";
 
 export default {
@@ -612,12 +653,15 @@ export default {
         edition: this.edition,
       });
     },
+    minPlayers() {
+      return getEditionMinPlayers(this.edition);
+    },
     maxPlayers() {
       return getEditionMaxPlayers(this.edition);
     },
     canStart() {
       return (
-        this.players.length >= 5 &&
+        this.players.length >= this.minPlayers &&
         this.players.length <= this.maxPlayers &&
         this.assignedCount === this.players.length &&
         this.isEvilTwinConfigured &&
@@ -933,6 +977,19 @@ export default {
       }
       return TB_INTRO_META[this.activeTbIntroDraft?.roleId]?.targetCount || 2;
     },
+    dianxiaoerDrunkChoiceVisible() {
+      return Boolean(
+        this.activeTbIntroDraft?.roleId === "dianxiaoer" &&
+          (this.activeTbIntroDraft.playerIndexes || []).length === 2,
+      );
+    },
+    effectiveDianxiaoerDrunkIndex() {
+      const selected = this.activeTbIntroDraft?.playerIndexes || [];
+      if (selected.includes(this.activeTbIntroDraft?.drunkPlayerIndex)) {
+        return this.activeTbIntroDraft.drunkPlayerIndex;
+      }
+      return selected[0] ?? -1;
+    },
     canConfirmTbIntroDraft() {
       const draft = this.activeTbIntroDraft;
       if (!draft) return false;
@@ -940,7 +997,8 @@ export default {
       return (
         Array.isArray(draft.playerIndexes) &&
         draft.playerIndexes.length === this.introTargetCount &&
-        (draft.roleId === "noble" || Boolean(draft.characterId))
+        (["noble", "dianxiaoer"].includes(draft.roleId) ||
+          Boolean(draft.characterId))
       );
     },
     tbIntroDraftMismatchHint() {
@@ -950,6 +1008,21 @@ export default {
         return canShowNobleInfo(targets, this.roles)
           ? ""
           : "所选三人中应恰有一名邪恶玩家";
+      }
+      if (
+        draft?.roleId === "dianxiaoer" &&
+        !draft.isDrunkDisguise &&
+        draft.playerIndexes.length === 2
+      ) {
+        const allGood = draft.playerIndexes.every((i) => {
+          const p = this.players[i];
+          return (
+            p &&
+            (getPlayerAlignment(p, this.roles) === "good" ||
+              canRegisterAsGood(p, this.roles))
+          );
+        });
+        return allGood ? "" : "所选两人应均为善良玩家";
       }
       if (
         !draft ||
@@ -1113,7 +1186,11 @@ export default {
       );
     },
     startHint() {
-      if (this.players.length < 5) return this.copyText("setupMinPlayersHint");
+      if (this.players.length < this.minPlayers) {
+        return this.minPlayers > 5
+          ? `至少需要 ${this.minPlayers} 名玩家`
+          : this.copyText("setupMinPlayersHint");
+      }
       if (this.players.length > this.maxPlayers) {
         return `当前剧本最多支持 ${this.maxPlayers} 名玩家`;
       }
@@ -1252,6 +1329,12 @@ export default {
     toggleTbIntroDraftZeroOutsiders() {
       this.$store.dispatch("storyteller/toggleTbIntroDraftZeroOutsiders");
     },
+    setTbIntroDraftDrunkPlayer(playerIndex) {
+      this.$store.dispatch(
+        "storyteller/setTbIntroDraftDrunkPlayer",
+        playerIndex,
+      );
+    },
     confirmTbIntroConfiguration() {
       this.$store.dispatch("storyteller/confirmTbIntroConfiguration");
     },
@@ -1261,6 +1344,20 @@ export default {
     formatTbIntroConfigSummary(item) {
       if (!item?.config) return "";
       if (item.config.zeroOutsiders) return "无外来者 (0)";
+      if (
+        item.roleId === "dianxiaoer" &&
+        (item.config.playerIndexes || []).length === 2
+      ) {
+        const drunkIdx = item.config.playerIndexes.includes(
+          item.config.drunkPlayerIndex,
+        )
+          ? item.config.drunkPlayerIndex
+          : item.config.playerIndexes[1];
+        const guestIdx = item.config.playerIndexes.find(
+          (idx) => idx !== drunkIdx,
+        );
+        return `${this.formatPlayerLabel(guestIdx)}熟客 · ${this.formatPlayerLabel(drunkIdx)}醉酒`;
+      }
       const seats = (item.config.playerIndexes || [])
         .map((idx) => this.formatPlayerLabel(idx))
         .join("、");
@@ -1519,6 +1616,41 @@ export default {
     color: #fde68a;
     font-size: 64%;
     line-height: 1.4;
+  }
+
+  .target-row-hint {
+    margin-top: 4px;
+    font-size: 62%;
+    color: #e4c58a;
+  }
+
+  .target-chip.is-selectable {
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background 0.15s ease,
+      color 0.15s ease;
+
+    &:hover {
+      border-color: rgba(#e4b566, 0.78);
+      color: #fff3d6;
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgba(#e4b566, 0.8);
+      outline-offset: 1px;
+    }
+  }
+
+  .target-chip.is-drunk-picked {
+    border-color: #e4b566;
+    background: rgba(216, 162, 74, 0.28);
+    color: #fff6e0;
+  }
+
+  .target-chip-icon {
+    font-size: 90%;
+    opacity: 0.9;
   }
 }
 

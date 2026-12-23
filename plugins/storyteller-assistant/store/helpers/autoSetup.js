@@ -7,7 +7,11 @@ import {
   getLegalRoleOffsets,
   VARIABLE_OUTSIDER_ROLE_IDS,
 } from "@/roleComposition";
-import { getEditionMaxPlayers, hasDemonBluffs } from "@/teensyville";
+import {
+  getEditionMaxPlayers,
+  getEditionMinPlayers,
+  hasDemonBluffs,
+} from "@/teensyville";
 import { isSupportedEdition } from "../../editions";
 import {
   getEvilTwinPlayerIndex,
@@ -125,6 +129,7 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const bluffs = rootState.players?.bluffs || [];
   const roles = rootState.roles;
   const edition = rootState.edition;
+  const minPlayers = getEditionMinPlayers(edition);
   const maxPlayers = getEditionMaxPlayers(edition);
   const nonTravelerCount = players.filter(
     (p) => p?.role?.team !== "traveler",
@@ -133,9 +138,9 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const canAutoSetup = Boolean(
     state.phase === "setup" &&
       isSupportedEdition(edition) &&
-      players.length >= 5 &&
+      players.length >= minPlayers &&
       players.length <= maxPlayers &&
-      nonTravelerCount >= 5,
+      nonTravelerCount >= minPlayers,
   );
 
   if (!canAutoSetup) {
@@ -622,6 +627,24 @@ export const pickTbIntroConfig = ({
         ? shuffleList([evil[0], good[0], good[1]], random)
         : pool.slice(0, 3);
     return { playerIndexes, characterId: "", zeroOutsiders: false };
+  }
+
+  if (roleId === "dianxiaoer") {
+    if (otherIndexes.length < 2) return null;
+    const pool = shuffleList(otherIndexes, random);
+    const good = pool.filter(
+      (i) => getPlayerAlignment(players[i], roles) === "good",
+    );
+    const playerIndexes =
+      !isDrunkDisguise && good.length >= 2
+        ? good.slice(0, 2)
+        : pool.slice(0, 2);
+    return {
+      playerIndexes,
+      characterId: "",
+      drunkPlayerIndex: playerIndexes[1],
+      zeroOutsiders: false,
+    };
   }
 
   const teamRoles = Array.from(roles.values()).filter(

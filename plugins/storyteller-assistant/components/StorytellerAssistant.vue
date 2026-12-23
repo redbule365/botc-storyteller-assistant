@@ -1096,8 +1096,8 @@ export default {
     ]),
     undoTooltip() {
       return this.nextUndoLabel
-        ? `撤销：${this.nextUndoLabel} (Ctrl+Z)`
-        : "撤销上一步 (Ctrl+Z)";
+        ? `撤销：${this.nextUndoLabel}`
+        : "撤销上一步";
     },
     isVoting() {
       return Boolean(this.session.nomination);
@@ -1865,79 +1865,6 @@ export default {
         reason,
       });
     },
-    handleDocumentKeydown(event) {
-      if (event.key === "Escape" && this.showFinishGameModal) {
-        this.closeFinishGameModal();
-        event.preventDefault();
-        return;
-      }
-      if (event.key === "Escape" && this.activePhaseTransition) {
-        this.skipPhaseTransition();
-        event.preventDefault();
-        return;
-      }
-      if (
-        event.key === "Escape" &&
-        !this.session.isSpectator &&
-        this.storyteller.enabled &&
-        this.isNightOverviewOpen
-      ) {
-        this.closeNightOverview();
-        event.preventDefault();
-        return;
-      }
-      if (
-        event.key === "Escape" &&
-        !this.session.isSpectator &&
-        this.storyteller.enabled &&
-        this.isDaySummaryOpen
-      ) {
-        this.closeDaySummary();
-        event.preventDefault();
-        return;
-      }
-      if (
-        event.key === "Escape" &&
-        !this.session.isSpectator &&
-        this.storyteller.enabled &&
-        this.isNominatingDay
-      ) {
-        if (this.nominationDragSession.active) {
-          this.cleanupNominationDrag();
-        } else {
-          this.$store.dispatch("storyteller/toggleNominationMode", false);
-        }
-        event.preventDefault();
-        return;
-      }
-      if (
-        this.session.isSpectator ||
-        !this.storyteller.enabled ||
-        !this.canUndo
-      ) {
-        return;
-      }
-      if (
-        !(event.ctrlKey || event.metaKey) ||
-        event.shiftKey ||
-        event.altKey ||
-        event.key.toLowerCase() !== "z"
-      ) {
-        return;
-      }
-      const target = event.target;
-      const tagName = target?.tagName?.toUpperCase();
-      if (
-        tagName === "INPUT" ||
-        tagName === "TEXTAREA" ||
-        tagName === "SELECT" ||
-        target?.isContentEditable
-      ) {
-        return;
-      }
-      event.preventDefault();
-      this.previous();
-    },
     selectActionCharacter(characterId) {
       if (!this.actionStep) return;
       if (
@@ -2644,7 +2571,7 @@ export default {
           this.nominationSettleTimer = null;
           this.cleanupNominationDrag();
           this.setCollapsed(false);
-        }, 600);
+        }, 680);
         return;
       }
 
@@ -3478,7 +3405,6 @@ export default {
         { capture: true },
       );
       document.addEventListener("click", this.handleDocumentClick);
-      document.addEventListener("keydown", this.handleDocumentKeydown);
     }
   },
   beforeDestroy() {
@@ -3506,7 +3432,6 @@ export default {
       );
       document.removeEventListener("click", this.suppressNominationClick, true);
       document.removeEventListener("click", this.handleDocumentClick);
-      document.removeEventListener("keydown", this.handleDocumentKeydown);
     }
   },
 };

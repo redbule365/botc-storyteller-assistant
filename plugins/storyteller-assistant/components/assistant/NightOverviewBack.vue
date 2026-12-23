@@ -9,7 +9,7 @@
         <button
           type="button"
           class="phase-count is-interactive"
-          title="翻回当前步骤 (Esc)"
+          title="翻回当前步骤"
           aria-label="翻回当前步骤"
           @click="$emit('close')"
         >
@@ -19,7 +19,7 @@
       <button
         type="button"
         class="overview-back-btn"
-        title="翻回当前步骤 (Esc)"
+        title="翻回当前步骤"
         aria-label="翻回当前步骤"
         @click="$emit('close')"
       >

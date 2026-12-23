@@ -31,8 +31,8 @@
       @click="toggleRemindersHidden"
       :title="
         grimoire.isRemindersHidden
-          ? `展开提醒标记（已收起 ${reminderCount} 个）[M]`
-          : '收起提醒标记 [M]'
+          ? `展开提醒标记（已收起 ${reminderCount} 个）`
+          : '收起提醒标记'
       "
     >
       <font-awesome-icon
@@ -85,12 +85,10 @@
           <li @click="toggleNight" v-if="!session.isSpectator">
             <template v-if="!grimoire.isNight">切换至夜晚</template>
             <template v-if="grimoire.isNight">切换至白天</template>
-            <em>[S]</em>
           </li>
           <li @click="toggleGrimoire" v-if="players.length">
             <template v-if="!grimoire.isPublic">隐藏</template>
             <template v-if="grimoire.isPublic">显示</template>
-            <em>[G]</em>
           </li>
           <li @click="toggleNightOrder" v-if="players.length">
             夜晚顺序
@@ -109,7 +107,6 @@
           >
             提醒标记
             <em>
-              [M]
               <font-awesome-icon
                 :icon="[
                   'fas',
@@ -134,14 +131,12 @@
           <li class="headline">配板</li>
           <li v-if="!session.isSpectator" @click="toggleModal('edition')">
             选择剧本
-            <em>[E]</em>
           </li>
           <li
             @click="toggleModal('roles')"
             v-if="!session.isSpectator && players.length"
           >
             配置角色
-            <em>[C]</em>
           </li>
           <li v-if="!session.isSpectator" @click="toggleModal('fabled')">
             传奇/奇遇角色
@@ -153,7 +148,7 @@
           </li>
           <template v-if="!session.isSpectator">
             <li @click="addPlayer" v-if="players.length < maxPlayers">
-              添加座位<em>[A]</em>
+              添加座位
             </li>
             <li @click="randomizeSeatings" v-if="players.length > 2">
               随机排列座位
@@ -171,25 +166,23 @@
           <li class="headline">帮助</li>
           <li @click="toggleModal('reference')">
             角色能力表
-            <em>[R]</em>
           </li>
           <li @click="toggleModal('nightOrder')">
             夜晚顺序表
-            <em>[N]</em>
           </li>
           <li
             v-if="session.voteHistory.length || !session.isSpectator"
             @click="toggleModal('voteHistory')"
           >
-            投票记录<em>[V]</em>
+            投票记录
           </li>
           <li @click="toggleModal('gameState')">
             游戏状态 JSON
             <em><font-awesome-icon icon="file-code" /></em>
           </li>
           <template v-if="!session.sessionId">
-            <li @click="hostSession">创建房间（说书人）<em>[H]</em></li>
-            <li @click="joinSession">加入房间（玩家）<em>[J]</em></li>
+            <li @click="hostSession">创建房间（说书人）</li>
+            <li @click="joinSession">加入房间（玩家）</li>
           </template>
           <template v-else>
             <li v-if="session.ping">

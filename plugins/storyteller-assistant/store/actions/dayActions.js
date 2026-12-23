@@ -1,4 +1,5 @@
 import boomdandy from "../../engine/roles/boomdandy";
+import zealot from "../../engine/roles/zealot";
 import { nichenExecution } from "../../engine/roles/nichen";
 import { getEvilTwinPlayerIndex } from "../../engine/grimoire";
 import {
@@ -64,6 +65,15 @@ const identity = (player, index, roles) => ({
   roleId: getPlayerRealRoleId(player, roles),
 });
 
+function defaultVoterKeys(players, roles, isExile) {
+  if (isExile) return [];
+  const zealotIndex = zealot.requiredVoter(players, roles);
+  if (zealotIndex < 0) return [];
+  const player = players[zealotIndex];
+  if (!canVote(player)) return [];
+  return [getPlayerKey(player, zealotIndex)];
+}
+
 function setGhostVotes({ rootState, commit }, keys, value) {
   rootState.players.players.forEach((player, index) => {
     if (keys?.includes(getPlayerKey(player, index))) {
@@ -124,16 +134,25 @@ export default {
       voteCount: voterKeys.length,
     });
   },
-  toggleActiveVoteCountOnly({ getters, commit }, value) {
+  toggleActiveVoteCountOnly({ getters, rootState, commit }, value) {
     const entry = getters.activeVote;
     if (!entry) return;
     const next = typeof value === "boolean" ? value : !entry.voteCountOnly;
     if (next === Boolean(entry.voteCountOnly)) return;
+    const voterKeys = next
+      ? []
+      : defaultVoterKeys(
+          rootState.players.players,
+          rootState.roles,
+          entry.isExile,
+        );
     commit("updateVote", {
       id: entry.id,
       voteCountOnly: next,
-      voterKeys: [],
-      voteCount: next ? Math.max(0, Number(entry.voteCount) || 0) : 0,
+      voterKeys,
+      voteCount: next
+        ? Math.max(0, Number(entry.voteCount) || 0)
+        : voterKeys.length,
     });
   },
   adjustActiveVoteCount({ getters, rootState, commit }, delta) {
@@ -226,7 +245,15 @@ export default {
     const entry = getters.dayNominationEntries.find((item) => item.id === id);
     if (!entry || entry.endsNomination) return;
     const voteCountOnly = Boolean(entry.voteCountOnly);
-    const voterKeys = voteCountOnly ? [] : entry.voterKeys || [];
+    const voterKeys = voteCountOnly
+      ? []
+      : entry.voteStatus === "locked"
+      ? entry.voterKeys || []
+      : defaultVoterKeys(
+          rootState.players.players,
+          rootState.roles,
+          entry.isExile,
+        );
     changeVote(
       context,
       entry,
@@ -514,6 +541,9 @@ export default {
 
     commit("finishManualRole", {
       endsNomination: evaluation.triggersExecution,
+      voterKeys: evaluation.triggersExecution
+        ? []
+        : defaultVoterKeys(players, rootState.roles, false),
     });
     dispatch("reconcileGameState", {
       mutationType: "storyteller/confirmDayVirgin",
@@ -1369,14 +1399,21 @@ export default {
         preselectedNominatorIndex: nominatorIndex,
       });
     }
+    const nextVoteStatus = triggeredVirgin
+      ? "pending"
+      : entry.endsNomination
+      ? "skipped"
+      : "voting";
+    const voterKeys =
+      nextVoteStatus === "skipped"
+        ? []
+        : defaultVoterKeys(players, rootState.roles, entry.isExile);
     commit("updateVote", {
       id: entryId,
       threshold: voteThreshold(players, entry.isExile),
-      voteStatus: triggeredVirgin
-        ? "pending"
-        : entry.endsNomination
-        ? "skipped"
-        : "voting",
+      voteStatus: nextVoteStatus,
+      voterKeys,
+      voteCount: voterKeys.length,
     });
     if (!deferOpen) {
       commit("setCollapsed", false);

@@ -1,5 +1,5 @@
 import { validYinyangshi } from "../engine/roles/ccml";
-import { directions } from "../engine/roles/shugenja";
+import { SHUGENJA_DIRECTIONS, directions } from "../engine/roles/shugenja";
 import projectCards from "./cards.json";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { computeTbInfoHelper } from "../engine/roles/tbInfo";
@@ -1587,12 +1587,11 @@ export const buildStepPresetCards = ({
           step.informationPolicy,
           roles,
         );
-        content =
-          options.length === 1
-            ? options[0]
-            : options.includes(selection?.secretWord)
-            ? selection.secretWord
-            : "";
+        content = SHUGENJA_DIRECTIONS.includes(selection?.secretWord)
+          ? selection.secretWord
+          : options.length === 1
+          ? options[0]
+          : "";
       } else if (step.roleId === "langzhong" && selectedPlayers.length === 1) {
         content = selection?.secretWord?.trim();
       } else if (step.roleId === "dianxiaoer" && selectedPlayers.length === 2) {

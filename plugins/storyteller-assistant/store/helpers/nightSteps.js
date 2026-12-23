@@ -185,30 +185,11 @@ export const buildNightSteps = (state, rootState) => {
         reminder: "诺-达鲺致毒前，选择不在场镇民。",
       });
   }
-  const chaosIndex = seats.findIndex(
-    (p) => p.role?.id === "hundun" && !p.isDead,
-  );
-  const chaos = seats[chaosIndex];
-  const chaosKey =
-    chaos && (chaos.storytellerId || chaos.id || String(chaosIndex));
-  const recognition =
-    !!chaos && !!state.roleStates[chaosKey]?.recognitionPending;
-  const recognitionOrder = Math.max(
-    34,
-    state.roleStates[chaosKey]?.recognitionOrder || 0,
-  );
-  const masked =
-    !!chaos && !recognition && !state.roleStates[chaosKey]?.evilRecognized;
-  if (
-    (state.phase === "firstNight" || recognition) &&
-    hasEvilRecognition(teensyContext)
-  ) {
-    const poppyBlocking =
-      masked ||
-      isPoppyGrowerBlockingRecognition(
-        rootState.players.players,
-        rootState.roles,
-      );
+  if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
+    const poppyBlocking = isPoppyGrowerBlockingRecognition(
+      rootState.players.players,
+      rootState.roles,
+    );
     const minionInfoCopy = resolveSystemStepCopy(
       state.copyOverrides,
       "minion-info",
@@ -226,11 +207,8 @@ export const buildNightSteps = (state, rootState) => {
       .filter((i) => i >= 0);
     if (!poppyBlocking && minionIndexes.length) {
       steps.push({
-        id: recognition
-          ? "hundun-minion-info-" + state.night
-          : "firstNight-minion-info",
-        recognitionKey: recognition ? chaosKey : "",
-        order: recognition ? recognitionOrder : 5,
+        id: "firstNight-minion-info",
+        order: 5,
         roleId: "minion-info",
         roleName: minionInfoCopy.roleName,
         team: "minion",
@@ -243,20 +221,15 @@ export const buildNightSteps = (state, rootState) => {
       .filter((index) => index >= 0);
     if (demonIndexes.length || !poppyBlocking) {
       steps.push({
-        id: recognition
-          ? "hundun-demon-info-" + state.night
-          : "firstNight-demon-info",
-        recognitionKey: recognition ? chaosKey : "",
-        order: recognition ? recognitionOrder + 0.002 : 8,
+        id: "firstNight-demon-info",
+        order: 8,
         roleId: "demon-info",
         roleName: poppyBlocking
           ? `${demonInfoCopy.roleName}（仅伪装）`
           : demonInfoCopy.roleName,
         team: "demon",
         playerIndexes: demonIndexes,
-        reminder: recognition
-          ? "告知恶魔爪牙名单。"
-          : poppyBlocking
+        reminder: poppyBlocking
           ? "互认受限：跳过恶魔与爪牙互认，仅向恶魔展示 3 个不在场善良角色作为伪装。"
           : demonInfoCopy.reminder,
         isPoppyGrowerMasked: poppyBlocking,
@@ -265,7 +238,7 @@ export const buildNightSteps = (state, rootState) => {
   }
 
   const revealIndex =
-    (state.phase === "firstNight" && !masked) || recognition
+    state.phase === "firstNight"
       ? findMarionetteIndex(rootState.players.players, rootState.roles)
       : -1;
   rootState.players.players.forEach((player, index) => {
@@ -283,7 +256,7 @@ export const buildNightSteps = (state, rootState) => {
       if (demons.length)
         steps.push({
           id: "firstNight-marionette-reveal-" + playerKey,
-          order: recognition ? recognitionOrder + 0.001 : 12,
+          order: 12,
           roleId: "marionette",
           roleName: "提线木偶",
           team: "minion",

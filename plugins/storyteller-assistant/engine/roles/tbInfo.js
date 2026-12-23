@@ -246,10 +246,12 @@ export const TB_INTRO_ROLE_IDS = [
   "librarian",
   "investigator",
   "noble",
+  "dianxiaoer",
 ];
 
 export const TB_INTRO_META = {
   noble: { targetCount: 3 },
+  dianxiaoer: { targetCount: 2 },
   washerwoman: {
     teamTarget: "townsfolk",
     teamLabel: "镇民",
@@ -274,6 +276,8 @@ export const buildTbIntroReminders = ({
   characterId = "",
   selectedPlayerIndexes = [],
   keyPrefix = "",
+  drunkPlayerIndex = -1,
+  abilityActive = true,
 }) => {
   if (!selectedPlayerIndexes.length) return [];
   const role = getRole(roles, roleId);
@@ -288,6 +292,27 @@ export const buildTbIntroReminders = ({
         name: primaryReminderName || "得知",
         lifecycle: "permanent",
         effect: "seen",
+        storytellerKey: `${keyPrefix}-${index}`,
+      },
+    }));
+  }
+  if (roleId === "dianxiaoer") {
+    if (selectedPlayerIndexes.length !== 2) return [];
+    const drunkIdx = selectedPlayerIndexes.includes(drunkPlayerIndex)
+      ? drunkPlayerIndex
+      : selectedPlayerIndexes[1];
+    const guestIdx = selectedPlayerIndexes.find((i) => i !== drunkIdx);
+    const ordered = [guestIdx, drunkIdx];
+    return ordered.map((playerIndex, index) => ({
+      playerIndex,
+      applyWhenInactive: true,
+      reminder: {
+        role: roleId,
+        imageAlt: roleId,
+        name: role?.reminders?.[index] || (index === 0 ? "熟客" : "醉酒"),
+        lifecycle: index === 0 ? "permanent" : "continuous",
+        effect: index === 1 && abilityActive ? "drunk" : "seen",
+        sourceBound: Boolean(abilityActive) && index === 1,
         storytellerKey: `${keyPrefix}-${index}`,
       },
     }));

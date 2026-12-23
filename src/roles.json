@@ -1896,11 +1896,12 @@
     "otherNight": 33,
     "otherNightReminder": "选择一名玩家，他死亡。",
     "reminders": [
-      "Dead"
+      "Dead",
+      "Poisoned"
     ],
     "remindersGlobal": [],
-    "setup": true,
-    "ability": "每个夜晚*，你要选择一名玩家：他死亡。恶魔与爪牙互相不认识。当首次有爪牙死亡时，当晚他们会互相认识。[+1爪牙]"
+    "setup": false,
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。如果你以这种方式杀死了一名与你邻近的镇民玩家，除旅行者外的所有善良玩家会中毒直到下个黄昏。"
   },
   {
     "id": "bianlianshi",

@@ -1376,7 +1376,7 @@ export default {
       ? cloneState(executions)
       : [];
   },
-  finishManualRole(state, { endsNomination = false } = {}) {
+  finishManualRole(state, { endsNomination = false, voterKeys = null } = {}) {
     if (state.manualStep?.kind === "virgin") {
       const entry = state.dayNominations.find(
         (item) =>
@@ -1386,6 +1386,13 @@ export default {
       if (entry) {
         entry.endsNomination = endsNomination;
         entry.voteStatus = endsNomination ? "skipped" : "voting";
+        if (endsNomination) {
+          entry.voterKeys = [];
+          entry.voteCount = 0;
+        } else if (Array.isArray(voterKeys)) {
+          entry.voterKeys = [...voterKeys];
+          entry.voteCount = voterKeys.length;
+        }
         state.activeVoteEntryId = endsNomination ? null : entry.id;
       }
     }

@@ -5,8 +5,6 @@
     role="dialog"
     aria-modal="true"
     aria-label="夜间亮牌全屏展示"
-    @keydown.stop
-    @keyup.stop
   >
     <!-- Top floating HUD (subtle, never leaks grimoire behind) -->
     <div class="cue-hud" :class="{ hidden: hudHidden }" @click.stop>
@@ -107,7 +105,7 @@
           type="button"
           @click="$emit('close')"
           aria-label="关闭全屏并返回魔典"
-          title="关闭全屏并返回魔典 (Esc)"
+          title="关闭全屏并返回魔典"
         >
           <font-awesome-icon icon="times" />
         </button>
@@ -338,14 +336,6 @@ export default {
       });
     },
   },
-  mounted() {
-    window.addEventListener("keydown", this.onGlobalKeydown, true);
-    window.addEventListener("keyup", this.onGlobalKeyup, true);
-  },
-  beforeDestroy() {
-    window.removeEventListener("keydown", this.onGlobalKeydown, true);
-    window.removeEventListener("keyup", this.onGlobalKeyup, true);
-  },
   methods: {
     prevCard() {
       if (this.activeIndex > 0) {
@@ -465,53 +455,6 @@ export default {
         this.nextCard();
       } else {
         this.prevCard();
-      }
-    },
-    onGlobalKeydown(event) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.$emit("close");
-        return;
-      }
-      if (event.key === "ArrowRight") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.nextCard();
-        return;
-      }
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.prevCard();
-        return;
-      }
-      if (
-        this.isNumericCard &&
-        (event.key === "ArrowUp" || event.key === "+" || event.key === "=")
-      ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.adjustNumber(1);
-        return;
-      }
-      if (
-        this.isNumericCard &&
-        (event.key === "ArrowDown" || event.key === "-")
-      ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.adjustNumber(-1);
-        return;
-      }
-      // Block Townsquare global single-letter shortcuts while shield is open
-      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.stopImmediatePropagation();
-      }
-    },
-    onGlobalKeyup(event) {
-      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
-        event.stopImmediatePropagation();
       }
     },
   },

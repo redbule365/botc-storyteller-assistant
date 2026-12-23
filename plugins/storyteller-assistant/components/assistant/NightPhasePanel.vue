@@ -486,7 +486,10 @@
                 :aria-pressed="isAbilityUseConfirmed"
                 @click="$emit('confirm-current-ability-use')"
               >
-                <font-awesome-icon :icon="confirmUseIcon" />
+                <font-awesome-icon
+                  v-if="confirmUseIcon || isAbilityUseConfirmed"
+                  :icon="confirmUseIcon || 'check'"
+                />
                 <span>{{ confirmUseLabel }}</span>
               </button>
             </div>
@@ -498,16 +501,16 @@
               class="hub-actions compact"
             >
               <button
-                v-for="direction in directionOptions"
+                v-for="direction in shugenjaDirections"
                 :key="direction"
                 type="button"
                 class="hub-btn grow"
                 :class="
-                  directionOptions.length === 1 ||
-                  currentSelection.secretWord === direction
+                  selectedShugenjaDirection === direction
                     ? 'primary'
                     : 'secondary'
                 "
+                :aria-pressed="selectedShugenjaDirection === direction"
                 @click="setNightWord(direction)"
               >
                 {{ direction }}
@@ -567,7 +570,8 @@
             </div>
             <div
               v-if="
-                currentStep.action.selectionMode === 'po' &&
+                (currentStep.action.selectionMode === 'po' ||
+                  currentStep.action.poMode) &&
                 !currentStep.action.poCharged
               "
               class="tb-zero-outsiders-row"
@@ -598,7 +602,8 @@
                 !hasUseConfirmation &&
                 currentStep.action.players &&
                 !(
-                  currentStep.action.selectionMode === 'po' &&
+                  (currentStep.action.selectionMode === 'po' ||
+                    currentStep.action.poMode) &&
                   !currentStep.action.poCharged &&
                   currentSelection.bmrOption === 'charge'
                 )
@@ -1209,13 +1214,6 @@
                 "
                 @click="toggleLibrarianZeroOutsiders"
               >
-                <font-awesome-icon
-                  :icon="
-                    currentSelection.librarianZeroOutsiders
-                      ? 'check-square'
-                      : 'square'
-                  "
-                />
                 <span>无外来者</span>
               </button>
               <button
@@ -1228,7 +1226,6 @@
                 "
                 @click="$emit('open-character-choice')"
               >
-                <font-awesome-icon icon="id-badge" />
                 <span>
                   {{
                     selectedActionCharacterName
@@ -1324,7 +1321,7 @@
 <script>
 import { awakeningTarget, awakeningRoles } from "../../engine/roles/wudaozhe";
 import { absentMinions } from "../../engine/roles/alchemist";
-import { directions } from "../../engine/roles/shugenja";
+import { SHUGENJA_DIRECTIONS, directions } from "../../engine/roles/shugenja";
 import { teaGuests } from "../../engine/roles/hatter";
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
@@ -1588,7 +1585,10 @@ export default {
       return this.currentStep?.action?.confirmUseLabel || "确认发动";
     },
     confirmUseIcon() {
-      return this.currentStep?.action?.confirmUseIcon || "check";
+      return this.currentStep?.action?.confirmUseIcon || "";
+    },
+    shugenjaDirections() {
+      return SHUGENJA_DIRECTIONS;
     },
     directionOptions() {
       const step = this.currentStep;
@@ -1598,6 +1598,13 @@ export default {
         step.informationPolicy,
         this.roles,
       );
+    },
+    selectedShugenjaDirection() {
+      const chosen = this.currentSelection.secretWord;
+      if (SHUGENJA_DIRECTIONS.includes(chosen)) return chosen;
+      return this.directionOptions.length === 1
+        ? this.directionOptions[0]
+        : "";
     },
     roleChoices() {
       const step = this.currentStep;
@@ -1659,14 +1666,7 @@ export default {
           roles: this.roles,
         });
         if (!info.targets.length) {
-          return {
-            kind: "chambermaid",
-            headline: "侍女：请点选除自己外的两名存活玩家",
-            detail: `今晚目前已因自身能力唤醒 ${
-              (this.wokeTonightPlayerIndexes || []).length
-            } 人`,
-            warnings: [],
-          };
+          return null;
         }
         return {
           kind: "chambermaid",
@@ -1766,6 +1766,17 @@ export default {
             ? `告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
             : `疯子座位：${evalInfo.lunaticLabel}`,
         ];
+        const lunaticOtherNightHeadline = (() => {
+          if (step.action?.poMode) {
+            return step.action.poCharged
+              ? `疯子${perceivedText}：已蓄力，点选 3 名目标（不会产生真实效果）`
+              : `疯子${perceivedText}：点选 1 名目标或空刀蓄力（不会产生真实效果）`;
+          }
+          if (step.action?.players) {
+            return `疯子${perceivedText}：点选 ${step.action.players} 名目标（不会产生真实效果）`;
+          }
+          return `疯子${perceivedText}：本夜无需选择目标`;
+        })();
         return {
           kind: "lunatic",
           canAdjustFakeInfo,
@@ -1774,7 +1785,7 @@ export default {
           maxMinions,
           headline:
             this.storyteller.phase === "otherNight"
-              ? `疯子${perceivedText}：点选 0–3 名攻击目标（不会产生真实效果）`
+              ? lunaticOtherNightHeadline
               : evalInfo.isTeensyville
               ? `疯子${perceivedText}（6人及以下）：无需展示假爪牙与伪装`
               : "",
