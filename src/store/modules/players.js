@@ -216,12 +216,21 @@ const mutations = {
       shouldKeepReminder = () => false,
     },
   ) {
-    const changedAssignments = assignments.filter(({ playerIndex, role }) => {
-      const player = state.players[playerIndex];
-      return player && role && player.role?.id !== role.id;
-    });
+    const changedAssignments = assignments.filter(
+      ({ playerIndex, role, gainedRole = null }) => {
+        const player = state.players[playerIndex];
+        if (!player || !role) return false;
+        const nextGainedId = gainedRole?.id || "";
+        const prevGainedId = player.gainedRole?.id || "";
+        return player.role?.id !== role.id || prevGainedId !== nextGainedId;
+      },
+    );
     const departingRoleIds = new Set(
       changedAssignments
+        .filter(({ playerIndex, role }) => {
+          const player = state.players[playerIndex];
+          return player && player.role?.id !== role.id;
+        })
         .map(({ playerIndex }) => state.players[playerIndex].role?.id)
         .filter(Boolean),
     );
@@ -236,10 +245,10 @@ const mutations = {
       });
     }
 
-    changedAssignments.forEach(({ playerIndex, role }) => {
+    changedAssignments.forEach(({ playerIndex, role, gainedRole = null }) => {
       const player = state.players[playerIndex];
       player.role = role;
-      player.gainedRole = {};
+      player.gainedRole = gainedRole && gainedRole.id ? gainedRole : {};
       if (!preserveAlignment) {
         player.alignment = defaultAlignmentForRole(role);
       }

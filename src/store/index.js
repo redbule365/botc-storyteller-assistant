@@ -217,13 +217,17 @@ const store = new Vuex.Store({
     },
     bulkAssignPlayerRoles({ state, commit }, { assignments = [] }) {
       const resolvedAssignments = assignments
-        .map(({ playerIndex, roleId }) => ({
+        .map(({ playerIndex, roleId, gainedRoleId = "" }) => ({
           playerIndex,
           role: state.roles.get(roleId),
+          gainedRole: gainedRoleId ? state.roles.get(gainedRoleId) || null : null,
         }))
-        .filter(({ playerIndex, role }) => {
+        .filter(({ playerIndex, role, gainedRole }) => {
           const player = state.players.players[playerIndex];
-          return player && role && player.role?.id !== role.id;
+          if (!player || !role) return false;
+          const nextGainedId = gainedRole?.id || "";
+          const prevGainedId = player.gainedRole?.id || "";
+          return player.role?.id !== role.id || prevGainedId !== nextGainedId;
         });
 
       pluginHost.notify("onBeforeBulkRoleChange", {
@@ -436,6 +440,55 @@ const store = new Vuex.Store({
       }
       state.isEditionSelected = true;
       state.modals.edition = false;
+    },
+    refreshRoleLocalizations(state) {
+      const refreshMap = (map) => {
+        let changed = false;
+        const next = new Map();
+        map.forEach((role, id) => {
+          const base = rolesJSONbyId.get(id) || role;
+          const localized = localizeRole(base);
+          if (role.ability !== localized.ability) {
+            changed = true;
+            next.set(id, {
+              ...role,
+              ability: localized.ability,
+            });
+          } else {
+            next.set(id, role);
+          }
+        });
+        return changed ? next : map;
+      };
+      const nextRoles = refreshMap(state.roles);
+      if (nextRoles !== state.roles) {
+        state.roles = nextRoles;
+      }
+      const nextOtherTravelers = refreshMap(state.otherTravelers);
+      if (nextOtherTravelers !== state.otherTravelers) {
+        state.otherTravelers = nextOtherTravelers;
+      }
+      if (state.players && Array.isArray(state.players.players)) {
+        state.players.players.forEach((player) => {
+          if (player.role && player.role.id) {
+            const updated =
+              state.roles.get(player.role.id) ||
+              state.otherTravelers.get(player.role.id);
+            if (updated && player.role.ability !== updated.ability) {
+              player.role = updated;
+            }
+          }
+          if (player.gainedRole && player.gainedRole.id) {
+            const updatedGained = state.roles.get(player.gainedRole.id);
+            if (
+              updatedGained &&
+              player.gainedRole.ability !== updatedGained.ability
+            ) {
+              player.gainedRole = updatedGained;
+            }
+          }
+        });
+      }
     },
   },
   plugins: [persistence, socket],

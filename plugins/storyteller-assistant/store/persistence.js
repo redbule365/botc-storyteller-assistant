@@ -32,6 +32,9 @@ export default (store) => {
   if (typeof window !== "undefined") {
     const syncCopyFromStorage = () => {
       store.commit("storyteller/setCopyOverrides", loadCopyOverrides());
+      if (store._mutations && store._mutations.refreshRoleLocalizations) {
+        store.commit("refreshRoleLocalizations");
+      }
     };
     window.addEventListener("storage", (event) => {
       if (!event.key || event.key === COPY_STORAGE_KEY) {

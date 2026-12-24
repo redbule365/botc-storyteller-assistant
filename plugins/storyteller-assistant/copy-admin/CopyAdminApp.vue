@@ -164,46 +164,43 @@
             <div class="filter-bar">
               <div
                 v-if="activeCategory === 'all' || activeCategory === 'roles'"
-                class="team-chips edition-chips"
+                class="filter-select-row"
               >
-                <button
-                  class="chip"
-                  :class="{ active: activeEdition === 'all' }"
-                  @click="activeEdition = 'all'"
-                >
-                  全部剧本
-                </button>
-                <button
-                  v-for="ed in supportedEditions"
-                  :key="ed.id"
-                  class="chip"
-                  :class="{ active: activeEdition === ed.id }"
-                  @click="activeEdition = ed.id"
-                >
-                  {{ ed.name }}
-                </button>
-              </div>
+                <label class="filter-select-wrap">
+                  <span class="sr-only">按剧本筛选</span>
+                  <select
+                    v-model="activeEdition"
+                    class="filter-select"
+                    aria-label="按剧本筛选"
+                  >
+                    <option value="all">全部剧本</option>
+                    <option
+                      v-for="ed in supportedEditions"
+                      :key="ed.id"
+                      :value="ed.id"
+                    >
+                      {{ ed.name }}
+                    </option>
+                  </select>
+                </label>
 
-              <div
-                v-if="activeCategory === 'all' || activeCategory === 'roles'"
-                class="team-chips"
-              >
-                <button
-                  class="chip"
-                  :class="{ active: activeTeam === 'all' }"
-                  @click="activeTeam = 'all'"
-                >
-                  全阵营
-                </button>
-                <button
-                  v-for="team in teamList"
-                  :key="team"
-                  class="chip"
-                  :class="[`team-${team}`, { active: activeTeam === team }]"
-                  @click="activeTeam = team"
-                >
-                  {{ teamLabels[team] }}
-                </button>
+                <label class="filter-select-wrap">
+                  <span class="sr-only">按类型筛选</span>
+                  <select
+                    v-model="activeTeam"
+                    class="filter-select"
+                    aria-label="按类型筛选"
+                  >
+                    <option value="all">全类型</option>
+                    <option
+                      v-for="team in teamList"
+                      :key="team"
+                      :value="team"
+                    >
+                      {{ teamLabels[team] }}
+                    </option>
+                  </select>
+                </label>
               </div>
 
               <button
@@ -338,27 +335,68 @@
                 </div>
               </div>
 
-              <div class="context-card">
-                <span class="context-label">
-                  {{
-                    selectedItem.kind === "role"
-                      ? "角色能力参考（只读）"
-                      : "展示场景说明"
-                  }}
-                </span>
+              <div v-if="selectedItem.kind !== 'role'" class="context-card">
+                <span class="context-label">展示场景说明</span>
                 <p>{{ selectedItem.contextText }}</p>
-                <div v-if="selectedItem.kind === 'role'" class="order-summary">
-                  <span v-if="selectedItem.raw.hasFirstNight">
-                    首夜唤醒顺位：#{{ selectedItem.raw.firstNight }}
-                  </span>
-                  <span v-if="selectedItem.raw.hasOtherNight">
-                    其他夜晚顺位：#{{ selectedItem.raw.otherNight }}
-                  </span>
-                </div>
               </div>
 
               <!-- ROLE FIELDS -->
               <template v-if="selectedItem.kind === 'role'">
+                <div
+                  class="field-card"
+                  :class="{
+                    modified: isRoleFieldModified(
+                      selectedItem.raw.id,
+                      'ability',
+                    ),
+                  }"
+                >
+                  <div class="field-head">
+                    <div>
+                      <label for="editor-role-ability">角色能力描述</label>
+                      <small>
+                        同步显示在圆桌角色牌、悬停提示、角色表与盲抽袋
+                        <template v-if="selectedItem.raw.hasFirstNight">
+                          · 首夜 #{{ selectedItem.raw.firstNight }}
+                        </template>
+                        <template v-if="selectedItem.raw.hasOtherNight">
+                          · 他夜 #{{ selectedItem.raw.otherNight }}
+                        </template>
+                      </small>
+                    </div>
+                    <div class="field-head-actions">
+                      <span class="char-count">
+                        {{ roleDraft.ability.length }} 字
+                      </span>
+                      <button
+                        v-if="
+                          isRoleFieldModified(selectedItem.raw.id, 'ability')
+                        "
+                        class="link-btn"
+                        @click="resetRoleField(selectedItem.raw.id, 'ability')"
+                      >
+                        恢复默认
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id="editor-role-ability"
+                    rows="3"
+                    :value="roleDraft.ability"
+                    @input="
+                      updateRoleField(
+                        selectedItem.raw.id,
+                        'ability',
+                        $event.target.value,
+                      )
+                    "
+                    placeholder="输入角色能力描述…"
+                  ></textarea>
+                  <div class="default-compare">
+                    <span>默认描述</span>
+                    <p>{{ selectedItem.raw.defaultAbility }}</p>
+                  </div>
+                </div>
                 <div
                   v-if="selectedItem.raw.hasFirstNight"
                   class="field-card"
@@ -698,7 +736,13 @@
 
                     <div class="mock-parchment">
                       <span class="mock-guide-label">
-                        {{ previewCopy("guideLabel") }}
+                        {{
+                          selectedItem.kind === "role" &&
+                          !selectedItem.raw.hasFirstNight &&
+                          !selectedItem.raw.hasOtherNight
+                            ? "能力"
+                            : previewCopy("guideLabel")
+                        }}
                       </span>
                       <p>{{ previewStepReminder }}</p>
                     </div>
@@ -980,6 +1024,7 @@ export default {
         const badges = [];
         if (role.hasFirstNight) badges.push(`首夜 #${role.firstNight}`);
         if (role.hasOtherNight) badges.push(`他夜 #${role.otherNight}`);
+        if (!role.hasFirstNight && !role.hasOtherNight) badges.push("无夜间");
         return {
           uid: `role:${role.id}`,
           kind: "role",
@@ -995,9 +1040,11 @@ export default {
           }`,
           categoryLabel: `${role.editionName ? `${role.editionName} · ` : ""}${
             TEAM_LABELS[role.team] || "角色"
-          } · 夜间指引`,
+          } · ${
+            role.hasFirstNight || role.hasOtherNight ? "能力与指引" : "角色能力"
+          }`,
           badges,
-          contextText: role.ability,
+          contextText: role.defaultAbility,
           raw: role,
         };
       });
@@ -1116,13 +1163,22 @@ export default {
     },
     roleDraft() {
       if (!this.selectedItem || this.selectedItem.kind !== "role") {
-        return { firstNightReminder: "", otherNightReminder: "" };
+        return { ability: "", firstNightReminder: "", otherNightReminder: "" };
       }
       const role = this.selectedItem.raw;
       const custom = this.overrides.roles[role.id] || {};
+      const abilityKey = `role:${role.id}:ability`;
       const fnKey = `role:${role.id}:firstNightReminder`;
       const onKey = `role:${role.id}:otherNightReminder`;
       return {
+        ability: Object.prototype.hasOwnProperty.call(
+          this.emptyDrafts,
+          abilityKey,
+        )
+          ? this.emptyDrafts[abilityKey]
+          : custom.ability !== undefined
+          ? custom.ability
+          : role.defaultAbility,
         firstNightReminder: Object.prototype.hasOwnProperty.call(
           this.emptyDrafts,
           fnKey,
@@ -1219,6 +1275,9 @@ export default {
         );
       }
       const role = this.selectedItem.raw;
+      if (!role.hasFirstNight && !role.hasOtherNight) {
+        return this.roleDraft.ability || role.defaultAbility;
+      }
       const phase =
         this.previewPhase === "otherNight" && role.hasOtherNight
           ? "otherNight"
@@ -1336,7 +1395,8 @@ export default {
           item.title,
           item.englishName,
           item.codeId,
-          item.raw.ability,
+          item.raw.defaultAbility,
+          custom.ability || "",
           item.raw.defaultFirstNightReminder,
           item.raw.defaultOtherNightReminder,
           custom.firstNightReminder || "",
@@ -1366,7 +1426,9 @@ export default {
       if (!def) return false;
       const custom = this.overrides.roles[roleId]?.[field];
       const defaultValue =
-        field === "firstNightReminder"
+        field === "ability"
+          ? def.defaultAbility
+          : field === "firstNightReminder"
           ? def.defaultFirstNightReminder
           : def.defaultOtherNightReminder;
       return Boolean(custom && custom !== defaultValue);
@@ -1750,15 +1812,45 @@ $border-strong: rgba($gold, 0.42);
   box-sizing: border-box;
 }
 
+@mixin copy-admin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba($gold, 0.32) transparent;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 4px 0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba($gold, 0.28);
+    border-radius: 999px;
+
+    &:hover {
+      background: rgba($gold-bright, 0.5);
+    }
+  }
+
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   background: $bg-base;
   color: $ink;
+  color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   -webkit-font-smoothing: antialiased;
+  @include copy-admin-scrollbar;
 }
 
 .sr-only {
@@ -2136,13 +2228,75 @@ body {
 .filter-bar {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
-.team-chips {
+.filter-select-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.filter-select-wrap {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  min-width: 0;
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid rgba($gold-bright, 0.72);
+    border-bottom: 1.5px solid rgba($gold-bright, 0.72);
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+    transition: border-color 120ms ease;
+  }
+
+  &:hover::after,
+  &:focus-within::after {
+    border-color: $gold-bright;
+  }
+}
+
+.filter-select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 26px 0 10px;
+  border-radius: 8px;
+  border: 1px solid $border-subtle;
+  background: rgba(0, 0, 0, 0.38);
+  color: $ink;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  color-scheme: dark;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
+
+  &:hover {
+    border-color: rgba($gold, 0.38);
+    background: rgba(255, 245, 224, 0.05);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: $border-strong;
+    background: rgba($gold, 0.1);
+    color: $gold-bright;
+  }
+
+  option {
+    background: $bg-elevated;
+    color: $ink;
+  }
 }
 
 .chip {
@@ -2180,6 +2334,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  @include copy-admin-scrollbar;
 }
 
 .empty-catalog {

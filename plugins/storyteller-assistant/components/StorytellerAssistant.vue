@@ -667,6 +667,16 @@
                 <span v-if="!isMezephelesPanelActive">灵言师</span>
               </button>
             </div>
+            <button
+              v-if="hasCloseableInstantEventPanel"
+              type="button"
+              class="hub-top-close-btn"
+              title="关闭"
+              aria-label="关闭"
+              @click="closeActiveInstantEventPanel"
+            >
+              <font-awesome-icon icon="times" />
+            </button>
           </header>
 
           <!-- Night Progress Hairline -->
@@ -844,6 +854,7 @@
       v-if="storyteller.enabled && showCharacterChoice"
       :title="characterChoiceTitle"
       :roles="availableActionCharacters"
+      :role-states="availableActionCharacterStates"
       :selected-id="pendingCharacterId"
       :multi-select="characterChoiceMode === 'lunatic-bluffs-setup'"
       :selected-ids="pendingCharacterIds"
@@ -880,7 +891,7 @@
 </template>
 
 <script>
-import { canChooseMarionetteRole } from "@/bluffs";
+import { canChooseMarionetteRole, getLunaticBluffRoleStates } from "@/bluffs";
 import { mapGetters, mapMutations, mapState } from "vuex";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import CueDockOverlay from "./CueDockOverlay";
@@ -1375,6 +1386,34 @@ export default {
           this.showMezephelesEvent,
       );
     },
+    hasCloseableInstantEventPanel() {
+      if (
+        this.storyteller.phase === "setup" ||
+        this.pendingDeathEvent ||
+        this.isMidgameEvilTwinTask
+      ) {
+        return false;
+      }
+      return Boolean(
+        (this.isNight && this.isArbitraryDeathPanelActive) ||
+          this.isSweetheartPanelActive ||
+          this.isKlutzPanelActive ||
+          this.isMadnessPanelActive ||
+          this.isAlsaahirPanelActive ||
+          this.isArtistPanelActive ||
+          this.isAmnesiacPanelActive ||
+          this.isDamselPanelActive ||
+          this.isSlayerPanelActive ||
+          this.isPsychopathPanelActive ||
+          this.isTinkerPanelActive ||
+          this.isMoonchildPanelActive ||
+          this.isFishermanPanelActive ||
+          this.isGossipPanelActive ||
+          this.isGoblinPanelActive ||
+          this.isMezephelesPanelActive ||
+          this.isBianlianshiPanelActive,
+      );
+    },
     isMidgameEvilTwinTask() {
       return Boolean(
         this.activeEvilTwinTask &&
@@ -1512,6 +1551,16 @@ export default {
         return `${this.actionStep.roleName}选择${this.activeCharacterSlot.label}`;
       }
       return `${this.actionStep.roleName}选择角色`;
+    },
+    availableActionCharacterStates() {
+      if (this.characterChoiceMode !== "lunatic-bluffs-setup") {
+        return {};
+      }
+      return getLunaticBluffRoleStates({
+        roles: this.roles,
+        players: this.players,
+        bluffs: this.bluffs,
+      });
     },
     availableActionCharacters() {
       if (this.characterChoiceMode === "drunk-setup") {
@@ -1707,7 +1756,6 @@ export default {
         this.phaseTransitionStage === "idle" &&
         !this.session.isSpectator &&
         !this.isVoting &&
-        !this.isNominatingDay &&
         !this.nominationDragSession.active &&
         !this.hasBlockingOverlayOpen()
       );
@@ -2185,6 +2233,12 @@ export default {
     },
     closeBianlianshiPanel() {
       this.bianlianshiPanelOpen = false;
+    },
+    closeActiveInstantEventPanel() {
+      this.closeOtherInstantEventPanelsForBianlianshi();
+      if (this.bianlianshiPanelOpen) {
+        this.bianlianshiPanelOpen = false;
+      }
     },
     selectPhilosopherSkip() {
       if (
@@ -3889,7 +3943,34 @@ export default {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
   flex-shrink: 0;
+}
+
+.hub-top-close-btn {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: $ink-muted;
+  font-size: 86%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    transform 110ms ease;
+
+  &:hover {
+    color: $gold-bright;
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
 }
 
 @media (min-aspect-ratio: 6/5) {

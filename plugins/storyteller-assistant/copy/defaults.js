@@ -1,5 +1,5 @@
 import rolesJSON from "@/roles.json";
-import { localizeRole } from "@/locales";
+import { localizeRoleBase } from "@/locales";
 import {
   SUPPORTED_EDITIONS,
   SUPPORTED_EDITION_MAP,
@@ -343,15 +343,13 @@ const NIGHT_REMINDERS = {
 };
 
 export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
-  .filter(
-    (role) =>
-      isRoleInSupportedEdition(role) && (role.firstNight || role.otherNight),
-  )
+  .filter((role) => isRoleInSupportedEdition(role))
   .map((rawRole) => {
-    const localized = localizeRole(rawRole);
+    const localized = localizeRoleBase(rawRole);
     const reminders = NIGHT_REMINDERS[rawRole.id];
     const editions = getSupportedEditionsForRole(rawRole);
     const primaryEdition = getPrimarySupportedEditionId(rawRole);
+    const defaultAbility = localized.ability || rawRole.ability || "";
     return {
       id: rawRole.id,
       edition: primaryEdition,
@@ -362,7 +360,8 @@ export const DEFAULT_ROLE_COPY_ITEMS = rolesJSON
       name: localized.name || rawRole.name,
       nameEnglish: rawRole.name,
       team: rawRole.team,
-      ability: localized.ability || rawRole.ability || "",
+      ability: defaultAbility,
+      defaultAbility,
       firstNight: Number(rawRole.firstNight) || 0,
       otherNight: Number(rawRole.otherNight) || 0,
       hasFirstNight: Boolean(rawRole.firstNight),

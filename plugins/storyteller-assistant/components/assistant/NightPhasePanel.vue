@@ -27,7 +27,7 @@
 
       <div
         v-if="!arbitraryDeathWindowInfo.killedPlayers.length"
-        class="interactive-zone"
+        class="interactive-zone arbitrary-death-zone"
       >
         <div class="inline-prompt arbitrary-prompt">
           <font-awesome-icon icon="bolt" />
@@ -387,7 +387,11 @@
       </div>
 
       <!-- Interactive Target / Ability Controls -->
-      <div v-if="showInteractiveCard" class="interactive-zone">
+      <div
+        v-if="showInteractiveCard"
+        class="interactive-zone"
+        :class="{ 'is-frameless': !hasInteractiveTarget }"
+      >
         <template
           v-if="
             currentStep.roleId === 'philosopher' ||
@@ -517,17 +521,6 @@
               </button>
             </div>
             <div
-              v-if="currentStep.roleId === 'langzhong'"
-              class="tb-imp-branch ybkh-branch"
-            >
-              <input
-                class="ybkh-text-input"
-                placeholder="能力相关词语"
-                :value="currentSelection.secretWord"
-                @input="setNightWord($event.target.value)"
-              />
-            </div>
-            <div
               v-if="currentStep.roleId === 'dianxiaoer'"
               class="inline-prompt"
             >
@@ -568,35 +561,6 @@
               </div>
               <div class="sage-guide-text">{{ sageGuidanceText }}</div>
             </div>
-            <div
-              v-if="
-                (currentStep.action.selectionMode === 'po' ||
-                  currentStep.action.poMode) &&
-                !currentStep.action.poCharged
-              "
-              class="tb-zero-outsiders-row"
-            >
-              <button
-                type="button"
-                class="hub-btn full"
-                :class="
-                  currentSelection.bmrOption === 'charge'
-                    ? 'primary'
-                    : 'secondary'
-                "
-                @click="togglePoCharge"
-              >
-                <font-awesome-icon
-                  :icon="
-                    currentSelection.bmrOption === 'charge'
-                      ? 'check-square'
-                      : 'square'
-                  "
-                />
-                <span>蓄力（本夜不选人 · 下夜 3 杀）</span>
-              </button>
-            </div>
-
             <div
               v-if="
                 !hasUseConfirmation &&
@@ -686,6 +650,40 @@
                   无需选择目标
                 </span>
               </div>
+            </div>
+
+            <div
+              v-if="currentStep.roleId === 'langzhong'"
+              class="tb-imp-branch ybkh-branch"
+            >
+              <input
+                class="ybkh-text-input"
+                placeholder="能力相关词语"
+                :value="currentSelection.secretWord"
+                @input="setNightWord($event.target.value)"
+              />
+            </div>
+
+            <div
+              v-if="
+                (currentStep.action.selectionMode === 'po' ||
+                  currentStep.action.poMode) &&
+                !currentStep.action.poCharged
+              "
+              class="tb-zero-outsiders-row"
+            >
+              <button
+                type="button"
+                class="hub-btn full"
+                :class="
+                  currentSelection.bmrOption === 'charge'
+                    ? 'primary'
+                    : 'secondary'
+                "
+                @click="togglePoCharge"
+              >
+                <span>憋刀</span>
+              </button>
             </div>
 
             <div
@@ -1655,6 +1653,15 @@ export default {
               this.currentStep.action.characters)),
       );
     },
+    hasInteractiveTarget() {
+      if (!this.currentStep) return false;
+      if (this.vigormortisPoisonStepActive) return true;
+      if (!this.currentStep.action || !this.currentStep.action.players) {
+        return false;
+      }
+      if (this.requiresUseConfirmation) return false;
+      return true;
+    },
     teensyNightHelper() {
       const step = this.currentStep;
       if (!step) return null;
@@ -1769,8 +1776,8 @@ export default {
         const lunaticOtherNightHeadline = (() => {
           if (step.action?.poMode) {
             return step.action.poCharged
-              ? `疯子${perceivedText}：已蓄力，点选 3 名目标（不会产生真实效果）`
-              : `疯子${perceivedText}：点选 1 名目标或空刀蓄力（不会产生真实效果）`;
+              ? `疯子${perceivedText}：已憋刀，点选 3 名目标（不会产生真实效果）`
+              : `疯子${perceivedText}：点选 1 名目标或憋刀（不会产生真实效果）`;
           }
           if (step.action?.players) {
             return `疯子${perceivedText}：点选 ${step.action.players} 名目标（不会产生真实效果）`;
@@ -1907,8 +1914,6 @@ export default {
             warnings.push(
               "请唤醒恶魔展示驱魔人标记并指向驱魔人，恶魔今晚不再行动",
             );
-          } else if (target) {
-            headline = `${this.formatPlayerLabel(selected[0])} 非恶魔`;
           }
         }
       } else if (step.roleId === "devilsadvocate") {
@@ -2016,8 +2021,8 @@ export default {
         }
       } else if (step.roleId === "po") {
         headline = step.poCharged
-          ? "珀已蓄力 · 今晚必须选择 3 名玩家死亡"
-          : "选 1 名玩家击杀，或选择蓄力（下夜 3 杀）";
+          ? "珀已憋刀 · 今晚必须选择 3 名玩家死亡"
+          : "选 1 名玩家击杀，或选择憋刀（下夜 3 杀）";
       }
 
       // Kill-protection preview for night killing roles
@@ -2966,5 +2971,12 @@ export default {
       color: #1a1004;
     }
   }
+}
+
+.arbitrary-death-zone {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 </style>

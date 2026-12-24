@@ -213,6 +213,15 @@
             清空
           </button>
           <button
+            class="button"
+            type="button"
+            :disabled="!canProceedToStep2"
+            @click="openBlindDrawBag"
+          >
+            <font-awesome-icon icon="user-secret" />
+            盲抽袋
+          </button>
+          <button
             v-if="syncSeat"
             class="button primary-action"
             type="button"
@@ -276,12 +285,22 @@
         <Token :role="flight.role" />
       </div>
     </div>
+    <BlindDrawBagOverlay
+      :visible="blindDrawOpen"
+      :players="players"
+      :target-player-indexes="targetPlayerIndexes"
+      :selected-role-ids="selectedRoleIdList"
+      :roles="roles"
+      @close="closeBlindDrawBag"
+      @complete="completeBlindDrawBag"
+    />
   </Modal>
 </template>
 
 <script>
 import { seatMarionetteNextToDemon } from "@/marionette";
 import Modal from "./Modal";
+import BlindDrawBagOverlay from "./BlindDrawBagOverlay";
 import gameJSON from "./../../game";
 import Token from "./../Token";
 import { mapMutations, mapState } from "vuex";
@@ -300,7 +319,7 @@ const randomElement = (items) =>
   items[Math.floor(Math.random() * items.length)];
 
 export default {
-  components: { Token, Modal },
+  components: { Token, Modal, BlindDrawBagOverlay },
   data() {
     return {
       step: 1,
@@ -311,6 +330,7 @@ export default {
       allowMultiple: false,
       syncSeat: true,
       flyingTokens: [],
+      blindDrawOpen: false,
       game: gameJSON,
     };
   },
@@ -339,6 +359,13 @@ export default {
       return Object.values(this.selectedRoleCounts).reduce(
         (total, count) => total + count,
         0,
+      );
+    },
+    selectedRoleIdList() {
+      return this.roleGroups.flatMap(({ roles }) =>
+        roles.flatMap((role) =>
+          Array(this.selectedRoleCount(role.id)).fill(role.id),
+        ),
       );
     },
     totalAvailableRoles() {
@@ -1130,7 +1157,33 @@ export default {
       this.clearFlights();
       this.toggleModal("roles");
     },
+    openBlindDrawBag() {
+      if (!this.canProceedToStep2 || !this.confirmBulkChange()) return;
+      this.clearFlights();
+      this.blindDrawOpen = true;
+    },
+    closeBlindDrawBag() {
+      this.blindDrawOpen = false;
+    },
+    async completeBlindDrawBag({ assignments = [], playerNames = {} }) {
+      Object.entries(playerNames).forEach(([indexKey, name]) => {
+        const player = this.players[Number(indexKey)];
+        const trimmed = (name || "").trim();
+        if (player && trimmed && trimmed !== player.name) {
+          this.$store.commit("players/update", {
+            player,
+            property: "name",
+            value: trimmed,
+          });
+        }
+      });
+      await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
+      this.blindDrawOpen = false;
+      this.clearFlights();
+      this.toggleModal("roles");
+    },
     close() {
+      if (this.blindDrawOpen) return;
       this.resetModalDraft();
       this.toggleModal("roles");
     },
@@ -1145,13 +1198,18 @@ export default {
   watch: {
     "modals.roles"(isOpen) {
       if (!isOpen) {
+        this.blindDrawOpen = false;
         this.clearFlights();
         return;
       }
+      this.blindDrawOpen = false;
       this.resetModalDraft();
     },
-    roles() {
+    roles(nextRoles, prevRoles) {
       if (!this.modals.roles) return;
+      const nextKeys = Array.from(nextRoles?.keys() || []).join(",");
+      const prevKeys = Array.from(prevRoles?.keys() || []).join(",");
+      if (nextKeys === prevKeys) return;
       this.resetModalDraft();
     },
     hasSentinelFabled(active) {
@@ -1533,12 +1591,14 @@ export default {
 
     > .fa-exclamation-triangle {
       position: absolute;
-      right: -4px;
+      left: -4px;
       top: 3px;
+      z-index: 4;
       display: none;
       color: #ff4b3e;
       filter: drop-shadow(0 0 3px #000);
       font-size: 135%;
+      pointer-events: none;
     }
 
     &.selected > .fa-exclamation-triangle,

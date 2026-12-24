@@ -7,6 +7,7 @@
     :selected-ids="selectedBluffIds"
     :max-select="isBluffMode ? bluffSize : 0"
     :show-order-badge="isBluffMode"
+    :selection-theme="isBluffMode ? 'crimson' : 'gold'"
     @select="handleRoleClick"
     @close="close"
   >
@@ -32,7 +33,7 @@
         </span>
       </template>
       <template v-else-if="showClearGainedRole">
-        <span class="button demon" @click="setRole({})">{{
+        <span class="button demon" @click="clearGainedRole">{{
           isCognitiveOverrideMode ? "清除认知覆盖" : "清除获得的能力"
         }}</span>
       </template>
@@ -292,6 +293,28 @@ export default {
       });
       this.tab = "editionRoles";
       this.$store.commit("toggleModal", "role");
+    },
+    clearGainedRole() {
+      if (this.session.isSpectator) return;
+      if (this.isCognitiveOverrideMode) {
+        const player = this.players[this.playerIndex];
+        const perceivedRole = player?.gainedRole;
+        if (perceivedRole && perceivedRole.id) {
+          this.$store.dispatch("changePlayerRole", {
+            playerIndex: this.playerIndex,
+            role: perceivedRole,
+            gainedRole: null,
+            preserveAlignment:
+              this.isMarionetteGainedMode || this.isLunaticGainedMode
+                ? false
+                : undefined,
+          });
+          this.tab = "editionRoles";
+          this.$store.commit("toggleModal", "role");
+          return;
+        }
+      }
+      this.setRole({});
     },
     setRole(role) {
       if (this.mode === "gainedRole") {

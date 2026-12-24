@@ -1,6 +1,15 @@
 <template>
   <div v-if="pendingDeathEvent" class="phase-content instant-event">
     <div class="step-hero">
+      <div
+        class="role-medallion"
+        :class="pendingDeathRole ? pendingDeathRole.team : 'minion'"
+      >
+        <Token v-if="pendingDeathRole" :role="pendingDeathRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="hand-point-right" />
+        </div>
+      </div>
       <div class="step-identity">
         <h2 class="role-title">{{ pendingDeathEvent.name }}</h2>
         <p class="instant-sub-meta">{{ pendingDeathEvent.prompt }}</p>
@@ -232,7 +241,8 @@
   <div v-else-if="isSweetheartPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion outsider">
-        <div class="system-sigil">
+        <Token v-if="sweetheartRole" :role="sweetheartRole" />
+        <div v-else class="system-sigil">
           <font-awesome-icon icon="heart-broken" />
         </div>
       </div>
@@ -370,7 +380,8 @@
   <div v-else-if="isKlutzPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion outsider">
-        <div class="system-sigil">
+        <Token v-if="klutzRole" :role="klutzRole" />
+        <div v-else class="system-sigil">
           <font-awesome-icon icon="dizzy" />
         </div>
       </div>
@@ -600,13 +611,6 @@
       <div class="night-bar-right eviltwin-actions">
         <button
           type="button"
-          class="hub-btn secondary"
-          @click="closeMadnessPanel"
-        >
-          <span>取消</span>
-        </button>
-        <button
-          type="button"
           class="hub-btn danger grow"
           :disabled="!madnessWindowInfo.selectedKey"
           @click="confirmMadnessExecution"
@@ -627,6 +631,12 @@
   <!-- INSTANT EVENT: ALSAAHIR -->
   <div v-else-if="isAlsaahirPanelActive" class="phase-content instant-event">
     <div class="step-hero">
+      <div class="role-medallion townsfolk">
+        <Token v-if="alsaahirRole" :role="alsaahirRole" />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="question" />
+        </div>
+      </div>
       <div class="step-identity">
         <h2 class="role-title">戏法师</h2>
         <p class="instant-sub-meta">
@@ -654,8 +664,6 @@
     </div>
     <div class="hub-actions night-bar">
       <div class="night-bar-right eviltwin-actions">
-        <button type="button" class="hub-btn secondary"
-          @click="$store.dispatch('storyteller/closeAlsaahirPanel')">取消</button>
         <button type="button" class="hub-btn primary grow" :disabled="guessedDemon < 0"
           @click="$store.dispatch('storyteller/confirmAlsaahirGuess', {
             demonIndex: guessedDemon, minionIndexes: guessedMinions
@@ -668,7 +676,8 @@
   <div v-else-if="isArtistPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion townsfolk">
-        <div class="system-sigil">
+        <Token v-if="artistRole" :role="artistRole" />
+        <div v-else class="system-sigil">
           <font-awesome-icon icon="palette" />
         </div>
       </div>
@@ -732,13 +741,6 @@
 
     <div v-if="!artistWindowInfo.handled" class="hub-actions night-bar">
       <div class="night-bar-right eviltwin-actions">
-        <button
-          type="button"
-          class="hub-btn secondary"
-          @click="closeArtistPanel"
-        >
-          <span>取消</span>
-        </button>
         <button
           type="button"
           class="hub-btn primary grow"
@@ -830,25 +832,14 @@
         </button>
       </div>
     </div>
-
-    <div class="hub-actions night-bar">
-      <div class="night-bar-right eviltwin-actions">
-        <button
-          type="button"
-          class="hub-btn secondary grow"
-          @click="closeAmnesiacPanel"
-        >
-          <span>返回白天</span>
-        </button>
-      </div>
-    </div>
   </div>
 
   <!-- INSTANT EVENT: DAMSEL GUESS -->
   <div v-else-if="isDamselPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion outsider">
-        <div class="system-sigil">
+        <Token v-if="damselRole" :role="damselRole" />
+        <div v-else class="system-sigil">
           <font-awesome-icon icon="crosshairs" />
         </div>
       </div>
@@ -881,13 +872,6 @@
         <div class="night-bar-right eviltwin-actions">
           <button
             type="button"
-            class="hub-btn secondary"
-            @click="closeDamselPanel"
-          >
-            <span>取消</span>
-          </button>
-          <button
-            type="button"
             class="hub-btn primary grow"
             :disabled="damselGuessWindowInfo.selectedIndex < 0"
             @click="confirmDamselGuess"
@@ -909,7 +893,8 @@
   <div v-else-if="isSlayerPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion townsfolk">
-        <div class="system-sigil">
+        <Token v-if="slayerRole" :role="slayerRole" />
+        <div v-else class="system-sigil">
           <font-awesome-icon icon="crosshairs" />
         </div>
       </div>
@@ -956,13 +941,6 @@
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
           <button
-            type="button"
-            class="hub-btn secondary"
-            @click="$store.dispatch('storyteller/closeSlayerPanel')"
-          >
-            {{ slayerWindowInfo.handled ? "返回" : "取消" }}
-          </button>
-          <button
             v-if="slayerWindowInfo.handled"
             type="button"
             class="hub-btn secondary grow"
@@ -988,7 +966,8 @@
   <div v-else-if="isPsychopathPanelActive" class="phase-content instant-event">
     <div class="step-hero">
       <div class="role-medallion minion">
-        <div class="system-sigil">
+        <Token v-if="psychopathRole" :role="psychopathRole" />
+        <div v-else class="system-sigil">
           <font-awesome-icon icon="skull-crossbones" />
         </div>
       </div>
@@ -1019,13 +998,6 @@
       </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary"
-            @click="closePsychopathPanel"
-          >
-            <span>取消</span>
-          </button>
           <button
             type="button"
             class="hub-btn danger grow"
@@ -1097,13 +1069,6 @@
         <div class="night-bar-right eviltwin-actions">
           <button
             type="button"
-            class="hub-btn secondary"
-            @click="closeTinkerPanel"
-          >
-            <span>取消</span>
-          </button>
-          <button
-            type="button"
             class="hub-btn danger grow"
             @click="confirmTinkerDeath"
           >
@@ -1120,13 +1085,6 @@
       </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary"
-            @click="closeTinkerPanel"
-          >
-            <span>返回</span>
-          </button>
           <button
             type="button"
             class="hub-btn secondary grow"
@@ -1203,13 +1161,6 @@
         <div class="night-bar-right eviltwin-actions">
           <button
             type="button"
-            class="hub-btn secondary"
-            @click="closeMoonchildPanel"
-          >
-            <span>取消</span>
-          </button>
-          <button
-            type="button"
             class="hub-btn primary grow"
             :disabled="moonchildWindowInfo.pendingTargetIndex < 0"
             @click="confirmMoonchildChoice"
@@ -1233,13 +1184,6 @@
       </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary"
-            @click="closeMoonchildPanel"
-          >
-            <span>返回</span>
-          </button>
           <button
             type="button"
             class="hub-btn secondary grow"
@@ -1295,13 +1239,6 @@
     <div v-if="!fishermanWindowInfo.handled" class="interactive-zone">
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary"
-            @click="closeFishermanPanel"
-          >
-            <span>取消</span>
-          </button>
           <button
             type="button"
             class="hub-btn primary grow"
@@ -1382,13 +1319,6 @@
         <div class="night-bar-right eviltwin-actions">
           <button
             type="button"
-            class="hub-btn secondary"
-            @click="closeGossipPanel"
-          >
-            <span>返回</span>
-          </button>
-          <button
-            type="button"
             class="hub-btn grow"
             :class="gossipWindowInfo.statementTrue ? 'secondary' : 'primary'"
             @click="toggleGossipStatement"
@@ -1449,13 +1379,6 @@
     <div class="interactive-zone">
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary"
-            @click="closeGoblinPanel"
-          >
-            <span>返回</span>
-          </button>
           <button
             type="button"
             class="hub-btn grow"
@@ -1538,13 +1461,6 @@
         <div class="night-bar-right eviltwin-actions">
           <button
             type="button"
-            class="hub-btn secondary"
-            @click="closeMezephelesPanel"
-          >
-            <span>取消</span>
-          </button>
-          <button
-            type="button"
             class="hub-btn primary grow"
             :disabled="mezephelesWindowInfo.selectedIndex < 0"
             @click="confirmMezephelesSpoken"
@@ -1566,17 +1482,6 @@
           }}
         </span>
       </div>
-      <div class="hub-actions night-bar">
-        <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary grow"
-            @click="closeMezephelesPanel"
-          >
-            <span>返回</span>
-          </button>
-        </div>
-      </div>
     </div>
 
     <div v-else class="arbitrary-killed-section">
@@ -1587,13 +1492,6 @@
       </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn secondary"
-            @click="closeMezephelesPanel"
-          >
-            <span>返回</span>
-          </button>
           <button
             type="button"
             class="hub-btn secondary grow"
@@ -1798,6 +1696,36 @@ export default {
       "mezephelesWindowInfo",
       "bianlianshiWindowInfo",
     ]),
+    pendingDeathRole() {
+      if (this.storyteller.boomStage) {
+        return this.roles.get("boomdandy") || null;
+      }
+      if (this.storyteller.pixiePending) {
+        return this.roles.get("pixie") || null;
+      }
+      return null;
+    },
+    sweetheartRole() {
+      return this.roles.get("sweetheart") || null;
+    },
+    klutzRole() {
+      return this.roles.get("klutz") || null;
+    },
+    alsaahirRole() {
+      return this.roles.get("alsaahir") || null;
+    },
+    artistRole() {
+      return this.roles.get("artist") || null;
+    },
+    damselRole() {
+      return this.roles.get("damsel") || null;
+    },
+    slayerRole() {
+      return this.roles.get("slayer") || null;
+    },
+    psychopathRole() {
+      return this.roles.get("psychopath") || null;
+    },
     tinkerRole() {
       return this.roles.get("tinker") || null;
     },
@@ -2050,6 +1978,21 @@ export default {
 
 <style scoped lang="scss">
 @import "../../styles/assistant-shared.scss";
+
+.interactive-zone {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.interactive-strip {
+  padding: 2px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: $gold-bright;
+}
 
 .instant-sub-meta {
   margin: 2px 0 0;

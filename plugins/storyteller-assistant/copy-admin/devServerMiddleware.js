@@ -28,6 +28,9 @@ const sanitizeOverridesPayload = (raw) => {
       const entry = raw.roles[roleId];
       if (!isPlainObject(entry)) return;
       const next = {};
+      if (typeof entry.ability === "string" && entry.ability.trim()) {
+        next.ability = entry.ability;
+      }
       if (
         typeof entry.firstNightReminder === "string" &&
         entry.firstNightReminder.trim()

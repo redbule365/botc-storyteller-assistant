@@ -65,3 +65,60 @@ export function pickRandomBluffRoles({ roles, players = [], count = 3 } = {}) {
   }
   return pool.slice(0, Math.max(0, count));
 }
+
+/**
+ * 返回疯子伪装选择弹窗的角色视觉状态映射：
+ * - 已在场的角色（含酒鬼/提线木偶/悟道者的认知覆盖角色）：暗化（dimmed）
+ * - 真恶魔的伪装：已选标记 + 暗化（demon-bluff）
+ * - 剩下的角色：高亮（highlight）
+ */
+export function getLunaticBluffRoleStates({
+  roles,
+  players = [],
+  bluffs = [],
+} = {}) {
+  const roleList = roles instanceof Map ? Array.from(roles.values()) : roles || [];
+  const goodRoles = roleList.filter(
+    (role) =>
+      role &&
+      role.id &&
+      (role.team === "townsfolk" || role.team === "outsider"),
+  );
+
+  const inPlayIds = new Set();
+  (players || []).forEach((player) => {
+    if (player?.role?.id) {
+      inPlayIds.add(player.role.id);
+    }
+    if (
+      ["drunk", "marionette", "wudaozhe"].includes(player?.role?.id) &&
+      player?.gainedRole?.id
+    ) {
+      inPlayIds.add(player.gainedRole.id);
+    }
+  });
+
+  const demonBluffOrder = new Map();
+  (bluffs || []).forEach((entry) => {
+    const id = typeof entry === "string" ? entry : entry?.id;
+    if (id && !inPlayIds.has(id) && !demonBluffOrder.has(id)) {
+      demonBluffOrder.set(id, demonBluffOrder.size + 1);
+    }
+  });
+
+  const states = {};
+  goodRoles.forEach((role) => {
+    if (inPlayIds.has(role.id)) {
+      states[role.id] = { tone: "dimmed" };
+    } else if (demonBluffOrder.has(role.id)) {
+      states[role.id] = {
+        tone: "demon-bluff",
+        badge: String(demonBluffOrder.get(role.id)),
+      };
+    } else {
+      states[role.id] = { tone: "highlight" };
+    }
+  });
+
+  return states;
+}

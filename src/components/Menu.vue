@@ -35,9 +35,9 @@
           : '收起提醒标记'
       "
     >
-      <font-awesome-icon
-        :icon="grimoire.isRemindersHidden ? 'eye-slash' : 'tags'"
-      />
+      <span class="reminders-icon-wrap">
+        <font-awesome-icon icon="tags" />
+      </span>
       <span v-if="grimoire.isRemindersHidden && reminderCount" class="badge">{{
         reminderCount
       }}</span>
@@ -578,33 +578,55 @@ export default {
     align-items: center;
     justify-content: center;
     height: 24px;
-    min-width: 24px;
-    padding: 0 6px;
+    padding: 0 2px;
     gap: 3px;
     margin-top: 8px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(8, 10, 16, 0.55);
     color: #d8dee9;
-    font-size: 66%;
+    font-size: 72%;
     vertical-align: top;
-    transition:
-      color 180ms ease,
-      border-color 180ms ease,
-      background-color 180ms ease,
-      box-shadow 180ms ease;
+    transition: color 180ms ease;
 
     &:hover {
       color: #f4d692;
-      border-color: rgba(244, 214, 146, 0.55);
-      background: rgba(24, 18, 12, 0.78);
     }
 
     &.hidden {
       color: #f5d68e;
-      border-color: rgba(235, 193, 104, 0.78);
-      background: rgba(58, 40, 14, 0.78);
-      box-shadow: 0 0 8px rgba(235, 193, 104, 0.28);
+    }
+
+    .reminders-icon-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+
+      &::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 145%;
+        height: 2px;
+        border-radius: 999px;
+        background: currentColor;
+        box-shadow: 0 0 0 1px rgba(10, 12, 18, 0.85);
+        transform: translate(-50%, -50%) rotate(-45deg) scaleX(0);
+        opacity: 0;
+        pointer-events: none;
+        transition:
+          transform 160ms ease,
+          opacity 160ms ease;
+      }
+    }
+
+    &:hover .reminders-icon-wrap::after,
+    &.hidden .reminders-icon-wrap::after {
+      transform: translate(-50%, -50%) rotate(-45deg) scaleX(1);
+      opacity: 1;
+    }
+
+    &.hidden:hover .reminders-icon-wrap::after {
+      opacity: 0.25;
     }
 
     .badge {

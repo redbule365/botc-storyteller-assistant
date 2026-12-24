@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T07:34:35.962Z",
+  "updatedAt": "2026-12-24T03:17:18.664Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -609,7 +609,7 @@
     {
       "id": "godfather_outsiders",
       "title": "教父得知在场外来者",
-      "content": "在场外来者：\n<span style=\"color: #4b7db4\">{{outsiderRoles}}</span>",
+      "content": "在场外来者\n<span style=\"color: #4b7db4\">{{outsiderRoles}}</span>",
       "icon": "🎩",
       "fontSize": 46,
       "boundRoles": [
@@ -1046,7 +1046,7 @@
     {
       "id": "po_choose",
       "title": "珀",
-      "content": "选择一名玩家，<span style=\"color: #d64545\">他死亡</span>\n或<span style=\"color: #d89454\">跳过</span>今晚以蓄力",
+      "content": "<span style=\"color: #d64545\">击杀</span>一名玩家 或<span style=\"color: #d64545\"> 憋刀</span>",
       "icon": "🩸",
       "fontSize": 48,
       "boundRoles": [

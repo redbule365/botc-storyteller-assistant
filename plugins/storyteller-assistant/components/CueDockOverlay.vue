@@ -22,10 +22,12 @@
       :active-index="fullscreenCueIndex"
       :theme="cuePrefs.theme"
       :flipped="cuePrefs.flipped"
+      :can-open-copy="Boolean(activeFullscreenCopyTargetId)"
       @close="closeCueFullscreen"
       @change-index="fullscreenCueIndex = $event"
       @toggle-theme="toggleCueTheme"
       @toggle-flip="toggleCueFlip"
+      @open-copy="openCueCopy"
       @open-admin="openCueAdmin"
     />
   </div>
@@ -43,6 +45,7 @@ import {
   saveCueCards,
   saveCuePrefs,
 } from "../cue/storage";
+import { DEFAULT_SYSTEM_STEP_MAP } from "../copy/defaults";
 import {
   buildBluffsCueCard,
   buildEvilTwinTaskPresetCards,
@@ -126,6 +129,17 @@ export default {
       if (!this.isNightStepReady) return "";
       return this.currentStep.roleName || "";
     },
+    activeFullscreenCard() {
+      if (!this.fullscreenCueCards.length) return null;
+      return (
+        this.fullscreenCueCards[this.fullscreenCueIndex] ||
+        this.fullscreenCueCards[0] ||
+        null
+      );
+    },
+    activeFullscreenCopyTargetId() {
+      return this.resolveCopyTargetId(this.activeFullscreenCard);
+    },
     quickLaunchSummary() {
       const presets = this.currentStepCuePresets;
       if (!presets.length) return null;
@@ -163,6 +177,44 @@ export default {
     openCueBoard() {
       this.cueCards = loadCueCards();
       this.showCueBoard = true;
+    },
+    resolveCopyTargetId(card = null) {
+      if (card) {
+        const directBound = Array.isArray(card.boundRoles)
+          ? card.boundRoles.find(Boolean)
+          : "";
+        if (directBound) return directBound;
+        const sourceId = card.sourceCardId || card.id || "";
+        if (sourceId) {
+          const libraryCard = (this.cueCards || []).find(
+            (item) => item && item.id === sourceId,
+          );
+          const libraryBound = Array.isArray(libraryCard?.boundRoles)
+            ? libraryCard.boundRoles.find(Boolean)
+            : "";
+          if (libraryBound) return libraryBound;
+        }
+      }
+      if (this.isNightEvilTwinCueReady) return "eviltwin";
+      if (this.isNightStepReady && this.currentStep?.roleId) {
+        return this.currentStep.roleId;
+      }
+      return "";
+    },
+    openCueCopy(card = null) {
+      if (typeof window === "undefined") return;
+      const targetId = this.resolveCopyTargetId(card);
+      if (!targetId) return;
+      const query = DEFAULT_SYSTEM_STEP_MAP[targetId]
+        ? `?system=${encodeURIComponent(targetId)}`
+        : `?role=${encodeURIComponent(targetId)}`;
+      const target = window.open(
+        `./assistant-copy.html${query}`,
+        "storyteller-copy-admin",
+      );
+      if (target && typeof target.focus === "function") {
+        target.focus();
+      }
     },
     openCueAdmin(card = null) {
       if (typeof window === "undefined") return;

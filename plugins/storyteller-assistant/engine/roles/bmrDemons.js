@@ -546,7 +546,7 @@ export const poBehavior = {
         eventText: `珀（${formatPlayerLabel(
           source,
           sourceIndex,
-        )}）本夜未选择玩家，已蓄力（下夜需选择 3 名玩家）`,
+        )}）本夜未选择玩家，已憋刀（下夜需选择 3 名玩家）`,
       };
     }
 

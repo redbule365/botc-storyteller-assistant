@@ -1,12 +1,19 @@
 <template>
   <Modal class="role-picker-modal" @close="$emit('close')">
     <h3>{{ title }}</h3>
-    <ul class="tokens" :class="{ 'multi-select': multiSelect }">
+    <ul
+      class="tokens"
+      :class="[
+        { 'multi-select': multiSelect },
+        selectionTheme ? `theme-${selectionTheme}` : '',
+      ]"
+    >
       <li
         v-for="role in roles"
         :key="role.id || 'empty'"
         :class="[
           role.team,
+          roleToneClass(role),
           {
             selected: isRoleSelected(role),
             disabled: isRoleDisabled(role),
@@ -15,6 +22,9 @@
         @click="handleRoleClick(role)"
       >
         <Token :role="role" />
+        <span v-if="roleBadgeText(role)" class="role-state-badge">
+          {{ roleBadgeText(role) }}
+        </span>
         <span
           v-if="showOrderBadge && selectionOrder(role)"
           class="selection-order"
@@ -44,6 +54,10 @@ export default {
       type: Array,
       default: () => [],
     },
+    roleStates: {
+      type: Object,
+      default: () => ({}),
+    },
     selectedId: {
       type: String,
       default: "",
@@ -64,8 +78,23 @@ export default {
       type: Boolean,
       default: false,
     },
+    selectionTheme: {
+      type: String,
+      default: "gold",
+    },
   },
   methods: {
+    getRoleState(role) {
+      if (!role || !role.id || !this.roleStates) return null;
+      return this.roleStates[role.id] || null;
+    },
+    roleToneClass(role) {
+      const tone = this.getRoleState(role)?.tone;
+      return tone ? `tone-${tone}` : "";
+    },
+    roleBadgeText(role) {
+      return this.getRoleState(role)?.badge || "";
+    },
     selectionOrder(role) {
       if (!this.multiSelect || !role || !role.id) return 0;
       if (!Array.isArray(this.selectedIds)) return 0;
@@ -204,16 +233,59 @@ ul.tokens li {
       0 0 10px $traveler,
       0 0 10px $traveler;
   }
-  &:hover {
-    transform: scale(1.14);
-    z-index: 10;
+  ::v-deep .token {
+    transition:
+      opacity 220ms ease,
+      filter 220ms ease;
+  }
+  &.tone-dimmed {
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+
+    ::v-deep .token {
+      opacity: 0.44;
+      filter: saturate(0.55) brightness(0.8);
+    }
+  }
+  &.tone-demon-bluff {
+    box-shadow:
+      0 0 0 2.5px rgba(153, 1, 0, 0.92),
+      0 0 12px rgba(153, 1, 0, 0.6);
+
+    ::v-deep .token {
+      opacity: 0.5;
+      filter: saturate(0.6) brightness(0.84);
+    }
+  }
+  &.tone-highlight {
+    box-shadow:
+      0 0 0 1.5px rgba(243, 220, 168, 0.65),
+      0 0 14px rgba(243, 220, 168, 0.4);
+
+    ::v-deep .token {
+      opacity: 1;
+      filter: brightness(1.06);
+    }
   }
   &.selected {
     transform: scale(1.14);
-    z-index: 10;
+    z-index: 5;
     box-shadow:
       0 0 0 3px #f3dca8,
       0 0 16px rgba(243, 220, 168, 0.95);
+
+    ::v-deep .token {
+      opacity: 1;
+      filter: none;
+    }
+  }
+  &:hover:not(.disabled) {
+    transform: scale(1.14);
+    z-index: 30;
+
+    ::v-deep .token {
+      opacity: 1;
+      filter: none;
+    }
   }
   &.disabled {
     opacity: 0.72;
@@ -221,8 +293,29 @@ ul.tokens li {
 
     &:hover {
       transform: none;
-      z-index: auto;
+      z-index: 30;
     }
+  }
+
+  .role-state-badge {
+    position: absolute;
+    top: -4%;
+    left: -4%;
+    width: 1.5em;
+    height: 1.5em;
+    line-height: 1.5em;
+    border-radius: 50%;
+    background: rgba(42, 6, 6, 0.95);
+    border: 2px solid #990100;
+    color: #f4cccc;
+    font-size: 0.85em;
+    font-weight: bold;
+    text-align: center;
+    pointer-events: none;
+    box-shadow:
+      0 0 6px rgba(0, 0, 0, 0.9),
+      0 0 8px rgba(153, 1, 0, 0.6);
+    z-index: 5;
   }
 
   .selection-order {
@@ -244,6 +337,23 @@ ul.tokens li {
       0 0 6px rgba(0, 0, 0, 0.9),
       0 0 8px rgba(243, 220, 168, 0.45);
     z-index: 5;
+  }
+}
+
+ul.tokens.theme-crimson li {
+  &.selected {
+    box-shadow:
+      0 0 0 3px #990100,
+      0 0 16px rgba(153, 1, 0, 0.9);
+  }
+
+  .selection-order {
+    background: rgba(42, 6, 6, 0.95);
+    border-color: #990100;
+    color: #f4cccc;
+    box-shadow:
+      0 0 6px rgba(0, 0, 0, 0.9),
+      0 0 8px rgba(153, 1, 0, 0.6);
   }
 }
 

@@ -648,37 +648,30 @@
             >{{ activeVote.resolvedNomineeIndex + 1 }}号
             <span v-if="activeVote.isExile" class="vote-exile-tag">放逐</span>
           </span>
-          <div class="vote-head-right">
-            <button
-              type="button"
-              class="vote-mode-toggle"
-              :class="{ 'is-active': activeVote.voteCountOnly }"
-              :aria-pressed="String(Boolean(activeVote.voteCountOnly))"
-              :title="
-                activeVote.voteCountOnly
-                  ? '切回点圆牌记票型'
-                  : '仅计票数（不记录投票人）'
-              "
-              :aria-label="
-                activeVote.voteCountOnly
-                  ? '切回点圆牌记票型'
-                  : '仅计票数（不记录投票人）'
-              "
-              @click="$store.dispatch('storyteller/toggleActiveVoteCountOnly')"
-            >
-              <font-awesome-icon icon="exchange-alt" />
-            </button>
-            <span
-              class="vote-count-ratio"
-              :class="
-                activeVote.voteCount >= activeVote.threshold
-                  ? 'is-valid'
-                  : 'is-invalid'
-              "
-            >
-              {{ activeVote.voteCount }} / {{ activeVote.threshold }}
-            </span>
-          </div>
+          <button
+            type="button"
+            class="vote-count-ratio"
+            :class="[
+              activeVote.voteCount >= activeVote.threshold
+                ? 'is-valid'
+                : 'is-invalid',
+              { 'is-count-only': activeVote.voteCountOnly },
+            ]"
+            :aria-pressed="String(Boolean(activeVote.voteCountOnly))"
+            :title="
+              activeVote.voteCountOnly
+                ? '切回点圆牌记票型'
+                : '仅计票数（不记录投票人）'
+            "
+            :aria-label="
+              activeVote.voteCountOnly
+                ? '切回点圆牌记票型'
+                : '仅计票数（不记录投票人）'
+            "
+            @click="$store.dispatch('storyteller/toggleActiveVoteCountOnly')"
+          >
+            {{ activeVote.voteCount }} / {{ activeVote.threshold }}
+          </button>
         </div>
         <div class="vote-card-body">
           <div v-if="activeVote.voteCountOnly" class="vote-count-stepper">
@@ -2395,12 +2388,6 @@ export default {
   font-weight: 600;
 }
 
-.vote-head-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .vote-card-body {
   position: relative;
 }
@@ -2432,40 +2419,23 @@ export default {
   }
 }
 
-.vote-mode-toggle {
-  width: 22px;
-  height: 22px;
-  padding: 0;
+.vote-count-ratio {
+  margin: 0 -6px 0 0;
+  padding: 2px 6px;
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: rgba(246, 239, 224, 0.54);
-  font-size: 66%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease;
-
-  &:hover {
-    background: rgba($gold, 0.14);
-    color: $gold-bright;
-  }
-
-  &.is-active {
-    color: $gold-bright;
-  }
-}
-
-.vote-count-ratio {
+  font-family: inherit;
   font-size: 74%;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
   line-height: 1.2;
-  transition: color 180ms ease;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    background-color 140ms ease,
+    box-shadow 140ms ease;
 
   &.is-invalid {
     color: #9e988d;
@@ -2473,6 +2443,24 @@ export default {
 
   &.is-valid {
     color: #6ee7b7;
+  }
+
+  &:hover {
+    background: rgba($gold, 0.14);
+
+    &.is-invalid {
+      color: $gold-bright;
+    }
+  }
+
+  &.is-count-only {
+    background: rgba($gold, 0.16);
+    box-shadow: inset 0 0 0 1px rgba($gold, 0.42);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px rgba($gold-bright, 0.65);
   }
 }
 

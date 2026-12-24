@@ -3,6 +3,7 @@
     class="character-choice-modal"
     :title="title"
     :roles="roles"
+    :role-states="roleStates"
     :selected-id="selectedId"
     :multi-select="multiSelect"
     :selected-ids="selectedIds"
@@ -37,6 +38,10 @@ export default {
     roles: {
       type: Array,
       default: () => [],
+    },
+    roleStates: {
+      type: Object,
+      default: () => ({}),
     },
     selectedId: {
       type: String,

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-23T16:24:02.600Z",
+  "updatedAt": "2026-12-24T08:04:21.762Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -39,7 +39,7 @@
       "otherNightReminder": "麻脸巫婆选择一名玩家熬成一个角色。"
     },
     "fanggu": {
-      "otherNightReminder": "让方古选择一名玩家，标记该玩家死亡；若为外来者，则触发能力。"
+      "otherNightReminder": "让方古选择一名玩家，标记该玩家死亡；若为外来者，且未发生过转化则触发能力。"
     },
     "vigormortis": {
       "otherNightReminder": "让亡骨魔选择一名玩家，标记该玩家死亡；若为爪牙，则触发能力。"
@@ -82,7 +82,8 @@
       "otherNightReminder": "如果红唇女郎继承了恶魔，唤醒并亮牌。"
     },
     "godfather": {
-      "otherNightReminder": "让教父选择一名玩家，他死亡。"
+      "firstNightReminder": "向教父展示所有在场的外来者。",
+      "otherNightReminder": "让教父可以选择一名玩家，他死亡。"
     },
     "lunatic": {
       "firstNightReminder": "唤醒疯子，展示“爪牙”和“伪装”。在恶魔阶段，告知谁是疯子。",

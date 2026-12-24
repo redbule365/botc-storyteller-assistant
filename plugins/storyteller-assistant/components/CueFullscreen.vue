@@ -94,6 +94,20 @@
         <button
           class="hud-btn hud-icon-btn"
           type="button"
+          :disabled="!canOpenCopy"
+          @click="$emit('open-copy', activeCard)"
+          aria-label="跳转至后台角色指引文案"
+          :title="
+            canOpenCopy
+              ? '跳转至后台对应角色指引文案'
+              : '当前卡片未关联角色指引文案'
+          "
+        >
+          <font-awesome-icon icon="book-open" />
+        </button>
+        <button
+          class="hud-btn hud-icon-btn"
+          type="button"
           @click="$emit('open-admin', activeCard)"
           aria-label="打开卡片编辑界面"
           title="打开亮牌卡片配置后台（定位当前卡片）"
@@ -223,6 +237,10 @@ export default {
       default: "dark",
     },
     flipped: {
+      type: Boolean,
+      default: false,
+    },
+    canOpenCopy: {
       type: Boolean,
       default: false,
     },

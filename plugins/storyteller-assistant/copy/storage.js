@@ -41,6 +41,13 @@ export const normalizeCopyOverrides = (raw) => {
       if (!def || !isPlainObject(entry)) return;
       const next = {};
       if (
+        typeof entry.ability === "string" &&
+        entry.ability.trim() &&
+        entry.ability !== def.defaultAbility
+      ) {
+        next.ability = entry.ability;
+      }
+      if (
         def.hasFirstNight &&
         typeof entry.firstNightReminder === "string" &&
         entry.firstNightReminder.trim() &&
@@ -313,6 +320,15 @@ export const parseCopyImport = (jsonText) => {
   const overrides = normalizeCopyOverrides(source);
   const stats = countCopyOverrides(overrides);
   return { overrides, stats };
+};
+
+export const resolveRoleAbility = (overrides, roleId, fallback = "") => {
+  const custom = overrides?.roles?.[roleId]?.ability;
+  if (typeof custom === "string" && custom.trim()) {
+    return custom;
+  }
+  if (fallback) return fallback;
+  return DEFAULT_ROLE_COPY_MAP[roleId]?.defaultAbility || "";
 };
 
 export const resolveRoleReminder = (

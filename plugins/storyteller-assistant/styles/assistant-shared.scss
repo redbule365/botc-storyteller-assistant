@@ -512,6 +512,12 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   background: rgba(#083827, 0.28);
 }
 
+.interactive-zone.is-frameless {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
 .interactive-strip {
   display: flex;
   align-items: center;
