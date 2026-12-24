@@ -798,33 +798,37 @@ export const buildStepPresetCards = ({
     const sourceLabel = isPhilosopher ? "哲学家" : "舞蛇人";
     const badge = matchedBoundCards.length ? "角色绑定" : "本步推荐";
 
-    return [
-      makePresetCard({
-        id: demonTemplate?.id || "snakecharmer_new_demon",
-        sourceCardId: demonTemplate?.id || "",
-        title: demonTemplate?.title || "新恶魔通知",
-        content: `你现在是<span style="color: ${demonAlignColor}">${demonAlignText}</span>的\n<span style="color: ${demonAlignColor}">${newDemonRole.name}</span>`,
-        icon: demonTemplate?.icon || "🎭",
-        fontSize: demonTemplate?.fontSize || 52,
-        roles: [newDemonRole],
-        storytellerNote: `展示给原${sourceLabel}（${actorSeat}），现为${demonAlignText}的${newDemonRole.name}`,
-        badge,
-        defaultActive: true,
-      }),
-      makePresetCard({
-        id: charmerTemplate?.id || "snakecharmer_old_demon",
-        sourceCardId: charmerTemplate?.id || "",
-        title: isPhilosopher
-          ? "中毒的哲学家"
-          : charmerTemplate?.title || "中毒的舞蛇人",
-        content: `你现在是<span style="color: ${charmerAlignColor}">${charmerAlignText}</span>的\n<span style="color: ${charmerAlignColor}">${charmerRoleName}</span>`,
-        icon: charmerTemplate?.icon || "🐍",
-        fontSize: charmerTemplate?.fontSize || 48,
-        roles: newCharmerRole ? [newCharmerRole] : [],
-        storytellerNote: `唤醒原恶魔（${targetSeat}）展示，现为${charmerAlignText}且中毒的${charmerRoleName}`,
-        badge,
-      }),
-    ];
+    const newDemonCard = makePresetCard({
+      id: demonTemplate?.id || "snakecharmer_new_demon",
+      sourceCardId: demonTemplate?.id || "",
+      title: demonTemplate?.title || "新恶魔通知",
+      content: `你现在是<span style="color: ${demonAlignColor}">${demonAlignText}</span>的\n<span style="color: ${demonAlignColor}">${newDemonRole.name}</span>`,
+      icon: demonTemplate?.icon || "🎭",
+      fontSize: demonTemplate?.fontSize || 52,
+      roles: [newDemonRole],
+      storytellerNote: `展示给原${sourceLabel}（${actorSeat}），现为${demonAlignText}的${newDemonRole.name}`,
+      badge,
+      defaultActive: true,
+    });
+    const oldDemonCard = makePresetCard({
+      id: charmerTemplate?.id || "snakecharmer_old_demon",
+      sourceCardId: charmerTemplate?.id || "",
+      title: isPhilosopher
+        ? "中毒的哲学家"
+        : charmerTemplate?.title || "中毒的舞蛇人",
+      content: `你现在是<span style="color: ${charmerAlignColor}">${charmerAlignText}</span>的\n<span style="color: ${charmerAlignColor}">${charmerRoleName}</span>`,
+      icon: charmerTemplate?.icon || "🐍",
+      fontSize: charmerTemplate?.fontSize || 48,
+      roles: newCharmerRole ? [newCharmerRole] : [],
+      storytellerNote: `唤醒原恶魔（${targetSeat}）展示，现为${charmerAlignText}且中毒的${charmerRoleName}`,
+      badge,
+      defaultActive: true,
+    });
+
+    if (selection?.followUpNotify?.kind === "snakecharmer") {
+      return [oldDemonCard];
+    }
+    return [newDemonCard];
   };
 
   if (boundCards.length) {
@@ -1391,12 +1395,25 @@ export const buildStepPresetCards = ({
       })];
     }
     case "nightwatchman": {
-      if (!step.abilityActive || !selectedPlayers.length) return [];
+      const followUp =
+        selection?.followUpNotify?.kind === "nightwatchman"
+          ? selection.followUpNotify
+          : null;
+      if (!followUp) return [];
+      const actorIdx =
+        Number.isInteger(followUp.actorIndex) && followUp.actorIndex >= 0
+          ? followUp.actorIndex
+          : step.sourcePlayerIndex;
+      const targetIdx =
+        Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0
+          ? followUp.targetIndex
+          : selectedPlayers[0];
       return [makePresetCard({
         id: "nightwatchman_reveal", title: "守夜人",
-        content: (step.sourcePlayerIndex + 1) + "号是守夜人",
+        content: (actorIdx + 1) + "号是守夜人",
         roles: [roles.get("nightwatchman")],
-        storytellerNote: "唤醒" + (selectedPlayers[0] + 1) + "号玩家",
+        storytellerNote: "唤醒" + (targetIdx + 1) + "号玩家",
+        defaultActive: true,
       })];
     }
     case "dreamer": {
@@ -1839,29 +1856,34 @@ export const buildStepPresetCards = ({
     }
 
     case "exorcist": {
+      const followUp =
+        selection?.followUpNotify?.kind === "exorcist"
+          ? selection.followUpNotify
+          : null;
+      if (!followUp) break;
       const exorcistRole = getRoleFromMap(roles, "exorcist");
+      const actorIdx =
+        Number.isInteger(followUp.actorIndex) && followUp.actorIndex >= 0
+          ? followUp.actorIndex
+          : step.sourcePlayerIndex;
       const actorSeat =
-        step.sourcePlayerIndex >= 0
-          ? formatSeat(players, step.sourcePlayerIndex)
-          : "（驱魔人）";
-      const targetIdx = selectedPlayers[0];
-      const targetPlayer =
-        targetIdx !== undefined && targetIdx >= 0 ? players[targetIdx] : null;
-      const hitDemon = targetPlayer?.role?.team === "demon";
+        actorIdx >= 0 ? formatSeat(players, actorIdx) : "（驱魔人）";
+      const targetIdx =
+        Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0
+          ? followUp.targetIndex
+          : selectedPlayers[0];
       cards.push(
         makePresetCard({
           id: "exorcist_notify_demon",
-          title: hitDemon ? "告知恶魔被驱魔" : "驱魔人提示卡",
+          title: "告知恶魔被驱魔",
           content: `该角色的能力对你生效\n<span style="color: #4b7db4">${actorSeat}</span>`,
           icon: "✝️",
           fontSize: 48,
           roles: exorcistRole ? [exorcistRole] : [],
-          storytellerNote: hitDemon
-            ? `唤醒恶魔（${formatSeat(
-                players,
-                targetIdx,
-              )}），展示驱魔人标记并指向 ${actorSeat}，恶魔今晚不行动`
-            : "若驱魔人选中恶魔，展示此卡并指向驱魔人",
+          storytellerNote: `唤醒恶魔（${formatSeat(
+            players,
+            targetIdx,
+          )}），展示驱魔人标记并指向 ${actorSeat}，恶魔今晚不行动`,
           defaultActive: true,
         }),
       );

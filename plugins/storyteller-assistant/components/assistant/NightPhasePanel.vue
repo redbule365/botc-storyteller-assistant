@@ -140,7 +140,7 @@
 
     <template v-else-if="currentStep">
       <div class="step-hero">
-        <div class="role-medallion" :class="[currentStepMedallionTone]">
+        <div class="role-medallion" :class="[displayStepMedallionTone]">
           <Token
             v-if="currentStepRole"
             :role="currentStepRole"
@@ -149,7 +149,7 @@
           <div v-else class="system-sigil">
             <font-awesome-icon
               :icon="
-                currentStep.team === 'demon'
+                displayStepTeam === 'demon'
                   ? 'demon-sigil'
                   : currentStep.roleId === 'teensyville-info'
                   ? 'book-open'
@@ -160,12 +160,13 @@
         </div>
         <div class="step-identity">
           <div class="step-title-row">
-            <h2 class="role-title">{{ currentStep.roleName }}</h2>
-            <span :class="['team-pill', currentStep.team]">
-              {{ teamLabel(currentStep.team) }}
+            <h2 class="role-title">{{ displayStepTitle }}</h2>
+            <span :class="['team-pill', displayStepTeam]">
+              {{ teamLabel(displayStepTeam) }}
             </span>
             <span
               v-if="
+                !followUpNotify &&
                 currentStep.healthStatus &&
                 currentStep.healthStatus !== 'healthy'
               "
@@ -246,11 +247,18 @@
 
       <!-- Role Night Reminder (kept as user-configured in locales / overrides.json) -->
       <SeatText
-        v-if="currentStep.reminder"
+        v-if="displayStepReminder"
         tag="p"
         class="step-reminder"
-        :text="currentStep.reminder"
+        :text="displayStepReminder"
       />
+      <div
+        v-if="snakeCharmerScreen1Hint"
+        class="alert-pill warning compact"
+      >
+        <font-awesome-icon icon="exclamation-triangle" />
+        <SeatText :text="snakeCharmerScreen1Hint" />
+      </div>
 
       <!-- Teensyville (NGJ & LUF) Night Helper -->
       <div v-if="teensyNightHelper" class="tb-info-helper">
@@ -1440,8 +1448,109 @@ export default {
       "wokeTonightPlayerIndexes",
       "leviathanStatus",
     ]),
+    followUpNotify() {
+      return this.currentSelection?.followUpNotify || null;
+    },
+    displayStepTitle() {
+      if (this.followUpNotify?.kind === "exorcist") return "唤醒恶魔";
+      if (this.followUpNotify?.kind === "snakecharmer") return "唤醒原恶魔";
+      if (this.followUpNotify?.kind === "nightwatchman") return "唤醒玩家";
+      return this.currentStep?.roleName || "";
+    },
+    displayStepTeam() {
+      if (this.followUpNotify?.kind === "exorcist") return "demon";
+      if (this.followUpNotify?.kind === "snakecharmer") {
+        const charmerRole =
+          this.roles.get(this.followUpNotify.newCharmerRoleId) ||
+          this.players[this.followUpNotify.targetIndex]?.role;
+        return charmerRole?.team || "townsfolk";
+      }
+      if (this.followUpNotify?.kind === "nightwatchman") {
+        return (
+          this.players[this.followUpNotify.targetIndex]?.role?.team ||
+          "townsfolk"
+        );
+      }
+      return this.currentStep?.team || "";
+    },
+    displayStepMedallionTone() {
+      if (this.followUpNotify) return this.displayStepTeam || "system";
+      return this.currentStepMedallionTone;
+    },
+    displayStepReminder() {
+      if (this.followUpNotify?.kind === "exorcist") {
+        const targetLabel = this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        );
+        const actorLabel = this.formatPlayerLabel(
+          this.followUpNotify.actorIndex,
+        );
+        return `唤醒 ${targetLabel}，展示驱魔人标记并指向 ${actorLabel}，恶魔今晚不再行动`;
+      }
+      if (this.followUpNotify?.kind === "snakecharmer") {
+        const targetLabel = this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        );
+        const alignText =
+          this.followUpNotify.newCharmerAlignment === "evil" ? "邪恶" : "善良";
+        const charmerRole =
+          this.roles.get(this.followUpNotify.newCharmerRoleId) ||
+          this.players[this.followUpNotify.targetIndex]?.role;
+        const roleName = charmerRole?.name || "舞蛇人";
+        return `唤醒 ${targetLabel}，告知其现在是${alignText}且中毒的${roleName}`;
+      }
+      if (this.followUpNotify?.kind === "nightwatchman") {
+        const targetLabel = this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        );
+        const actorLabel = this.formatPlayerLabel(
+          this.followUpNotify.actorIndex,
+        );
+        return `唤醒 ${targetLabel}，展示守夜人标记并指向 ${actorLabel}`;
+      }
+      return this.currentStep?.reminder || "";
+    },
+    snakeCharmerScreen1Hint() {
+      if (
+        this.currentStep?.roleId !== "snakecharmer" ||
+        this.followUpNotify ||
+        !this.currentSelection?.snakeCharmerResolved
+      ) {
+        return "";
+      }
+      const resolved = this.currentSelection.snakeCharmerResolved;
+      const actorLabel = this.formatPlayerLabel(resolved.actorIndex);
+      const demonRole =
+        this.roles.get(resolved.newDemonRoleId) ||
+        this.players[resolved.actorIndex]?.role;
+      const alignText = resolved.newDemonAlignment === "good" ? "善良" : "邪恶";
+      return `已交换角色：请先告知 ${actorLabel} 成为${alignText}的${
+        demonRole?.name || "恶魔"
+      }，确认后唤醒原恶魔`;
+    },
     currentStepRole() {
       if (!this.currentStep || !this.currentStep.roleId) return null;
+      if (this.followUpNotify?.kind === "exorcist") {
+        return (
+          this.players[this.followUpNotify.targetIndex]?.role ||
+          this.roles.get(this.followUpNotify.demonRoleId) ||
+          null
+        );
+      }
+      if (this.followUpNotify?.kind === "snakecharmer") {
+        return (
+          this.roles.get(this.followUpNotify.newCharmerRoleId) ||
+          this.players[this.followUpNotify.targetIndex]?.role ||
+          null
+        );
+      }
+      if (this.followUpNotify?.kind === "nightwatchman") {
+        return (
+          this.players[this.followUpNotify.targetIndex]?.role ||
+          this.roles.get("nightwatchman") ||
+          null
+        );
+      }
       if (this.currentStep.isRoleChangeNotify) {
         return this.players[this.currentStep.sourcePlayerIndex]?.role || null;
       }
@@ -1456,6 +1565,14 @@ export default {
     },
     currentStepAlignment() {
       if (!this.currentStep) return "";
+      if (this.followUpNotify) {
+        const targetPlayer = this.players[this.followUpNotify.targetIndex];
+        if (targetPlayer) return getPlayerAlignment(targetPlayer);
+        if (this.followUpNotify.kind === "snakecharmer") {
+          return this.followUpNotify.newCharmerAlignment || "good";
+        }
+        return "evil";
+      }
       const sourceIndex = this.currentStep.sourcePlayerIndex;
       const indexes =
         Number.isInteger(sourceIndex) &&
@@ -1481,6 +1598,21 @@ export default {
     },
     actorSeatSummary() {
       if (!this.currentStep) return "";
+      if (this.followUpNotify?.kind === "exorcist") {
+        return `唤醒恶魔：${this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        )}`;
+      }
+      if (this.followUpNotify?.kind === "snakecharmer") {
+        return `唤醒原恶魔：${this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        )}`;
+      }
+      if (this.followUpNotify?.kind === "nightwatchman") {
+        return `唤醒玩家：${this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        )}`;
+      }
       const indexes =
         this.currentStep.actorIndexes && this.currentStep.actorIndexes.length
           ? this.currentStep.actorIndexes
@@ -1658,7 +1790,7 @@ export default {
       return absentMinions(this.players, this.roles);
     },
     showInteractiveCard() {
-      if (!this.currentStep) return false;
+      if (!this.currentStep || this.followUpNotify) return false;
       return Boolean(
         ["shugenja", "hatter", "wudaozhe"].includes(this.currentStep.roleId) ||
           this.currentStep.roleId === "philosopher" ||
@@ -1672,12 +1804,17 @@ export default {
     },
     hasInteractiveTarget() {
       if (!this.currentStep) return false;
-      if (this.vigormortisPoisonStepActive) return true;
-      if (!this.currentStep.action || !this.currentStep.action.players) {
-        return false;
+      if (
+        this.vigormortisPoisonStepActive ||
+        this.hasUseConfirmation ||
+        this.currentStep.roleId === "philosopher" ||
+        this.currentStep.roleId === "courtier"
+      ) {
+        return true;
       }
-      if (this.requiresUseConfirmation) return false;
-      return true;
+      return Boolean(
+        this.currentStep.action && this.currentStep.action.players,
+      );
     },
     teensyNightHelper() {
       const step = this.currentStep;
@@ -1911,6 +2048,7 @@ export default {
 
       // Role-specific concise guidance
       if (step.roleId === "exorcist") {
+        if (this.followUpNotify?.kind === "exorcist") return null;
         if (step.lastTargetKey) {
           const prevIdx = this.players.findIndex(
             (p, idx) =>
@@ -1928,9 +2066,7 @@ export default {
             headline = "驱魔无效";
           } else if (target?.role?.team === "demon") {
             headline = `命中恶魔 ${this.formatPlayerLabel(selected[0])}！`;
-            warnings.push(
-              "请唤醒恶魔展示驱魔人标记并指向驱魔人，恶魔今晚不再行动",
-            );
+            warnings.push("确认后进入唤醒恶魔告知界面，恶魔今晚不再行动");
           }
         }
       } else if (step.roleId === "devilsadvocate") {

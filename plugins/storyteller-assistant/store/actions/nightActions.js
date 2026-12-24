@@ -504,7 +504,40 @@ export default {
     const alreadyResolvedSnakeCharmer = Boolean(
       step.roleId === "snakecharmer" && selection.snakeCharmerResolved,
     );
-    if (step.action && !alreadyResolvedSnakeCharmer) {
+    const alreadyResolvedExorcist = Boolean(
+      step.roleId === "exorcist" &&
+        selection.followUpNotify?.kind === "exorcist",
+    );
+    const alreadyResolvedNightwatchman = Boolean(
+      step.roleId === "nightwatchman" &&
+        selection.followUpNotify?.kind === "nightwatchman",
+    );
+    if (alreadyResolvedSnakeCharmer && !selection.followUpNotify) {
+      commit("setReviewStep", step);
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: {
+          kind: "snakecharmer",
+          ...selection.snakeCharmerResolved,
+        },
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}唤醒原恶魔`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
+    }
+    const alreadyResolvedAction =
+      alreadyResolvedSnakeCharmer ||
+      alreadyResolvedExorcist ||
+      alreadyResolvedNightwatchman;
+    if (step.action && !alreadyResolvedAction) {
       const selectedPlayers = selection.playerIndexes
         .map((playerIndex) =>
           formatPlayerLabel(rootState.players.players, playerIndex),
@@ -538,7 +571,28 @@ export default {
         details: { stepId: step.id },
       });
     }
-    if (step.actorIndexes?.length && !alreadyResolvedSnakeCharmer) {
+    const exorcistHitDemonTargetIndex =
+      step.roleId === "exorcist" &&
+      step.abilityActive &&
+      !alreadyResolvedExorcist &&
+      selection.playerIndexes.length === 1 &&
+      rootState.players.players[selection.playerIndexes[0]]?.role?.team ===
+        "demon"
+        ? selection.playerIndexes[0]
+        : -1;
+    const exorcistHitDemonRoleId =
+      exorcistHitDemonTargetIndex >= 0
+        ? rootState.players.players[exorcistHitDemonTargetIndex]?.role?.id || ""
+        : "";
+    const nightwatchmanNotifyTargetIndex =
+      step.roleId === "nightwatchman" &&
+      step.abilityActive &&
+      !alreadyResolvedNightwatchman &&
+      selection.playerIndexes.length === 1 &&
+      rootState.players.players[selection.playerIndexes[0]]
+        ? selection.playerIndexes[0]
+        : -1;
+    if (step.actorIndexes?.length && !alreadyResolvedAction) {
       dispatch("completeRoleAction", {
         step,
         characterId: selection.characterId,
@@ -556,6 +610,67 @@ export default {
         damselTargetIndex: selection.damselTargetIndex,
         secretWord: selection.secretWord,
       });
+    }
+    if (exorcistHitDemonTargetIndex >= 0) {
+      const actorIndex =
+        step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      commit("setReviewStep", step);
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: {
+          kind: "exorcist",
+          actorIndex,
+          targetIndex: exorcistHitDemonTargetIndex,
+          demonRoleId: exorcistHitDemonRoleId,
+        },
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/completeNightStep",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+        triggerStepId: step.id,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}命中恶魔`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
+    }
+    if (nightwatchmanNotifyTargetIndex >= 0) {
+      const actorIndex =
+        step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      commit("setReviewStep", step);
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: {
+          kind: "nightwatchman",
+          actorIndex,
+          targetIndex: nightwatchmanNotifyTargetIndex,
+        },
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/completeNightStep",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+        triggerStepId: step.id,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}告知玩家`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
     }
     const hasLaterDemonStepTonight =
       step.roleId === "demon-info" &&

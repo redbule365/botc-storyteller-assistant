@@ -159,30 +159,75 @@ test("1. Sober healthy Snake Charmer selecting Demon immediately swaps roles, tr
     true,
   );
 
-  // Stays on current step for cue card display and locks further selection
+  // Stays on current step (Screen 1) for new-Demon cue card display and locks further selection
   const currentStep = store.getters["storyteller/currentStep"];
+  const progressScreen1 = { ...store.getters["storyteller/progress"] };
   assert.equal(currentStep?.id, step.id);
   assert.equal(store.getters["storyteller/canSelectPlayer"](1), false);
 
-  // Cue cards show both swap cards with dynamic tokens & notes
-  const cards = buildStepPresetCards({
+  // Screen 1 cue cards show ONLY new-Demon notification card
+  const screen1Cards = buildStepPresetCards({
     step: currentStep,
     players: store.state.players.players,
     roles: store.state.roles,
     selection: store.getters["storyteller/currentSelection"],
     libraryCards: defaultCardsJSON.cards,
   });
-  assert.equal(cards.length, 2);
-  assert.equal(cards[0].roles[0]?.id, "fanggu");
-  assert.match(cards[0].content, /邪恶/);
-  assert.match(cards[0].content, /方古/);
-  assert.equal(cards[1].roles[0]?.id, "snakecharmer");
-  assert.match(cards[1].content, /善良/);
-  assert.match(cards[1].content, /舞蛇人/);
-  assert.equal(/中毒/.test(cards[1].content), false);
+  assert.equal(screen1Cards.length, 1);
+  assert.equal(screen1Cards[0].roles[0]?.id, "fanggu");
+  assert.match(screen1Cards[0].content, /邪恶/);
+  assert.match(screen1Cards[0].content, /方古/);
 
-  // Clicking Complete advances without swapping back or waking the new Snake Charmer
+  // First Complete transitions to Screen 2 (wake original Demon) without +1 progress
   store.dispatch("storyteller/completeNightStep", currentStep);
+  assert.equal(store.getters["storyteller/currentStep"]?.id, step.id);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "snakecharmer",
+  );
+  assert.deepEqual(
+    store.getters["storyteller/progress"],
+    progressScreen1,
+    "Top-left progress must not +1 on Snake Charmer screen 2",
+  );
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [4]);
+
+  // Screen 2 cue cards show ONLY old-Demon -> poisoned Snake Charmer card
+  const screen2Cards = buildStepPresetCards({
+    step: store.getters["storyteller/currentStep"],
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: defaultCardsJSON.cards,
+  });
+  assert.equal(screen2Cards.length, 1);
+  assert.equal(screen2Cards[0].roles[0]?.id, "snakecharmer");
+  assert.match(screen2Cards[0].content, /善良/);
+  assert.match(screen2Cards[0].content, /舞蛇人/);
+  assert.equal(/中毒/.test(screen2Cards[0].content), false);
+
+  // Undo on Screen 2 returns to Screen 1 while keeping swapped roles
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.getters["storyteller/currentStep"]?.id, step.id);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify,
+    null,
+  );
+  assert.ok(store.getters["storyteller/currentSelection"].snakeCharmerResolved);
+
+  // Re-enter Screen 2 and click Complete to advance without swapping back or waking the new Snake Charmer
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "snakecharmer",
+  );
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
   assert.equal(store.state.players.players[0].role.id, "fanggu");
   assert.equal(store.state.players.players[4].role.id, "snakecharmer");
   const nextStep = store.getters["storyteller/currentStep"];
@@ -277,18 +322,35 @@ test("4. Philosopher with Snake Charmer ability immediately swaps with Demon and
   );
   // Stays on current step instead of vanishing when philosopher loses gainedRole
   assert.equal(store.getters["storyteller/currentStep"]?.id, step.id);
+  const progressScreen1 = { ...store.getters["storyteller/progress"] };
 
-  const cards = buildStepPresetCards({
+  const screen1Cards = buildStepPresetCards({
     step: store.getters["storyteller/currentStep"],
     players: store.state.players.players,
     roles: store.state.roles,
     selection: store.getters["storyteller/currentSelection"],
     libraryCards: defaultCardsJSON.cards,
   });
-  assert.equal(cards.length, 2);
-  assert.equal(cards[0].roles[0]?.id, "vortox");
-  assert.equal(cards[1].roles[0]?.id, "philosopher");
-  assert.match(cards[1].content, /哲学家/);
+  assert.equal(screen1Cards.length, 1);
+  assert.equal(screen1Cards[0].roles[0]?.id, "vortox");
+
+  // Confirm Screen 1 -> Screen 2 (wake old Demon as poisoned Philosopher) without +1 progress
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+  assert.equal(store.getters["storyteller/currentStep"]?.id, step.id);
+  assert.deepEqual(store.getters["storyteller/progress"], progressScreen1);
+  const screen2Cards = buildStepPresetCards({
+    step: store.getters["storyteller/currentStep"],
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: defaultCardsJSON.cards,
+  });
+  assert.equal(screen2Cards.length, 1);
+  assert.equal(screen2Cards[0].roles[0]?.id, "philosopher");
+  assert.match(screen2Cards[0].content, /哲学家/);
 });
 
 test("5. Philosopher gaining Cannibal derives Snake Charmer, updates on executions, and restores Cannibal on Demon swap", () => {

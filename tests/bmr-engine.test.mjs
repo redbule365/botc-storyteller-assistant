@@ -348,15 +348,66 @@ test("5. Exorcist different-from-last-night, suppresses Demon wake, and Chamberm
   // Exorcist picks Demon Po (6)
   const exStep = advanceUntilRole(store, "exorcist");
   assert.ok(exStep);
+  const progressBeforeExorcist = { ...store.getters["storyteller/progress"] };
   store.dispatch("storyteller/selectPlayer", 6);
-  const exCues = buildStepPresetCards({
+  const screen1Cues = buildStepPresetCards({
     step: exStep,
     players: store.state.players.players,
     roles: store.state.roles,
     selection: store.getters["storyteller/currentSelection"],
   });
-  assert.ok(exCues.some((c) => c.id === "preset_exorcist_notify_demon"));
+  assert.equal(screen1Cues.length, 0, "Screen 1 should not show Demon notify card yet");
+
+  // First confirm transitions to Screen 2 (wake Demon to inform who Exorcist is) without +1 progress
   store.dispatch("storyteller/completeNightStep", exStep);
+  assert.equal(store.getters["storyteller/currentStep"]?.id, exStep.id);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "exorcist",
+  );
+  assert.equal(
+    store.getters["storyteller/progress"].current,
+    progressBeforeExorcist.current,
+    "Top-left progress.current must not +1 on Exorcist screen 2",
+  );
+  assert.ok(
+    store.getters["storyteller/progress"].total <= progressBeforeExorcist.total,
+    "Top-left progress.total must not +1 on Exorcist screen 2",
+  );
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [6]);
+  assert.deepEqual(
+    store.getters["storyteller/referenceHighlight"].playerIndexes,
+    [0],
+  );
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), false);
+  const exCues = buildStepPresetCards({
+    step: store.getters["storyteller/currentStep"],
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.ok(exCues.some((c) => c.id === "preset_exorcist_notify_demon"));
+
+  // Undo on Screen 2 returns to Screen 1 cleanly
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.getters["storyteller/currentStep"]?.id, exStep.id);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify,
+    null,
+  );
+  assert.equal(isPlayerExorcised(store.state.players.players[6], store.state.roles), false);
+
+  // Re-confirm Screen 1 -> Screen 2, then confirm Screen 2 to finish Exorcist step
+  store.dispatch("storyteller/completeNightStep", exStep);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "exorcist",
+  );
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+  assert.notEqual(store.getters["storyteller/currentStep"]?.id, exStep.id);
 
   assert.equal(isPlayerExorcised(store.state.players.players[6], store.state.roles), true);
 

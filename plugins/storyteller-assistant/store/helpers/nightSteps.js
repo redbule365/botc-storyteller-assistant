@@ -142,6 +142,7 @@ export const emptySelection = () => ({
   damselTargetIndex: -1,
   secretWord: "",
   snakeCharmerResolved: null,
+  followUpNotify: null,
 });
 
 export const buildNightSteps = (state, rootState) => {

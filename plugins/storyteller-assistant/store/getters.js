@@ -806,8 +806,9 @@ export default {
       return false;
     }
     if (
-      step.roleId === "snakecharmer" &&
-      getters.currentSelection.snakeCharmerResolved
+      getters.currentSelection.followUpNotify ||
+      (step.roleId === "snakecharmer" &&
+        getters.currentSelection.snakeCharmerResolved)
     ) {
       return false;
     }
@@ -1833,6 +1834,7 @@ export default {
     const action = step && step.action;
     if (!action) return true;
     const selection = getters.currentSelection;
+    if (selection.followUpNotify) return true;
     const seats = rootState.players.players;
     if (
       awakeningTarget(step, selection.playerIndexes, seats, rootState.roles) >=
@@ -2081,6 +2083,10 @@ export default {
       const idx = getters.mezephelesWindowInfo.mezephelesIndex;
       return idx >= 0 ? [idx] : [];
     }
+    const followUp = getters.currentSelection?.followUpNotify;
+    if (followUp && Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0) {
+      return [followUp.targetIndex];
+    }
     return getters.activeActionStep && !getters.activeActionStep.skipDead
       ? getters.activeActionStep.playerIndexes
       : [];
@@ -2111,6 +2117,20 @@ export default {
     }
     const step = getters.activeActionStep;
     if (!step || step.skipDead) {
+      return { team: "", playerIndexes: [] };
+    }
+    const followUp = getters.currentSelection?.followUpNotify;
+    if (followUp) {
+      if (
+        (followUp.kind === "exorcist" || followUp.kind === "nightwatchman") &&
+        Number.isInteger(followUp.actorIndex) &&
+        followUp.actorIndex >= 0
+      ) {
+        return {
+          team: "townsfolk",
+          playerIndexes: [followUp.actorIndex],
+        };
+      }
       return { team: "", playerIndexes: [] };
     }
     if (step.roleId === "minion-info") {
@@ -2201,8 +2221,20 @@ export default {
     return { team: "", playerIndexes: [] };
   },
   progress: (state, getters) => {
+    const hasUnlistedReviewStep = Boolean(
+      state.reviewStep?.id &&
+        !state.stepHistoryIds.includes(state.reviewStep.id) &&
+        !getters.remainingNightSteps.some(
+          (step) =>
+            step.id === state.reviewStep.id ||
+            (step.roleId === state.reviewStep.roleId &&
+              step.order === state.reviewStep.order),
+        ),
+    );
     const total =
-      state.stepHistoryIds.length + getters.remainingNightSteps.length;
+      state.stepHistoryIds.length +
+      getters.remainingNightSteps.length +
+      (hasUnlistedReviewStep ? 1 : 0);
     return {
       current: total ? Math.min(state.stepHistoryIds.length + 1, total) : 0,
       total,

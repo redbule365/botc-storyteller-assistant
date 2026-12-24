@@ -933,6 +933,12 @@ export default {
     }
     state.selection.snakeCharmerResolved = resolved ? { ...resolved } : null;
   },
+  setSelectionFollowUpNotify(state, { stepId, notify }) {
+    if (state.selection.stepId !== stepId) {
+      state.selection = { ...emptySelection(), stepId };
+    }
+    state.selection.followUpNotify = notify ? { ...notify } : null;
+  },
   setSelectionCharacter(state, { stepId, characterId }) {
     if (state.selection.stepId !== stepId) {
       state.selection = { ...emptySelection(), stepId };

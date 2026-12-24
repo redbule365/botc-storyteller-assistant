@@ -127,6 +127,15 @@ export default {
           : "镜像双子 · 新双子互认";
       }
       if (!this.isNightStepReady) return "";
+      if (this.currentSelection?.followUpNotify?.kind === "exorcist") {
+        return "驱魔人 · 唤醒恶魔";
+      }
+      if (this.currentSelection?.followUpNotify?.kind === "snakecharmer") {
+        return "舞蛇人 · 唤醒原恶魔";
+      }
+      if (this.currentSelection?.followUpNotify?.kind === "nightwatchman") {
+        return "守夜人 · 唤醒玩家";
+      }
       return this.currentStep.roleName || "";
     },
     activeFullscreenCard() {

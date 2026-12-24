@@ -160,9 +160,26 @@ for (const effect of ["", "poisoned", "drunk"])
     );
     night(store);
     if (effect) players[0].reminders.push({ effect });
-    const cards = await act(store, "nightwatchman", [3]);
-    assert.equal(cards.length, effect ? 0 : 1);
-    if (!effect) assert.match(cards[0].content, /1号是守夜人/);
+    const progressBefore = { ...get(store, "progress") };
+    const screen1Cards = await act(store, "nightwatchman", [3]);
+    assert.equal(screen1Cards.length, 0);
+    if (!effect) {
+      assert.equal(get(store, "currentSelection").followUpNotify?.kind, "nightwatchman");
+      assert.deepEqual(get(store, "progress"), progressBefore);
+      assert.deepEqual(get(store, "highlightedPlayerIndexes"), [3]);
+      assert.deepEqual(get(store, "referenceHighlight").playerIndexes, [0]);
+      const screen2Cards = buildStepPresetCards({
+        step: get(store, "currentStep"),
+        players: store.state.players.players,
+        roles,
+        selection: get(store, "currentSelection"),
+      });
+      assert.equal(screen2Cards.length, 1);
+      assert.match(screen2Cards[0].content, /1号是守夜人/);
+      await store.dispatch("storyteller/completeNightStep", get(store, "currentStep"));
+    } else {
+      assert.equal(get(store, "currentSelection").followUpNotify, null);
+    }
     assert.ok(players[0].reminders.some((r) => r.name === "失去能力"));
     night(store);
     assert.ok(!step(store, "nightwatchman"));
