@@ -30,7 +30,41 @@ const CIRCLED_SEAT_NUMBERS = [
   "⓴",
 ];
 
+const CIRCLED_SEAT_TO_NUMBER = Object.fromEntries(
+  CIRCLED_SEAT_NUMBERS.map((glyph, idx) => [glyph, String(idx + 1)]),
+);
+
+const CIRCLED_SEAT_SEGMENT_RE = /([❶-❿⓫-⓴])([^\s]?)/gu;
+
 const DEFAULT_EMPTY_PLAYER_NAMES = new Set(["空座位"]);
+
+export const parseCircledSeatSegments = (input) => {
+  const text = input === null || input === undefined ? "" : String(input);
+  if (!text) return [];
+  CIRCLED_SEAT_SEGMENT_RE.lastIndex = 0;
+  if (!CIRCLED_SEAT_SEGMENT_RE.test(text)) {
+    return [{ type: "text", text }];
+  }
+  CIRCLED_SEAT_SEGMENT_RE.lastIndex = 0;
+  const segments = [];
+  let cursor = 0;
+  let match;
+  while ((match = CIRCLED_SEAT_SEGMENT_RE.exec(text)) !== null) {
+    if (match.index > cursor) {
+      segments.push({ type: "text", text: text.slice(cursor, match.index) });
+    }
+    segments.push({
+      type: "seat",
+      seat: CIRCLED_SEAT_TO_NUMBER[match[1]] || match[1],
+      anchor: match[2] || "",
+    });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < text.length) {
+    segments.push({ type: "text", text: text.slice(cursor) });
+  }
+  return segments;
+};
 
 export const formatCircledSeat = (index) => {
   const seatNumber = Number(index) + 1;

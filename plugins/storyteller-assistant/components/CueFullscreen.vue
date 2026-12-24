@@ -161,12 +161,12 @@
                   class="cue-line"
                 >
                   <template v-if="line.length">
-                    <span
+                    <SeatText
                       v-for="(seg, segIdx) in line"
                       :key="segIdx"
                       :style="seg.color ? { color: seg.color } : null"
-                      >{{ seg.text }}</span
-                    >
+                      :text="seg.text"
+                    />
                   </template>
                   <br v-else />
                 </div>
@@ -218,11 +218,12 @@
 
 <script>
 import Token from "@/components/Token";
+import SeatText from "./SeatText";
 import { getCuePlainPreview, parseCueRichLines } from "../cue/storage";
 
 export default {
   name: "CueFullscreen",
-  components: { Token },
+  components: { SeatText, Token },
   props: {
     cards: {
       type: Array,

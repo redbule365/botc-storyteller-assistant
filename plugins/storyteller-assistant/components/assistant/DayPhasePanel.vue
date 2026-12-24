@@ -44,7 +44,7 @@
                   :key="item.index"
                   class="death-chip"
                 >
-                  {{ item.label }}
+                  <SeatText :text="item.label" />
                 </span>
               </div>
             </template>
@@ -61,7 +61,7 @@
                   :key="`revive-${item.index}`"
                   class="revival-chip"
                 >
-                  {{ item.label }}
+                  <SeatText :text="item.label" />
                 </span>
               </div>
             </template>
@@ -99,20 +99,23 @@
                 <div class="nomination-item-main">
                   <span class="nomination-pair">
                     <template v-if="item.isSelf">
-                      <span class="nomination-seat is-nominator">{{
-                        formatPlayerLabel(item.resolvedNominatorIndex)
-                      }}</span>
+                      <SeatText
+                        class="nomination-seat is-nominator"
+                        :text="formatPlayerLabel(item.resolvedNominatorIndex)"
+                      />
                       <span class="nomination-arrow-glyph">·</span>
                       <span class="nomination-seat is-nominee">自提</span>
                     </template>
                     <template v-else>
-                      <span class="nomination-seat is-nominator">{{
-                        formatPlayerLabel(item.resolvedNominatorIndex)
-                      }}</span>
+                      <SeatText
+                        class="nomination-seat is-nominator"
+                        :text="formatPlayerLabel(item.resolvedNominatorIndex)"
+                      />
                       <span class="nomination-arrow-glyph">→</span>
-                      <span class="nomination-seat is-nominee">{{
-                        formatPlayerLabel(item.resolvedNomineeIndex)
-                      }}</span>
+                      <SeatText
+                        class="nomination-seat is-nominee"
+                        :text="formatPlayerLabel(item.resolvedNomineeIndex)"
+                      />
                     </template>
                   </span>
                   <button
@@ -253,7 +256,7 @@
                   :key="warn"
                   class="nomination-tag warn"
                 >
-                  {{ warn }}
+                  <SeatText :text="warn" />
                 </span>
                 <span v-if="item.witchKilled" class="nomination-tag danger">
                   女巫诅咒死亡
@@ -277,7 +280,7 @@
               :key="item.id"
               class="death-chip"
             >
-              {{ formatPlayerLabel(item.resolvedIndex) }}
+              <SeatText :text="formatPlayerLabel(item.resolvedIndex)" />
             </span>
           </div>
         </div>
@@ -324,12 +327,14 @@
               :key="idx"
               class="target-chip"
             >
-              {{ formatPlayerLabel(idx)
-              }}{{
-                players[idx] && players[idx].isDead
-                  ? "（已死亡 · 补记处决）"
-                  : ""
-              }}
+              <SeatText
+                :text="
+                  formatPlayerLabel(idx) +
+                  (players[idx] && players[idx].isDead
+                    ? '（已死亡 · 补记处决）'
+                    : '')
+                "
+              />
             </span>
           </div>
         </div>
@@ -339,7 +344,7 @@
             :key="'ex-' + nIdx"
             class="tb-info-headline"
           >
-            {{ note }}
+            <SeatText :text="note" />
           </div>
           <label
             v-if="executionPreview.pacifistEligible"
@@ -452,7 +457,7 @@
               :key="idx"
               class="target-chip"
             >
-              {{ formatPlayerLabel(idx) }}
+              <SeatText :text="formatPlayerLabel(idx)" />
             </span>
           </div>
         </div>
@@ -500,13 +505,13 @@
               :key="idx"
               class="target-chip"
             >
-              {{ formatPlayerLabel(idx) }}
+              <SeatText :text="formatPlayerLabel(idx)" />
             </span>
           </div>
         </div>
         <div v-if="virginEvalPreview" class="tb-info-helper">
           <div class="tb-info-headline">
-            {{ virginEvalPreview.reason }}
+            <SeatText :text="virginEvalPreview.reason" />
           </div>
           <label
             v-if="virginEvalPreview.isSpyCandidate"
@@ -560,12 +565,14 @@
               :key="idx"
               class="target-chip"
             >
-              {{ formatPlayerLabel(idx) }}
+              <SeatText :text="formatPlayerLabel(idx)" />
             </span>
           </div>
         </div>
         <div v-if="moonchildTargetPreview" class="tb-info-helper">
-          <div class="tb-info-headline">{{ moonchildTargetPreview }}</div>
+          <div class="tb-info-headline">
+            <SeatText :text="moonchildTargetPreview" />
+          </div>
         </div>
         <div class="hub-actions compact">
           <button
@@ -607,7 +614,7 @@
               :key="idx"
               class="target-chip"
             >
-              {{ formatPlayerLabel(idx) }}
+              <SeatText :text="formatPlayerLabel(idx)" />
             </span>
           </div>
         </div>
@@ -637,7 +644,7 @@
         v-if="(activeVote ? !activeVote.isExile : isNominatingDay) && zealotVoteReminder"
         class="inline-prompt"
       >
-        {{ zealotVoteReminder }}
+        <SeatText :text="zealotVoteReminder" />
       </div>
       <div v-if="activeVote" class="nomination-card vote-card">
         <div class="vote-card-head">
@@ -752,7 +759,7 @@
 
       <div v-if="potentialEnd" class="alert-pill warning">
         <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ potentialEnd }}</span>
+        <SeatText :text="potentialEnd" />
       </div>
 
       <div v-if="allDayStatusBadges.length" class="tb-day-badges">
@@ -762,7 +769,7 @@
           class="tb-day-badge"
           :class="`tone-${badge.tone}`"
         >
-          {{ badge.text }}
+          <SeatText :text="badge.text" />
         </span>
       </div>
 
@@ -811,20 +818,23 @@
               <div class="nomination-item-main">
                 <span class="nomination-pair">
                   <template v-if="item.isSelf">
-                    <span class="nomination-seat is-nominator">{{
-                      formatPlayerLabel(item.resolvedNominatorIndex)
-                    }}</span>
+                    <SeatText
+                      class="nomination-seat is-nominator"
+                      :text="formatPlayerLabel(item.resolvedNominatorIndex)"
+                    />
                     <span class="nomination-arrow-glyph">·</span>
                     <span class="nomination-seat is-nominee">自提</span>
                   </template>
                   <template v-else>
-                    <span class="nomination-seat is-nominator">{{
-                      formatPlayerLabel(item.resolvedNominatorIndex)
-                    }}</span>
+                    <SeatText
+                      class="nomination-seat is-nominator"
+                      :text="formatPlayerLabel(item.resolvedNominatorIndex)"
+                    />
                     <span class="nomination-arrow-glyph">→</span>
-                    <span class="nomination-seat is-nominee">{{
-                      formatPlayerLabel(item.resolvedNomineeIndex)
-                    }}</span>
+                    <SeatText
+                      class="nomination-seat is-nominee"
+                      :text="formatPlayerLabel(item.resolvedNomineeIndex)"
+                    />
                   </template>
                 </span>
                 <button
@@ -1009,7 +1019,7 @@
             :key="item.id"
             class="death-chip"
           >
-            {{ formatPlayerLabel(item.resolvedIndex) }}
+            <SeatText :text="formatPlayerLabel(item.resolvedIndex)" />
           </span>
         </div>
       </div>
@@ -1085,11 +1095,13 @@
       <div v-if="confirmPeacefulNight" class="peaceful-confirm" role="alert">
         <div class="peaceful-confirm-head">
           <font-awesome-icon icon="cloud-moon" />
-          <span>{{ peacefulNightConfirmTitle }}</span>
+          <SeatText :text="peacefulNightConfirmTitle" />
         </div>
-        <p class="peaceful-confirm-desc">
-          {{ peacefulNightConfirmDesc }}
-        </p>
+        <SeatText
+          tag="p"
+          class="peaceful-confirm-desc"
+          :text="peacefulNightConfirmDesc"
+        />
         <div class="hub-actions compact">
           <button
             type="button"
@@ -1181,8 +1193,10 @@ import {
   hasCannibalAbility,
   resolveCannibalDerivedRole,
 } from "../../engine/roles/cannibal";
+import SeatText from "../SeatText";
 
 export default {
+  components: { SeatText },
   name: "DayPhasePanel",
   props: {
     undoTooltip: {

@@ -19,7 +19,7 @@
         <span class="dawn-toast-ornament" aria-hidden="true" />
         <span class="dawn-toast-text">
           <template v-if="dawnAnnouncement.kind === 'execution'">
-            <span class="dawn-toast-names">{{ dawnAnnouncement.name }}</span>
+            <SeatText class="dawn-toast-names" :text="dawnAnnouncement.name" />
             <span class="dawn-toast-word is-death">被处决了</span>
             <template v-if="dawnAnnouncement.survived">
               <span class="dawn-toast-sep">，</span>
@@ -30,9 +30,10 @@
             <span class="dawn-toast-label">今天没有人被处决</span>
           </template>
           <template v-else-if="dawnAnnouncement.kind === 'death'">
-            <span class="dawn-toast-names">{{
-              dawnAnnouncement.names.join("、")
-            }}</span>
+            <SeatText
+              class="dawn-toast-names"
+              :text="dawnAnnouncement.names.join('、')"
+            />
             <span> </span>
             <span class="dawn-toast-word is-death">死亡</span>
             <span>了</span>
@@ -44,9 +45,10 @@
           >
             <span>昨夜 </span>
             <template v-if="dawnAnnouncement.deaths.length">
-              <span class="dawn-toast-names">{{
-                dawnAnnouncement.deaths.join("、")
-              }}</span>
+              <SeatText
+                class="dawn-toast-names"
+                :text="dawnAnnouncement.deaths.join('、')"
+              />
               <span class="dawn-toast-word is-death"> 死亡</span>
             </template>
             <span
@@ -58,9 +60,10 @@
               >，</span
             >
             <template v-if="dawnAnnouncement.revivals.length">
-              <span class="dawn-toast-names">{{
-                dawnAnnouncement.revivals.join("、")
-              }}</span>
+              <SeatText
+                class="dawn-toast-names"
+                :text="dawnAnnouncement.revivals.join('、')"
+              />
               <span class="dawn-toast-word is-revival"> 复活</span>
             </template>
           </template>
@@ -79,7 +82,9 @@
         <font-awesome-icon
           :icon="nominationNotice ? 'exclamation-triangle' : 'hand-point-right'"
         />
-        <span>{{ nominationNotice || "按住圆牌拖向目标提名 · 单击自提" }}</span>
+        <SeatText
+          :text="nominationNotice || '按住圆牌拖向目标提名 · 单击自提'"
+        />
       </div>
     </transition>
 
@@ -261,9 +266,11 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
+import SeatText from "../SeatText";
 
 export default {
   name: "NominationOverlay",
+  components: { SeatText },
   props: {
     showNominationHint: {
       type: Boolean,

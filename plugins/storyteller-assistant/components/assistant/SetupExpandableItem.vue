@@ -39,7 +39,7 @@
           <path d="M4 6l4 4 4-4" />
         </svg>
       </button>
-      <span v-if="meta" class="check-meta">{{ meta }}</span>
+      <SeatText v-if="meta" class="check-meta" :text="meta" />
       <slot name="main-action"></slot>
     </div>
 
@@ -54,7 +54,7 @@
         }"
       >
         <span class="subrow-label">{{ row.label }}</span>
-        <span v-if="row.meta" class="check-meta">{{ row.meta }}</span>
+        <SeatText v-if="row.meta" class="check-meta" :text="row.meta" />
         <button
           type="button"
           class="subrow-btn"
@@ -70,8 +70,11 @@
 </template>
 
 <script>
+import SeatText from "../SeatText";
+
 export default {
   name: "SetupExpandableItem",
+  components: { SeatText },
   props: {
     done: {
       type: Boolean,
@@ -188,6 +191,7 @@ export default {
   .check-meta {
     margin-left: auto;
     font-size: 64%;
+    line-height: 1.45;
     color: $ink-muted;
     white-space: nowrap;
     overflow: hidden;
@@ -265,6 +269,7 @@ export default {
   .check-meta {
     margin-left: auto;
     font-size: 58%;
+    line-height: 1.45;
     color: rgba(#f3dca8, 0.78);
     white-space: nowrap;
     overflow: hidden;

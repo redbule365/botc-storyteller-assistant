@@ -12,14 +12,18 @@
       </div>
       <div class="step-identity">
         <h2 class="role-title">{{ pendingDeathEvent.name }}</h2>
-        <p class="instant-sub-meta">{{ pendingDeathEvent.prompt }}</p>
+        <SeatText
+          tag="p"
+          class="instant-sub-meta"
+          :text="pendingDeathEvent.prompt"
+        />
       </div>
     </div>
     <div class="interactive-zone">
       <div v-if="pendingDeathEvent.count" class="target-row">
         <div class="target-chips">
           <span v-for="index in pendingDeathEvent.selected" :key="index" class="target-chip">
-            {{ formatPlayerLabel(index) }}
+            <SeatText :text="formatPlayerLabel(index)" />
           </span>
         </div>
       </div>
@@ -64,9 +68,9 @@
           <span :class="['team-pill', evilTwinMedallionTone]">即时处理</span>
         </div>
         <div class="actor-seat">
-          镜像双子：{{
-            formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)
-          }}
+          镜像双子：<SeatText
+            :text="formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)"
+          />
         </div>
       </div>
     </div>
@@ -75,7 +79,7 @@
     <template v-if="activeEvilTwinTask.stage === 'reconfigure'">
       <div class="alert-pill warning compact">
         <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ evilTwinReconfigureReasonText }}</span>
+        <SeatText :text="evilTwinReconfigureReasonText" />
       </div>
 
       <div
@@ -132,13 +136,20 @@
         <div class="eviltwin-detail-row">
           <span class="eviltwin-detail-label">新对立双子</span>
           <span class="target-chip">
-            {{ formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex) }} ·
-            {{ activeEvilTwinTask.newRoleName || "未分配角色" }}
+            <SeatText
+              :text="`${formatPlayerLabel(
+                activeEvilTwinTask.twinPlayerIndex,
+              )} · ${activeEvilTwinTask.newRoleName || '未分配角色'}`"
+            />
           </span>
         </div>
       </div>
 
-      <p class="step-reminder">{{ evilTwinIntroduceReminder }}</p>
+      <SeatText
+        tag="p"
+        class="step-reminder"
+        :text="evilTwinIntroduceReminder"
+      />
 
       <div class="hub-actions night-bar">
         <button
@@ -188,7 +199,9 @@
         <div class="eviltwin-detail-row">
           <span class="eviltwin-detail-label">对立双子</span>
           <span class="target-chip">
-            {{ formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex) }}
+            <SeatText
+              :text="formatPlayerLabel(activeEvilTwinTask.twinPlayerIndex)"
+            />
           </span>
         </div>
         <div class="eviltwin-detail-row">
@@ -200,7 +213,11 @@
         </div>
       </div>
 
-      <p class="step-reminder">{{ evilTwinRoleChangeReminder }}</p>
+      <SeatText
+        tag="p"
+        class="step-reminder"
+        :text="evilTwinRoleChangeReminder"
+      />
 
       <div class="hub-actions night-bar">
         <button
@@ -252,7 +269,7 @@
           <span class="team-pill outsider">即时裁定</span>
         </div>
         <p class="instant-sub-meta">
-          {{ sweetheartDeathWindowInfo.sweetheartLabel }} 已死亡
+          <SeatText :text="sweetheartDeathWindowInfo.sweetheartLabel" /> 已死亡
         </p>
       </div>
     </div>
@@ -285,9 +302,11 @@
             class="target-chips"
           >
             <span class="target-chip">
-              {{
-                formatPlayerLabel(sweetheartDeathWindowInfo.pendingTargetIndex)
-              }}
+              <SeatText
+                :text="
+                  formatPlayerLabel(sweetheartDeathWindowInfo.pendingTargetIndex)
+                "
+              />
             </span>
           </div>
           <span v-else class="target-empty">
@@ -338,7 +357,7 @@
       >
         <span class="arbitrary-killed-chip is-sweetheart">
           <span class="arbitrary-killed-name">
-            {{ sweetheartDeathWindowInfo.record.targetLabel }}（永久醉酒）
+            <SeatText :text="sweetheartDeathWindowInfo.record.targetLabel" />（永久醉酒）
           </span>
         </span>
       </div>
@@ -391,7 +410,7 @@
           <span class="team-pill outsider">即时裁定</span>
         </div>
         <p class="instant-sub-meta">
-          {{ klutzDeathWindowInfo.klutzLabel }} 已死亡
+          <SeatText :text="klutzDeathWindowInfo.klutzLabel" /> 已死亡
         </p>
       </div>
     </div>
@@ -424,7 +443,9 @@
             class="target-chips"
           >
             <span class="target-chip">
-              {{ formatPlayerLabel(klutzDeathWindowInfo.pendingTargetIndex) }}
+              <SeatText
+                :text="formatPlayerLabel(klutzDeathWindowInfo.pendingTargetIndex)"
+              />
             </span>
           </div>
           <span v-else class="target-empty">
@@ -475,7 +496,7 @@
       >
         <span class="arbitrary-killed-chip is-sweetheart">
           <span class="arbitrary-killed-name">
-            {{ klutzDeathWindowInfo.record.targetLabel }}（未触发落败）
+            <SeatText :text="klutzDeathWindowInfo.record.targetLabel" />（未触发落败）
           </span>
         </span>
       </div>
@@ -551,18 +572,18 @@
               {{ item.sourceName }}
             </span>
             <strong class="madness-player-name">
-              {{ item.playerLabel }}
+              <SeatText :text="item.playerLabel" />
             </strong>
             <span v-if="item.isDead" class="madness-dead-tag">
               已死亡·补记
             </span>
           </div>
           <div class="madness-candidate-detail">
-            {{ item.detailText }}
+            <SeatText :text="item.detailText" />
           </div>
           <div v-if="item.sourceWarning" class="madness-candidate-warn">
             <font-awesome-icon icon="exclamation-triangle" />
-            <span>{{ item.sourceWarning }}</span>
+            <SeatText :text="item.sourceWarning" />
           </div>
         </button>
       </div>
@@ -596,7 +617,7 @@
           class="arbitrary-killed-chip"
         >
           <span class="arbitrary-killed-name">
-            {{ formatPlayerLabel(entry.resolvedIndex) }}（{{
+            <SeatText :text="formatPlayerLabel(entry.resolvedIndex)" />（{{
               entry.sourceLabel || "疯狂"
             }}）
           </span>
@@ -640,7 +661,9 @@
       <div class="step-identity">
         <h2 class="role-title">戏法师</h2>
         <p class="instant-sub-meta">
-          {{ alsaahirWindowInfo.label }}{{ alsaahirWindowInfo.enabled ? "" : " · 能力无效" }}
+          <SeatText :text="alsaahirWindowInfo.label" />{{
+            alsaahirWindowInfo.enabled ? "" : " · 能力无效"
+          }}
         </p>
       </div>
     </div>
@@ -689,7 +712,7 @@
           }}</span>
         </div>
         <p class="instant-sub-meta">
-          {{ artistWindowInfo.artistLabel }} · 每局一次是非提问
+          <SeatText :text="artistWindowInfo.artistLabel" /> · 每局一次是非提问
         </p>
       </div>
     </div>
@@ -768,7 +791,7 @@
           <span class="team-pill townsfolk">即时裁定</span>
         </div>
         <p class="instant-sub-meta">
-          {{ amnesiacWindowInfo.amnesiacLabel }} · 每日一次能力询问
+          <SeatText :text="amnesiacWindowInfo.amnesiacLabel" /> · 每日一次能力询问
         </p>
       </div>
     </div>
@@ -863,7 +886,9 @@
           class="target-chips"
         >
           <span class="target-chip">
-            {{ formatPlayerLabel(damselGuessWindowInfo.selectedIndex) }}
+            <SeatText
+              :text="formatPlayerLabel(damselGuessWindowInfo.selectedIndex)"
+            />
           </span>
         </div>
         <span v-else class="target-empty">请点击圆桌玩家</span>
@@ -901,7 +926,7 @@
       <div class="step-identity">
         <h2 class="role-title">猎手</h2>
         <p class="instant-sub-meta">
-          {{ formatPlayerLabel(slayerWindowInfo.slayerIndex) }}
+          <SeatText :text="formatPlayerLabel(slayerWindowInfo.slayerIndex)" />
         </p>
       </div>
     </div>
@@ -914,11 +939,13 @@
             class="target-chip"
             @click="$store.dispatch('storyteller/clearSlayerSelection')"
           >
-            {{ formatPlayerLabel(slayerWindowInfo.selectedIndex) }} ×
+            <SeatText
+              :text="formatPlayerLabel(slayerWindowInfo.selectedIndex)"
+            /> ×
           </button>
         </div>
         <div class="inline-prompt">
-          {{ slayerWindowInfo.evaluation.reason }}
+          <SeatText :text="slayerWindowInfo.evaluation.reason" />
         </div>
         <label
           v-if="slayerWindowInfo.evaluation.isRecluseCandidate"
@@ -991,7 +1018,9 @@
           class="target-chips"
         >
           <span class="target-chip">
-            {{ formatPlayerLabel(psychopathKillWindowInfo.selectedIndex) }}
+            <SeatText
+              :text="formatPlayerLabel(psychopathKillWindowInfo.selectedIndex)"
+            />
           </span>
         </div>
         <span v-else class="target-empty">请点击圆桌存活玩家</span>
@@ -1027,7 +1056,7 @@
           <span class="team-pill outsider">随时死亡</span>
         </div>
         <p class="instant-sub-meta">
-          {{ tinkerWindowInfo.tinkerLabel }}
+          <SeatText :text="tinkerWindowInfo.tinkerLabel" />
         </p>
       </div>
     </div>
@@ -1081,7 +1110,7 @@
 
     <div v-else class="arbitrary-killed-section">
       <div class="arbitrary-killed-head">
-        <span>{{ tinkerWindowInfo.tinkerLabel }} 已触发死亡</span>
+        <span><SeatText :text="tinkerWindowInfo.tinkerLabel" /> 已触发死亡</span>
       </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
@@ -1113,7 +1142,7 @@
           <span class="team-pill outsider">公开选择</span>
         </div>
         <p class="instant-sub-meta">
-          {{ moonchildWindowInfo.moonchildLabel }}
+          <SeatText :text="moonchildWindowInfo.moonchildLabel" />
         </p>
       </div>
     </div>
@@ -1148,14 +1177,16 @@
           class="target-chips"
         >
           <span class="target-chip">
-            {{ formatPlayerLabel(moonchildWindowInfo.pendingTargetIndex) }}
+            <SeatText
+              :text="formatPlayerLabel(moonchildWindowInfo.pendingTargetIndex)"
+            />
           </span>
         </div>
         <span v-else class="target-empty">请点击圆桌存活玩家</span>
       </div>
       <div v-if="moonchildPreviewText" class="alert-pill warning compact">
         <font-awesome-icon icon="moon" />
-        <span>{{ moonchildPreviewText }}</span>
+        <SeatText :text="moonchildPreviewText" />
       </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
@@ -1175,7 +1206,7 @@
     <div v-else class="arbitrary-killed-section">
       <div class="arbitrary-killed-head">
         <span>
-          已选择 {{ moonchildWindowInfo.targetLabel }}（{{
+          已选择 <SeatText :text="moonchildWindowInfo.targetLabel" />（{{
             moonchildWindowInfo.targetIsGood
               ? "善良：今晚死亡"
               : "邪恶：无人死亡"
@@ -1212,7 +1243,7 @@
           <span class="team-pill townsfolk">每局一次</span>
         </div>
         <p class="instant-sub-meta">
-          {{ fishermanWindowInfo.fishermanLabel }}
+          <SeatText :text="fishermanWindowInfo.fishermanLabel" />
         </p>
       </div>
     </div>
@@ -1283,7 +1314,7 @@
           <span class="team-pill townsfolk">公开声明</span>
         </div>
         <p class="instant-sub-meta">
-          {{ gossipWindowInfo.gossipLabel }}
+          <SeatText :text="gossipWindowInfo.gossipLabel" />
         </p>
       </div>
     </div>
@@ -1350,7 +1381,7 @@
           <span class="team-pill minion">被提名宣称</span>
         </div>
         <p class="instant-sub-meta">
-          {{ goblinWindowInfo.goblinLabel }}
+          <SeatText :text="goblinWindowInfo.goblinLabel" />
         </p>
       </div>
     </div>
@@ -1412,8 +1443,7 @@
           <span class="team-pill minion">秘密词</span>
         </div>
         <p class="instant-sub-meta">
-          {{ mezephelesWindowInfo.mezephelesLabel
-          }}{{
+          <SeatText :text="mezephelesWindowInfo.mezephelesLabel" />{{
             mezephelesWindowInfo.secretWord
               ? ` · 秘密词「${mezephelesWindowInfo.secretWord}」`
               : ""
@@ -1452,7 +1482,9 @@
           class="target-chips"
         >
           <span class="target-chip">
-            {{ formatPlayerLabel(mezephelesWindowInfo.selectedIndex) }}
+            <SeatText
+              :text="formatPlayerLabel(mezephelesWindowInfo.selectedIndex)"
+            />
           </span>
         </div>
         <span v-else class="target-empty">请点击圆桌善良玩家</span>
@@ -1475,11 +1507,13 @@
     <div v-else-if="mezephelesWindowInfo.used" class="arbitrary-killed-section">
       <div class="arbitrary-killed-head">
         <span>
-          {{
-            mezephelesWindowInfo.convertedPlayerLabel
-              ? `${mezephelesWindowInfo.convertedPlayerLabel} 已转为邪恶`
-              : "本局已转化完成"
-          }}
+          <SeatText
+            :text="
+              mezephelesWindowInfo.convertedPlayerLabel
+                ? `${mezephelesWindowInfo.convertedPlayerLabel} 已转为邪恶`
+                : '本局已转化完成'
+            "
+          />
         </span>
       </div>
     </div>
@@ -1487,7 +1521,7 @@
     <div v-else class="arbitrary-killed-section">
       <div class="arbitrary-killed-head">
         <span>
-          已标记 {{ mezephelesWindowInfo.pendingTargetLabel }}，今晚转为邪恶
+          已标记 <SeatText :text="mezephelesWindowInfo.pendingTargetLabel" />，今晚转为邪恶
         </span>
       </div>
       <div class="hub-actions night-bar">
@@ -1531,7 +1565,7 @@
       >
         <div class="bianlianshi-actor-head">
           <span class="madness-player-name">
-            {{ formatPlayerLabel(actor.playerIndex) }}
+            <SeatText :text="formatPlayerLabel(actor.playerIndex)" />
           </span>
           <span
             v-if="!actor.abilityActive"
@@ -1605,6 +1639,7 @@
 <script>
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
+import SeatText from "../SeatText";
 import { formatPlayerLabel } from "../../engine/rules";
 import { AMNESIAC_GUESS_RATINGS } from "../../engine/roles/amnesiac";
 import { resolveUiCopy } from "../../copy/storage";
@@ -1612,6 +1647,7 @@ import { resolveUiCopy } from "../../copy/storage";
 export default {
   name: "InstantEventPanels",
   components: {
+    SeatText,
     Token,
   },
   props: {

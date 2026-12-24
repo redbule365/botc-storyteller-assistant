@@ -15,7 +15,9 @@
           </span>
           <div class="board-titles">
             <h3>夜间亮牌板</h3>
-            <small v-if="stepLabel">当前步骤：{{ stepLabel }}</small>
+            <small v-if="stepLabel"
+              >当前步骤：<SeatText :text="stepLabel"
+            /></small>
             <small v-else>平板翻转防窥展示 · 兼容旧版卡片 JSON</small>
           </div>
         </div>
@@ -167,7 +169,7 @@
                     </span>
                   </div>
                   <small class="card-item-preview">
-                    {{ plainPreview(card.content) }}
+                    <SeatText :text="plainPreview(card.content)" />
                   </small>
                 </div>
                 <div class="card-item-actions" @click.stop>
@@ -237,7 +239,7 @@
                     </span>
                   </div>
                   <small class="card-item-preview">
-                    {{ plainPreview(card.content) }}
+                    <SeatText :text="plainPreview(card.content)" />
                   </small>
                 </div>
                 <div class="card-item-actions" @click.stop>
@@ -288,7 +290,7 @@
             class="storyteller-only-note"
           >
             <span class="note-tag">仅说书人可见</span>
-            <span>{{ activeCard.storytellerNote }}</span>
+            <SeatText :text="activeCard.storytellerNote" />
           </div>
 
           <div
@@ -313,12 +315,12 @@
                     class="preview-line"
                   >
                     <template v-if="line.length">
-                      <span
+                      <SeatText
                         v-for="(seg, segIdx) in line"
                         :key="segIdx"
                         :style="seg.color ? { color: seg.color } : null"
-                        >{{ seg.text }}</span
-                      >
+                        :text="seg.text"
+                      />
                     </template>
                     <br v-else />
                   </div>
@@ -592,6 +594,7 @@
 
 <script>
 import Token from "@/components/Token";
+import SeatText from "./SeatText";
 import { resolveCueTokenRoles } from "../cue/stepPresets";
 import {
   CUE_COLOR_PALETTE,
@@ -607,7 +610,7 @@ import {
 
 export default {
   name: "CueBoardModal",
-  components: { Token },
+  components: { SeatText, Token },
   props: {
     libraryCards: {
       type: Array,

@@ -33,7 +33,7 @@
       <span class="capsule-emblem" aria-hidden="true">
         <font-awesome-icon :icon="phaseIcon" />
       </span>
-      <span class="capsule-text">{{ collapsedSummary }}</span>
+      <SeatText class="capsule-text" :text="collapsedSummary" />
       <button
         type="button"
         class="capsule-close"
@@ -796,7 +796,7 @@
                   :icon="storyteller.winner === '善良' ? 'sun' : 'skull'"
                 />
                 <h2>{{ storyteller.winner }}阵营获胜</h2>
-                <p>{{ storyteller.resultReason }}</p>
+                <SeatText tag="p" :text="storyteller.resultReason" />
               </div>
               <div class="hub-actions">
                 <button
@@ -903,6 +903,7 @@ import NightOverviewBack from "./assistant/NightOverviewBack";
 import NightPhasePanel from "./assistant/NightPhasePanel";
 import NominationOverlay from "./assistant/NominationOverlay";
 import PhaseTransitionOverlay from "./assistant/PhaseTransitionOverlay";
+import SeatText from "./SeatText";
 import SetupPhasePanel from "./assistant/SetupPhasePanel";
 import { formatPlayerLabel, getPlayerAlignment } from "../engine/rules";
 import { TB_INTRO_META } from "../engine/roles/tbInfo";
@@ -963,6 +964,7 @@ export default {
     NightPhasePanel,
     NominationOverlay,
     PhaseTransitionOverlay,
+    SeatText,
     SetupPhasePanel,
   },
   data() {

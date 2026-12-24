@@ -136,7 +136,9 @@
               请点圆桌{{ evilTwinSetupTargetAlignmentLabel }}玩家
             </template>
             <template v-else-if="isEvilTwinConfigured">
-              {{ formatPlayerLabel(effectiveEvilTwinPlayerIndex) }}
+              <SeatText
+                :text="formatPlayerLabel(effectiveEvilTwinPlayerIndex)"
+              />
             </template>
             <template v-else>
               无{{ evilTwinSetupTargetAlignmentLabel }}玩家
@@ -305,12 +307,14 @@
           </span>
           <span class="check-title">{{ item.roleName }}</span>
           <span class="check-meta">
-            <template v-if="item.configured">
-              {{ formatTbIntroConfigSummary(item) }}
-            </template>
-            <template v-else>
-              {{ formatPlayerLabel(item.playerIndex) }}
-            </template>
+            <SeatText
+              v-if="item.configured"
+              :text="formatTbIntroConfigSummary(item)"
+            />
+            <SeatText
+              v-else
+              :text="formatPlayerLabel(item.playerIndex)"
+            />
           </span>
           <button
             type="button"
@@ -346,7 +350,7 @@
               请点圆桌善良玩家
             </template>
             <template v-else>
-              {{ formatPlayerLabel(redHerringPlayerIndex) }}
+              <SeatText :text="formatPlayerLabel(redHerringPlayerIndex)" />
             </template>
           </span>
           <button
@@ -383,7 +387,7 @@
               请点圆桌善良玩家
             </template>
             <template v-else>
-              {{ formatPlayerLabel(grandchildPlayerIndex) }}
+              <SeatText :text="formatPlayerLabel(grandchildPlayerIndex)" />
             </template>
           </span>
           <button
@@ -406,9 +410,10 @@
               认知覆盖·可选
             </span>
           </strong>
-          <span class="setup-intro-seat">
-            {{ formatPlayerLabel(activeTbIntroDraft.playerIndex) }}
-          </span>
+          <SeatText
+            class="setup-intro-seat"
+            :text="formatPlayerLabel(activeTbIntroDraft.playerIndex)"
+          />
         </div>
 
         <div class="target-row">
@@ -467,7 +472,7 @@
                   icon="beer"
                   class="target-chip-icon"
                 />
-                {{ formatPlayerLabel(idx) }}
+                <SeatText :text="formatPlayerLabel(idx)" />
               </span>
             </div>
             <span v-else class="target-empty">{{
@@ -522,7 +527,7 @@
 
         <div v-if="tbIntroDraftMismatchHint" class="setup-intro-soft-warning">
           <font-awesome-icon icon="info-circle" />
-          <span>{{ tbIntroDraftMismatchHint }}</span>
+          <SeatText :text="tbIntroDraftMismatchHint" />
         </div>
 
         <div class="hub-actions compact">
@@ -599,11 +604,13 @@ import {
   getEditionMinPlayers,
   hasDemonBluffs,
 } from "@/teensyville";
+import SeatText from "../SeatText";
 import SetupExpandableItem from "./SetupExpandableItem";
 
 export default {
   name: "SetupPhasePanel",
   components: {
+    SeatText,
     SetupExpandableItem,
   },
   data() {
@@ -1490,6 +1497,7 @@ export default {
   .check-meta {
     margin-left: auto;
     font-size: 64%;
+    line-height: 1.45;
     color: $ink-muted;
     white-space: nowrap;
     overflow: hidden;

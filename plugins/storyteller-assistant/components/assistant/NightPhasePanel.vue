@@ -22,7 +22,7 @@
         class="alert-pill danger compact"
       >
         <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ arbitraryDeathRecommendationText }}</span>
+        <SeatText :text="arbitraryDeathRecommendationText" />
       </div>
 
       <div
@@ -44,7 +44,7 @@
                 :key="idx"
                 class="target-chip danger"
               >
-                {{ formatPlayerLabel(idx) }}
+                <SeatText :text="formatPlayerLabel(idx)" />
               </span>
             </div>
             <span v-else class="target-empty">
@@ -92,7 +92,7 @@
             class="arbitrary-killed-chip"
           >
             <span class="arbitrary-killed-name">
-              {{ formatPlayerLabel(item.playerIndex) }}
+              <SeatText :text="formatPlayerLabel(item.playerIndex)" />
             </span>
           </span>
         </div>
@@ -192,7 +192,7 @@
             </span>
           </div>
           <div v-if="actorSeatSummary" class="actor-seat">
-            {{ actorSeatSummary }}
+            <SeatText :text="actorSeatSummary" />
           </div>
         </div>
       </div>
@@ -207,14 +207,15 @@
           :key="line"
           class="tb-info-detail"
         >
-          {{ line }}
+          <SeatText :text="line" />
         </div>
         <div
           v-for="warning in votingInfo.warnings"
           :key="warning"
           class="tb-info-warning"
         >
-          <font-awesome-icon icon="exclamation-triangle" /> {{ warning }}
+          <font-awesome-icon icon="exclamation-triangle" />
+          <SeatText :text="warning" />
         </div>
       </div>
       <!-- Concise Status Badges -->
@@ -244,17 +245,20 @@
       </div>
 
       <!-- Role Night Reminder (kept as user-configured in locales / overrides.json) -->
-      <p v-if="currentStep.reminder" class="step-reminder">
-        {{ currentStep.reminder }}
-      </p>
+      <SeatText
+        v-if="currentStep.reminder"
+        tag="p"
+        class="step-reminder"
+        :text="currentStep.reminder"
+      />
 
       <!-- Teensyville (NGJ & LUF) Night Helper -->
       <div v-if="teensyNightHelper" class="tb-info-helper">
         <div v-if="teensyNightHelper.headline" class="tb-info-headline">
-          {{ teensyNightHelper.headline }}
+          <SeatText :text="teensyNightHelper.headline" />
         </div>
         <div v-if="teensyNightHelper.detail" class="tb-info-detail">
-          {{ teensyNightHelper.detail }}
+          <SeatText :text="teensyNightHelper.detail" />
         </div>
         <div
           v-for="(warn, wIdx) in teensyNightHelper.warnings || []"
@@ -262,7 +266,7 @@
           class="tb-info-warning"
         >
           <font-awesome-icon icon="exclamation-triangle" />
-          <span>{{ warn }}</span>
+          <SeatText :text="warn" />
         </div>
         <div
           v-if="teensyNightHelper.kind === 'amnesiac'"
@@ -294,13 +298,15 @@
                   !teensyNightHelper.fakeMinionLabels.length,
               }"
             >
-              {{
-                storyteller.selectingLunaticMinions
-                  ? `点圆桌 ${teensyNightHelper.fakeMinionLabels.length}/${teensyNightHelper.maxMinions}`
-                  : teensyNightHelper.fakeMinionLabels.length
-                  ? teensyNightHelper.fakeMinionLabels.join("、")
-                  : "未选"
-              }}
+              <SeatText
+                :text="
+                  storyteller.selectingLunaticMinions
+                    ? `点圆桌 ${teensyNightHelper.fakeMinionLabels.length}/${teensyNightHelper.maxMinions}`
+                    : teensyNightHelper.fakeMinionLabels.length
+                    ? teensyNightHelper.fakeMinionLabels.join('、')
+                    : '未选'
+                "
+              />
             </span>
             <button
               type="button"
@@ -362,7 +368,7 @@
               }"
               @click="setWidowKnowsPlayer(cand.playerIndex)"
             >
-              {{ cand.label }}
+              <SeatText :text="cand.label" />
             </button>
           </div>
         </div>
@@ -371,10 +377,10 @@
       <!-- BMR Night Helper & Alerts -->
       <div v-if="bmrNightHelper" class="tb-info-helper">
         <div v-if="bmrNightHelper.headline" class="tb-info-headline">
-          {{ bmrNightHelper.headline }}
+          <SeatText :text="bmrNightHelper.headline" />
         </div>
         <div v-if="bmrNightHelper.detail" class="tb-info-detail">
-          {{ bmrNightHelper.detail }}
+          <SeatText :text="bmrNightHelper.detail" />
         </div>
         <div
           v-for="(warn, wIdx) in bmrNightHelper.warnings || []"
@@ -382,7 +388,7 @@
           class="tb-info-warning"
         >
           <font-awesome-icon icon="exclamation-triangle" />
-          <span>{{ warn }}</span>
+          <SeatText :text="warn" />
         </div>
       </div>
 
@@ -464,7 +470,7 @@
                     :key="idx"
                     class="target-chip"
                   >
-                    {{ formatPlayerLabel(idx) }}
+                    <SeatText :text="formatPlayerLabel(idx)" />
                   </span>
                 </div>
                 <span v-else-if="requiredTargetCount === 0" class="target-empty">
@@ -556,10 +562,12 @@
                   杀手恶魔
                 </span>
                 <strong class="sage-killer-name">
-                  {{ sageKillerSummary }}
+                  <SeatText :text="sageKillerSummary" />
                 </strong>
               </div>
-              <div class="sage-guide-text">{{ sageGuidanceText }}</div>
+              <div class="sage-guide-text">
+                <SeatText :text="sageGuidanceText" />
+              </div>
             </div>
             <div
               v-if="
@@ -640,7 +648,7 @@
                       "
                       class="target-chip-icon"
                     />
-                    {{ formatPlayerLabel(idx) }}
+                    <SeatText :text="formatPlayerLabel(idx)" />
                     <span v-if="isSageStep" class="target-chip-role">
                       {{ isSageDemonChip(idx) ? "恶魔" : "干扰" }}
                     </span>
@@ -707,7 +715,9 @@
                     class="target-chips"
                   >
                     <span class="target-chip poison">
-                      {{ formatPlayerLabel(vigormortisPoisonTargetIndex) }}
+                      <SeatText
+                        :text="formatPlayerLabel(vigormortisPoisonTargetIndex)"
+                      />
                     </span>
                   </div>
                   <span v-else class="target-empty">
@@ -736,7 +746,7 @@
                     <span class="alhadikhia-order-badge">{{
                       slotIdx + 1
                     }}</span>
-                    <span>{{ formatPlayerLabel(playerIdx) }}</span>
+                    <SeatText :text="formatPlayerLabel(playerIdx)" />
                     <span
                       v-if="players[playerIdx] && players[playerIdx].isDead"
                       class="ybkh-sub-tag"
@@ -857,8 +867,11 @@
                   :class="engineerMinionName(idx) ? 'primary' : 'secondary'"
                   @click="$emit('open-character-choice', idx)"
                 >
-                  {{ formatPlayerLabel(seat) }} ·
-                  {{ engineerMinionName(idx) || "选择爪牙" }}
+                  <SeatText
+                    :text="`${formatPlayerLabel(seat)} · ${
+                      engineerMinionName(idx) || '选择爪牙'
+                    }`"
+                  />
                 </button>
               </div>
             </div>
@@ -1000,7 +1013,7 @@
                   }"
                   @click="setBmrSecondaryIndex(cand.playerIndex)"
                 >
-                  {{ cand.label }}
+                  <SeatText :text="cand.label" />
                 </button>
               </div>
             </div>
@@ -1012,7 +1025,7 @@
                 class="alert-pill warning compact"
               >
                 <font-awesome-icon icon="shield-alt" />
-                <span>{{ impSpecialState.message }}</span>
+                <SeatText :text="impSpecialState.message" />
               </div>
 
               <template v-else-if="impSpecialState.kind === 'starpass'">
@@ -1034,11 +1047,13 @@
                     }"
                     @click="setImpSecondaryIndex(idx)"
                   >
-                    {{ formatPlayerLabel(idx) }}（{{
-                      players[idx] && players[idx].role
-                        ? players[idx].role.name
-                        : ""
-                    }}）
+                    <SeatText
+                      :text="`${formatPlayerLabel(idx)}（${
+                        players[idx] && players[idx].role
+                          ? players[idx].role.name
+                          : ''
+                      }）`"
+                    />
                   </button>
                 </div>
                 <div v-else class="alert-pill warning compact">
@@ -1103,7 +1118,7 @@
                     }"
                     @click="setImpSecondaryIndex(idx)"
                   >
-                    {{ formatPlayerLabel(idx) }}
+                    <SeatText :text="formatPlayerLabel(idx)" />
                   </button>
                 </div>
               </template>
@@ -1323,6 +1338,7 @@ import { SHUGENJA_DIRECTIONS, directions } from "../../engine/roles/shugenja";
 import { teaGuests } from "../../engine/roles/hatter";
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
+import SeatText from "../SeatText";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
@@ -1383,6 +1399,7 @@ const healthStatusLabels = {
 export default {
   name: "NightPhasePanel",
   components: {
+    SeatText,
     Token,
   },
   props: {
