@@ -55,6 +55,17 @@ export const getReminderDefinition = (reminder, roles) => {
       }
     );
   }
+  if (
+    reminder.role === "lunatic" &&
+    ["是疯子", "Is the Lunatic"].includes(reminder.name)
+  ) {
+    return (
+      behavior.remindersGlobal?.[0] || {
+        lifecycle: REMINDER_LIFECYCLE.IDENTITY,
+        effect: "isLunatic",
+      }
+    );
+  }
   return {};
 };
 

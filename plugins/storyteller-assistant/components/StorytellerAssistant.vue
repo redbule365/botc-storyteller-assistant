@@ -1799,8 +1799,8 @@ export default {
       }
       this.setCollapsed(true);
     },
-    copyText(key) {
-      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    copyText(key, vars) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
     },
     launchStepCue() {
       if (this.storyteller.selectingLunaticMinions) {
@@ -2984,21 +2984,29 @@ export default {
       let subtitle = "";
       if (isFirstNight) {
         kicker = this.edition?.name || "";
-        title = "首夜降临";
+        title = this.copyText("transitionFirstNightTitle");
         subtitle =
           isTeensyFirstNight && reducedMotion
-            ? `请所有玩家闭眼 · ${teensyRules.join(" · ")}`
-            : "请所有玩家闭眼";
+            ? this.copyText("transitionFirstNightTeensySubtitle", {
+                rules: teensyRules.join(" · "),
+              })
+            : this.copyText("transitionFirstNightSubtitle");
       } else if (kind === "otherNight") {
         kicker =
           this.storyteller.night > 1
-            ? `第 ${this.storyteller.night} 夜`
+            ? this.copyText("transitionOtherNightKicker", {
+                night: this.storyteller.night,
+              })
             : "夜晚";
-        title = "夜幕降临";
+        title = this.copyText("transitionOtherNightTitle");
       } else if (kind === "day") {
         kicker =
-          this.storyteller.day > 0 ? `第 ${this.storyteller.day} 天` : "白天";
-        title = "天亮了";
+          this.storyteller.day > 0
+            ? this.copyText("transitionDayKicker", {
+                day: this.storyteller.day,
+              })
+            : "白天";
+        title = this.copyText("transitionDayTitle");
       } else {
         return;
       }
@@ -3015,16 +3023,16 @@ export default {
             kicker,
             title,
             subtitle,
-            hint: "点击任意位置跳过",
+            hint: this.copyText("transitionSkipHint"),
             duration: TEENSY_BEAT1_MS,
           },
           {
             crest: "teensyville",
             kicker,
-            title: "汀西维尔模式",
+            title: this.copyText("transitionTeensyTitle"),
             rules: teensyRules,
             manualAdvance: true,
-            hint: "点击任意位置继续",
+            hint: this.copyText("transitionContinueHint"),
           },
         ];
         this.activePhaseTransition = {

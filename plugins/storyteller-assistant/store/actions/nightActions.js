@@ -501,9 +501,12 @@ export default {
     );
     const blockedByArbitrary =
       isArbitraryDemon && selection.demonKillDecision !== "allow";
-    const alreadyResolvedSnakeCharmer = Boolean(
-      step.roleId === "snakecharmer" && selection.snakeCharmerResolved,
-    );
+    const snakeCharmerFollowUp =
+      step.roleId === "snakecharmer" &&
+      selection.followUpNotify?.kind === "snakecharmer"
+        ? selection.followUpNotify
+        : null;
+    const alreadyResolvedSnakeCharmer = Boolean(snakeCharmerFollowUp);
     const alreadyResolvedExorcist = Boolean(
       step.roleId === "exorcist" &&
         selection.followUpNotify?.kind === "exorcist",
@@ -512,13 +515,13 @@ export default {
       step.roleId === "nightwatchman" &&
         selection.followUpNotify?.kind === "nightwatchman",
     );
-    if (alreadyResolvedSnakeCharmer && !selection.followUpNotify) {
+    if (snakeCharmerFollowUp?.stage === "newDemon") {
       commit("setReviewStep", step);
       commit("setSelectionFollowUpNotify", {
         stepId: step.id,
         notify: {
-          kind: "snakecharmer",
-          ...selection.snakeCharmerResolved,
+          ...snakeCharmerFollowUp,
+          stage: "oldDemon",
         },
       });
       commit(
@@ -571,6 +574,32 @@ export default {
         details: { stepId: step.id },
       });
     }
+    let snakeCharmerSwapInfo = null;
+    if (
+      step.roleId === "snakecharmer" &&
+      step.abilityActive &&
+      !alreadyResolvedSnakeCharmer &&
+      selection.playerIndexes.length === 1
+    ) {
+      const actorIndex =
+        step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      const targetIndex = selection.playerIndexes[0];
+      const actor = rootState.players.players[actorIndex];
+      const target = rootState.players.players[targetIndex];
+      if (actor && target && target.role?.team === "demon") {
+        const isPhilosopher = step.sourceRoleId === "philosopher";
+        snakeCharmerSwapInfo = {
+          kind: "snakecharmer",
+          stage: "newDemon",
+          actorIndex,
+          targetIndex,
+          newDemonRoleId: target.role.id,
+          newDemonAlignment: getPlayerAlignment(target),
+          newCharmerRoleId: isPhilosopher ? "philosopher" : "snakecharmer",
+          newCharmerAlignment: getPlayerAlignment(actor),
+        };
+      }
+    }
     const exorcistHitDemonTargetIndex =
       step.roleId === "exorcist" &&
       step.abilityActive &&
@@ -610,6 +639,30 @@ export default {
         damselTargetIndex: selection.damselTargetIndex,
         secretWord: selection.secretWord,
       });
+    }
+    if (snakeCharmerSwapInfo) {
+      commit("setReviewStep", step);
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: snakeCharmerSwapInfo,
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/completeNightStep",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+        triggerStepId: step.id,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}命中恶魔`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
     }
     if (exorcistHitDemonTargetIndex >= 0) {
       const actorIndex =
@@ -2363,71 +2416,7 @@ export default {
       else return;
     }
 
-    const canImmediateResolveSnakeCharmer = Boolean(
-      step.roleId === "snakecharmer" &&
-        step.abilityActive &&
-        !getters.currentSelection.snakeCharmerResolved &&
-        selected.length === 1 &&
-        rootState.players.players[selected[0]]?.role?.team === "demon",
-    );
-    const beforeSnakeUndo = canImmediateResolveSnakeCharmer
-      ? captureUndoSnapshot(state, rootState, { isNight: true })
-      : null;
-    const beforeSnakePlayers = canImmediateResolveSnakeCharmer
-      ? snapshotPlayers(rootState.players.players)
-      : null;
-    const beforeSnakeRoleStates = canImmediateResolveSnakeCharmer
-      ? cloneState(state.roleStates)
-      : null;
-
     commit("setSelectionPlayers", { stepId: step.id, playerIndexes: selected });
-
-    if (canImmediateResolveSnakeCharmer) {
-      const actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0];
-      const targetIndex = selected[0];
-      const actor = rootState.players.players[actorIndex];
-      const target = rootState.players.players[targetIndex];
-      if (actor && target && target.role?.team === "demon") {
-        const isPhilosopher = step.sourceRoleId === "philosopher";
-        const actorAlignment = getPlayerAlignment(actor);
-        const targetAlignment = getPlayerAlignment(target);
-        const resolved = {
-          actorIndex,
-          targetIndex,
-          newDemonRoleId: target.role.id,
-          newDemonAlignment: targetAlignment,
-          newCharmerRoleId: isPhilosopher ? "philosopher" : "snakecharmer",
-          newCharmerAlignment: actorAlignment,
-        };
-        commit("setApplyingTransaction", true);
-        commit("setReviewStep", step);
-        commit("setSelectionSnakeCharmerResolved", {
-          stepId: step.id,
-          resolved,
-        });
-        dispatch("completeRoleAction", {
-          step,
-          selectedPlayerIndexes: [targetIndex],
-        });
-        dispatch("reconcileGameState", {
-          mutationType: "storyteller/completeNightStep",
-          previousPlayers: beforeSnakePlayers,
-          previousRoleStates: beforeSnakeRoleStates,
-          triggerStepId: step.id,
-        });
-        commit(
-          "pushUndoEntry",
-          createUndoEntry({
-            kind: "night-step",
-            label: `${step.roleName}命中恶魔`,
-            reviewStep: step,
-            before: beforeSnakeUndo,
-          }),
-        );
-        commit("setApplyingTransaction", false);
-        return;
-      }
-    }
 
     if (action.characterOnHitRoleId && state.selection.characterId) {
       commit("setSelectionCharacter", { stepId: step.id, characterId: "" });

@@ -42,26 +42,27 @@ export const normalizeCopyOverrides = (raw) => {
       const next = {};
       if (
         typeof entry.ability === "string" &&
-        entry.ability.trim() &&
         entry.ability !== def.defaultAbility
       ) {
-        next.ability = entry.ability;
+        next.ability = entry.ability.trim() ? entry.ability : "";
       }
       if (
         def.hasFirstNight &&
         typeof entry.firstNightReminder === "string" &&
-        entry.firstNightReminder.trim() &&
         entry.firstNightReminder !== def.defaultFirstNightReminder
       ) {
-        next.firstNightReminder = entry.firstNightReminder;
+        next.firstNightReminder = entry.firstNightReminder.trim()
+          ? entry.firstNightReminder
+          : "";
       }
       if (
         def.hasOtherNight &&
         typeof entry.otherNightReminder === "string" &&
-        entry.otherNightReminder.trim() &&
         entry.otherNightReminder !== def.defaultOtherNightReminder
       ) {
-        next.otherNightReminder = entry.otherNightReminder;
+        next.otherNightReminder = entry.otherNightReminder.trim()
+          ? entry.otherNightReminder
+          : "";
       }
       if (Object.keys(next).length) {
         normalized.roles[roleId] = next;
@@ -77,17 +78,15 @@ export const normalizeCopyOverrides = (raw) => {
       const next = {};
       if (
         typeof entry.roleName === "string" &&
-        entry.roleName.trim() &&
         entry.roleName !== def.defaultRoleName
       ) {
-        next.roleName = entry.roleName;
+        next.roleName = entry.roleName.trim() ? entry.roleName : "";
       }
       if (
         typeof entry.reminder === "string" &&
-        entry.reminder.trim() &&
         entry.reminder !== def.defaultReminder
       ) {
-        next.reminder = entry.reminder;
+        next.reminder = entry.reminder.trim() ? entry.reminder : "";
       }
       if (Object.keys(next).length) {
         normalized.system[stepId] = next;
@@ -100,8 +99,8 @@ export const normalizeCopyOverrides = (raw) => {
       const def = DEFAULT_UI_ITEM_MAP[key];
       const value = raw.ui[key];
       if (!def || typeof value !== "string") return;
-      if (value.trim() && value !== def.defaultText) {
-        normalized.ui[key] = value;
+      if (value !== def.defaultText) {
+        normalized.ui[key] = value.trim() ? value : "";
       }
     });
   }
@@ -324,7 +323,7 @@ export const parseCopyImport = (jsonText) => {
 
 export const resolveRoleAbility = (overrides, roleId, fallback = "") => {
   const custom = overrides?.roles?.[roleId]?.ability;
-  if (typeof custom === "string" && custom.trim()) {
+  if (typeof custom === "string") {
     return custom;
   }
   if (fallback) return fallback;
@@ -340,7 +339,7 @@ export const resolveRoleReminder = (
   const key =
     phase === "firstNight" ? "firstNightReminder" : "otherNightReminder";
   const custom = overrides?.roles?.[roleId]?.[key];
-  if (typeof custom === "string" && custom.trim()) {
+  if (typeof custom === "string") {
     return custom;
   }
   if (fallback) return fallback;
@@ -351,25 +350,40 @@ export const resolveRoleReminder = (
     : def.defaultOtherNightReminder;
 };
 
-export const resolveSystemStepCopy = (overrides, stepId) => {
+export const formatCopyTemplate = (template, vars) => {
+  if (typeof template !== "string" || !template) return "";
+  if (!vars || typeof vars !== "object") return template;
+  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, key) => {
+    if (Object.prototype.hasOwnProperty.call(vars, key)) {
+      const value = vars[key];
+      return value === null || value === undefined ? "" : String(value);
+    }
+    return match;
+  });
+};
+
+export const resolveSystemStepCopy = (overrides, stepId, vars) => {
   const def = DEFAULT_SYSTEM_STEP_MAP[stepId];
   const custom = overrides?.system?.[stepId] || {};
+  const roleName =
+    typeof custom.roleName === "string"
+      ? custom.roleName
+      : def?.defaultRoleName || "";
+  const reminder =
+    typeof custom.reminder === "string"
+      ? custom.reminder
+      : def?.defaultReminder || "";
   return {
-    roleName:
-      (typeof custom.roleName === "string" && custom.roleName.trim()) ||
-      def?.defaultRoleName ||
-      "",
-    reminder:
-      (typeof custom.reminder === "string" && custom.reminder.trim()) ||
-      def?.defaultReminder ||
-      "",
+    roleName: vars ? formatCopyTemplate(roleName, vars) : roleName,
+    reminder: vars ? formatCopyTemplate(reminder, vars) : reminder,
   };
 };
 
-export const resolveUiCopy = (overrides, key) => {
+export const resolveUiCopy = (overrides, key, vars) => {
   const custom = overrides?.ui?.[key];
-  if (typeof custom === "string" && custom.trim()) {
-    return custom;
-  }
-  return DEFAULT_UI_ITEM_MAP[key]?.defaultText || "";
+  const template =
+    typeof custom === "string"
+      ? custom
+      : DEFAULT_UI_ITEM_MAP[key]?.defaultText || "";
+  return vars ? formatCopyTemplate(template, vars) : template;
 };

@@ -823,9 +823,13 @@
           {
             'is-perceived': isPerceivedRole,
             'is-inactive': isGainedRoleInactive,
+            'is-draggable': canDragPerceivedBadge,
+            'is-dragging': isDraggingPerceived,
+            'is-gaining': isGainedAnimating,
           },
         ]"
-        @click.stop="openGainedRoleModal"
+        @pointerdown="onPerceivedBadgePointerDown"
+        @click.stop="onGainedBadgeClick"
       >
         <span
           class="gained-icon"
@@ -844,7 +848,10 @@
         <span
           v-if="derivedGainedRole && derivedGainedRole.id"
           class="gained-derived"
-          :class="[derivedGainedRole.team]"
+          :class="[
+            derivedGainedRole.team,
+            { 'is-gaining': isDerivedGainedAnimating },
+          ]"
         >
           <span
             class="gained-derived-icon"
@@ -900,6 +907,51 @@
             {{ tooltipDisplayRole.ability }}
           </p>
         </div>
+      </div>
+
+      <div
+        v-if="isGainedAnimating && player.gainedRole && player.gainedRole.id"
+        :key="`gained-fx-${gainedFxSeq}`"
+        class="gained-ability-fx"
+        :class="[player.gainedRole.team]"
+        aria-hidden="true"
+      >
+        <span class="gained-fx-flash"></span>
+        <svg class="gained-fx-sigil" viewBox="0 0 100 100" fill="none">
+          <circle
+            cx="50"
+            cy="50"
+            r="42"
+            stroke="#e4c17a"
+            stroke-width="1.4"
+            stroke-dasharray="5 3"
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r="32"
+            stroke="var(--gained-ring)"
+            stroke-width="1.2"
+          />
+          <polygon
+            points="50,10 61,39 90,50 61,61 50,90 39,61 10,50 39,39"
+            stroke="#f5d88e"
+            stroke-width="1.2"
+            fill="none"
+          />
+          <polygon
+            points="22,22 78,22 78,78 22,78"
+            stroke="#e4c17a"
+            stroke-opacity="0.55"
+            stroke-width="1"
+            fill="none"
+          />
+        </svg>
+        <span class="gained-fx-mote mote-1"></span>
+        <span class="gained-fx-mote mote-2"></span>
+        <span class="gained-fx-mote mote-3"></span>
+        <span class="gained-fx-mote mote-4"></span>
+        <span class="gained-fx-mote mote-5"></span>
       </div>
 
       <!-- Overlay icons -->
@@ -1092,6 +1144,7 @@
 </template>
 
 <script>
+import { canDropPerceivedRoleTarget } from "@/bluffs";
 import { resolveCannibalDerivedRole } from "../../plugins/storyteller-assistant/engine/roles/cannibal";
 import { isPlayerAbilityActive } from "../../plugins/storyteller-assistant/engine/rules";
 import { isPlayerTheMarionette } from "../../plugins/storyteller-assistant/engine/rules/players";
@@ -1130,6 +1183,21 @@ export default {
         roleId === "lunatic"
       );
     },
+    canDragPerceivedBadge() {
+      if (this.session.isSpectator) return false;
+      const roleId = this.player.role && this.player.role.id;
+      if (!["drunk", "marionette", "lunatic", "wudaozhe"].includes(roleId)) {
+        return false;
+      }
+      if (!this.player.gainedRole || !this.player.gainedRole.id) return false;
+      const inProgress = this.$plugins?.isGameInProgress
+        ? this.$plugins.isGameInProgress(this.$store.state)
+        : Boolean(
+            this.$store.state.storyteller &&
+              this.$store.state.storyteller.phase !== "setup",
+          );
+      return !inProgress;
+    },
     derivedGainedRole() {
       if (this.player.gainedRole?.id !== "cannibal") return null;
       return resolveCannibalDerivedRole({
@@ -1137,6 +1205,13 @@ export default {
         players: this.players,
         roles: this.$store.state.roles,
       });
+    },
+    gainedRoleWatchSnapshot() {
+      return {
+        roleId: (this.player.role && this.player.role.id) || "",
+        gainedId: (this.player.gainedRole && this.player.gainedRole.id) || "",
+        derivedId: (this.derivedGainedRole && this.derivedGainedRole.id) || "",
+      };
     },
     isGainedRoleInactive() {
       if (!this.player.gainedRole?.id || this.isPerceivedRole) return false;
@@ -1257,9 +1332,75 @@ export default {
   data() {
     return {
       isSwap: false,
+      isDraggingPerceived: false,
+      suppressNextBadgeClick: false,
+      isGainedAnimating: false,
+      gainedFxSeq: 0,
+      gainedFxTimer: null,
+      isDerivedGainedAnimating: false,
+      derivedGainedFxTimer: null,
     };
   },
+  watch: {
+    gainedRoleWatchSnapshot(next, prev) {
+      if (!prev) return;
+      if (
+        this.isPerceivedRole ||
+        this.grimoire.isPublic ||
+        this.session.isSpectator
+      ) {
+        return;
+      }
+      if (next.roleId !== prev.roleId) return;
+      if (next.gainedId && next.gainedId !== prev.gainedId) {
+        this.triggerGainedAbilityFx();
+      }
+      if (next.derivedId && next.derivedId !== prev.derivedId) {
+        this.triggerDerivedGainedFx();
+      }
+    },
+  },
+  beforeDestroy() {
+    this.cleanupPerceivedDrag();
+    if (this.gainedFxTimer) {
+      clearTimeout(this.gainedFxTimer);
+      this.gainedFxTimer = null;
+    }
+    if (this.derivedGainedFxTimer) {
+      clearTimeout(this.derivedGainedFxTimer);
+      this.derivedGainedFxTimer = null;
+    }
+  },
   methods: {
+    triggerGainedAbilityFx() {
+      if (this.gainedFxTimer) {
+        clearTimeout(this.gainedFxTimer);
+        this.gainedFxTimer = null;
+      }
+      this.isGainedAnimating = false;
+      this.$nextTick(() => {
+        this.gainedFxSeq += 1;
+        this.isGainedAnimating = true;
+        this.gainedFxTimer = setTimeout(() => {
+          this.isGainedAnimating = false;
+          this.gainedFxTimer = null;
+        }, 960);
+      });
+    },
+    triggerDerivedGainedFx() {
+      if (this.derivedGainedFxTimer) {
+        clearTimeout(this.derivedGainedFxTimer);
+        this.derivedGainedFxTimer = null;
+      }
+      this.isDerivedGainedAnimating = false;
+      this.$nextTick(() => {
+        this.isDerivedGainedAnimating = true;
+        this.derivedGainedFxTimer = setTimeout(() => {
+          this.isDerivedGainedAnimating = false;
+          this.derivedGainedFxTimer = null;
+        }, 920);
+      });
+    },
     toggleMenu() {
       this.$emit("trigger", ["toggleMenu"]);
     },
@@ -1371,6 +1512,151 @@ export default {
       if (this.session.isSpectator) return;
       this.closeMenu();
       this.$emit("trigger", ["openRoleModal"]);
+    },
+    onGainedBadgeClick() {
+      if (this.suppressNextBadgeClick) {
+        this.suppressNextBadgeClick = false;
+        return;
+      }
+      this.openGainedRoleModal();
+    },
+    onPerceivedBadgePointerDown(event) {
+      if (!this.canDragPerceivedBadge) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      const role = this.player.role;
+      if (!role || !role.id) return;
+
+      this.cleanupPerceivedDrag();
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const sourceIndex = this.index;
+      const roleId = role.id;
+      const iconUrl =
+        role.image && this.grimoire.isImageOptIn
+          ? role.image
+          : require("../assets/icons/" + (role.imageAlt || role.id) + ".png");
+
+      let ghostEl = null;
+      let activeDropEl = null;
+      let dropTargetIndex = -1;
+      let dragging = false;
+
+      const setDropHighlight = (el, targetIndex) => {
+        if (activeDropEl === el) return;
+        if (activeDropEl) {
+          activeDropEl.classList.remove("perceived-drop-target");
+        }
+        activeDropEl = el;
+        dropTargetIndex = targetIndex;
+        if (activeDropEl) {
+          activeDropEl.classList.add("perceived-drop-target");
+        }
+      };
+
+      const createGhost = (x, y) => {
+        const el = document.createElement("div");
+        el.className = "perceived-drag-ghost";
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        const icon = document.createElement("span");
+        icon.className = "perceived-drag-ghost-icon";
+        icon.style.backgroundImage = `url(${iconUrl})`;
+        el.appendChild(icon);
+        document.body.appendChild(el);
+        return el;
+      };
+
+      const onPointerMove = (moveEvent) => {
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        if (!dragging) {
+          if (dx * dx + dy * dy < 36) return;
+          dragging = true;
+          this.isDraggingPerceived = true;
+          this.suppressNextBadgeClick = true;
+          this.closeMenu();
+          ghostEl = createGhost(moveEvent.clientX, moveEvent.clientY);
+        }
+        moveEvent.preventDefault();
+        if (ghostEl) {
+          ghostEl.style.left = `${moveEvent.clientX}px`;
+          ghostEl.style.top = `${moveEvent.clientY}px`;
+        }
+        const hitEls = document.elementsFromPoint(
+          moveEvent.clientX,
+          moveEvent.clientY,
+        );
+        const playerEl = hitEls.find(
+          (node) =>
+            node &&
+            node.classList &&
+            node.classList.contains("player") &&
+            node.dataset &&
+            node.dataset.playerIndex !== undefined,
+        );
+        const parsedIndex = playerEl
+          ? Number(playerEl.dataset.playerIndex)
+          : -1;
+        if (
+          playerEl &&
+          canDropPerceivedRoleTarget(
+            roleId,
+            this.players,
+            sourceIndex,
+            parsedIndex,
+          )
+        ) {
+          setDropHighlight(playerEl, parsedIndex);
+        } else {
+          setDropHighlight(null, -1);
+        }
+      };
+
+      const finishDrag = (shouldApply) => {
+        const wasDragging = dragging;
+        const targetIndex = shouldApply && dragging ? dropTargetIndex : -1;
+        this.cleanupPerceivedDrag();
+        if (wasDragging) {
+          setTimeout(() => {
+            this.suppressNextBadgeClick = false;
+          }, 0);
+        }
+        if (targetIndex >= 0 && targetIndex !== sourceIndex) {
+          this.$store.dispatch("applyPerceivedRoleReminder", {
+            playerIndex: targetIndex,
+            roleId,
+          });
+        }
+      };
+
+      const onPointerUp = () => finishDrag(true);
+      const onPointerCancel = () => finishDrag(false);
+
+      this._perceivedDragCleanup = () => {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerCancel);
+        if (activeDropEl) {
+          activeDropEl.classList.remove("perceived-drop-target");
+          activeDropEl = null;
+        }
+        if (ghostEl && ghostEl.parentNode) {
+          ghostEl.parentNode.removeChild(ghostEl);
+          ghostEl = null;
+        }
+        this.isDraggingPerceived = false;
+      };
+
+      window.addEventListener("pointermove", onPointerMove, { passive: false });
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerCancel);
+    },
+    cleanupPerceivedDrag() {
+      if (this._perceivedDragCleanup) {
+        const fn = this._perceivedDragCleanup;
+        this._perceivedDragCleanup = null;
+        fn();
+      }
     },
     openGainedRoleModal() {
       if (this.session.isSpectator) return;
@@ -1891,6 +2177,21 @@ export default {
         0 0 18px rgba(167, 139, 250, 0.68),
         inset 0 0 10px rgba(210, 196, 252, 0.34);
     }
+
+    &.is-draggable {
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+    }
+
+    &.is-dragging {
+      opacity: 0.35;
+      cursor: grabbing;
+
+      .gained-tooltip {
+        opacity: 0 !important;
+      }
+    }
   }
 
   &:hover {
@@ -1912,6 +2213,242 @@ export default {
   #townsquare.spectator & {
     opacity: 0;
     pointer-events: none;
+  }
+
+  &.is-gaining {
+    animation: gained-ability-forge 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .gained-derived.is-gaining {
+    animation: gained-ability-forge 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.player .gained-ability-fx {
+  --gained-glow: rgba(228, 193, 122, 0.48);
+  --gained-ring: rgba(228, 193, 122, 0.72);
+
+  position: absolute;
+  top: -4%;
+  right: -4%;
+  width: 40%;
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+  z-index: 6;
+
+  &.townsfolk {
+    --gained-glow: rgba(31, 101, 255, 0.55);
+    --gained-ring: rgba(90, 162, 255, 0.8);
+  }
+  &.outsider {
+    --gained-glow: rgba(70, 213, 255, 0.52);
+    --gained-ring: rgba(70, 213, 255, 0.8);
+  }
+  &.minion {
+    --gained-glow: rgba(255, 105, 0, 0.55);
+    --gained-ring: rgba(255, 138, 61, 0.82);
+  }
+  &.demon {
+    --gained-glow: rgba(206, 1, 0, 0.6);
+    --gained-ring: rgba(255, 84, 84, 0.84);
+  }
+  &.traveler {
+    --gained-glow: rgba(204, 4, 255, 0.52);
+    --gained-ring: rgba(217, 94, 255, 0.82);
+  }
+
+  .gained-fx-flash {
+    position: absolute;
+    inset: -14%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba(255, 244, 206, 0.92) 0%,
+      var(--gained-glow) 45%,
+      transparent 72%
+    );
+    opacity: 0;
+    animation: gained-fx-core-flash 680ms ease-out 200ms forwards;
+  }
+
+  .gained-fx-sigil {
+    position: absolute;
+    inset: -34%;
+    width: 168%;
+    height: 168%;
+    opacity: 0;
+    animation: gained-fx-sigil-spin 860ms cubic-bezier(0.25, 0.85, 0.3, 1)
+      forwards;
+  }
+
+  .gained-fx-mote {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fae2a3;
+    box-shadow:
+      0 0 6px #f5d88e,
+      0 0 10px var(--gained-glow);
+    opacity: 0;
+    animation: gained-fx-mote-rise 820ms ease-out var(--mote-delay, 180ms)
+      forwards;
+
+    &.mote-1 {
+      --mote-x: -14px;
+      --mote-delay: 180ms;
+    }
+    &.mote-2 {
+      --mote-x: 12px;
+      --mote-delay: 240ms;
+    }
+    &.mote-3 {
+      --mote-x: -5px;
+      --mote-delay: 290ms;
+    }
+    &.mote-4 {
+      --mote-x: 16px;
+      --mote-delay: 340ms;
+    }
+    &.mote-5 {
+      --mote-x: -16px;
+      --mote-delay: 370ms;
+    }
+  }
+
+  #townsquare.public &,
+  #townsquare.spectator & {
+    display: none;
+  }
+}
+
+@keyframes gained-ability-forge {
+  0% {
+    opacity: 0;
+    transform: scale(0.22);
+    filter: brightness(2.2) blur(3px);
+  }
+  38% {
+    opacity: 0.85;
+    transform: scale(0.82);
+    filter: brightness(1.6) blur(1px);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.1);
+    filter: brightness(1.25) blur(0);
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.8),
+      0 0 0 2px rgba(20, 13, 10, 0.92),
+      0 0 24px var(--gained-glow),
+      0 0 18px rgba(240, 210, 140, 0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1) blur(0);
+  }
+}
+
+@keyframes gained-fx-sigil-spin {
+  0% {
+    opacity: 0;
+    transform: scale(2.15) rotate(-75deg);
+  }
+  28% {
+    opacity: 0.95;
+    transform: scale(1.45) rotate(-18deg);
+  }
+  62% {
+    opacity: 0.85;
+    transform: scale(1.06) rotate(32deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.88) rotate(75deg);
+  }
+}
+
+@keyframes gained-fx-core-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  35% {
+    opacity: 0.95;
+    transform: scale(1.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes gained-fx-mote-rise {
+  0% {
+    opacity: 0;
+    transform: translate(var(--mote-x, 0px), 6px) scale(0.3);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(var(--mote-x, 0px), -4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--mote-x, 0px) * 1.3), -34px) scale(0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player .gained-ability.is-gaining,
+  .player .gained-ability .gained-derived.is-gaining,
+  .player .gained-ability-fx .gained-fx-flash,
+  .player .gained-ability-fx .gained-fx-sigil,
+  .player .gained-ability-fx .gained-fx-mote {
+    animation: none;
+  }
+}
+
+.player.perceived-drop-target > .token {
+  box-shadow:
+    0 0 0 3px rgba(240, 212, 138, 0.94),
+    0 0 24px rgba(212, 175, 55, 0.78);
+  transform: scale(1.06);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.perceived-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 35% 28%,
+    rgba(49, 41, 72, 0.96) 0%,
+    rgba(24, 20, 38, 0.96) 72%,
+    rgba(14, 12, 24, 0.98) 100%
+  );
+  border: 2px solid #f0d48a;
+  box-shadow:
+    0 8px 22px rgba(0, 0, 0, 0.82),
+    0 0 18px rgba(212, 175, 55, 0.65);
+
+  .perceived-drag-ghost-icon {
+    width: 82%;
+    height: 82%;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
   }
 }
 

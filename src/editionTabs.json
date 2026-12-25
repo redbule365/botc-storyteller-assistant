@@ -1,0 +1,27 @@
+[
+  {
+    "id": "all",
+    "label": "全部",
+    "isBuiltin": true
+  },
+  {
+    "id": "official",
+    "label": "官方剧本",
+    "isBuiltin": true
+  },
+  {
+    "id": "featured",
+    "label": "官混精选",
+    "isBuiltin": true
+  },
+  {
+    "id": "medium",
+    "label": "中型剧本",
+    "isBuiltin": true
+  },
+  {
+    "id": "teensyville",
+    "label": "汀西维尔",
+    "isBuiltin": true
+  }
+]

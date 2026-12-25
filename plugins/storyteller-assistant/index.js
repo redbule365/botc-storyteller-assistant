@@ -165,21 +165,11 @@ export default {
     {
       id: "copy-admin",
       tab: "settings",
-      label: "说书文案配置",
+      label: "配置后台",
       visible: (store) => !store.state.session.isSpectator,
-      icon: () => ["fas", "clipboard"],
+      icon: () => ["fas", "cogs"],
       action: () => {
         openCopyAdmin();
-      },
-    },
-    {
-      id: "cue-admin",
-      tab: "settings",
-      label: "夜间亮牌配置",
-      visible: (store) => !store.state.session.isSpectator,
-      icon: () => ["fas", "address-card"],
-      action: () => {
-        openCopyAdmin("?tab=cue");
       },
     },
   ],

@@ -157,6 +157,17 @@
               "
             />
           </div>
+          <span
+            v-if="currentStepPerceivedRole && currentStepPerceivedIconUrl"
+            class="step-perceived-badge"
+            :title="`认知覆盖：${currentStepPerceivedRole.name}`"
+            aria-hidden="true"
+          >
+            <span
+              class="step-perceived-badge-icon"
+              :style="{ backgroundImage: `url(${currentStepPerceivedIconUrl})` }"
+            ></span>
+          </span>
         </div>
         <div class="step-identity">
           <div class="step-title-row">
@@ -200,8 +211,13 @@
 
       <div v-if="votingInfo" class="tb-info-helper">
         <div class="tb-info-headline">
-          {{ currentStep.roleId === "flowergirl" ? "恶魔投票" : "爪牙提名" }} ·
-          客观结果 {{ votingInfo.result }}
+          {{
+            copyText("helperVotingHeadline", {
+              roleLabel:
+                currentStep.roleId === "flowergirl" ? "恶魔投票" : "爪牙提名",
+              result: votingInfo.result,
+            })
+          }}
         </div>
         <div
           v-for="line in votingInfo.details"
@@ -252,13 +268,6 @@
         class="step-reminder"
         :text="displayStepReminder"
       />
-      <div
-        v-if="snakeCharmerScreen1Hint"
-        class="alert-pill warning compact"
-      >
-        <font-awesome-icon icon="exclamation-triangle" />
-        <SeatText :text="snakeCharmerScreen1Hint" />
-      </div>
 
       <!-- Teensyville (NGJ & LUF) Night Helper -->
       <div v-if="teensyNightHelper" class="tb-info-helper">
@@ -363,7 +372,7 @@
           class="teensy-inline-box"
         >
           <div class="teensy-sub-label">
-            指定知情善良玩家（通知其寡妇在场）：
+            {{ copyText("helperWidowPickLabel") }}
           </div>
           <div class="teensy-chip-row">
             <button
@@ -482,7 +491,7 @@
                   </span>
                 </div>
                 <span v-else-if="requiredTargetCount === 0" class="target-empty">
-                  无需选择目标
+                  {{ copyText("nightNoTargetNeeded") }}
                 </span>
               </div>
             </div>
@@ -538,7 +547,7 @@
               v-if="currentStep.roleId === 'dianxiaoer'"
               class="inline-prompt"
             >
-              先选熟客，再选醉酒玩家
+              {{ copyText("nightDianxiaoerPrompt") }}
             </div>
             <div
               v-for="choice in roleChoices"
@@ -663,7 +672,7 @@
                   </span>
                 </div>
                 <span v-else-if="requiredTargetCount === 0" class="target-empty">
-                  无需选择目标
+                  {{ copyText("nightNoTargetNeeded") }}
                 </span>
               </div>
             </div>
@@ -729,7 +738,7 @@
                     </span>
                   </div>
                   <span v-else class="target-empty">
-                    请选择一名邻近镇民中毒
+                    {{ copyText("nightVigormortisPoisonHint") }}
                   </span>
                 </div>
               </div>
@@ -742,7 +751,7 @@
             >
               <div class="inline-prompt">
                 <font-awesome-icon icon="balance-scale" />
-                <span>依次为 1 / 2 / 3 号目标选择生死</span>
+                <span>{{ copyText("nightAlHadikhiaPrompt") }}</span>
               </div>
               <div class="alhadikhia-choice-list">
                 <div
@@ -796,11 +805,15 @@
                 :class="{ 'is-all-dead': alhadikhiaPreview.allLiveKillsAll }"
               >
                 <span v-if="alhadikhiaPreview.allLiveKillsAll">
-                  三人皆存活 → 触发规则：三名目标全部死亡
+                  {{ copyText("nightAlHadikhiaAllLiveWarning") }}
                 </span>
                 <span v-else>
-                  结算预览：死亡 {{ alhadikhiaPreview.deaths.length }} 人，复活
-                  {{ alhadikhiaPreview.revivals.length }} 人
+                  {{
+                    copyText("nightAlHadikhiaPreview", {
+                      deaths: alhadikhiaPreview.deaths.length,
+                      revivals: alhadikhiaPreview.revivals.length,
+                    })
+                  }}
                 </span>
               </div>
             </div>
@@ -809,7 +822,7 @@
             <div v-if="isEngineerStep" class="tb-imp-branch ybkh-branch">
               <div class="inline-prompt">
                 <font-awesome-icon icon="cogs" />
-                <span>工程师能力（每局限一次）</span>
+                <span>{{ copyText("nightEngineerPrompt") }}</span>
               </div>
               <div class="hub-actions compact">
                 <button
@@ -888,7 +901,7 @@
             <div v-if="huntsmanHitDamsel" class="tb-imp-branch ybkh-branch">
               <div class="inline-prompt">
                 <font-awesome-icon icon="star" />
-                <span>命中落难少女</span>
+                <span>{{ copyText("nightHuntsmanHitDamselPrompt") }}</span>
               </div>
               <button
                 type="button"
@@ -905,7 +918,7 @@
               <template v-if="storyteller.phase === 'firstNight'">
                 <div class="inline-prompt">
                   <font-awesome-icon icon="key" />
-                  <span>灵言师秘密关键词</span>
+                  <span>{{ copyText("nightMezephelesFirstPrompt") }}</span>
                 </div>
                 <input
                   type="text"
@@ -919,8 +932,11 @@
                 <div class="inline-prompt">
                   <font-awesome-icon icon="key" />
                   <span>
-                    关键词：{{ mezephelesSavedWord || "未记录" }} ·
-                    点选说出关键词的善良玩家（无则直接完成）
+                    {{
+                      copyText("nightMezephelesOtherPrompt", {
+                        word: mezephelesSavedWord || "未记录",
+                      })
+                    }}
                   </span>
                 </div>
               </template>
@@ -930,7 +946,7 @@
             <div v-if="isPitHagDamselJinx" class="tb-imp-branch ybkh-branch">
               <div class="inline-prompt">
                 <font-awesome-icon icon="magic" />
-                <span>灯神相克：由说书人指定变为落难少女的玩家</span>
+                <span>{{ copyText("nightPitHagDamselJinxPrompt") }}</span>
               </div>
               <select
                 class="ybkh-select"
@@ -956,7 +972,7 @@
             <div v-if="sailorDrunkChoiceVisible" class="tb-imp-branch">
               <div class="inline-prompt">
                 <font-awesome-icon icon="beer" />
-                <span>选择醉酒对象</span>
+                <span>{{ copyText("nightSailorDrunkPrompt") }}</span>
               </div>
               <div class="hub-actions compact">
                 <button
@@ -992,7 +1008,7 @@
             >
               <div class="inline-prompt is-subtle">
                 <font-awesome-icon icon="beer" />
-                <span>点击上方目标选择醉酒玩家</span>
+                <span>{{ copyText("nightInnkeeperDrunkHint") }}</span>
               </div>
             </div>
 
@@ -1039,7 +1055,7 @@
               <template v-else-if="impSpecialState.kind === 'starpass'">
                 <div class="inline-prompt">
                   <font-awesome-icon icon="crown" />
-                  <span>自杀传位 · 选择接班爪牙</span>
+                  <span>{{ copyText("nightImpStarpassPrompt") }}</span>
                 </div>
                 <div
                   v-if="impSpecialState.candidates.length"
@@ -1065,14 +1081,14 @@
                   </button>
                 </div>
                 <div v-else class="alert-pill warning compact">
-                  <span>场上无存活爪牙可传位，原小恶魔将直接死亡</span>
+                  <span>{{ copyText("nightImpNoMinionWarning") }}</span>
                 </div>
               </template>
 
               <template v-else-if="impSpecialState.kind === 'mayor'">
                 <div class="inline-prompt">
                   <font-awesome-icon icon="shield-alt" />
-                  <span>目标为健康镇长 · 选择裁定</span>
+                  <span>{{ copyText("nightImpMayorPrompt") }}</span>
                 </div>
                 <div class="hub-actions compact">
                   <button
@@ -1138,7 +1154,7 @@
             >
               <div class="inline-prompt arbitrary-prompt">
                 <font-awesome-icon icon="bolt" />
-                <span>生死无常裁定</span>
+                <span>{{ copyText("nightArbitraryDemonPrompt") }}</span>
               </div>
               <div class="hub-actions compact">
                 <button
@@ -1433,7 +1449,7 @@ export default {
     },
   },
   computed: {
-    ...mapState(["edition", "roles"]),
+    ...mapState(["edition", "roles", "grimoire"]),
     ...mapState("players", ["players"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
     ...mapGetters("storyteller", [
@@ -1452,14 +1468,28 @@ export default {
       return this.currentSelection?.followUpNotify || null;
     },
     displayStepTitle() {
-      if (this.followUpNotify?.kind === "exorcist") return "唤醒恶魔";
-      if (this.followUpNotify?.kind === "snakecharmer") return "唤醒原恶魔";
-      if (this.followUpNotify?.kind === "nightwatchman") return "唤醒玩家";
+      if (this.followUpNotify?.kind === "exorcist") {
+        return this.copyText("nightFollowUpExorcistTitle");
+      }
+      if (this.followUpNotify?.kind === "snakecharmer") {
+        return this.followUpNotify.stage === "newDemon"
+          ? this.copyText("nightFollowUpSnakeCharmerNewDemonTitle")
+          : this.copyText("nightFollowUpSnakeCharmerOldDemonTitle");
+      }
+      if (this.followUpNotify?.kind === "nightwatchman") {
+        return this.copyText("nightFollowUpNightwatchmanTitle");
+      }
       return this.currentStep?.roleName || "";
     },
     displayStepTeam() {
       if (this.followUpNotify?.kind === "exorcist") return "demon";
       if (this.followUpNotify?.kind === "snakecharmer") {
+        if (this.followUpNotify.stage === "newDemon") {
+          const demonRole =
+            this.roles.get(this.followUpNotify.newDemonRoleId) ||
+            this.players[this.followUpNotify.actorIndex]?.role;
+          return demonRole?.team || "demon";
+        }
         const charmerRole =
           this.roles.get(this.followUpNotify.newCharmerRoleId) ||
           this.players[this.followUpNotify.targetIndex]?.role;
@@ -1485,9 +1515,27 @@ export default {
         const actorLabel = this.formatPlayerLabel(
           this.followUpNotify.actorIndex,
         );
-        return `唤醒 ${targetLabel}，展示驱魔人标记并指向 ${actorLabel}，恶魔今晚不再行动`;
+        return this.copyText("nightFollowUpExorcistReminder", {
+          target: targetLabel,
+          actor: actorLabel,
+        });
       }
       if (this.followUpNotify?.kind === "snakecharmer") {
+        if (this.followUpNotify.stage === "newDemon") {
+          const actorLabel = this.formatPlayerLabel(
+            this.followUpNotify.actorIndex,
+          );
+          const alignText =
+            this.followUpNotify.newDemonAlignment === "good" ? "善良" : "邪恶";
+          const demonRole =
+            this.roles.get(this.followUpNotify.newDemonRoleId) ||
+            this.players[this.followUpNotify.actorIndex]?.role;
+          return this.copyText("nightFollowUpSnakeCharmerNewDemonReminder", {
+            actor: actorLabel,
+            alignment: alignText,
+            roleName: demonRole?.name || "恶魔",
+          });
+        }
         const targetLabel = this.formatPlayerLabel(
           this.followUpNotify.targetIndex,
         );
@@ -1497,7 +1545,11 @@ export default {
           this.roles.get(this.followUpNotify.newCharmerRoleId) ||
           this.players[this.followUpNotify.targetIndex]?.role;
         const roleName = charmerRole?.name || "舞蛇人";
-        return `唤醒 ${targetLabel}，告知其现在是${alignText}且中毒的${roleName}`;
+        return this.copyText("nightFollowUpSnakeCharmerOldDemonReminder", {
+          target: targetLabel,
+          alignment: alignText,
+          roleName,
+        });
       }
       if (this.followUpNotify?.kind === "nightwatchman") {
         const targetLabel = this.formatPlayerLabel(
@@ -1506,27 +1558,12 @@ export default {
         const actorLabel = this.formatPlayerLabel(
           this.followUpNotify.actorIndex,
         );
-        return `唤醒 ${targetLabel}，展示守夜人标记并指向 ${actorLabel}`;
+        return this.copyText("nightFollowUpNightwatchmanReminder", {
+          target: targetLabel,
+          actor: actorLabel,
+        });
       }
       return this.currentStep?.reminder || "";
-    },
-    snakeCharmerScreen1Hint() {
-      if (
-        this.currentStep?.roleId !== "snakecharmer" ||
-        this.followUpNotify ||
-        !this.currentSelection?.snakeCharmerResolved
-      ) {
-        return "";
-      }
-      const resolved = this.currentSelection.snakeCharmerResolved;
-      const actorLabel = this.formatPlayerLabel(resolved.actorIndex);
-      const demonRole =
-        this.roles.get(resolved.newDemonRoleId) ||
-        this.players[resolved.actorIndex]?.role;
-      const alignText = resolved.newDemonAlignment === "good" ? "善良" : "邪恶";
-      return `已交换角色：请先告知 ${actorLabel} 成为${alignText}的${
-        demonRole?.name || "恶魔"
-      }，确认后唤醒原恶魔`;
     },
     currentStepRole() {
       if (!this.currentStep || !this.currentStep.roleId) return null;
@@ -1538,6 +1575,13 @@ export default {
         );
       }
       if (this.followUpNotify?.kind === "snakecharmer") {
+        if (this.followUpNotify.stage === "newDemon") {
+          return (
+            this.roles.get(this.followUpNotify.newDemonRoleId) ||
+            this.players[this.followUpNotify.actorIndex]?.role ||
+            null
+          );
+        }
         return (
           this.roles.get(this.followUpNotify.newCharmerRoleId) ||
           this.players[this.followUpNotify.targetIndex]?.role ||
@@ -1563,9 +1607,56 @@ export default {
       }
       return this.roles.get(this.currentStep.roleId) || null;
     },
+    currentStepPerceivedRole() {
+      if (
+        !this.currentStep ||
+        this.followUpNotify ||
+        this.currentStep.isRoleChangeNotify
+      ) {
+        return null;
+      }
+      const sourceRoleId = this.currentStep.sourceRoleId;
+      if (["drunk", "marionette"].includes(sourceRoleId)) {
+        if (
+          this.currentStep.roleId &&
+          this.currentStep.roleId !== sourceRoleId
+        ) {
+          return this.roles.get(this.currentStep.roleId) || null;
+        }
+        return null;
+      }
+      if (["lunatic", "wudaozhe"].includes(sourceRoleId)) {
+        const player = this.players[this.currentStep.sourcePlayerIndex];
+        const perceived = player?.gainedRole;
+        if (perceived?.id && perceived.id !== sourceRoleId) {
+          return this.roles.get(perceived.id) || perceived;
+        }
+      }
+      return null;
+    },
+    currentStepPerceivedIconUrl() {
+      const role = this.currentStepPerceivedRole;
+      if (!role || !role.id) return "";
+      if (role.image && this.grimoire?.isImageOptIn) {
+        return role.image;
+      }
+      try {
+        return require(`@/assets/icons/${role.imageAlt || role.id}.png`);
+      } catch (e) {
+        return "";
+      }
+    },
     currentStepAlignment() {
       if (!this.currentStep) return "";
       if (this.followUpNotify) {
+        if (
+          this.followUpNotify.kind === "snakecharmer" &&
+          this.followUpNotify.stage === "newDemon"
+        ) {
+          const actorPlayer = this.players[this.followUpNotify.actorIndex];
+          if (actorPlayer) return getPlayerAlignment(actorPlayer);
+          return this.followUpNotify.newDemonAlignment || "evil";
+        }
         const targetPlayer = this.players[this.followUpNotify.targetIndex];
         if (targetPlayer) return getPlayerAlignment(targetPlayer);
         if (this.followUpNotify.kind === "snakecharmer") {
@@ -1604,6 +1695,11 @@ export default {
         )}`;
       }
       if (this.followUpNotify?.kind === "snakecharmer") {
+        if (this.followUpNotify.stage === "newDemon") {
+          return `告知新恶魔：${this.formatPlayerLabel(
+            this.followUpNotify.actorIndex,
+          )}`;
+        }
         return `唤醒原恶魔：${this.formatPlayerLabel(
           this.followUpNotify.targetIndex,
         )}`;
@@ -1662,17 +1758,17 @@ export default {
     sageGuidanceText() {
       if (!this.isSageStep) return "";
       if (this.currentStep.informationPolicy === "false") {
-        return "涡流在场：请选择 2 名非恶魔玩家";
+        return this.copyText("nightSageVortoxGuide");
       }
       if (this.currentStep.informationPolicy === "arbitrary") {
-        return "醉酒/中毒：可任意选择 2 名玩家";
+        return this.copyText("nightSageArbitraryGuide");
       }
       if (this.sageKillerIndex >= 0) {
         return this.displayedTargetIndexes.length >= 2
-          ? "已选定恶魔与干扰项，可亮牌或点其他座位替换干扰项"
-          : "已锁定恶魔，请再点选 1 名干扰项";
+          ? this.copyText("nightSageReadyGuide")
+          : this.copyText("nightSageNeedDecoyGuide");
       }
-      return "请点选 2 名玩家展示给贤者";
+      return this.copyText("nightSageDefaultGuide");
     },
     currentDemonKillDecision() {
       return this.currentSelection.demonKillDecision === "allow"
@@ -1719,7 +1815,7 @@ export default {
     confirmPromptText() {
       if (this.currentStep?.roleId === "gossip") {
         const note = (this.storyteller.gossipNote || "").trim();
-        return note || "声明是否为真";
+        return note || this.copyText("gossipPrompt");
       }
       const promptKey =
         this.currentStep?.action?.confirmPromptKey || "oncePerGamePrompt";
@@ -1831,7 +1927,9 @@ export default {
         }
         return {
           kind: "chambermaid",
-          headline: `参考唤醒人数：${info.count} 人`,
+          headline: this.copyText("helperChambermaidHeadline", {
+            count: info.count,
+          }),
           detail: info.targets
             .map(
               (t) =>
@@ -1854,8 +1952,10 @@ export default {
         if (!info.lastSeen) {
           return {
             kind: "balloonist",
-            headline: `可选类型：${availableText}`,
-            detail: "首夜可任选一名玩家，并在其旁放置“得知”标记",
+            headline: this.copyText("helperBalloonistFirstHeadline", {
+              teams: availableText,
+            }),
+            detail: this.copyText("helperBalloonistFirstDetail"),
             warnings: [],
           };
         }
@@ -1865,18 +1965,26 @@ export default {
           "未知类型";
         return {
           kind: "balloonist",
-          headline: `今晚须选非${lastTeamLabel}（${availableText}）`,
-          detail: `上晚得知：${info.lastSeen.label}（${lastTeamLabel}）`,
+          headline: this.copyText("helperBalloonistOtherHeadline", {
+            lastTeam: lastTeamLabel,
+            teams: availableText,
+          }),
+          detail: this.copyText("helperBalloonistOtherDetail", {
+            lastPlayer: info.lastSeen.label,
+            lastTeam: lastTeamLabel,
+          }),
           warnings: [],
         };
       }
       if (step.roleId === "amnesiac") {
         return {
           kind: "amnesiac",
-          headline: "失忆者：按自定义能力决定是否唤醒与给出信息",
+          headline: this.copyText("helperAmnesiacHeadline"),
           detail: this.storyteller.amnesiacNote
-            ? `当前能力：${this.storyteller.amnesiacNote}`
-            : "可在下方记录本局设定的失忆者能力",
+            ? this.copyText("helperAmnesiacDetailWithNote", {
+                note: this.storyteller.amnesiacNote,
+              })
+            : this.copyText("helperAmnesiacDetailEmpty"),
           warnings: [],
         };
       }
@@ -1924,19 +2032,33 @@ export default {
             : 1;
         const detailParts = [
           evalInfo.demonLabel
-            ? `告知真恶魔（${evalInfo.demonLabel}）：疯子是 ${evalInfo.lunaticLabel}`
-            : `疯子座位：${evalInfo.lunaticLabel}`,
+            ? this.copyText("helperLunaticInformDemon", {
+                demon: evalInfo.demonLabel,
+                lunatic: evalInfo.lunaticLabel,
+              })
+            : this.copyText("helperLunaticSeatDetail", {
+                lunatic: evalInfo.lunaticLabel,
+              }),
         ];
         const lunaticOtherNightHeadline = (() => {
           if (step.action?.poMode) {
             return step.action.poCharged
-              ? `疯子${perceivedText}：已憋刀，点选 3 名目标（不会产生真实效果）`
-              : `疯子${perceivedText}：点选 1 名目标或憋刀（不会产生真实效果）`;
+              ? this.copyText("helperLunaticPoChargedHeadline", {
+                  perceived: perceivedText,
+                })
+              : this.copyText("helperLunaticPoNormalHeadline", {
+                  perceived: perceivedText,
+                });
           }
           if (step.action?.players) {
-            return `疯子${perceivedText}：点选 ${step.action.players} 名目标（不会产生真实效果）`;
+            return this.copyText("helperLunaticSelectHeadline", {
+              perceived: perceivedText,
+              count: step.action.players,
+            });
           }
-          return `疯子${perceivedText}：本夜无需选择目标`;
+          return this.copyText("helperLunaticNoTargetHeadline", {
+            perceived: perceivedText,
+          });
         })();
         return {
           kind: "lunatic",
@@ -1948,15 +2070,15 @@ export default {
             this.storyteller.phase === "otherNight"
               ? lunaticOtherNightHeadline
               : evalInfo.isTeensyville
-              ? `疯子${perceivedText}（6人及以下）：无需展示假爪牙与伪装`
+              ? this.copyText("helperLunaticTeensyHeadline", {
+                  perceived: perceivedText,
+                })
               : "",
           detail: canAdjustFakeInfo ? "" : detailParts.join("；"),
           warnings: evalInfo.isNonNightKillingPerceived
-            ? ["疯子认知的恶魔夜晚不杀人，他夜无需再唤醒疯子选择击杀目标。"]
+            ? [this.copyText("helperLunaticNonKillingWarning")]
             : evalInfo.needsFirstNightAttackChoice
-            ? [
-                "疯子认知为首夜行动恶魔（如普卡），可点选 1 名目标并告知真恶魔。",
-              ]
+            ? [this.copyText("helperLunaticFirstNightAttackWarning")]
             : [],
         };
       }
@@ -1970,14 +2092,16 @@ export default {
         );
         return {
           kind: "widow",
-          headline: "寡妇：展示魔典并点选一名玩家永久中毒",
+          headline: this.copyText("helperWidowHeadline"),
           detail:
             knowsIndex >= 0
-              ? `已指定知情善良玩家：${formatPlayerLabel(
-                  this.players[knowsIndex],
-                  knowsIndex,
-                )}`
-              : "随后从下方选定一名善良玩家，告知其寡妇在场",
+              ? this.copyText("helperWidowDetailChosen", {
+                  player: formatPlayerLabel(
+                    this.players[knowsIndex],
+                    knowsIndex,
+                  ),
+                })
+              : this.copyText("helperWidowDetailPending"),
           warnings: [],
           knowsIndex,
           goodCandidates,
@@ -1987,12 +2111,13 @@ export default {
         const nextDay = Math.min(Math.max(1, this.storyteller.night || 1), 5);
         return {
           kind: "leviathan",
-          headline: `利维坦：第 ${nextDay} / 5 天（已处决善良 ${this.leviathanStatus.goodExecutions} / 1）`,
-          detail: `完成本步将自动更新“第${nextDay}天”标记；天亮时向所有玩家宣布：“利维坦在场，今天是第 ${nextDay} 天。”`,
+          headline: this.copyText("helperLeviathanHeadline", {
+            day: nextDay,
+            goodExecutions: this.leviathanStatus.goodExecutions,
+          }),
+          detail: this.copyText("helperLeviathanDetail", { day: nextDay }),
           warnings:
-            nextDay >= 5
-              ? ["第 5 天结束时若利维坦仍存活，邪恶阵营将直接获胜！"]
-              : [],
+            nextDay >= 5 ? [this.copyText("helperLeviathanDay5Warning")] : [],
         };
       }
       return null;
@@ -2016,11 +2141,12 @@ export default {
       if (goonTrigger) {
         const isAssassin = step.roleId === "assassin";
         warnings.push(
-          `选中莽夫（${goonTrigger.goonLabel}）：确认后 ${
-            goonTrigger.actorLabel
-          } 将醉酒至黄昏，莽夫转为${
-            goonTrigger.newAlignment === "evil" ? "邪恶" : "善良"
-          }阵营${isAssassin ? "，但刺客仍会击杀莽夫！" : "，本次能力失效！"}`,
+          this.copyText("helperGoonTriggerWarning", {
+            goon: goonTrigger.goonLabel,
+            actor: goonTrigger.actorLabel,
+            alignment: goonTrigger.newAlignment === "evil" ? "邪恶" : "善良",
+            outcome: isAssassin ? "，但刺客仍会击杀莽夫！" : "，本次能力失效！",
+          }),
         );
       }
 
@@ -2030,7 +2156,11 @@ export default {
           (p) => getPlayerRealRoleId(p, this.roles) === "lunatic",
         );
         if (lunaticIdx >= 0) {
-          warnings.push(`疯子在场：${this.formatPlayerLabel(lunaticIdx)}`);
+          warnings.push(
+            this.copyText("helperDemonInfoLunaticWarning", {
+              lunatic: this.formatPlayerLabel(lunaticIdx),
+            }),
+          );
         }
       }
       if (step.team === "demon" && step.roleId !== "lunatic") {
@@ -2042,7 +2172,11 @@ export default {
           const labels = lunaticAttacks
             .map((idx) => this.formatPlayerLabel(idx))
             .join("、");
-          warnings.push(`疯子今晚选择了：${labels}`);
+          warnings.push(
+            this.copyText("helperDemonLunaticAttacksWarning", {
+              targets: labels,
+            }),
+          );
         }
       }
 
@@ -2055,18 +2189,20 @@ export default {
               (p.storytellerId || p.id || String(idx)) === step.lastTargetKey,
           );
           if (prevIdx >= 0) {
-            detail = `上夜目标：${this.formatPlayerLabel(
-              prevIdx,
-            )}（今晚不可重复选）`;
+            detail = this.copyText("helperPrevNightNoRepeatDetail", {
+              player: this.formatPlayerLabel(prevIdx),
+            });
           }
         }
         if (selected.length) {
           const target = this.players[selected[0]];
           if (!step.abilityActive) {
-            headline = "驱魔无效";
+            headline = this.copyText("helperExorcistInactiveHeadline");
           } else if (target?.role?.team === "demon") {
-            headline = `命中恶魔 ${this.formatPlayerLabel(selected[0])}！`;
-            warnings.push("确认后进入唤醒恶魔告知界面，恶魔今晚不再行动");
+            headline = this.copyText("helperExorcistHitHeadline", {
+              target: this.formatPlayerLabel(selected[0]),
+            });
+            warnings.push(this.copyText("helperExorcistHitWarning"));
           }
         }
       } else if (step.roleId === "devilsadvocate") {
@@ -2076,9 +2212,9 @@ export default {
               (p.storytellerId || p.id || String(idx)) === step.lastTargetKey,
           );
           if (prevIdx >= 0) {
-            detail = `上夜目标：${this.formatPlayerLabel(
-              prevIdx,
-            )}（今晚不可重复选）`;
+            detail = this.copyText("helperPrevNightNoRepeatDetail", {
+              player: this.formatPlayerLabel(prevIdx),
+            });
           }
         }
       } else if (step.roleId === "gambler") {
@@ -2096,13 +2232,21 @@ export default {
           });
           if (ev) {
             headline = ev.correct
-              ? `猜对：${ev.targetLabel} 确实是「${ev.realRoleName}」（赌徒存活）`
-              : `猜错：${ev.targetLabel} 实际为「${ev.realRoleName}」`;
+              ? this.copyText("helperGamblerCorrectHeadline", {
+                  target: ev.targetLabel,
+                  roleName: ev.realRoleName,
+                })
+              : this.copyText("helperGamblerWrongHeadline", {
+                  target: ev.targetLabel,
+                  roleName: ev.realRoleName,
+                });
             if (!ev.correct) {
               warnings.push(
                 ev.gamblerDies
-                  ? "确认后赌徒将死亡"
-                  : `赌徒因${ev.protection?.reason || "保护"}不会死亡`,
+                  ? this.copyText("helperGamblerDiesWarning")
+                  : this.copyText("helperGamblerProtectedWarning", {
+                      reason: ev.protection?.reason || "保护",
+                    }),
               );
             }
           }
@@ -2113,12 +2257,14 @@ export default {
           const isTownsfolk =
             getPlayerRealTeam(target, this.roles) === "townsfolk";
           headline = isTownsfolk
-            ? `${this.formatPlayerLabel(selected[0])} 是镇民（${
-                target?.role?.name || ""
-              }），确认后复活`
-            : `${this.formatPlayerLabel(selected[0])} 非镇民（${
-                target?.role?.name || ""
-              }），复活将失败`;
+            ? this.copyText("helperProfessorSuccessHeadline", {
+                target: this.formatPlayerLabel(selected[0]),
+                roleName: target?.role?.name || "",
+              })
+            : this.copyText("helperProfessorFailHeadline", {
+                target: this.formatPlayerLabel(selected[0]),
+                roleName: target?.role?.name || "",
+              });
         }
       } else if (step.roleId === "moonchild") {
         const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
@@ -2132,12 +2278,13 @@ export default {
         );
         if (targetIdx >= 0) {
           const isGood = getPlayerAlignment(this.players[targetIdx]) === "good";
-          headline = `月之子选择了 ${this.formatPlayerLabel(targetIdx)}（${
-            isGood ? "善良" : "邪恶"
-          }）`;
+          headline = this.copyText("helperMoonchildHeadline", {
+            target: this.formatPlayerLabel(targetIdx),
+            alignment: isGood ? "善良" : "邪恶",
+          });
           detail = isGood
-            ? "确认后该善良玩家将死亡（受保护除外）"
-            : "目标为邪恶阵营，今晚无人死亡";
+            ? this.copyText("helperMoonchildGoodDetail")
+            : this.copyText("helperMoonchildEvilDetail");
         }
       } else if (step.roleId === "zombuul") {
         const actorIdx = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
@@ -2145,7 +2292,7 @@ export default {
           actorIdx >= 0 &&
           isZombuulFakeDead(this.players[actorIdx], this.roles)
         ) {
-          headline = "僵怖当前处于假死状态（仍存活）";
+          headline = this.copyText("helperZombuulFakeDeadHeadline");
         }
       } else if (step.roleId === "pukka") {
         if (this.storyteller.phase === "otherNight") {
@@ -2157,7 +2304,9 @@ export default {
             const labels = prevPoisoned
               .map((idx) => this.formatPlayerLabel(idx))
               .join("、");
-            headline = `上夜中毒：${labels}（确认后毒发死亡并恢复健康）`;
+            headline = this.copyText("helperPukkaPoisonedHeadline", {
+              targets: labels,
+            });
             prevPoisoned.forEach((idx) => {
               const prot = evaluateNightKillProtection({
                 target: this.players[idx],
@@ -2174,8 +2323,8 @@ export default {
         }
       } else if (step.roleId === "po") {
         headline = step.poCharged
-          ? "珀已憋刀 · 今晚必须选择 3 名玩家死亡"
-          : "选 1 名玩家击杀，或选择憋刀（下夜 3 杀）";
+          ? this.copyText("helperPoChargedHeadline")
+          : this.copyText("helperPoNormalHeadline");
       }
 
       // Kill-protection preview for night killing roles
@@ -2380,8 +2529,8 @@ export default {
     },
   },
   methods: {
-    copyText(key) {
-      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    copyText(key, vars) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
     },
     teamLabel(team) {
       return teamLabels[team] || "系统";
@@ -2537,6 +2686,48 @@ export default {
 /* =========================================================
    NIGHT: Hero + Badges + Reminder + Target Picker
    ========================================================= */
+.step-perceived-badge {
+  position: absolute;
+  top: -8%;
+  right: -10%;
+  width: 48%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: radial-gradient(
+    circle at 35% 28%,
+    rgba(49, 41, 72, 0.96) 0%,
+    rgba(24, 20, 38, 0.96) 70%,
+    rgba(14, 12, 24, 0.98) 100%
+  );
+  border: 1.5px solid #c4b5e8;
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.8),
+    0 0 0 1.5px rgba(18, 14, 28, 0.92),
+    0 0 10px rgba(167, 139, 250, 0.48),
+    inset 0 1px 1px rgba(236, 228, 255, 0.45);
+  z-index: 2;
+  pointer-events: none;
+
+  &:after {
+    content: "";
+    position: absolute;
+    inset: 1.5px;
+    border-radius: 50%;
+    border: 1px solid rgba(196, 181, 232, 0.45);
+    pointer-events: none;
+  }
+}
+
+.step-perceived-badge-icon {
+  position: absolute;
+  inset: 10%;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+
 .step-health-badge {
   position: relative;
   width: 22px;

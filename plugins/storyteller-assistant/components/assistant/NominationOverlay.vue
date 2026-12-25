@@ -27,7 +27,9 @@
             </template>
           </template>
           <template v-else-if="dawnAnnouncement.kind === 'peacefulDay'">
-            <span class="dawn-toast-label">今天没有人被处决</span>
+            <span class="dawn-toast-label">
+              {{ copyText("dayPeacefulDayToast") }}
+            </span>
           </template>
           <template v-else-if="dawnAnnouncement.kind === 'death'">
             <SeatText
@@ -67,7 +69,9 @@
               <span class="dawn-toast-word is-revival"> 复活</span>
             </template>
           </template>
-          <span v-else class="dawn-toast-label">昨夜平安夜，无人死亡</span>
+          <span v-else class="dawn-toast-label">
+            {{ copyText("dayPeacefulNightBanner") }}
+          </span>
         </span>
         <span class="dawn-toast-ornament" aria-hidden="true" />
       </div>
@@ -83,7 +87,7 @@
           :icon="nominationNotice ? 'exclamation-triangle' : 'hand-point-right'"
         />
         <SeatText
-          :text="nominationNotice || '按住圆牌拖向目标提名 · 单击自提'"
+          :text="nominationNotice || copyText('dayNominationDragHint')"
         />
       </div>
     </transition>
@@ -266,6 +270,7 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
+import { resolveUiCopy } from "../../copy/storage";
 import SeatText from "../SeatText";
 
 export default {
@@ -299,6 +304,7 @@ export default {
     };
   },
   computed: {
+    ...mapState(["storyteller"]),
     ...mapState("players", ["players"]),
     ...mapGetters("storyteller", [
       "isNominatingDay",
@@ -405,6 +411,9 @@ export default {
     },
   },
   methods: {
+    copyText(key, vars) {
+      return resolveUiCopy(this.storyteller?.copyOverrides, key, vars);
+    },
     computeGhostGuide() {
       if (typeof document === "undefined") return null;
       const nodes = document.querySelectorAll(

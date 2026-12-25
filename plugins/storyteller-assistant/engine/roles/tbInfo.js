@@ -247,11 +247,13 @@ export const TB_INTRO_ROLE_IDS = [
   "investigator",
   "noble",
   "dianxiaoer",
+  "steward",
 ];
 
 export const TB_INTRO_META = {
   noble: { targetCount: 3 },
   dianxiaoer: { targetCount: 2 },
+  steward: { targetCount: 1 },
   washerwoman: {
     teamTarget: "townsfolk",
     teamLabel: "镇民",
@@ -282,7 +284,7 @@ export const buildTbIntroReminders = ({
   if (!selectedPlayerIndexes.length) return [];
   const role = getRole(roles, roleId);
   const primaryReminderName = role?.reminders?.[0];
-  if (roleId === "noble") {
+  if (roleId === "noble" || roleId === "steward") {
     return selectedPlayerIndexes.map((playerIndex, index) => ({
       playerIndex,
       applyWhenInactive: true,

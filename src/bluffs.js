@@ -122,3 +122,52 @@ export function getLunaticBluffRoleStates({
 
   return states;
 }
+
+const PERCEIVED_DRAG_ROLES = new Set([
+  "drunk",
+  "marionette",
+  "lunatic",
+  "wudaozhe",
+]);
+
+export function canDropPerceivedRoleTarget(
+  roleId,
+  players = [],
+  sourceIndex = -1,
+  targetIndex = -1,
+) {
+  if (!PERCEIVED_DRAG_ROLES.has(roleId)) return false;
+  if (
+    !Number.isInteger(targetIndex) ||
+    targetIndex < 0 ||
+    targetIndex >= players.length ||
+    targetIndex === sourceIndex
+  ) {
+    return false;
+  }
+  const target = players[targetIndex];
+  const targetRole = target?.role;
+  if (!targetRole?.id || PERCEIVED_DRAG_ROLES.has(targetRole.id)) return false;
+
+  if (roleId === "drunk") {
+    return targetRole.team === "townsfolk";
+  }
+  if (roleId === "lunatic") {
+    return targetRole.team === "demon";
+  }
+  if (roleId === "wudaozhe") {
+    return targetRole.team === "outsider";
+  }
+  if (roleId === "marionette") {
+    if (!["townsfolk", "outsider"].includes(targetRole.team)) return false;
+    if (targetRole.id === "atheist") return false;
+    const hasDemon = players.some((p) => p?.role?.team === "demon");
+    if (!hasDemon) return true;
+    const count = players.length;
+    if (count < 2) return false;
+    const left = players[(targetIndex - 1 + count) % count];
+    const right = players[(targetIndex + 1) % count];
+    return left?.role?.team === "demon" || right?.role?.team === "demon";
+  }
+  return false;
+}

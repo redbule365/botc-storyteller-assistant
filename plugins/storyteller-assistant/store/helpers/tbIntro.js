@@ -65,7 +65,10 @@ export const resolveSavedTbIntroConfig = (
     });
   }
   const characterId = savedConfig.characterId || "";
-  const limitedIndexes = resolvedIndexes.slice(0, roleId === "noble" ? 3 : 2);
+  const limitedIndexes = resolvedIndexes.slice(
+    0,
+    roleId === "noble" ? 3 : roleId === "steward" ? 1 : 2,
+  );
   let drunkPlayerIndex = -1;
   if (roleId === "dianxiaoer" && limitedIndexes.length) {
     if (savedConfig.drunkPlayerKey) {
@@ -92,6 +95,8 @@ export const resolveSavedTbIntroConfig = (
     valid:
       roleId === "noble"
         ? limitedIndexes.length === 3
+        : roleId === "steward"
+        ? limitedIndexes.length === 1
         : roleId === "dianxiaoer"
         ? limitedIndexes.length === 2
         : limitedIndexes.length === 2 && Boolean(characterId),

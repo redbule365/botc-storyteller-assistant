@@ -310,14 +310,16 @@ const buildStepRuntimeContext = ({
       if (realRole && realRole.id) contextRoles = [realRole];
     }
   } else if (step?.roleId === "snakecharmer") {
-    const resolved = selection?.snakeCharmerResolved;
-    if (resolved?.newDemonRoleId) {
+    const resolved =
+      selection?.followUpNotify?.kind === "snakecharmer"
+        ? selection.followUpNotify
+        : null;
+    if (resolved?.stage === "newDemon" && resolved.newDemonRoleId) {
       const demonRole = getRoleFromMap(roles, resolved.newDemonRoleId);
       if (demonRole) contextRoles = [demonRole];
-    } else if (step.abilityActive && selectedPlayers.length) {
-      const targetRole = players[selectedPlayers[0]]?.role;
-      if (targetRole && targetRole.team === "demon")
-        contextRoles = [targetRole];
+    } else if (resolved?.newCharmerRoleId) {
+      const charmerRole = getRoleFromMap(roles, resolved.newCharmerRoleId);
+      if (charmerRole) contextRoles = [charmerRole];
     }
   } else if (step?.roleId === "fanggu") {
     const fangguRole = getRoleFromMap(roles, "fanggu");
@@ -339,6 +341,16 @@ const buildStepRuntimeContext = ({
     contextRoles = [tbInfo.targetRole];
   } else if (step?.roleId === "scarletwoman" && currentDemonRole) {
     contextRoles = [currentDemonRole];
+  } else if (step?.roleId === "yinyangshi") {
+    const slots = selection?.characterSlots || {};
+    if (roles && validYinyangshi(step, slots, players, roles)) {
+      contextRoles = (step.action?.characterSlots || [])
+        .map((slot) => getRoleFromMap(roles, slots[slot.key]))
+        .filter((role) => role && role.id);
+    }
+  } else if (step?.roleId === "pixie" && selectedPlayers.length) {
+    const pickedRole = players[selectedPlayers[0]]?.role;
+    if (pickedRole && pickedRole.id) contextRoles = [pickedRole];
   }
 
   if (step?.isRoleChangeNotify && sourcePlayer?.role) {
@@ -362,11 +374,47 @@ const buildStepRuntimeContext = ({
     step?.roleId === "sage" ? formatSageSeatPair(selectedPlayers) : "";
 
   let answer = "0";
-  if (typeof tbInfo?.referenceNumber === "number") {
+  let shugenjaDirection = "";
+  if (step?.roleId === "shugenja") {
+    const options = directions(
+      players,
+      step.sourcePlayerIndex,
+      step.informationPolicy,
+      roles,
+    );
+    shugenjaDirection = SHUGENJA_DIRECTIONS.includes(selection?.secretWord)
+      ? selection.secretWord
+      : options.length === 1
+      ? options[0]
+      : "";
+    answer = shugenjaDirection;
+  } else if (step?.roleId === "langzhong") {
+    answer = selection?.secretWord?.trim() || "";
+  } else if (typeof tbInfo?.referenceNumber === "number") {
     answer = String(Math.max(0, tbInfo.referenceNumber));
   } else if (typeof tbInfo?.baseAnswer === "boolean") {
     answer = tbInfo.baseAnswer ? "是" : "否";
   }
+
+  const orderedSelectedPlayers =
+    step?.roleId === "dianxiaoer"
+      ? [...selectedPlayers].sort((a, b) => a - b)
+      : selectedPlayers;
+  const nightwatchmanFollowUp =
+    step?.roleId === "nightwatchman" &&
+    selection?.followUpNotify?.kind === "nightwatchman"
+      ? selection.followUpNotify
+      : null;
+  const actorIndex =
+    nightwatchmanFollowUp &&
+    Number.isInteger(nightwatchmanFollowUp.actorIndex) &&
+    nightwatchmanFollowUp.actorIndex >= 0
+      ? nightwatchmanFollowUp.actorIndex
+      : step?.sourcePlayerIndex;
+  const actorSeat =
+    Number.isInteger(actorIndex) && actorIndex >= 0
+      ? formatSeat(players, actorIndex)
+      : "";
 
   const variables = {
     targetRole: targetRoleText,
@@ -379,9 +427,10 @@ const buildStepRuntimeContext = ({
     marionetteSeat: Number.isInteger(step?.marionetteIndex)
       ? formatSeat(players, step.marionetteIndex)
       : "",
+    actorSeat,
     minionSeats: minionSeats.length ? minionSeats.join("、") : "（未找到爪牙）",
-    targetPlayers: selectedPlayers.length
-      ? selectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
+    targetPlayers: orderedSelectedPlayers.length
+      ? orderedSelectedPlayers.map((idx) => formatSeat(players, idx)).join("、")
       : "（未点选目标）",
     sageSeats,
     goodTwinSeat,
@@ -467,6 +516,8 @@ const buildStepRuntimeContext = ({
     configuredLunaticBluffs,
     lunaticBluffs,
     contextRoles,
+    shugenjaDirection,
+    nightwatchmanFollowUp,
     variables,
     storytellerNote: noteParts.join("；"),
   };
@@ -721,53 +772,32 @@ export const buildStepPresetCards = ({
   }
 
   const buildSnakeCharmerPresetCards = (matchedBoundCards = []) => {
-    const resolved = selection?.snakeCharmerResolved || null;
+    const resolved =
+      selection?.followUpNotify?.kind === "snakecharmer"
+        ? selection.followUpNotify
+        : null;
+    if (!resolved) return [];
     const isPhilosopher = step.sourceRoleId === "philosopher";
-    let actorIndex = step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
-    let targetIndex = -1;
-    let newDemonRole = null;
-    let newDemonAlignment = "evil";
-    let newCharmerRole = null;
-    let newCharmerAlignment = "good";
-
-    if (resolved) {
-      actorIndex =
-        typeof resolved.actorIndex === "number"
-          ? resolved.actorIndex
-          : actorIndex;
-      targetIndex =
-        typeof resolved.targetIndex === "number" ? resolved.targetIndex : -1;
-      newDemonRole =
-        getRoleFromMap(roles, resolved.newDemonRoleId) ||
-        players[actorIndex]?.role ||
-        null;
-      newDemonAlignment = resolved.newDemonAlignment || "evil";
-      newCharmerRole =
-        getRoleFromMap(
-          roles,
-          resolved.newCharmerRoleId ||
-            (isPhilosopher ? "philosopher" : "snakecharmer"),
-        ) ||
-        players[targetIndex]?.role ||
-        null;
-      newCharmerAlignment = resolved.newCharmerAlignment || "good";
-    } else if (step.abilityActive && ctx.selectedPlayers.length === 1) {
-      targetIndex = ctx.selectedPlayers[0];
-      const targetPlayer = players[targetIndex];
-      if (targetPlayer?.role?.team !== "demon") return [];
-      const actorPlayer = actorIndex >= 0 ? players[actorIndex] : null;
-      newDemonRole = targetPlayer.role;
-      newDemonAlignment = getPlayerAlignment(targetPlayer);
-      newCharmerRole =
-        getRoleFromMap(roles, isPhilosopher ? "philosopher" : "snakecharmer") ||
-        actorPlayer?.role ||
-        null;
-      newCharmerAlignment = actorPlayer
-        ? getPlayerAlignment(actorPlayer)
-        : "good";
-    } else {
-      return [];
-    }
+    const actorIndex =
+      typeof resolved.actorIndex === "number"
+        ? resolved.actorIndex
+        : step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+    const targetIndex =
+      typeof resolved.targetIndex === "number" ? resolved.targetIndex : -1;
+    const newDemonRole =
+      getRoleFromMap(roles, resolved.newDemonRoleId) ||
+      players[actorIndex]?.role ||
+      null;
+    const newDemonAlignment = resolved.newDemonAlignment || "evil";
+    const newCharmerRole =
+      getRoleFromMap(
+        roles,
+        resolved.newCharmerRoleId ||
+          (isPhilosopher ? "philosopher" : "snakecharmer"),
+      ) ||
+      players[targetIndex]?.role ||
+      null;
+    const newCharmerAlignment = resolved.newCharmerAlignment || "good";
 
     if (!newDemonRole?.id) return [];
 
@@ -825,13 +855,67 @@ export const buildStepPresetCards = ({
       defaultActive: true,
     });
 
-    if (selection?.followUpNotify?.kind === "snakecharmer") {
-      return [oldDemonCard];
+    if (resolved.stage === "newDemon") {
+      return [newDemonCard];
     }
-    return [newDemonCard];
+    return [oldDemonCard];
   };
 
   if (boundCards.length) {
+    if (step.roleId === "yinyangshi") {
+      const slots = selection?.characterSlots || {};
+      if (!roles || !validYinyangshi(step, slots, players, roles)) return [];
+    }
+    if (step.roleId === "nightwatchman") {
+      if (!ctx.nightwatchmanFollowUp) return [];
+      const targetIdx =
+        Number.isInteger(ctx.nightwatchmanFollowUp.targetIndex) &&
+        ctx.nightwatchmanFollowUp.targetIndex >= 0
+          ? ctx.nightwatchmanFollowUp.targetIndex
+          : ctx.selectedPlayers[0];
+      const wakeNote =
+        Number.isInteger(targetIdx) && targetIdx >= 0
+          ? `唤醒${targetIdx + 1}号玩家`
+          : "";
+      return boundCards.map((card, idx) => {
+        const dynamicRoles = card.showTokens ? ctx.contextRoles : [];
+        const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
+        const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
+        return makePresetCard({
+          id: card.id,
+          sourceCardId: card.id,
+          title: card.title,
+          content: interpolateCueContent(card.content, ctx.variables),
+          icon: card.icon || "🔦",
+          fontSize: card.fontSize || 50,
+          roles: cardRoles,
+          storytellerNote: wakeNote || ctx.storytellerNote,
+          badge: "角色绑定",
+          defaultActive: idx === 0,
+        });
+      });
+    }
+    if (step.roleId === "shugenja" && !ctx.shugenjaDirection) return [];
+    if (
+      step.roleId === "langzhong" &&
+      (ctx.selectedPlayers.length !== 1 || !selection?.secretWord?.trim())
+    ) {
+      return [];
+    }
+    if (step.roleId === "dianxiaoer" && ctx.selectedPlayers.length !== 2) {
+      return [];
+    }
+    if (step.roleId === "highpriestess" && ctx.selectedPlayers.length !== 1) {
+      return [];
+    }
+    if (step.roleId === "pixie" && !ctx.contextRoles.length) return [];
+    if (step.roleId === "alchemist" && !ctx.selectedRole?.id) return [];
+    if (
+      (step.roleId === "steward" || step.roleId === "bingbi") &&
+      ctx.selectedPlayers.length !== 1
+    ) {
+      return [];
+    }
     if (step.roleId === "snakecharmer") {
       return buildSnakeCharmerPresetCards(boundCards);
     }

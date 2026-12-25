@@ -261,6 +261,8 @@ module.exports = {
           "**/node_modules/**",
           "**/plugins/storyteller-assistant/copy/overrides.json",
           "**/plugins/storyteller-assistant/cue/cards.json",
+          "**/src/editions.json",
+          "**/src/editionTabs.json",
         ],
       };
     }

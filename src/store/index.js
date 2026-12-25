@@ -7,6 +7,7 @@ import session from "./modules/session";
 import pluginHost from "../pluginHost";
 import plugins from "../../plugins";
 import editionJSON from "../editions.json";
+import { getEditions, getEditionById } from "../editionsStorage";
 import rolesJSON from "../roles.json";
 import fabledJSON from "../fabled.json";
 import jinxesJSON from "../hatred.json";
@@ -128,7 +129,7 @@ const store = new Vuex.Store({
       roles: false,
       voteHistory: false,
     },
-    edition: editionJSONbyId.get("tb"),
+    edition: getEditionById("tb") || getEditions()[0] || editionJSONbyId.get("tb"),
     isEditionSelected: false,
     roles: getRolesByEdition(),
     otherTravelers: getTravelersNotInEdition(),
@@ -287,6 +288,8 @@ const store = new Vuex.Store({
       const FALLBACK_GLOBAL_NAMES = {
         drunk: ["是酒鬼", "Drunk"],
         marionette: ["是提线木偶", "Is the Marionette"],
+        lunatic: ["是疯子", "Is the Lunatic"],
+        wudaozhe: ["是悟道者", "Is the Wudaozhe"],
       };
       const fallbackNames = FALLBACK_GLOBAL_NAMES[roleId];
       const player = state.players.players[playerIndex];
@@ -309,11 +312,24 @@ const store = new Vuex.Store({
       }
       const previousRole = player.role;
       if (previousRole?.id !== roleId) {
+        const shouldResetAlignment =
+          roleId === "marionette" || roleId === "lunatic";
+        state.players.players.forEach((other, otherIndex) => {
+          if (otherIndex === playerIndex) return;
+          if (other?.role?.id !== roleId) return;
+          if (!other.gainedRole || !other.gainedRole.id) return;
+          dispatch("changePlayerRole", {
+            playerIndex: otherIndex,
+            role: other.gainedRole,
+            gainedRole: null,
+            preserveAlignment: shouldResetAlignment ? false : undefined,
+          });
+        });
         dispatch("changePlayerRole", {
           playerIndex,
           role: targetRole,
           gainedRole: previousRole?.id ? previousRole : null,
-          preserveAlignment: roleId === "marionette" ? false : undefined,
+          preserveAlignment: shouldResetAlignment ? false : undefined,
         });
       }
       return true;
@@ -431,8 +447,12 @@ const store = new Vuex.Store({
       );
     },
     setEdition(state, edition) {
-      if (editionJSONbyId.has(edition.id)) {
-        state.edition = editionJSONbyId.get(edition.id);
+      const resolvedEdition =
+        edition && edition.id && edition.id !== "custom"
+          ? getEditionById(edition.id) || editionJSONbyId.get(edition.id)
+          : null;
+      if (resolvedEdition) {
+        state.edition = resolvedEdition;
         state.roles = getRolesByEdition(state.edition);
         state.otherTravelers = getTravelersNotInEdition(state.edition);
       } else {

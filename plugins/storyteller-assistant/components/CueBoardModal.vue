@@ -318,7 +318,11 @@
                       <SeatText
                         v-for="(seg, segIdx) in line"
                         :key="segIdx"
-                        :style="seg.color ? { color: seg.color } : null"
+                        :style="
+                          seg.color
+                            ? { color: seg.color, '--sa-seat-bg': seg.color }
+                            : null
+                        "
                         :text="seg.text"
                       />
                     </template>
@@ -1552,6 +1556,32 @@ $parchment-muted: rgba(239, 228, 204, 0.72);
 
   .preview-line {
     min-height: 0.6em;
+  }
+
+  ::v-deep .sa-seat-sup {
+    font-size: 0.36em;
+    min-width: 1.34em;
+    height: 1.34em;
+    padding: 0 0.22em;
+    transform: translateY(-1.25em);
+    margin-right: 0.12em;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.22) 0%,
+        rgba(0, 0, 0, 0.14) 100%
+      ),
+      var(--sa-seat-bg, #fff6e5);
+    color: #1a130b;
+  }
+
+  .theme-parchment & ::v-deep .sa-seat-sup {
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(0, 0, 0, 0.18) 100%
+      ),
+      var(--sa-seat-bg, #543419);
+    color: #fbf6ec;
   }
 }
 

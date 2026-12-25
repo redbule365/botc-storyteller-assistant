@@ -70,6 +70,7 @@ const faIcons = [
   "MinusCircle",
   "Moon",
   "Palette",
+  "Pen",
   "PeopleArrows",
   "Play",
   "PlusCircle",

@@ -1,5 +1,7 @@
 const fs = require("fs");
 const path = require("path");
+const http = require("http");
+const https = require("https");
 
 const OVERRIDES_FILE = path.resolve(__dirname, "../copy/overrides.json");
 const DISPLAY_PATH = "plugins/storyteller-assistant/copy/overrides.json";
@@ -9,7 +11,20 @@ const CUE_CARDS_FILE = path.resolve(__dirname, "../cue/cards.json");
 const CUE_DISPLAY_PATH = "plugins/storyteller-assistant/cue/cards.json";
 const CUE_API_PATH = "/__storyteller_copy_api/cue-cards";
 
-const MAX_BODY_BYTES = 1024 * 1024;
+const EDITIONS_FILE = path.resolve(__dirname, "../../../src/editions.json");
+const EDITIONS_DISPLAY_PATH = "src/editions.json";
+const EDITION_TABS_FILE = path.resolve(
+  __dirname,
+  "../../../src/editionTabs.json",
+);
+const EDITION_TABS_DISPLAY_PATH = "src/editionTabs.json";
+const EDITIONS_ASSETS_DIR = path.resolve(
+  __dirname,
+  "../../../src/assets/editions",
+);
+const EDITIONS_API_PATH = "/__storyteller_copy_api/editions";
+
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -173,6 +188,251 @@ const readCueCardsFile = () => {
   return sanitizeCueConfigPayload(JSON.parse(raw));
 };
 
+const dedupeStrings = (list) => {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const result = [];
+  list.forEach((item) => {
+    const str = typeof item === "string" ? item.trim() : "";
+    if (!str || seen.has(str)) return;
+    seen.add(str);
+    result.push(str);
+  });
+  return result;
+};
+
+const sanitizeEditionTabsPayload = (rawTabs) => {
+  const source = Array.isArray(rawTabs) ? rawTabs : [];
+  const seen = new Set();
+  const tabs = [];
+  const customAll = source.find((item) => isPlainObject(item) && item.id === "all");
+  tabs.push({
+    id: "all",
+    label:
+      typeof customAll?.label === "string" && customAll.label.trim()
+        ? customAll.label.trim()
+        : "全部",
+    isBuiltin: true,
+  });
+  seen.add("all");
+
+  source.forEach((item, index) => {
+    if (!isPlainObject(item)) return;
+    const id =
+      typeof item.id === "string" && item.id.trim()
+        ? item.id.trim()
+        : `tab_${index}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    const entry = {
+      id,
+      label:
+        typeof item.label === "string" && item.label.trim()
+          ? item.label.trim()
+          : id,
+      isBuiltin: Boolean(item.isBuiltin),
+    };
+    if (item.hidden) {
+      entry.hidden = true;
+    }
+    tabs.push(entry);
+  });
+  return tabs;
+};
+
+const sanitizeEditionsArrayPayload = (rawEditions) => {
+  const source = Array.isArray(rawEditions) ? rawEditions : [];
+  const seen = new Set();
+  const editions = [];
+  source.forEach((raw, index) => {
+    if (!isPlainObject(raw)) return;
+    const id =
+      typeof raw.id === "string" && raw.id.trim()
+        ? raw.id.trim()
+        : `custom_edition_${index}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    const isOfficial = Boolean(raw.isOfficial);
+    const isTeensyville = Boolean(raw.isTeensyville);
+    const next = {
+      id,
+      name:
+        typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : id,
+      author: typeof raw.author === "string" ? raw.author.trim() : "",
+      description: typeof raw.description === "string" ? raw.description : "",
+      playerRange:
+        typeof raw.playerRange === "string" && raw.playerRange.trim()
+          ? raw.playerRange.trim()
+          : isTeensyville
+          ? "支持5 - 6"
+          : "支持7 - 15",
+      level:
+        typeof raw.level === "string" && raw.level.trim()
+          ? raw.level.trim()
+          : "进阶",
+      roles: dedupeStrings(raw.roles),
+      isOfficial,
+    };
+
+    const minPlayers = Number(raw.minPlayers);
+    if (Number.isFinite(minPlayers) && minPlayers > 0) {
+      next.minPlayers = Math.round(minPlayers);
+    }
+    const maxPlayers = Number(raw.maxPlayers);
+    if (Number.isFinite(maxPlayers) && maxPlayers > 0) {
+      next.maxPlayers = Math.round(maxPlayers);
+    }
+    if (isTeensyville) {
+      next.isTeensyville = true;
+      if (!next.maxPlayers || next.maxPlayers > 6) {
+        next.maxPlayers = 6;
+      }
+    }
+    if (raw.isMedium) {
+      next.isMedium = true;
+    }
+    if (typeof raw.category === "string" && raw.category.trim()) {
+      next.category = raw.category.trim();
+    }
+    if (Array.isArray(raw.fabled)) {
+      const fabled = dedupeStrings(raw.fabled);
+      if (fabled.length) next.fabled = fabled;
+    }
+    if (Array.isArray(raw.jinxes)) {
+      const jinxes = raw.jinxes
+        .filter((item) => typeof item === "string" && item.trim())
+        .map((item) => item.trim());
+      if (jinxes.length) next.jinxes = jinxes;
+    }
+    if (Array.isArray(raw.tabs)) {
+      next.tabs = dedupeStrings(raw.tabs).filter((tabId) => tabId !== "all");
+    }
+    if (raw.hidden) {
+      next.hidden = true;
+    }
+    if (typeof raw.coverImage === "string" && raw.coverImage.trim()) {
+      next.coverImage = raw.coverImage.trim();
+    }
+    editions.push(next);
+  });
+  return editions;
+};
+
+const readEditionsProjectConfig = () => {
+  const editions = fs.existsSync(EDITIONS_FILE)
+    ? sanitizeEditionsArrayPayload(
+        JSON.parse(fs.readFileSync(EDITIONS_FILE, "utf8")),
+      )
+    : [];
+  const tabs = fs.existsSync(EDITION_TABS_FILE)
+    ? sanitizeEditionTabsPayload(
+        JSON.parse(fs.readFileSync(EDITION_TABS_FILE, "utf8")),
+      )
+    : sanitizeEditionTabsPayload([]);
+  return {
+    version: 1,
+    updatedAt: "",
+    editions,
+    tabs,
+  };
+};
+
+const downloadBinaryBuffer = (urlStr, redirectCount = 0) =>
+  new Promise((resolve, reject) => {
+    if (redirectCount > 5) {
+      reject(new Error("重定向次数过多"));
+      return;
+    }
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(urlStr);
+    } catch (err) {
+      reject(new Error("无效图片地址"));
+      return;
+    }
+    const client = parsedUrl.protocol === "https:" ? https : http;
+    const req = client.get(
+      urlStr,
+      {
+        headers: {
+          "User-Agent": "BOTC-Storyteller-Assistant/1.0",
+        },
+        timeout: 12000,
+      },
+      (response) => {
+        if (
+          response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          response.headers.location
+        ) {
+          const nextUrl = new URL(response.headers.location, urlStr).toString();
+          response.resume();
+          downloadBinaryBuffer(nextUrl, redirectCount + 1)
+            .then(resolve)
+            .catch(reject);
+          return;
+        }
+        if (response.statusCode !== 200) {
+          response.resume();
+          reject(new Error(`HTTP ${response.statusCode}`));
+          return;
+        }
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => resolve(Buffer.concat(chunks)));
+        response.on("error", reject);
+      },
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error("下载超时"));
+    });
+    req.on("error", reject);
+  });
+
+const persistCoverImages = async (editions) => {
+  const savedCovers = [];
+  const failedCovers = [];
+  if (!fs.existsSync(EDITIONS_ASSETS_DIR)) {
+    fs.mkdirSync(EDITIONS_ASSETS_DIR, { recursive: true });
+  }
+
+  for (let i = 0; i < editions.length; i += 1) {
+    const edition = editions[i];
+    const cover = edition.coverImage;
+    if (!cover) continue;
+    const safeId = edition.id.replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!safeId) continue;
+    const targetFile = path.join(EDITIONS_ASSETS_DIR, `${safeId}.png`);
+
+    if (cover.startsWith("data:image/")) {
+      const commaIdx = cover.indexOf(",");
+      if (commaIdx > -1) {
+        try {
+          const buffer = Buffer.from(cover.slice(commaIdx + 1), "base64");
+          fs.writeFileSync(targetFile, buffer);
+          delete edition.coverImage;
+          savedCovers.push(edition.id);
+        } catch (err) {
+          failedCovers.push({ id: edition.id, error: err.message });
+        }
+      }
+    } else if (/^https?:\/\//i.test(cover)) {
+      try {
+        const buffer = await downloadBinaryBuffer(cover);
+        if (buffer && buffer.length > 0) {
+          fs.writeFileSync(targetFile, buffer);
+          delete edition.coverImage;
+          savedCovers.push(edition.id);
+        }
+      } catch (err) {
+        failedCovers.push({ id: edition.id, error: err.message });
+      }
+    }
+  }
+
+  return { savedCovers, failedCovers };
+};
+
 const sendJson = (res, statusCode, payload) => {
   res.statusCode = statusCode;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -296,13 +556,76 @@ const createCopyAdminMiddleware = () => (req, res, next) => {
     return sendJson(res, 405, { error: "仅支持 GET 与 POST 请求。" });
   }
 
+  if (urlPath === EDITIONS_API_PATH) {
+    if (req.method === "GET") {
+      try {
+        const config = readEditionsProjectConfig();
+        return sendJson(res, 200, {
+          available: true,
+          filePath: EDITIONS_DISPLAY_PATH,
+          tabsFilePath: EDITION_TABS_DISPLAY_PATH,
+          config,
+        });
+      } catch (err) {
+        return sendJson(res, 500, {
+          error: `读取项目剧本配置文件失败：${err.message}`,
+        });
+      }
+    }
+
+    if (req.method === "POST") {
+      readJsonBody(req, res, async (parsed) => {
+        try {
+          const source = isPlainObject(parsed.config) ? parsed.config : parsed;
+          const editions = sanitizeEditionsArrayPayload(source.editions);
+          const tabs = sanitizeEditionTabsPayload(source.tabs);
+          const { savedCovers, failedCovers } =
+            await persistCoverImages(editions);
+          fs.writeFileSync(
+            EDITIONS_FILE,
+            `${JSON.stringify(editions, null, 2)}\n`,
+            "utf8",
+          );
+          fs.writeFileSync(
+            EDITION_TABS_FILE,
+            `${JSON.stringify(tabs, null, 2)}\n`,
+            "utf8",
+          );
+          sendJson(res, 200, {
+            ok: true,
+            filePath: EDITIONS_DISPLAY_PATH,
+            tabsFilePath: EDITION_TABS_DISPLAY_PATH,
+            savedCovers,
+            failedCovers,
+            config: {
+              version: 1,
+              updatedAt: new Date().toISOString(),
+              editions,
+              tabs,
+            },
+          });
+        } catch (err) {
+          sendJson(res, 500, {
+            error: `写入项目剧本配置文件失败：${err.message}`,
+          });
+        }
+      });
+      return undefined;
+    }
+
+    return sendJson(res, 405, { error: "仅支持 GET 与 POST 请求。" });
+  }
+
   return next();
 };
 
 module.exports = {
   API_PATH,
   CUE_API_PATH,
+  EDITIONS_API_PATH,
   OVERRIDES_FILE,
   CUE_CARDS_FILE,
+  EDITIONS_FILE,
+  EDITION_TABS_FILE,
   createCopyAdminMiddleware,
 };

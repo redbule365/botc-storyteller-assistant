@@ -17,7 +17,7 @@
               <font-awesome-icon icon="glass-cheers" />
             </span>
             <h3 id="finish-game-modal-title" class="finish-modal-title">
-              结束对局
+              {{ finishModalTitle }}
             </h3>
           </div>
           <button
@@ -215,6 +215,8 @@
 </template>
 
 <script>
+import { resolveUiCopy } from "../../copy/storage";
+
 const DEFAULT_REASON = "说书人裁定";
 
 const QUICK_REASONS = {
@@ -237,6 +239,12 @@ export default {
     };
   },
   computed: {
+    finishModalTitle() {
+      return resolveUiCopy(
+        this.$store?.state?.storyteller?.copyOverrides,
+        "finishGameModalTitle",
+      );
+    },
     quickReasons() {
       return QUICK_REASONS[this.winner] || [];
     },

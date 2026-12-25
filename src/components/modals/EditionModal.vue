@@ -4,9 +4,7 @@
       <div
         class="intro-cover"
         :style="{
-          backgroundImage: `url(${require(
-            '../../assets/editions/' + introEdition.id + '.png',
-          )})`,
+          backgroundImage: `url(${getEditionCoverUrl(introEdition)})`,
         }"
       ></div>
       <h3>{{ introEdition.name }}</h3>
@@ -37,46 +35,24 @@
       </div>
     </div>
     <div v-else-if="!isCustom" class="edition-picker">
-      <h3>选择剧本：</h3>
-      <div class="edition-group">
-        <div class="edition-group-title">官方剧本</div>
-        <ul class="editions">
-          <li
-            v-for="edition in officialEditions"
-            class="edition"
-            :class="[
-              'edition-' + edition.id,
-              { active: isCurrentEdition(edition) },
-            ]"
-            :key="edition.id"
-            @click="selectEdition(edition)"
-          >
-            <div
-              class="edition-cover"
-              :style="{
-                backgroundImage: `url(${require(
-                  '../../assets/editions/' + edition.id + '.png',
-                )})`,
-              }"
-            ></div>
-            <div class="edition-name">{{ edition.name }}</div>
-            <div class="edition-meta">{{ edition.playerRange }}</div>
-            <div class="edition-meta">难度：{{ edition.level }}</div>
-            <button
-              type="button"
-              class="edition-intro-btn"
-              @click.stop="introEdition = edition"
-            >
-              剧本简介&gt;&gt;
-            </button>
-          </li>
-        </ul>
+      <div class="edition-tabs" role="tablist" aria-label="剧本分类筛选">
+        <button
+          v-for="tab in editionTabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          class="edition-tab"
+          :class="{ active: activeTab === tab.id }"
+          :aria-selected="activeTab === tab.id"
+          @click="activeTab = tab.id"
+        >
+          {{ tab.label }}
+        </button>
       </div>
-      <div v-if="featuredEditions.length" class="edition-group">
-        <div class="edition-group-title">精选剧本</div>
+      <div class="edition-group edition-group-filtered">
         <ul class="editions editions-featured">
           <li
-            v-for="edition in featuredEditions"
+            v-for="edition in filteredEditions"
             class="edition"
             :class="[
               'edition-' + edition.id,
@@ -88,9 +64,7 @@
             <div
               class="edition-cover"
               :style="{
-                backgroundImage: `url(${require(
-                  '../../assets/editions/' + edition.id + '.png',
-                )})`,
+                backgroundImage: `url(${getEditionCoverUrl(edition)})`,
               }"
             ></div>
             <div class="edition-name">{{ edition.name }}</div>
@@ -170,7 +144,12 @@
 </template>
 
 <script>
-import editionJSON from "../../editions";
+import {
+  getVisibleEditions,
+  getVisibleEditionTabs,
+  matchesEditionTab,
+  subscribeEditionsStorage,
+} from "../../editionsStorage";
 import { mapActions, mapMutations, mapState } from "vuex";
 import Modal from "./Modal";
 
@@ -180,7 +159,10 @@ export default {
   },
   data: function () {
     return {
-      editions: editionJSON,
+      editions: getVisibleEditions(),
+      activeTab: "all",
+      editionTabs: getVisibleEditionTabs(),
+      unsubscribeEditions: null,
       isCustom: false,
       introEdition: null,
       scripts: [
@@ -211,14 +193,24 @@ export default {
       ],
     };
   },
+  created() {
+    this.unsubscribeEditions = subscribeEditionsStorage(() => {
+      this.reloadEditionsConfig();
+    });
+  },
+  beforeDestroy() {
+    if (this.unsubscribeEditions) {
+      this.unsubscribeEditions();
+      this.unsubscribeEditions = null;
+    }
+  },
   computed: {
     ...mapState(["modals"]),
     ...mapState({ currentEdition: "edition" }),
-    officialEditions() {
-      return this.editions.filter((edition) => edition.isOfficial);
-    },
-    featuredEditions() {
-      return this.editions.filter((edition) => !edition.isOfficial);
+    filteredEditions() {
+      return this.editions.filter((edition) =>
+        matchesEditionTab(edition, this.activeTab),
+      );
     },
     isCustomActive() {
       return Boolean(
@@ -233,6 +225,26 @@ export default {
     },
   },
   methods: {
+    reloadEditionsConfig() {
+      this.editions = getVisibleEditions();
+      this.editionTabs = getVisibleEditionTabs();
+      if (!this.editionTabs.some((tab) => tab.id === this.activeTab)) {
+        this.activeTab = "all";
+      }
+    },
+    getEditionCoverUrl(edition) {
+      if (edition && edition.coverImage) {
+        return edition.coverImage;
+      }
+      if (edition && edition.id) {
+        try {
+          return require("../../assets/editions/" + edition.id + ".png");
+        } catch (e) {
+          // fallback below
+        }
+      }
+      return require("../../assets/editions/custom.png");
+    },
     isCurrentEdition(edition) {
       return Boolean(
         edition && this.currentEdition && this.currentEdition.id === edition.id,
@@ -241,6 +253,7 @@ export default {
     closeModal() {
       this.introEdition = null;
       this.isCustom = false;
+      this.activeTab = "all";
       this.toggleModal("edition");
     },
     selectEdition(edition) {
@@ -342,20 +355,79 @@ export default {
   width: 980px;
   max-width: 100%;
   margin: 0 auto;
-  padding: 14px 16px 8px;
-  h3 {
-    font-family: inherit;
-    font-size: 16px;
+  padding: 6px 16px 8px;
+}
+
+.edition-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+  margin: 0 auto 18px;
+  border-bottom: 1px solid rgba(247, 215, 136, 0.16);
+}
+
+.edition-tab {
+  position: relative;
+  padding: 6px 4px 10px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.6px;
+  color: #b4b0a6;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    text-shadow 180ms ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      rgba(247, 215, 136, 0.25) 0%,
+      #f7d788 50%,
+      rgba(247, 215, 136, 0.25) 100%
+    );
+    box-shadow: 0 0 8px rgba(245, 200, 100, 0.5);
+    opacity: 0;
+    transform: scaleX(0.4);
+    transition:
+      opacity 200ms ease,
+      transform 220ms ease;
+  }
+
+  &:hover {
+    color: #f3d999;
+    text-shadow: 0 0 10px rgba(245, 200, 100, 0.28);
+  }
+
+  &.active {
+    color: #f7d788;
     font-weight: 600;
-    color: #dcdcdc;
-    margin: 0 0 22px;
-    text-align: center;
-    letter-spacing: 1px;
+    text-shadow: 0 0 12px rgba(245, 200, 100, 0.36);
+
+    &::after {
+      opacity: 1;
+      transform: scaleX(1);
+    }
   }
 }
 
 .edition-group {
   margin-bottom: 18px;
+}
+
+.edition-group-filtered {
+  min-height: 220px;
 }
 
 .edition-group-title {
@@ -382,10 +454,10 @@ ul.editions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 20px 24px;
+    gap: 16px 14px;
 
     .edition {
-      width: 176px;
+      width: 174px;
     }
   }
 }
@@ -639,9 +711,15 @@ ul.editions .edition {
 }
 
 @media (max-width: 780px) {
-  ul.editions {
+  ul.editions,
+  ul.editions.editions-featured {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+
+    .edition {
+      width: auto;
+    }
   }
   .edition-cover {
     height: 88px;

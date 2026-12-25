@@ -8,59 +8,7 @@
   >
     <!-- Top floating HUD (subtle, never leaks grimoire behind) -->
     <div class="cue-hud" :class="{ hidden: hudHidden }" @click.stop>
-      <div class="hud-group">
-        <button
-          v-if="cards.length > 1"
-          class="hud-btn"
-          type="button"
-          :disabled="activeIndex <= 0"
-          @click="prevCard"
-          title="上一张卡片"
-        >
-          <font-awesome-icon icon="undo" />
-          <span>上一张</span>
-        </button>
-        <span v-if="cards.length > 1" class="hud-counter">
-          {{ activeIndex + 1 }} / {{ cards.length }}
-        </span>
-        <button
-          v-if="cards.length > 1"
-          class="hud-btn"
-          type="button"
-          :disabled="activeIndex >= cards.length - 1"
-          @click="nextCard"
-          title="下一张卡片"
-        >
-          <span>下一张</span>
-          <font-awesome-icon icon="forward" />
-        </button>
-        <div v-if="isNumericCard" class="hud-number-stepper">
-          <button
-            class="hud-btn hud-step-btn"
-            type="button"
-            :disabled="currentNumericValue <= 0"
-            @click="adjustNumber(-1)"
-            title="数字减 1"
-            aria-label="数字减 1"
-          >
-            −
-          </button>
-          <span class="hud-counter hud-number-value">
-            {{ currentNumericValue }}
-          </span>
-          <button
-            class="hud-btn hud-step-btn"
-            type="button"
-            @click="adjustNumber(1)"
-            title="数字加 1"
-            aria-label="数字加 1"
-          >
-            +
-          </button>
-        </div>
-      </div>
-
-      <div class="hud-group">
+      <div class="hud-group hud-group-left">
         <button
           class="hud-btn hud-icon-btn"
           type="button"
@@ -91,6 +39,64 @@
         >
           <font-awesome-icon icon="lock" />
         </button>
+      </div>
+
+      <div
+        v-if="cards.length > 1 || isNumericCard"
+        class="hud-group hud-group-center"
+      >
+        <button
+          v-if="cards.length > 1"
+          class="hud-btn hud-icon-btn"
+          type="button"
+          :disabled="activeIndex <= 0"
+          @click="prevCard"
+          aria-label="上一张卡片"
+          title="上一张卡片"
+        >
+          <font-awesome-icon icon="forward" flip="horizontal" />
+        </button>
+        <span v-if="cards.length > 1" class="hud-counter">
+          {{ activeIndex + 1 }} / {{ cards.length }}
+        </span>
+        <button
+          v-if="cards.length > 1"
+          class="hud-btn hud-icon-btn"
+          type="button"
+          :disabled="activeIndex >= cards.length - 1"
+          @click="nextCard"
+          aria-label="下一张卡片"
+          title="下一张卡片"
+        >
+          <font-awesome-icon icon="forward" />
+        </button>
+        <div v-if="isNumericCard" class="hud-number-stepper">
+          <button
+            class="hud-btn hud-step-btn"
+            type="button"
+            :disabled="currentNumericValue <= 0"
+            @click="adjustNumber(-1)"
+            title="数字减 1"
+            aria-label="数字减 1"
+          >
+            −
+          </button>
+          <span class="hud-counter hud-number-value">
+            {{ currentNumericValue }}
+          </span>
+          <button
+            class="hud-btn hud-step-btn"
+            type="button"
+            @click="adjustNumber(1)"
+            title="数字加 1"
+            aria-label="数字加 1"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div class="hud-group hud-group-right">
         <button
           class="hud-btn hud-icon-btn"
           type="button"
@@ -112,7 +118,7 @@
           aria-label="打开卡片编辑界面"
           title="打开亮牌卡片配置后台（定位当前卡片）"
         >
-          <font-awesome-icon icon="cog" />
+          <font-awesome-icon icon="pen" />
         </button>
         <button
           class="hud-btn hud-icon-btn exit"
@@ -164,7 +170,11 @@
                     <SeatText
                       v-for="(seg, segIdx) in line"
                       :key="segIdx"
-                      :style="seg.color ? { color: seg.color } : null"
+                      :style="
+                        seg.color
+                          ? { color: seg.color, '--sa-seat-bg': seg.color }
+                          : null
+                      "
                       :text="seg.text"
                     />
                   </template>
@@ -464,12 +474,30 @@ export default {
       if (this.cards.length <= 1) return;
       const absX = Math.abs(event.deltaX);
       const absY = Math.abs(event.deltaY);
-      if (absX < 24 || absX <= absY * 1.2) return;
+      const useHorizontal = absX >= 24 && absX > absY * 1.2;
+      const useVertical = !useHorizontal && absY >= 24 && absY > absX * 1.2;
+      if (!useHorizontal && !useVertical) return;
+
+      if (useVertical) {
+        const cardFrame = event.target?.closest?.(".cue-card-frame");
+        if (cardFrame && cardFrame.scrollHeight > cardFrame.clientHeight + 2) {
+          const atTop = cardFrame.scrollTop <= 1;
+          const atBottom =
+            cardFrame.scrollTop + cardFrame.clientHeight >=
+            cardFrame.scrollHeight - 1;
+          if ((event.deltaY < 0 && !atTop) || (event.deltaY > 0 && !atBottom)) {
+            return;
+          }
+        }
+      }
+
       const now = Date.now();
       if (now - this.lastWheelAt < 450) return;
       event.preventDefault();
       this.lastWheelAt = now;
-      const effectiveDelta = this.flipped ? -event.deltaX : event.deltaX;
+      const rawDelta = useHorizontal ? event.deltaX : event.deltaY;
+      const effectiveDelta =
+        useHorizontal && this.flipped ? -rawDelta : rawDelta;
       if (effectiveDelta > 0) {
         this.nextCard();
       } else {
@@ -556,6 +584,10 @@ $gold-bright: #f3dca8;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.hud-group-center {
+  justify-content: center;
 }
 
 .hud-counter {
@@ -787,6 +819,32 @@ $gold-bright: #f3dca8;
   .cue-line {
     min-height: 0.6em;
   }
+
+  ::v-deep .sa-seat-sup {
+    font-size: 0.36em;
+    min-width: 1.34em;
+    height: 1.34em;
+    padding: 0 0.22em;
+    transform: translateY(-1.25em);
+    margin-right: 0.12em;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.22) 0%,
+        rgba(0, 0, 0, 0.14) 100%
+      ),
+      var(--sa-seat-bg, #fff6e5);
+    color: #1a130b;
+  }
+
+  .theme-parchment & ::v-deep .sa-seat-sup {
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.16) 0%,
+        rgba(0, 0, 0, 0.18) 100%
+      ),
+      var(--sa-seat-bg, #543419);
+    color: #fbf6ec;
+  }
 }
 
 .cue-roles-row {
@@ -907,6 +965,11 @@ $gold-bright: #f3dca8;
 @media (max-width: 640px) {
   .cue-hud {
     padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  }
+  .hud-group-center {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
   }
   .hud-btn {
     min-height: 36px;

@@ -131,7 +131,9 @@ export default {
         return "驱魔人 · 唤醒恶魔";
       }
       if (this.currentSelection?.followUpNotify?.kind === "snakecharmer") {
-        return "舞蛇人 · 唤醒原恶魔";
+        return this.currentSelection.followUpNotify.stage === "newDemon"
+          ? "舞蛇人 · 告知新恶魔"
+          : "舞蛇人 · 唤醒原恶魔";
       }
       if (this.currentSelection?.followUpNotify?.kind === "nightwatchman") {
         return "守夜人 · 唤醒玩家";

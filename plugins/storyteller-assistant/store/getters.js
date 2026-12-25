@@ -359,17 +359,23 @@ export default {
       const keep = state.boomStage === "keep";
       return {
         name: "炸弹人",
-        prompt: keep ? "选择保留的三名存活玩家" : "倒数十声，选择被指最多的存活玩家",
+        prompt: resolveUiCopy(
+          state.copyOverrides,
+          keep ? "instantBoomdandyKeepPrompt" : "instantBoomdandyKillPrompt",
+        ),
         count: keep ? 3 : 1,
         selected: state.boomSelection,
       };
     }
-    if (state.pixiePending) return {
-      name: "小精灵",
-      prompt: "是否疯狂地证明自己是" + rootState.roles.get(state.pixiePending)?.name + "？",
-      count: 0,
-      selected: [],
-    };
+    if (state.pixiePending)
+      return {
+        name: "小精灵",
+        prompt: resolveUiCopy(state.copyOverrides, "instantPixiePrompt", {
+          roleName: rootState.roles.get(state.pixiePending)?.name || "",
+        }),
+        count: 0,
+        selected: [],
+      };
     return null;
   },
   isPsychopathPanelActive: (state, getters) =>
@@ -572,6 +578,9 @@ export default {
           : [];
       }
       return info.selectedIndex >= 0 ? [info.selectedIndex] : [];
+    }
+    if (getters.currentSelection?.followUpNotify?.kind === "snakecharmer") {
+      return [];
     }
     return getters.currentSelection.playerIndexes;
   },
@@ -805,11 +814,7 @@ export default {
     ) {
       return false;
     }
-    if (
-      getters.currentSelection.followUpNotify ||
-      (step.roleId === "snakecharmer" &&
-        getters.currentSelection.snakeCharmerResolved)
-    ) {
+    if (getters.currentSelection.followUpNotify) {
       return false;
     }
     return true;
@@ -1114,12 +1119,18 @@ export default {
       null;
     let cerenovusSourceWarning = "";
     if (!activeCerenovusSource) {
-      cerenovusSourceWarning = "洗脑师当前不在场，建议确认是否仍生效";
+      cerenovusSourceWarning = resolveUiCopy(
+        state.copyOverrides,
+        "instantCerenovusAbsentWarning",
+      );
     } else if (
       activeCerenovusSource.isDead &&
       !hasRetainedAbility(activeCerenovusSource, roles)
     ) {
-      cerenovusSourceWarning = "洗脑师已死亡，能力通常已失效";
+      cerenovusSourceWarning = resolveUiCopy(
+        state.copyOverrides,
+        "instantCerenovusDeadWarning",
+      );
     } else {
       const status = getPlayerHealthStatus(activeCerenovusSource, roles);
       if (status !== "healthy") {
@@ -1191,7 +1202,7 @@ export default {
         isDead: Boolean(player.isDead),
         madRoleId: "",
         madRoleName: "",
-        detailText: "不可对自己是外来者保持疯狂",
+        detailText: resolveUiCopy(state.copyOverrides, "instantMutantDetail"),
         sourceWarning,
       });
     });
@@ -2084,6 +2095,14 @@ export default {
       return idx >= 0 ? [idx] : [];
     }
     const followUp = getters.currentSelection?.followUpNotify;
+    if (
+      followUp?.kind === "snakecharmer" &&
+      followUp.stage === "newDemon" &&
+      Number.isInteger(followUp.actorIndex) &&
+      followUp.actorIndex >= 0
+    ) {
+      return [followUp.actorIndex];
+    }
     if (followUp && Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0) {
       return [followUp.targetIndex];
     }

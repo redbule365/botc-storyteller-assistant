@@ -629,6 +629,17 @@ export const pickTbIntroConfig = ({
     return { playerIndexes, characterId: "", zeroOutsiders: false };
   }
 
+  if (roleId === "steward") {
+    if (otherIndexes.length < 1) return null;
+    const pool = shuffleList(otherIndexes, random);
+    const good = pool.filter(
+      (i) => getPlayerAlignment(players[i], roles) === "good",
+    );
+    const playerIndexes =
+      !isDrunkDisguise && good.length >= 1 ? good.slice(0, 1) : pool.slice(0, 1);
+    return { playerIndexes, characterId: "", zeroOutsiders: false };
+  }
+
   if (roleId === "dianxiaoer") {
     if (otherIndexes.length < 2) return null;
     const pool = shuffleList(otherIndexes, random);

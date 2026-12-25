@@ -69,7 +69,7 @@
               v-if="!lastNightDeaths.length && !lastNightRevivals.length"
               class="dawn-label"
             >
-              昨夜平安夜，无人死亡
+              {{ copyText("dayPeacefulNightBanner") }}
             </span>
           </div>
         </div>
@@ -293,7 +293,7 @@
           "
           class="day-summary-empty"
         >
-          今日暂无记录
+          {{ copyText("daySummaryEmpty") }}
         </div>
       </div>
 
@@ -305,7 +305,7 @@
         <div class="inline-prompt execution-prompt">
           <span class="execution-prompt-main">
             <font-awesome-icon icon="gavel" />
-            <span>执行处决</span>
+            <span>{{ copyText("dayExecutionPrompt") }}</span>
           </span>
         </div>
         <div class="target-row">
@@ -313,13 +313,13 @@
             v-if="!currentSelection.playerIndexes.length && isPeacefulDayOption && confirmPeacefulDay"
             class="target-empty is-peaceful-confirm"
           >
-            确认今日平安日，无人被处决？
+            {{ copyText("dayExecutionPeacefulConfirm") }}
           </span>
           <span
             class="target-empty"
             v-else-if="!currentSelection.playerIndexes.length"
           >
-            请点击圆桌中被处决的玩家
+            {{ copyText("dayExecutionSelectEmpty") }}
           </span>
           <div v-else class="target-chips">
             <span
@@ -1160,6 +1160,7 @@
 
 <script>
 import { hasPsychopathAbility } from "../../engine/roles/psychopath";
+import { resolveUiCopy } from "../../copy/storage";
 import { canVote } from "../../engine/rules/voting";
 import { mapGetters, mapState } from "vuex";
 import {
@@ -1522,7 +1523,7 @@ export default {
           ),
         })
       ) {
-        notes.push("恶魔死于处决将触发主谋能力：额外进行一个夜晚和一个白天");
+        notes.push(this.copyText("dayExecutionMastermindNote"));
       }
 
       if (
@@ -1531,7 +1532,7 @@ export default {
         getPlayerRealTeam(target, this.roles) === "minion" &&
         isRoleAbilityActive(this.players, "minstrel", this.roles)
       ) {
-        notes.push("处决爪牙将触发吟游诗人：全员醉酒至明日黄昏");
+        notes.push(this.copyText("dayExecutionMinstrelNote"));
       }
 
       const psychopathEligible = Boolean(
@@ -1540,7 +1541,7 @@ export default {
           isPlayerAbilityActive(target, this.roles),
       );
       if (psychopathEligible) {
-        notes.push("精神病患者被处决：需与提名者猜拳，仅输时死亡");
+        notes.push(this.copyText("dayExecutionPsychopathNote"));
       }
 
       if (!notes.length && !survival.pacifistEligible && !psychopathEligible)
@@ -1634,6 +1635,9 @@ export default {
     },
   },
   methods: {
+    copyText(key, vars) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
+    },
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);
     },

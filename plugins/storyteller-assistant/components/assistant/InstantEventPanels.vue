@@ -88,15 +88,21 @@
       >
         <font-awesome-icon icon="hand-point-right" />
         <span>
-          请点击圆桌中的一名{{
-            evilTwinTaskTargetAlignmentLabel
-          }}玩家作为新对立双子（存活/死亡皆可选）
+          {{
+            copyText("instantEvilTwinPickPrompt", {
+              alignment: evilTwinTaskTargetAlignmentLabel,
+            })
+          }}
         </span>
       </div>
       <div v-else class="alert-pill danger compact">
         <font-awesome-icon icon="exclamation-triangle" />
         <span>
-          当前场上没有可选的{{ evilTwinTaskTargetAlignmentLabel }}玩家
+          {{
+            copyText("instantEvilTwinNoCandidates", {
+              alignment: evilTwinTaskTargetAlignmentLabel,
+            })
+          }}
         </span>
       </div>
 
@@ -265,7 +271,7 @@
       </div>
       <div class="step-identity">
         <div class="step-title-row">
-          <h2 class="role-title">心上人死亡</h2>
+          <h2 class="role-title">{{ copyText("instantSweetheartTitle") }}</h2>
           <span class="team-pill outsider">即时裁定</span>
         </div>
         <p class="instant-sub-meta">
@@ -281,11 +287,14 @@
       <font-awesome-icon icon="exclamation-triangle" />
       <span>
         {{
-          sweetheartDeathWindowInfo.healthStatus === "both"
-            ? "心上人死亡时同时中毒且醉酒，能力通常失效，可直接选择「不触发醉酒」"
-            : sweetheartDeathWindowInfo.healthStatus === "poisoned"
-            ? "心上人死亡时处于中毒状态，能力通常失效，可直接选择「不触发醉酒」"
-            : "心上人死亡时处于醉酒状态，能力通常失效，可直接选择「不触发醉酒」"
+          copyText("instantSweetheartHealthWarning", {
+            status:
+              sweetheartDeathWindowInfo.healthStatus === "both"
+                ? "同时中毒且醉酒"
+                : sweetheartDeathWindowInfo.healthStatus === "poisoned"
+                ? "中毒"
+                : "醉酒",
+          })
         }}
       </span>
     </div>
@@ -293,7 +302,7 @@
     <div v-if="!sweetheartDeathWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
-        <span>点选圆桌中一名玩家，使其永久醉酒</span>
+        <span>{{ copyText("instantSweetheartPickPrompt") }}</span>
       </div>
       <div class="target-row has-action">
         <div class="target-row-main">
@@ -871,7 +880,9 @@
           <h2 class="role-title">落难少女</h2>
           <span class="team-pill outsider">爪牙猜测</span>
         </div>
-        <p class="instant-sub-meta">每局限一次，猜中邪恶直接获胜</p>
+        <p class="instant-sub-meta">
+          {{ copyText("instantAlsaahirSubMeta") }}
+        </p>
       </div>
     </div>
 
@@ -964,7 +975,9 @@
           将陌客当作恶魔击杀
         </label>
       </template>
-      <div v-else class="inline-prompt">点选圆桌中一名存活玩家</div>
+      <div v-else class="inline-prompt">
+        {{ copyText("instantSlayerPickPrompt") }}
+      </div>
       <div class="hub-actions night-bar">
         <div class="night-bar-right eviltwin-actions">
           <button
@@ -1003,7 +1016,9 @@
           <h2 class="role-title">精神病患者</h2>
           <span class="team-pill minion">提名开始前</span>
         </div>
-        <p class="instant-sub-meta">公开选择一名存活玩家使其死亡</p>
+        <p class="instant-sub-meta">
+          {{ copyText("instantPsychopathSubMeta") }}
+        </p>
       </div>
     </div>
 
@@ -1553,7 +1568,9 @@
           <h2 class="role-title">变脸师</h2>
           <span class="team-pill townsfolk">今晚生效</span>
         </div>
-        <p class="instant-sub-meta">选择今晚获得的善良角色，至下个黄昏失效</p>
+        <p class="instant-sub-meta">
+          {{ copyText("instantBianlianshiSubMeta") }}
+        </p>
       </div>
     </div>
 
@@ -1819,37 +1836,41 @@ export default {
                 task.previousTwinPlayerIndex,
               )}）`
             : "原对立双子";
-        return `阵营冲突 · ${prevLabel}与镜像双子同阵营，需立即重选`;
+        return this.copyText("instantEvilTwinConflictReason", {
+          prevTwin: prevLabel,
+        });
       }
       if (task.reason === "recovered") {
-        return "镜像双子恢复清醒健康 · 当前无有效对立双子，需立即重选";
+        return this.copyText("instantEvilTwinRecoveredReason");
       }
-      return "镜像双子新入场 · 需立即为其配置一名对立双子";
+      return this.copyText("instantEvilTwinEnteredReason");
     },
     evilTwinIntroduceReminder() {
       const task = this.activeEvilTwinTask;
       if (!task) return "";
       const twinLabel = this.formatPlayerLabel(task.twinPlayerIndex);
       const roleName = task.newRoleName || "其当前角色";
-      if (this.isNight) {
-        return `立即唤醒镜像双子与新对立双子（${twinLabel}），让双方进行眼神接触，并分别展示对方的角色标记（${roleName} / 镜像双子）。`;
-      }
-      return `请私下告知镜像双子与新对立双子（${twinLabel}）彼此互为对立双子，并分别告知对方的角色（${roleName} / 镜像双子）。`;
+      return this.copyText(
+        this.isNight ? "instantEvilTwinIntroNight" : "instantEvilTwinIntroDay",
+        { twin: twinLabel, roleName },
+      );
     },
     evilTwinRoleChangeReminder() {
       const task = this.activeEvilTwinTask;
       if (!task) return "";
       const twinLabel = this.formatPlayerLabel(task.twinPlayerIndex);
       const newRole = task.newRoleName || "新角色";
-      if (this.isNight) {
-        return `立即唤醒镜像双子，告知其对立双子（${twinLabel}）的角色已变为「${newRole}」。`;
-      }
-      return `请私下告知镜像双子，其对立双子（${twinLabel}）的角色已变为「${newRole}」。`;
+      return this.copyText(
+        this.isNight
+          ? "instantEvilTwinRoleChangeNight"
+          : "instantEvilTwinRoleChangeDay",
+        { twin: twinLabel, roleName: newRole },
+      );
     },
   },
   methods: {
-    copyText(key) {
-      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    copyText(key, vars) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
     },
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);

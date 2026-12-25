@@ -133,7 +133,11 @@
             class="check-meta"
           >
             <template v-if="isSelectingEvilTwinInSetup">
-              请点圆桌{{ evilTwinSetupTargetAlignmentLabel }}玩家
+              {{
+                copyText("setupEvilTwinPickPrompt", {
+                  alignment: evilTwinSetupTargetAlignmentLabel,
+                })
+              }}
             </template>
             <template v-else-if="isEvilTwinConfigured">
               <SeatText
@@ -141,7 +145,11 @@
               />
             </template>
             <template v-else>
-              无{{ evilTwinSetupTargetAlignmentLabel }}玩家
+              {{
+                copyText("setupEvilTwinNoAlignment", {
+                  alignment: evilTwinSetupTargetAlignmentLabel,
+                })
+              }}
             </template>
           </span>
           <button
@@ -347,7 +355,7 @@
             class="check-meta"
           >
             <template v-if="storyteller.selectingRedHerring">
-              请点圆桌善良玩家
+              {{ copyText("setupRedHerringPickPrompt") }}
             </template>
             <template v-else>
               <SeatText :text="formatPlayerLabel(redHerringPlayerIndex)" />
@@ -384,7 +392,7 @@
             class="check-meta"
           >
             <template v-if="storyteller.selectingGrandchild">
-              请点圆桌善良玩家
+              {{ copyText("setupRedHerringPickPrompt") }}
             </template>
             <template v-else>
               <SeatText :text="formatPlayerLabel(grandchildPlayerIndex)" />
@@ -487,7 +495,11 @@
         </div>
 
         <div
-          v-if="!['noble', 'dianxiaoer'].includes(activeTbIntroDraft.roleId)"
+          v-if="
+            !['noble', 'dianxiaoer', 'steward'].includes(
+              activeTbIntroDraft.roleId,
+            )
+          "
           class="hub-actions compact"
         >
           <button
@@ -541,7 +553,9 @@
           <button
             v-if="
               (activeTbIntroDraft.isDrunkDisguise ||
-                ['noble', 'dianxiaoer'].includes(activeTbIntroDraft.roleId)) &&
+                ['noble', 'dianxiaoer', 'steward'].includes(
+                  activeTbIntroDraft.roleId,
+                )) &&
               isActiveTbIntroDraftSaved
             "
             type="button"
@@ -1004,7 +1018,7 @@ export default {
       return (
         Array.isArray(draft.playerIndexes) &&
         draft.playerIndexes.length === this.introTargetCount &&
-        (["noble", "dianxiaoer"].includes(draft.roleId) ||
+        (["noble", "dianxiaoer", "steward"].includes(draft.roleId) ||
           Boolean(draft.characterId))
       );
     },
@@ -1015,6 +1029,18 @@ export default {
         return canShowNobleInfo(targets, this.roles)
           ? ""
           : "所选三人中应恰有一名邪恶玩家";
+      }
+      if (
+        draft?.roleId === "steward" &&
+        !draft.isDrunkDisguise &&
+        draft.playerIndexes.length === 1
+      ) {
+        const p = this.players[draft.playerIndexes[0]];
+        const isGood =
+          p &&
+          (getPlayerAlignment(p, this.roles) === "good" ||
+            canRegisterAsGood(p, this.roles));
+        return isGood ? "" : "所选玩家应为善良玩家";
       }
       if (
         draft?.roleId === "dianxiaoer" &&
@@ -1224,8 +1250,8 @@ export default {
     },
   },
   methods: {
-    copyText(key) {
-      return resolveUiCopy(this.storyteller.copyOverrides, key);
+    copyText(key, vars) {
+      return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
     },
     openRolesModal() {
       this.$store.commit("toggleModal", "roles");

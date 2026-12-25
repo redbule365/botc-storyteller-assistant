@@ -74,6 +74,8 @@ const mapReminder =
 const PERCEIVED_GLOBAL_REMINDERS = {
   drunk: ["是酒鬼", "Drunk"],
   marionette: ["是提线木偶", "Is the Marionette"],
+  lunatic: ["是疯子", "Is the Lunatic"],
+  wudaozhe: ["是悟道者", "Is the Wudaozhe"],
 };
 
 export default {
@@ -104,10 +106,11 @@ export default {
         }
         // add global reminders
         if (role.remindersGlobal && role.remindersGlobal.length) {
-          const hideConvertedGlobal =
+          const currentPlayer = players[this.playerIndex];
+          const hideSelfConvertedGlobal =
             Boolean(PERCEIVED_GLOBAL_REMINDERS[role.id]) &&
-            players.some((p) => p.role && p.role.id === role.id);
-          if (!hideConvertedGlobal) {
+            currentPlayer?.role?.id === role.id;
+          if (!hideSelfConvertedGlobal) {
             reminders = [
               ...reminders,
               ...role.remindersGlobal.map(mapReminder(role)),

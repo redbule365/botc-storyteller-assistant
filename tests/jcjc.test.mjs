@@ -170,6 +170,29 @@ for (const effect of ["", "drunk", "poisoned", "vortox"]) {
   });
 }
 
+test("事务官支持准备阶段配置并在首夜预填", () => {
+  const { store, players } = setup("steward");
+  const items = get(store, "tbIntroSetupItems");
+  assert.equal(items.length, 1);
+  assert.equal(items[0].roleId, "steward");
+  assert.equal(items[0].configured, false);
+
+  store.dispatch("storyteller/beginTbIntroConfiguration", { playerIndex: 0 });
+  store.dispatch("storyteller/toggleTbIntroDraftPlayer", 3);
+  store.dispatch("storyteller/confirmTbIntroConfiguration");
+
+  assert.equal(get(store, "tbIntroSetupItems")[0].configured, true);
+  assert.ok(
+    players[3].reminders.some(
+      (r) => r.role === "steward" && r.name === "得知",
+    ),
+  );
+
+  const step = get(store, "nightSteps").find((s) => s.roleId === "steward");
+  store.commit("storyteller/setReviewStep", step);
+  assert.deepEqual([...get(store, "currentSelection").playerIndexes], [3]);
+});
+
 test("秉笔处决后挂标，当晚得知善良并清标", async () => {
   const { store, players } = setup("bingbi");
   await store.dispatch("storyteller/executeDayTarget", { targetIndex: 0 });

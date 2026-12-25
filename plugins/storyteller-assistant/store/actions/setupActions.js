@@ -853,6 +853,8 @@ export default {
     if (
       draft.roleId === "noble"
         ? draft.playerIndexes.length !== 3
+        : draft.roleId === "steward"
+        ? draft.playerIndexes.length !== 1
         : draft.roleId === "dianxiaoer"
         ? draft.playerIndexes.length !== 2
         : !isZero && (draft.playerIndexes.length !== 2 || !draft.characterId)
@@ -926,6 +928,8 @@ export default {
         ? `准备配置 ${actorPrefix}：本局没有外来者在场（0）`
         : draft.roleId === "noble"
         ? `${actorPrefix}得知：${labels}`
+        : draft.roleId === "steward"
+        ? `${actorPrefix}得知善良玩家：${labels}`
         : draft.roleId === "dianxiaoer"
         ? `准备配置 ${actorPrefix}：${formatPlayerLabel(players, guestIndex)}（熟客）、${formatPlayerLabel(players, drunkPlayerIndex)}（醉酒）`
         : `准备配置 ${actorPrefix}：${labels} 之一是${targetRoleName}`;

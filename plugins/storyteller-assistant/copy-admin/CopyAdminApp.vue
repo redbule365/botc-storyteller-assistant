@@ -1,28 +1,33 @@
 <template>
   <div
     class="copy-admin-shell"
-    :class="{ 'workspace-cue': activeWorkspace === 'cue' }"
+    :class="{
+      'workspace-cue': activeWorkspace === 'cue',
+      'workspace-editions': activeWorkspace === 'editions',
+    }"
   >
     <header class="topbar">
       <div class="topbar-brand">
         <span class="brand-seal" aria-hidden="true">
           <font-awesome-icon icon="book-open" />
         </span>
-        <div>
-          <div class="brand-row">
-            <h1>说书文案配置后台</h1>
-            <span class="edition-tag">
-              暗流涌动 · 梦殒春宵 · 无上愉悦 · 窃窃私语 · 线下说书助手
-            </span>
-          </div>
-          <p class="brand-sub">
-            修改即刻自动写入浏览器本地存储，并实时同步到已打开的魔典页面。
-          </p>
-        </div>
+        <h1>说书人后台</h1>
       </div>
 
-      <div class="workspace-switcher" role="tablist" aria-label="后台模块切换">
+      <div
+        ref="wsSwitcher"
+        class="workspace-switcher"
+        role="tablist"
+        aria-label="后台模块切换"
+      >
+        <span
+          class="ws-tab-indicator"
+          :class="[activeWorkspace, { ready: tabIndicator.ready }]"
+          :style="tabIndicatorStyle"
+          aria-hidden="true"
+        ></span>
         <button
+          ref="wsTab_copy"
           type="button"
           role="tab"
           :aria-selected="activeWorkspace === 'copy'"
@@ -34,6 +39,7 @@
           <span>说书指引文案</span>
         </button>
         <button
+          ref="wsTab_cue"
           type="button"
           role="tab"
           :aria-selected="activeWorkspace === 'cue'"
@@ -43,6 +49,18 @@
         >
           <font-awesome-icon icon="address-card" />
           <span>夜间亮牌卡片</span>
+        </button>
+        <button
+          ref="wsTab_editions"
+          type="button"
+          role="tab"
+          :aria-selected="activeWorkspace === 'editions'"
+          class="ws-tab editions"
+          :class="{ active: activeWorkspace === 'editions' }"
+          @click="switchWorkspace('editions')"
+        >
+          <font-awesome-icon icon="landmark" />
+          <span>剧本博物馆</span>
         </button>
       </div>
 
@@ -54,15 +72,23 @@
       </div>
     </header>
 
-    <CueCardsAdmin
-      v-if="activeWorkspace === 'cue'"
-      :target-role-request="cueTargetRequest"
-      @toast="onCueToast"
-      @cards-change="onCueCardsChange"
-      @open-copy="openCopyForRole"
-    />
+    <transition :name="workspaceTransitionName" mode="out-in">
+      <CueCardsAdmin
+        v-if="activeWorkspace === 'cue'"
+        key="cue"
+        :target-role-request="cueTargetRequest"
+        @toast="onCueToast"
+        @cards-change="onCueCardsChange"
+        @open-copy="openCopyForRole"
+      />
 
-    <div v-else class="copy-workspace">
+      <EditionsAdmin
+        v-else-if="activeWorkspace === 'editions'"
+        key="editions"
+        @toast="onCueToast"
+      />
+
+      <div v-else key="copy" class="copy-workspace">
       <div class="copy-toolbar">
         <div class="copy-toolbar-meta">
           <span
@@ -203,6 +229,29 @@
                 </label>
               </div>
 
+              <div
+                v-if="activeCategory === 'ui'"
+                class="filter-select-row"
+              >
+                <label class="filter-select-wrap">
+                  <span class="sr-only">按阶段分组筛选</span>
+                  <select
+                    v-model="activeUiGroup"
+                    class="filter-select"
+                    aria-label="按阶段分组筛选"
+                  >
+                    <option value="all">全部分组</option>
+                    <option
+                      v-for="groupKey in uiGroupOrder"
+                      :key="groupKey"
+                      :value="groupKey"
+                    >
+                      {{ uiGroupLabels[groupKey] }}
+                    </option>
+                  </select>
+                </label>
+              </div>
+
               <button
                 class="chip modified-toggle"
                 :class="{ active: onlyModified }"
@@ -222,42 +271,71 @@
               </button>
             </div>
 
-            <button
-              v-for="item in filteredItems"
-              :key="item.uid"
-              :data-uid="item.uid"
-              class="catalog-item"
-              :class="{
-                active: selectedUid === item.uid,
-                modified: isItemModified(item),
-              }"
-              @click="selectItem(item.uid)"
+            <div
+              v-for="group in groupedFilteredItems"
+              :key="group.key"
+              class="catalog-group"
             >
-              <span
-                class="item-dot"
-                :class="item.team ? `team-${item.team}` : 'team-ui'"
-              ></span>
-              <div class="item-meta">
-                <div class="item-title-row">
-                  <strong>{{ item.title }}</strong>
-                  <span v-if="isItemModified(item)" class="modified-pill">
-                    已改
-                  </span>
-                </div>
-                <div class="item-sub-row">
-                  <span>{{ item.subtitle }}</span>
-                  <span class="item-badges">
-                    <em
-                      v-for="badge in item.badges"
-                      :key="badge"
-                      class="mini-badge"
-                    >
-                      {{ badge }}
-                    </em>
-                  </span>
-                </div>
+              <button
+                type="button"
+                class="catalog-group-header"
+                @click="toggleGroupCollapse(group.key)"
+              >
+                <span class="group-caret">{{
+                  isGroupCollapsed(group.key) ? "▸" : "▾"
+                }}</span>
+                <strong>{{ group.label }}</strong>
+                <span class="group-count">{{ group.items.length }}</span>
+              </button>
+
+              <div
+                v-show="!isGroupCollapsed(group.key)"
+                class="catalog-group-items"
+              >
+                <button
+                  v-for="item in group.items"
+                  :key="item.uid"
+                  :data-uid="item.uid"
+                  class="catalog-item"
+                  :class="{
+                    active: selectedUid === item.uid,
+                    modified: isItemModified(item),
+                  }"
+                  @click="selectItem(item.uid)"
+                >
+                  <span
+                    class="item-dot"
+                    :class="item.team ? `team-${item.team}` : 'team-ui'"
+                  ></span>
+                  <div class="item-meta">
+                    <div class="item-title-row">
+                      <strong>{{ item.title }}</strong>
+                      <span
+                        v-if="isItemCleared(item)"
+                        class="modified-pill cleared"
+                      >
+                        已清空
+                      </span>
+                      <span v-else-if="isItemModified(item)" class="modified-pill">
+                        已改
+                      </span>
+                    </div>
+                    <div class="item-sub-row">
+                      <span>{{ item.subtitle }}</span>
+                      <span class="item-badges">
+                        <em
+                          v-for="badge in item.badges"
+                          :key="badge"
+                          class="mini-badge"
+                        >
+                          {{ badge }}
+                        </em>
+                      </span>
+                    </div>
+                  </div>
+                </button>
               </div>
-            </button>
+            </div>
           </div>
         </aside>
 
@@ -276,6 +354,7 @@
                 <div>
                   <div class="head-badges">
                     <span
+                      v-if="selectedItem.kind !== 'role'"
                       class="kind-pill"
                       :class="
                         selectedItem.team
@@ -285,7 +364,12 @@
                     >
                       {{ selectedItem.categoryLabel }}
                     </span>
-                    <span class="key-pill">{{ selectedItem.codeId }}</span>
+                    <span
+                      v-if="selectedItem.kind !== 'role'"
+                      class="key-pill"
+                    >
+                      {{ selectedItem.codeId }}
+                    </span>
                     <span
                       v-if="isItemModified(selectedItem)"
                       class="status-pill custom"
@@ -349,6 +433,10 @@
                       selectedItem.raw.id,
                       'ability',
                     ),
+                    cleared: isRoleFieldCleared(
+                      selectedItem.raw.id,
+                      'ability',
+                    ),
                   }"
                 >
                   <div class="field-head">
@@ -366,12 +454,27 @@
                     </div>
                     <div class="field-head-actions">
                       <span class="char-count">
-                        {{ roleDraft.ability.length }} 字
+                        {{
+                          isRoleFieldCleared(selectedItem.raw.id, "ability")
+                            ? "已清空（不显示）"
+                            : `${roleDraft.ability.length} 字`
+                        }}
                       </span>
+                      <button
+                        v-if="
+                          !isRoleFieldCleared(selectedItem.raw.id, 'ability')
+                        "
+                        type="button"
+                        class="link-btn danger"
+                        @click="clearRoleField(selectedItem.raw.id, 'ability')"
+                      >
+                        删除
+                      </button>
                       <button
                         v-if="
                           isRoleFieldModified(selectedItem.raw.id, 'ability')
                         "
+                        type="button"
                         class="link-btn"
                         @click="resetRoleField(selectedItem.raw.id, 'ability')"
                       >
@@ -390,7 +493,7 @@
                         $event.target.value,
                       )
                     "
-                    placeholder="输入角色能力描述…"
+                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
                   ></textarea>
                   <div class="default-compare">
                     <span>默认描述</span>
@@ -405,6 +508,10 @@
                       selectedItem.raw.id,
                       'firstNightReminder',
                     ),
+                    cleared: isRoleFieldCleared(
+                      selectedItem.raw.id,
+                      'firstNightReminder',
+                    ),
                   }"
                 >
                   <div class="field-head">
@@ -414,8 +521,33 @@
                     </div>
                     <div class="field-head-actions">
                       <span class="char-count">
-                        {{ roleDraft.firstNightReminder.length }} 字
+                        {{
+                          isRoleFieldCleared(
+                            selectedItem.raw.id,
+                            "firstNightReminder",
+                          )
+                            ? "已清空（不显示）"
+                            : `${roleDraft.firstNightReminder.length} 字`
+                        }}
                       </span>
+                      <button
+                        v-if="
+                          !isRoleFieldCleared(
+                            selectedItem.raw.id,
+                            'firstNightReminder',
+                          )
+                        "
+                        type="button"
+                        class="link-btn danger"
+                        @click="
+                          clearRoleField(
+                            selectedItem.raw.id,
+                            'firstNightReminder',
+                          )
+                        "
+                      >
+                        删除
+                      </button>
                       <button
                         v-if="
                           isRoleFieldModified(
@@ -423,6 +555,7 @@
                             'firstNightReminder',
                           )
                         "
+                        type="button"
                         class="link-btn"
                         @click="
                           resetRoleField(
@@ -446,7 +579,7 @@
                         $event.target.value,
                       )
                     "
-                    placeholder="输入首夜唤醒指引文案…"
+                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
                   ></textarea>
                   <div class="default-compare">
                     <span>默认文案</span>
@@ -462,6 +595,10 @@
                       selectedItem.raw.id,
                       'otherNightReminder',
                     ),
+                    cleared: isRoleFieldCleared(
+                      selectedItem.raw.id,
+                      'otherNightReminder',
+                    ),
                   }"
                 >
                   <div class="field-head">
@@ -471,8 +608,33 @@
                     </div>
                     <div class="field-head-actions">
                       <span class="char-count">
-                        {{ roleDraft.otherNightReminder.length }} 字
+                        {{
+                          isRoleFieldCleared(
+                            selectedItem.raw.id,
+                            "otherNightReminder",
+                          )
+                            ? "已清空（不显示）"
+                            : `${roleDraft.otherNightReminder.length} 字`
+                        }}
                       </span>
+                      <button
+                        v-if="
+                          !isRoleFieldCleared(
+                            selectedItem.raw.id,
+                            'otherNightReminder',
+                          )
+                        "
+                        type="button"
+                        class="link-btn danger"
+                        @click="
+                          clearRoleField(
+                            selectedItem.raw.id,
+                            'otherNightReminder',
+                          )
+                        "
+                      >
+                        删除
+                      </button>
                       <button
                         v-if="
                           isRoleFieldModified(
@@ -480,6 +642,7 @@
                             'otherNightReminder',
                           )
                         "
+                        type="button"
                         class="link-btn"
                         @click="
                           resetRoleField(
@@ -503,11 +666,102 @@
                         $event.target.value,
                       )
                     "
-                    placeholder="输入其他夜晚唤醒指引文案…"
+                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
                   ></textarea>
                   <div class="default-compare">
                     <span>默认文案</span>
                     <p>{{ selectedItem.raw.defaultOtherNightReminder }}</p>
+                  </div>
+                </div>
+
+                <!-- MERGED ROLE HELPER ITEMS -->
+                <div
+                  v-if="selectedHelperUiItems.length"
+                  class="merged-helper-section"
+                >
+                  <div class="merged-helper-head">
+                    <h3>夜间辅助文案（{{ selectedHelperUiItems.length }}）</h3>
+                    <small>与该角色绑定的夜间交互/判定提示，同步在手札中展示</small>
+                  </div>
+                  <div
+                    v-for="helper in selectedHelperUiItems"
+                    :key="helper.key"
+                    class="field-card"
+                    :class="{
+                      modified: isUiModified(helper.key),
+                      cleared: isUiCleared(helper.key),
+                    }"
+                  >
+                    <div class="field-head">
+                      <div>
+                        <label :for="`editor-helper-${helper.key}`">{{
+                          helper.label
+                        }}</label>
+                        <small>{{ helper.description }}</small>
+                      </div>
+                      <div class="field-head-actions">
+                        <span class="char-count">
+                          {{
+                            isUiCleared(helper.key)
+                              ? "已清空（不显示）"
+                              : `${getUiValue(helper.key).length} 字`
+                          }}
+                        </span>
+                        <button
+                          v-if="!isUiCleared(helper.key)"
+                          type="button"
+                          class="link-btn danger"
+                          @click="clearUiField(helper.key)"
+                        >
+                          删除
+                        </button>
+                        <button
+                          v-if="isUiModified(helper.key)"
+                          type="button"
+                          class="link-btn"
+                          @click="resetUiField(helper.key)"
+                        >
+                          恢复默认
+                        </button>
+                      </div>
+                    </div>
+                    <div
+                      v-if="helper.variables && helper.variables.length"
+                      class="var-chips-bar"
+                    >
+                      <span class="var-chips-label">动态变量（点击插入）</span>
+                      <div class="var-chips-list">
+                        <button
+                          v-for="v in helper.variables"
+                          :key="v.key"
+                          type="button"
+                          class="var-chip-btn"
+                          :title="`插入 {{${v.key}}}（示例：${v.sample}）`"
+                          @click="
+                            insertUiVariable(
+                              helper.key,
+                              v.key,
+                              `helperTextarea-${helper.key}`,
+                            )
+                          "
+                        >
+                          <code v-text="'{{' + v.key + '}}'"></code>
+                          <span>{{ v.label }}</span>
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      :id="`editor-helper-${helper.key}`"
+                      :ref="`helperTextarea-${helper.key}`"
+                      rows="3"
+                      :value="getUiValue(helper.key)"
+                      @input="updateUiField(helper.key, $event.target.value)"
+                      placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
+                    ></textarea>
+                    <div class="default-compare">
+                      <span>默认文案</span>
+                      <p>{{ helper.defaultText }}</p>
+                    </div>
                   </div>
                 </div>
               </template>
@@ -521,6 +775,10 @@
                       selectedItem.raw.id,
                       'roleName',
                     ),
+                    cleared: isSystemFieldCleared(
+                      selectedItem.raw.id,
+                      'roleName',
+                    ),
                   }"
                 >
                   <div class="field-head">
@@ -531,8 +789,21 @@
                     <div class="field-head-actions">
                       <button
                         v-if="
+                          !isSystemFieldCleared(selectedItem.raw.id, 'roleName')
+                        "
+                        type="button"
+                        class="link-btn danger"
+                        @click="
+                          clearSystemField(selectedItem.raw.id, 'roleName')
+                        "
+                      >
+                        删除
+                      </button>
+                      <button
+                        v-if="
                           isSystemFieldModified(selectedItem.raw.id, 'roleName')
                         "
+                        type="button"
                         class="link-btn"
                         @click="
                           resetSystemField(selectedItem.raw.id, 'roleName')
@@ -553,7 +824,7 @@
                         $event.target.value,
                       )
                     "
-                    placeholder="输入系统步骤标题…"
+                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
                   />
                   <div class="default-compare">
                     <span>默认标题</span>
@@ -568,6 +839,10 @@
                       selectedItem.raw.id,
                       'reminder',
                     ),
+                    cleared: isSystemFieldCleared(
+                      selectedItem.raw.id,
+                      'reminder',
+                    ),
                   }"
                 >
                   <div class="field-head">
@@ -577,12 +852,29 @@
                     </div>
                     <div class="field-head-actions">
                       <span class="char-count">
-                        {{ systemDraft.reminder.length }} 字
+                        {{
+                          isSystemFieldCleared(selectedItem.raw.id, "reminder")
+                            ? "已清空（不显示）"
+                            : `${systemDraft.reminder.length} 字`
+                        }}
                       </span>
+                      <button
+                        v-if="
+                          !isSystemFieldCleared(selectedItem.raw.id, 'reminder')
+                        "
+                        type="button"
+                        class="link-btn danger"
+                        @click="
+                          clearSystemField(selectedItem.raw.id, 'reminder')
+                        "
+                      >
+                        删除
+                      </button>
                       <button
                         v-if="
                           isSystemFieldModified(selectedItem.raw.id, 'reminder')
                         "
+                        type="button"
                         class="link-btn"
                         @click="
                           resetSystemField(selectedItem.raw.id, 'reminder')
@@ -603,11 +895,102 @@
                         $event.target.value,
                       )
                     "
-                    placeholder="输入唤醒指引文案…"
+                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
                   ></textarea>
                   <div class="default-compare">
                     <span>默认文案</span>
                     <p>{{ selectedItem.raw.defaultReminder }}</p>
+                  </div>
+                </div>
+
+                <!-- MERGED SYSTEM HELPER ITEMS -->
+                <div
+                  v-if="selectedHelperUiItems.length"
+                  class="merged-helper-section"
+                >
+                  <div class="merged-helper-head">
+                    <h3>夜间辅助文案（{{ selectedHelperUiItems.length }}）</h3>
+                    <small>与该系统步骤绑定的提醒文案</small>
+                  </div>
+                  <div
+                    v-for="helper in selectedHelperUiItems"
+                    :key="helper.key"
+                    class="field-card"
+                    :class="{
+                      modified: isUiModified(helper.key),
+                      cleared: isUiCleared(helper.key),
+                    }"
+                  >
+                    <div class="field-head">
+                      <div>
+                        <label :for="`editor-helper-${helper.key}`">{{
+                          helper.label
+                        }}</label>
+                        <small>{{ helper.description }}</small>
+                      </div>
+                      <div class="field-head-actions">
+                        <span class="char-count">
+                          {{
+                            isUiCleared(helper.key)
+                              ? "已清空（不显示）"
+                              : `${getUiValue(helper.key).length} 字`
+                          }}
+                        </span>
+                        <button
+                          v-if="!isUiCleared(helper.key)"
+                          type="button"
+                          class="link-btn danger"
+                          @click="clearUiField(helper.key)"
+                        >
+                          删除
+                        </button>
+                        <button
+                          v-if="isUiModified(helper.key)"
+                          type="button"
+                          class="link-btn"
+                          @click="resetUiField(helper.key)"
+                        >
+                          恢复默认
+                        </button>
+                      </div>
+                    </div>
+                    <div
+                      v-if="helper.variables && helper.variables.length"
+                      class="var-chips-bar"
+                    >
+                      <span class="var-chips-label">动态变量（点击插入）</span>
+                      <div class="var-chips-list">
+                        <button
+                          v-for="v in helper.variables"
+                          :key="v.key"
+                          type="button"
+                          class="var-chip-btn"
+                          :title="`插入 {{${v.key}}}（示例：${v.sample}）`"
+                          @click="
+                            insertUiVariable(
+                              helper.key,
+                              v.key,
+                              `helperTextarea-${helper.key}`,
+                            )
+                          "
+                        >
+                          <code v-text="'{{' + v.key + '}}'"></code>
+                          <span>{{ v.label }}</span>
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      :id="`editor-helper-${helper.key}`"
+                      :ref="`helperTextarea-${helper.key}`"
+                      rows="3"
+                      :value="getUiValue(helper.key)"
+                      @input="updateUiField(helper.key, $event.target.value)"
+                      placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
+                    ></textarea>
+                    <div class="default-compare">
+                      <span>默认文案</span>
+                      <p>{{ helper.defaultText }}</p>
+                    </div>
                   </div>
                 </div>
               </template>
@@ -616,7 +999,10 @@
               <template v-else>
                 <div
                   class="field-card"
-                  :class="{ modified: isUiModified(selectedItem.raw.key) }"
+                  :class="{
+                    modified: isUiModified(selectedItem.raw.key),
+                    cleared: isUiCleared(selectedItem.raw.key),
+                  }"
                 >
                   <div class="field-head">
                     <div>
@@ -624,9 +1010,24 @@
                       <small>{{ selectedItem.raw.description }}</small>
                     </div>
                     <div class="field-head-actions">
-                      <span class="char-count">{{ uiDraft.length }} 字</span>
+                      <span class="char-count">
+                        {{
+                          isUiCleared(selectedItem.raw.key)
+                            ? "已清空（不显示）"
+                            : `${uiDraft.length} 字`
+                        }}
+                      </span>
+                      <button
+                        v-if="!isUiCleared(selectedItem.raw.key)"
+                        type="button"
+                        class="link-btn danger"
+                        @click="clearUiField(selectedItem.raw.key)"
+                      >
+                        删除
+                      </button>
                       <button
                         v-if="isUiModified(selectedItem.raw.key)"
+                        type="button"
                         class="link-btn"
                         @click="resetUiField(selectedItem.raw.key)"
                       >
@@ -634,14 +1035,37 @@
                       </button>
                     </div>
                   </div>
+                  <div
+                    v-if="
+                      selectedItem.raw.variables &&
+                      selectedItem.raw.variables.length
+                    "
+                    class="var-chips-bar"
+                  >
+                    <span class="var-chips-label">动态变量（点击插入）</span>
+                    <div class="var-chips-list">
+                      <button
+                        v-for="v in selectedItem.raw.variables"
+                        :key="v.key"
+                        type="button"
+                        class="var-chip-btn"
+                        :title="`插入 {{${v.key}}}（示例：${v.sample}）`"
+                        @click="insertUiVariable(selectedItem.raw.key, v.key)"
+                      >
+                        <code v-text="'{{' + v.key + '}}'"></code>
+                        <span>{{ v.label }}</span>
+                      </button>
+                    </div>
+                  </div>
                   <textarea
                     id="editor-ui-text"
+                    ref="uiTextarea"
                     rows="4"
                     :value="uiDraft"
                     @input="
                       updateUiField(selectedItem.raw.key, $event.target.value)
                     "
-                    placeholder="输入提示文案…"
+                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
                   ></textarea>
                   <div class="default-compare">
                     <span>默认文案</span>
@@ -811,8 +1235,17 @@
                     <div v-else class="mock-parchment">
                       <span class="mock-guide-label">
                         {{ selectedItem.title }}
+                        <em
+                          v-if="
+                            selectedItem.raw.variables &&
+                            selectedItem.raw.variables.length
+                          "
+                          class="preview-sample-tag"
+                        >
+                          示例预览
+                        </em>
                       </span>
-                      <p>{{ uiDraft || selectedItem.raw.defaultText }}</p>
+                      <p>{{ uiPreviewText }}</p>
                     </div>
                   </template>
                 </div>
@@ -849,6 +1282,7 @@
         </main>
       </div>
     </div>
+    </transition>
 
     <!-- IMPORT MODAL -->
     <div
@@ -933,7 +1367,10 @@ import {
   DEFAULT_SYSTEM_STEP_MAP,
   DEFAULT_UI_ITEMS,
   DEFAULT_UI_ITEM_MAP,
+  HELPER_UI_OWNER_MAP,
+  ROLE_HELPER_UI_ITEMS_MAP,
   SUPPORTED_EDITIONS,
+  SYSTEM_HELPER_UI_ITEMS_MAP,
   TEAM_LABELS,
   TEAM_ORDER,
   UI_GROUP_LABELS,
@@ -944,6 +1381,7 @@ import {
   clearCopyOverrides,
   countCopyOverrides,
   fetchProjectCopyStatus,
+  formatCopyTemplate,
   getProjectCopyOverrides,
   loadCopyOverrides,
   parseCopyImport,
@@ -957,13 +1395,16 @@ import {
 import { CUE_CARDS_STORAGE_KEY, loadCueConfig } from "../cue/storage";
 
 import CueCardsAdmin from "./CueCardsAdmin";
+import EditionsAdmin from "./EditionsAdmin";
 
 export default {
   name: "CopyAdminApp",
-  components: { CueCardsAdmin },
+  components: { CueCardsAdmin, EditionsAdmin },
   data() {
     return {
       activeWorkspace: "copy",
+      workspaceTransitionName: "ws-slide-left",
+      tabIndicator: { left: 0, width: 0, ready: false },
       overrides: loadCopyOverrides(),
       projectOverrides: getProjectCopyOverrides(),
       fileSyncAvailable: false,
@@ -973,9 +1414,14 @@ export default {
       activeCategory: "all",
       activeEdition: "all",
       activeTeam: "all",
+      activeUiGroup: "all",
       onlyModified: false,
       selectedUid: "",
-      emptyDrafts: {},
+      collapsedGroups: {},
+      undoStack: [],
+      redoStack: [],
+      lastUndoKey: "",
+      lastUndoAt: 0,
       previewPhase: "firstNight",
       showImportModal: false,
       importText: "",
@@ -986,12 +1432,23 @@ export default {
       supportedEditions: SUPPORTED_EDITIONS,
       teamLabels: TEAM_LABELS,
       teamList: TEAM_ORDER,
+      uiGroupLabels: UI_GROUP_LABELS,
+      uiGroupOrder: Object.keys(UI_GROUP_LABELS),
       cueCards: loadCueConfig().cards,
       cueTargetRequest: null,
       hasAppliedDeepLink: false,
     };
   },
   computed: {
+    tabIndicatorStyle() {
+      if (!this.tabIndicator.width) {
+        return { opacity: 0 };
+      }
+      return {
+        width: `${this.tabIndicator.width}px`,
+        transform: `translate3d(${this.tabIndicator.left}px, 0, 0)`,
+      };
+    },
     overrideStats() {
       return countCopyOverrides(this.overrides);
     },
@@ -1025,6 +1482,8 @@ export default {
         if (role.hasFirstNight) badges.push(`首夜 #${role.firstNight}`);
         if (role.hasOtherNight) badges.push(`他夜 #${role.otherNight}`);
         if (!role.hasFirstNight && !role.hasOtherNight) badges.push("无夜间");
+        const helperCount = (ROLE_HELPER_UI_ITEMS_MAP[role.id] || []).length;
+        if (helperCount > 0) badges.push(`辅助 ${helperCount}`);
         return {
           uid: `role:${role.id}`,
           kind: "role",
@@ -1049,21 +1508,30 @@ export default {
         };
       });
 
-      const systemItems = DEFAULT_SYSTEM_STEPS.map((step) => ({
-        uid: `system:${step.id}`,
-        kind: "system",
-        codeId: step.id,
-        team: step.team,
-        title: resolveSystemStepCopy(this.overrides, step.id).roleName,
-        englishName: step.defaultRoleName,
-        subtitle: step.phaseLabel,
-        categoryLabel: "系统夜晚步骤",
-        badges: [`顺位 #${step.order}`],
-        contextText: step.description,
-        raw: step,
-      }));
+      const systemItems = DEFAULT_SYSTEM_STEPS.map((step) => {
+        const badges = [`顺位 #${step.order}`];
+        const helperCount = (SYSTEM_HELPER_UI_ITEMS_MAP[step.id] || []).length;
+        if (helperCount > 0) badges.push(`辅助 ${helperCount}`);
+        return {
+          uid: `system:${step.id}`,
+          kind: "system",
+          codeId: step.id,
+          team: step.team,
+          title:
+            resolveSystemStepCopy(this.overrides, step.id).roleName ||
+            step.defaultRoleName,
+          englishName: step.defaultRoleName,
+          subtitle: step.phaseLabel,
+          categoryLabel: "系统夜晚步骤",
+          badges,
+          contextText: step.description,
+          raw: step,
+        };
+      });
 
-      const uiItems = DEFAULT_UI_ITEMS.map((item) => ({
+      const uiItems = DEFAULT_UI_ITEMS.filter(
+        (item) => !HELPER_UI_OWNER_MAP[item.key],
+      ).map((item) => ({
         uid: `ui:${item.key}`,
         kind: "ui",
         codeId: item.key,
@@ -1080,14 +1548,25 @@ export default {
       return [...roleItems, ...systemItems, ...uiItems];
     },
     categories() {
-      const roleModified = DEFAULT_ROLE_COPY_ITEMS.filter((role) =>
-        Boolean(this.overrides.roles[role.id]),
+      const roleModified = DEFAULT_ROLE_COPY_ITEMS.filter(
+        (role) =>
+          Boolean(this.overrides.roles[role.id]) ||
+          (ROLE_HELPER_UI_ITEMS_MAP[role.id] || []).some((h) =>
+            this.isUiModified(h.key),
+          ),
       ).length;
-      const systemModified = DEFAULT_SYSTEM_STEPS.filter((step) =>
-        Boolean(this.overrides.system[step.id]),
+      const systemModified = DEFAULT_SYSTEM_STEPS.filter(
+        (step) =>
+          Boolean(this.overrides.system[step.id]) ||
+          (SYSTEM_HELPER_UI_ITEMS_MAP[step.id] || []).some((h) =>
+            this.isUiModified(h.key),
+          ),
       ).length;
-      const uiModified = DEFAULT_UI_ITEMS.filter((item) =>
-        Boolean(this.overrides.ui[item.key]),
+      const standaloneUiItems = DEFAULT_UI_ITEMS.filter(
+        (item) => !HELPER_UI_OWNER_MAP[item.key],
+      );
+      const uiModified = standaloneUiItems.filter((item) =>
+        this.isUiModified(item.key),
       ).length;
       return [
         {
@@ -1111,7 +1590,7 @@ export default {
         {
           id: "ui",
           label: "面板提示",
-          total: DEFAULT_UI_ITEMS.length,
+          total: standaloneUiItems.length,
           modified: uiModified,
         },
       ];
@@ -1124,6 +1603,13 @@ export default {
         if (this.activeCategory === "system" && item.kind !== "system")
           return false;
         if (this.activeCategory === "ui" && item.kind !== "ui") return false;
+        if (
+          this.activeCategory === "ui" &&
+          this.activeUiGroup !== "all" &&
+          item.raw.group !== this.activeUiGroup
+        ) {
+          return false;
+        }
         if (
           (this.activeCategory === "all" || this.activeCategory === "roles") &&
           this.activeEdition !== "all"
@@ -1161,40 +1647,63 @@ export default {
         null
       );
     },
+    groupedFilteredItems() {
+      const groups = [];
+      const bucketMap = {};
+      const pushToGroup = (key, label, item) => {
+        if (!bucketMap[key]) {
+          bucketMap[key] = { key, label, items: [] };
+          groups.push(bucketMap[key]);
+        }
+        bucketMap[key].items.push(item);
+      };
+
+      this.filteredItems.forEach((item) => {
+        if (item.kind === "role") {
+          const team = item.team || "other";
+          pushToGroup(
+            `role:${team}`,
+            TEAM_LABELS[team] || "角色指引",
+            item,
+          );
+        } else if (item.kind === "system") {
+          pushToGroup("system:steps", "系统夜晚步骤", item);
+        } else {
+          const groupId = item.raw.group || "other";
+          pushToGroup(
+            `ui:${groupId}`,
+            UI_GROUP_LABELS[groupId] || "面板提示",
+            item,
+          );
+        }
+      });
+
+      return groups;
+    },
+    selectedHelperUiItems() {
+      return this.selectedItem
+        ? this.getHelperItemsForItem(this.selectedItem)
+        : [];
+    },
     roleDraft() {
       if (!this.selectedItem || this.selectedItem.kind !== "role") {
         return { ability: "", firstNightReminder: "", otherNightReminder: "" };
       }
       const role = this.selectedItem.raw;
       const custom = this.overrides.roles[role.id] || {};
-      const abilityKey = `role:${role.id}:ability`;
-      const fnKey = `role:${role.id}:firstNightReminder`;
-      const onKey = `role:${role.id}:otherNightReminder`;
       return {
-        ability: Object.prototype.hasOwnProperty.call(
-          this.emptyDrafts,
-          abilityKey,
-        )
-          ? this.emptyDrafts[abilityKey]
-          : custom.ability !== undefined
-          ? custom.ability
-          : role.defaultAbility,
-        firstNightReminder: Object.prototype.hasOwnProperty.call(
-          this.emptyDrafts,
-          fnKey,
-        )
-          ? this.emptyDrafts[fnKey]
-          : custom.firstNightReminder !== undefined
-          ? custom.firstNightReminder
-          : role.defaultFirstNightReminder,
-        otherNightReminder: Object.prototype.hasOwnProperty.call(
-          this.emptyDrafts,
-          onKey,
-        )
-          ? this.emptyDrafts[onKey]
-          : custom.otherNightReminder !== undefined
-          ? custom.otherNightReminder
-          : role.defaultOtherNightReminder,
+        ability:
+          typeof custom.ability === "string"
+            ? custom.ability
+            : role.defaultAbility,
+        firstNightReminder:
+          typeof custom.firstNightReminder === "string"
+            ? custom.firstNightReminder
+            : role.defaultFirstNightReminder,
+        otherNightReminder:
+          typeof custom.otherNightReminder === "string"
+            ? custom.otherNightReminder
+            : role.defaultOtherNightReminder,
       };
     },
     systemDraft() {
@@ -1203,43 +1712,48 @@ export default {
       }
       const step = this.selectedItem.raw;
       const custom = this.overrides.system[step.id] || {};
-      const nameKey = `system:${step.id}:roleName`;
-      const reminderKey = `system:${step.id}:reminder`;
       return {
-        roleName: Object.prototype.hasOwnProperty.call(
-          this.emptyDrafts,
-          nameKey,
-        )
-          ? this.emptyDrafts[nameKey]
-          : custom.roleName !== undefined
-          ? custom.roleName
-          : step.defaultRoleName,
-        reminder: Object.prototype.hasOwnProperty.call(
-          this.emptyDrafts,
-          reminderKey,
-        )
-          ? this.emptyDrafts[reminderKey]
-          : custom.reminder !== undefined
-          ? custom.reminder
-          : step.defaultReminder,
+        roleName:
+          typeof custom.roleName === "string"
+            ? custom.roleName
+            : step.defaultRoleName,
+        reminder:
+          typeof custom.reminder === "string"
+            ? custom.reminder
+            : step.defaultReminder,
       };
     },
     uiDraft() {
       if (!this.selectedItem || this.selectedItem.kind !== "ui") return "";
-      const item = this.selectedItem.raw;
-      const key = `ui:${item.key}`;
-      if (Object.prototype.hasOwnProperty.call(this.emptyDrafts, key)) {
-        return this.emptyDrafts[key];
-      }
-      return this.overrides.ui[item.key] !== undefined
-        ? this.overrides.ui[item.key]
-        : item.defaultText;
+      return this.getUiValue(this.selectedItem.raw.key);
+    },
+    uiPreviewText() {
+      if (!this.selectedItem || this.selectedItem.kind !== "ui") return "";
+      const template = this.uiDraft;
+      if (!template) return "";
+      const vars = this.selectedItem.raw.variables;
+      if (!vars || !vars.length) return template;
+      const sampleMap = vars.reduce((acc, item) => {
+        acc[item.key] = item.sample ?? "";
+        return acc;
+      }, {});
+      return formatCopyTemplate(template, sampleMap);
     },
     previewPhaseClass() {
       if (!this.selectedItem) return "phase-firstNight";
       if (this.selectedItem.kind === "ui") {
-        if (this.selectedItem.raw.group === "setup") return "phase-setup";
-        if (this.selectedItem.raw.group === "day") return "phase-day";
+        if (
+          this.selectedItem.raw.group === "setup" ||
+          this.selectedItem.raw.group === "transition"
+        ) {
+          return "phase-setup";
+        }
+        if (
+          this.selectedItem.raw.group === "day" ||
+          this.selectedItem.raw.group === "endgame"
+        ) {
+          return "phase-day";
+        }
         return "phase-otherNight";
       }
       if (this.selectedItem.kind === "system") return "phase-firstNight";
@@ -1261,22 +1775,18 @@ export default {
     previewStepTitle() {
       if (!this.selectedItem) return "";
       if (this.selectedItem.kind === "system") {
-        return (
-          this.systemDraft.roleName || this.selectedItem.raw.defaultRoleName
-        );
+        return this.systemDraft.roleName;
       }
       return this.selectedItem.title;
     },
     previewStepReminder() {
       if (!this.selectedItem) return "";
       if (this.selectedItem.kind === "system") {
-        return (
-          this.systemDraft.reminder || this.selectedItem.raw.defaultReminder
-        );
+        return this.systemDraft.reminder;
       }
       const role = this.selectedItem.raw;
       if (!role.hasFirstNight && !role.hasOtherNight) {
-        return this.roleDraft.ability || role.defaultAbility;
+        return this.roleDraft.ability;
       }
       const phase =
         this.previewPhase === "otherNight" && role.hasOtherNight
@@ -1323,13 +1833,20 @@ export default {
     },
   },
   watch: {
+    activeWorkspace(next, prev) {
+      const order = { copy: 0, cue: 1, editions: 2 };
+      const nextIdx = order[next] ?? 0;
+      const prevIdx = order[prev] ?? 0;
+      this.workspaceTransitionName =
+        nextIdx >= prevIdx ? "ws-slide-left" : "ws-slide-right";
+      this.$nextTick(() => this.updateTabIndicator());
+    },
     selectedItem: {
       immediate: true,
       handler(item) {
         if (!item) return;
         if (this.selectedUid !== item.uid) {
           this.selectedUid = item.uid;
-          this.emptyDrafts = {};
         }
         if (item.kind === "role") {
           this.previewPhase = item.raw.hasFirstNight
@@ -1345,13 +1862,29 @@ export default {
   mounted() {
     this.applyDeepLink();
     this.detectProjectFileSync();
+    this.$nextTick(() => {
+      this.updateTabIndicator();
+      window.requestAnimationFrame(() => {
+        this.tabIndicator.ready = true;
+      });
+    });
     window.addEventListener("storage", this.handleStorageSync);
+    window.addEventListener("keydown", this.handleCopyKeydown);
+    window.addEventListener("resize", this.updateTabIndicator);
   },
   beforeDestroy() {
     window.removeEventListener("storage", this.handleStorageSync);
+    window.removeEventListener("keydown", this.handleCopyKeydown);
+    window.removeEventListener("resize", this.updateTabIndicator);
     if (this.toastTimer) clearTimeout(this.toastTimer);
   },
   methods: {
+    updateTabIndicator() {
+      const el = this.$refs[`wsTab_${this.activeWorkspace}`];
+      if (!el) return;
+      this.tabIndicator.left = el.offsetLeft;
+      this.tabIndicator.width = el.offsetWidth;
+    },
     previewCopy(key) {
       return resolveUiCopy(this.overrides, key);
     },
@@ -1388,9 +1921,38 @@ export default {
         "arbitraryDeathsRecGoodDemon",
       ].includes(key);
     },
+    getHelperItemsForItem(item) {
+      if (!item) return [];
+      if (item.kind === "role") {
+        return ROLE_HELPER_UI_ITEMS_MAP[item.raw.id] || [];
+      }
+      if (item.kind === "system") {
+        return SYSTEM_HELPER_UI_ITEMS_MAP[item.raw.id] || [];
+      }
+      return [];
+    },
+    getUiValue(key) {
+      const custom = this.overrides.ui[key];
+      if (typeof custom === "string") return custom;
+      return DEFAULT_UI_ITEM_MAP[key]?.defaultText || "";
+    },
+    toggleGroupCollapse(groupKey) {
+      this.$set(this.collapsedGroups, groupKey, !this.collapsedGroups[groupKey]);
+    },
+    isGroupCollapsed(groupKey) {
+      if (this.searchQuery || this.onlyModified) return false;
+      return Boolean(this.collapsedGroups[groupKey]);
+    },
     getItemSearchText(item) {
       if (item.kind === "role") {
         const custom = this.overrides.roles[item.raw.id] || {};
+        const helpers = this.getHelperItemsForItem(item).flatMap((h) => [
+          h.label,
+          h.key,
+          h.description,
+          h.defaultText,
+          this.overrides.ui[h.key] || "",
+        ]);
         return [
           item.title,
           item.englishName,
@@ -1401,16 +1963,25 @@ export default {
           item.raw.defaultOtherNightReminder,
           custom.firstNightReminder || "",
           custom.otherNightReminder || "",
+          ...helpers,
         ].join(" ");
       }
       if (item.kind === "system") {
         const custom = this.overrides.system[item.raw.id] || {};
+        const helpers = this.getHelperItemsForItem(item).flatMap((h) => [
+          h.label,
+          h.key,
+          h.description,
+          h.defaultText,
+          this.overrides.ui[h.key] || "",
+        ]);
         return [
           item.title,
           item.raw.defaultRoleName,
           item.codeId,
           item.raw.defaultReminder,
           custom.reminder || "",
+          ...helpers,
         ].join(" ");
       }
       return [
@@ -1425,41 +1996,75 @@ export default {
       const def = DEFAULT_ROLE_COPY_MAP[roleId];
       if (!def) return false;
       const custom = this.overrides.roles[roleId]?.[field];
+      if (typeof custom !== "string") return false;
       const defaultValue =
         field === "ability"
           ? def.defaultAbility
           : field === "firstNightReminder"
           ? def.defaultFirstNightReminder
           : def.defaultOtherNightReminder;
-      return Boolean(custom && custom !== defaultValue);
+      return custom !== defaultValue;
+    },
+    isRoleFieldCleared(roleId, field) {
+      const custom = this.overrides.roles[roleId]?.[field];
+      return typeof custom === "string" && custom === "";
     },
     isSystemFieldModified(stepId, field) {
       const def = DEFAULT_SYSTEM_STEP_MAP[stepId];
       if (!def) return false;
       const custom = this.overrides.system[stepId]?.[field];
+      if (typeof custom !== "string") return false;
       const defaultValue =
         field === "roleName" ? def.defaultRoleName : def.defaultReminder;
-      return Boolean(custom && custom !== defaultValue);
+      return custom !== defaultValue;
+    },
+    isSystemFieldCleared(stepId, field) {
+      const custom = this.overrides.system[stepId]?.[field];
+      return typeof custom === "string" && custom === "";
     },
     isUiModified(key) {
       const def = DEFAULT_UI_ITEM_MAP[key];
       if (!def) return false;
       const custom = this.overrides.ui[key];
-      return Boolean(custom && custom !== def.defaultText);
+      return typeof custom === "string" && custom !== def.defaultText;
+    },
+    isUiCleared(key) {
+      const custom = this.overrides.ui[key];
+      return typeof custom === "string" && custom === "";
     },
     isItemModified(item) {
       if (item.kind === "role") {
-        return Boolean(this.overrides.roles[item.raw.id]);
+        return (
+          Boolean(this.overrides.roles[item.raw.id]) ||
+          this.getHelperItemsForItem(item).some((h) => this.isUiModified(h.key))
+        );
       }
       if (item.kind === "system") {
-        return Boolean(this.overrides.system[item.raw.id]);
+        return (
+          Boolean(this.overrides.system[item.raw.id]) ||
+          this.getHelperItemsForItem(item).some((h) => this.isUiModified(h.key))
+        );
       }
-      return Boolean(this.overrides.ui[item.raw.key]);
+      return this.isUiModified(item.raw.key);
+    },
+    isItemCleared(item) {
+      if (item.kind === "role") {
+        const entry = this.overrides.roles[item.raw.id] || {};
+        return (
+          Object.values(entry).some((v) => v === "") ||
+          this.getHelperItemsForItem(item).some((h) => this.isUiCleared(h.key))
+        );
+      }
+      if (item.kind === "system") {
+        const entry = this.overrides.system[item.raw.id] || {};
+        return (
+          Object.values(entry).some((v) => v === "") ||
+          this.getHelperItemsForItem(item).some((h) => this.isUiCleared(h.key))
+        );
+      }
+      return this.isUiCleared(item.raw.key);
     },
     selectItem(uid) {
-      if (this.selectedUid !== uid) {
-        this.emptyDrafts = {};
-      }
       this.selectedUid = uid;
       if (this.hasAppliedDeepLink && this.activeWorkspace === "copy") {
         this.syncUrlParams();
@@ -1470,29 +2075,103 @@ export default {
       this.activeCategory = "all";
       this.activeEdition = "all";
       this.activeTeam = "all";
+      this.activeUiGroup = "all";
       this.onlyModified = false;
     },
-    commitOverrides(next) {
-      this.overrides = saveCopyOverrides(next);
-    },
-    setEmptyDraft(draftKey, value) {
-      if (typeof value === "string" && !value.trim()) {
-        this.$set(this.emptyDrafts, draftKey, value);
-      } else if (
-        Object.prototype.hasOwnProperty.call(this.emptyDrafts, draftKey)
-      ) {
-        this.$delete(this.emptyDrafts, draftKey);
+    insertUiVariable(key, varName, refName = "uiTextarea") {
+      const token = `{{${varName}}}`;
+      const rawRef = this.$refs[refName];
+      const el = Array.isArray(rawRef) ? rawRef[0] : rawRef;
+      const current = this.getUiValue(key);
+      if (el && typeof el.selectionStart === "number") {
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        const next = current.slice(0, start) + token + current.slice(end);
+        this.updateUiField(key, next, { discrete: true });
+        this.$nextTick(() => {
+          el.focus();
+          const pos = start + token.length;
+          el.setSelectionRange(pos, pos);
+        });
+      } else {
+        this.updateUiField(key, current + token, { discrete: true });
       }
     },
-    updateRoleField(roleId, field, value) {
-      this.setEmptyDraft(`role:${roleId}:${field}`, value);
+    commitOverrides(next, options = {}) {
+      const { recordUndo = true, mergeKey = "" } = options;
+      if (recordUndo) {
+        const prevSnapshot = JSON.stringify(this.overrides);
+        const now = Date.now();
+        const shouldMerge =
+          Boolean(mergeKey) &&
+          this.lastUndoKey === mergeKey &&
+          now - this.lastUndoAt < 600 &&
+          this.undoStack.length > 0;
+        if (!shouldMerge) {
+          this.undoStack.push(prevSnapshot);
+          if (this.undoStack.length > 80) {
+            this.undoStack.shift();
+          }
+        }
+        this.redoStack = [];
+        this.lastUndoKey = mergeKey;
+        this.lastUndoAt = now;
+      } else {
+        this.lastUndoKey = "";
+        this.lastUndoAt = 0;
+      }
+      this.overrides = saveCopyOverrides(next);
+    },
+    undoOverrides() {
+      if (!this.undoStack.length) return;
+      const currentSnapshot = JSON.stringify(this.overrides);
+      const prevSnapshot = this.undoStack.pop();
+      this.redoStack.push(currentSnapshot);
+      this.lastUndoKey = "";
+      this.lastUndoAt = 0;
+      this.overrides = saveCopyOverrides(JSON.parse(prevSnapshot));
+      this.showToast("已撤销上一步操作");
+    },
+    redoOverrides() {
+      if (!this.redoStack.length) return;
+      const currentSnapshot = JSON.stringify(this.overrides);
+      const nextSnapshot = this.redoStack.pop();
+      this.undoStack.push(currentSnapshot);
+      this.lastUndoKey = "";
+      this.lastUndoAt = 0;
+      this.overrides = saveCopyOverrides(JSON.parse(nextSnapshot));
+      this.showToast("已重做操作");
+    },
+    handleCopyKeydown(event) {
+      if (this.activeWorkspace !== "copy" || this.showImportModal) return;
+      const isModifier = event.ctrlKey || event.metaKey;
+      if (!isModifier || event.altKey) return;
+      const key = (event.key || "").toLowerCase();
+      if (key === "z" && !event.shiftKey) {
+        if (this.undoStack.length > 0) {
+          event.preventDefault();
+          this.undoOverrides();
+        }
+      } else if (key === "y" || (key === "z" && event.shiftKey)) {
+        if (this.redoStack.length > 0) {
+          event.preventDefault();
+          this.redoOverrides();
+        }
+      }
+    },
+    updateRoleField(roleId, field, value, options = {}) {
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (!next.roles[roleId]) next.roles[roleId] = {};
       next.roles[roleId][field] = value;
-      this.commitOverrides(next);
+      this.commitOverrides(next, {
+        mergeKey: options.discrete ? "" : `role:${roleId}:${field}`,
+      });
+    },
+    clearRoleField(roleId, field) {
+      this.updateRoleField(roleId, field, "", { discrete: true });
+      this.showToast("已删除该字段文案（魔典中不再显示）");
     },
     resetRoleField(roleId, field) {
-      this.$delete(this.emptyDrafts, `role:${roleId}:${field}`);
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (next.roles[roleId]) {
         delete next.roles[roleId][field];
@@ -1500,15 +2179,19 @@ export default {
       this.commitOverrides(next);
       this.showToast("已恢复该字段默认文案");
     },
-    updateSystemField(stepId, field, value) {
-      this.setEmptyDraft(`system:${stepId}:${field}`, value);
+    updateSystemField(stepId, field, value, options = {}) {
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (!next.system[stepId]) next.system[stepId] = {};
       next.system[stepId][field] = value;
-      this.commitOverrides(next);
+      this.commitOverrides(next, {
+        mergeKey: options.discrete ? "" : `system:${stepId}:${field}`,
+      });
+    },
+    clearSystemField(stepId, field) {
+      this.updateSystemField(stepId, field, "", { discrete: true });
+      this.showToast("已删除该字段文案（魔典中不再显示）");
     },
     resetSystemField(stepId, field) {
-      this.$delete(this.emptyDrafts, `system:${stepId}:${field}`);
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (next.system[stepId]) {
         delete next.system[stepId][field];
@@ -1516,14 +2199,18 @@ export default {
       this.commitOverrides(next);
       this.showToast("已恢复该字段默认文案");
     },
-    updateUiField(key, value) {
-      this.setEmptyDraft(`ui:${key}`, value);
+    updateUiField(key, value, options = {}) {
       const next = JSON.parse(JSON.stringify(this.overrides));
       next.ui[key] = value;
-      this.commitOverrides(next);
+      this.commitOverrides(next, {
+        mergeKey: options.discrete ? "" : `ui:${key}`,
+      });
+    },
+    clearUiField(key) {
+      this.updateUiField(key, "", { discrete: true });
+      this.showToast("已删除该条文案（魔典中不再显示）");
     },
     resetUiField(key) {
-      this.$delete(this.emptyDrafts, `ui:${key}`);
       const next = JSON.parse(JSON.stringify(this.overrides));
       delete next.ui[key];
       this.commitOverrides(next);
@@ -1531,12 +2218,17 @@ export default {
     },
     resetSelectedItem() {
       if (!this.selectedItem) return;
-      this.emptyDrafts = {};
       const next = JSON.parse(JSON.stringify(this.overrides));
       if (this.selectedItem.kind === "role") {
         delete next.roles[this.selectedItem.raw.id];
+        this.getHelperItemsForItem(this.selectedItem).forEach((h) => {
+          delete next.ui[h.key];
+        });
       } else if (this.selectedItem.kind === "system") {
         delete next.system[this.selectedItem.raw.id];
+        this.getHelperItemsForItem(this.selectedItem).forEach((h) => {
+          delete next.ui[h.key];
+        });
       } else {
         delete next.ui[this.selectedItem.raw.key];
       }
@@ -1551,7 +2243,6 @@ export default {
       ) {
         return;
       }
-      this.emptyDrafts = {};
       this.overrides = clearCopyOverrides();
       this.showToast("已恢复全部默认文案");
     },
@@ -1601,7 +2292,6 @@ export default {
     applyImportText() {
       try {
         const { overrides, stats } = parseCopyImport(this.importText);
-        this.emptyDrafts = {};
         this.commitOverrides(overrides);
         this.closeImportModal();
         this.showToast(
@@ -1668,6 +2358,8 @@ export default {
 
       if (this.activeWorkspace === "cue") {
         url.searchParams.set("tab", "cue");
+      } else if (this.activeWorkspace === "editions") {
+        url.searchParams.set("tab", "editions");
       } else if (this.selectedUid) {
         if (this.selectedUid.startsWith("role:")) {
           url.searchParams.set("role", this.selectedUid.slice(5));
@@ -1688,6 +2380,8 @@ export default {
       if (mode === "cue") {
         this.cueTargetRequest = null;
         this.activeWorkspace = "cue";
+      } else if (mode === "editions") {
+        this.activeWorkspace = "editions";
       } else {
         this.cueCards = loadCueConfig().cards;
         this.activeWorkspace = "copy";
@@ -1753,6 +2447,8 @@ export default {
             nonce: Date.now(),
           };
         }
+      } else if (params.get("tab") === "editions") {
+        this.activeWorkspace = "editions";
       }
       const roleId = params.get("role");
       const systemId = params.get("system");
@@ -1866,7 +2562,9 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(
+  overflow-x: clip;
+  background-color: $bg-base;
+  background-image: radial-gradient(
       90% 45% at 15% 0%,
       rgba($gold, 0.08),
       rgba(11, 10, 14, 0) 60%
@@ -1875,12 +2573,113 @@ body {
       70% 40% at 85% 0%,
       rgba($townsfolk, 0.08),
       rgba(11, 10, 14, 0) 60%
-    ),
-    $bg-base;
+    );
+  transition: background-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  &.workspace-cue {
+  &.workspace-cue,
+  &.workspace-editions {
     height: 100dvh;
     overflow: hidden;
+  }
+
+  &.workspace-cue {
+    background-color: #efe6d3;
+    background-image: linear-gradient(
+      to right,
+      rgba(232, 220, 200, 0.9) 0%,
+      rgba(239, 230, 211, 0) 50%,
+      rgba(232, 220, 200, 0.9) 100%
+    );
+
+    .topbar {
+      background-color: rgba(239, 230, 211, 0.94);
+      border-bottom-color: #7a6b8e;
+      backdrop-filter: blur(8px);
+
+      .topbar-brand h1 {
+        color: #5a4a7a;
+        font-family: "楷体", "微软雅黑", serif;
+        letter-spacing: 0.06em;
+      }
+
+      .brand-seal {
+        color: #5a4a7a;
+        background-color: rgba(250, 246, 240, 0.85);
+        border-color: #7a6b8e;
+      }
+
+      .workspace-switcher {
+        background-color: rgba(122, 107, 142, 0.12);
+        border-color: rgba(122, 107, 142, 0.45);
+      }
+
+      .ws-tab {
+        color: #6b4423;
+
+        &:hover {
+          color: #5a4a7a;
+        }
+      }
+
+      .topbar-actions .btn.primary {
+        background-color: #726386;
+        border-color: #5a4a7a;
+        color: #efe6d3;
+
+        &:hover {
+          background-color: #827396;
+          color: #fffaf0;
+          box-shadow: 0 4px 12px rgba(90, 74, 122, 0.28);
+        }
+      }
+    }
+  }
+
+  &.workspace-editions {
+    background-color: #efe9dc;
+    background-image: none;
+
+    .topbar {
+      background-color: rgba(242, 236, 224, 0.94);
+      border-bottom-color: #bba98c;
+      backdrop-filter: blur(8px);
+
+      .topbar-brand h1 {
+        color: #4e3c0f;
+        font-family: "Merriweather", "Noto Serif SC", "Songti SC", Georgia,
+          serif;
+      }
+
+      .brand-seal {
+        color: #4e3c0f;
+        background-color: rgba(225, 214, 195, 0.85);
+        border-color: #bba98c;
+      }
+
+      .workspace-switcher {
+        background-color: rgba(225, 214, 195, 0.6);
+        border-color: #bba98c;
+      }
+
+      .ws-tab {
+        color: #5c4b24;
+
+        &:hover {
+          color: #4e3c0f;
+        }
+      }
+
+      .topbar-actions .btn.primary {
+        background-color: #795d18;
+        border-color: #5e4711;
+        color: #fbf7ef;
+
+        &:hover {
+          background-color: #5e4711;
+          color: #ffffff;
+        }
+      }
+    }
   }
 }
 
@@ -1894,9 +2693,13 @@ body {
   flex-wrap: wrap;
   gap: 14px 20px;
   padding: 14px 22px;
-  background: rgba(13, 11, 16, 0.92);
+  background-color: rgba(13, 11, 16, 0.92);
   border-bottom: 1px solid $border-subtle;
   backdrop-filter: blur(12px);
+  transition:
+    background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 280ms ease;
 }
 
 .topbar-brand {
@@ -1910,6 +2713,9 @@ body {
     font-weight: 700;
     letter-spacing: 0.02em;
     color: $gold-bright;
+    transition:
+      color 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      letter-spacing 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
@@ -1922,43 +2728,80 @@ body {
   justify-content: center;
   font-size: 17px;
   color: $gold-bright;
-  background: linear-gradient(180deg, rgba($gold, 0.22), rgba($gold, 0.06));
+  background-color: rgba($gold, 0.14);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12),
+    rgba(0, 0, 0, 0.06)
+  );
   border: 1px solid rgba($gold, 0.45);
-}
-
-.brand-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.edition-tag {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: $gold-bright;
-  background: rgba($gold, 0.12);
-  border: 1px solid rgba($gold, 0.28);
-}
-
-.brand-sub {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: $ink-muted;
+  transition:
+    color 260ms ease,
+    background-color 260ms ease,
+    border-color 260ms ease;
 }
 
 .workspace-switcher {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 4px;
   border-radius: 12px;
-  background: rgba(255, 244, 218, 0.05);
+  background-color: rgba(255, 244, 218, 0.05);
   border: 1px solid rgba($gold, 0.28);
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease;
+}
+
+.ws-tab-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  z-index: 0;
+  border-radius: 9px;
+  border: 1px solid rgba($gold-bright, 0.55);
+  background-color: rgba($gold, 0.22);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.14),
+    rgba(0, 0, 0, 0.06)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.14);
+  pointer-events: none;
+  will-change: transform, width;
+
+  &.ready {
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 260ms ease,
+      border-color 260ms ease,
+      box-shadow 260ms ease;
+  }
+
+  &.cue {
+    background-color: #e8dcc5;
+    border-color: #7a6b8e;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 240, 0.7),
+      0 1px 4px rgba(90, 74, 122, 0.14);
+  }
+
+  &.editions {
+    background-color: #e2d4bc;
+    border-color: #8f7127;
+    box-shadow:
+      inset 0 -2px 0 #8f7127,
+      0 1px 4px rgba(78, 60, 15, 0.12);
+  }
 }
 
 .ws-tab {
+  position: relative;
+  z-index: 1;
   min-height: 34px;
   padding: 6px 14px;
   border-radius: 9px;
@@ -1972,22 +2815,80 @@ body {
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  transition: all 150ms ease;
+  transition:
+    color 200ms ease,
+    transform 140ms ease;
 
   &:hover {
     color: #fff;
   }
 
+  &:active {
+    transform: scale(0.98);
+  }
+
   &.active {
-    background: linear-gradient(180deg, rgba($gold, 0.28), rgba($gold, 0.14));
-    border-color: rgba($gold-bright, 0.55);
     color: $gold-bright;
   }
 
   &.cue.active {
-    background: linear-gradient(180deg, #efe6d3, #e2d3b8);
-    border-color: #7a6b8e;
     color: #5a4a7a;
+  }
+
+  &.editions.active {
+    color: #4e3c0f;
+  }
+}
+
+.ws-slide-left-enter-active,
+.ws-slide-right-enter-active {
+  transition:
+    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.ws-slide-left-leave-active,
+.ws-slide-right-leave-active {
+  transition:
+    opacity 130ms cubic-bezier(0.4, 0, 1, 1),
+    transform 130ms cubic-bezier(0.4, 0, 1, 1);
+  will-change: opacity, transform;
+}
+
+.ws-slide-left-enter {
+  opacity: 0;
+  transform: translate3d(14px, 0, 0);
+}
+
+.ws-slide-left-leave-to {
+  opacity: 0;
+  transform: translate3d(-10px, 0, 0);
+}
+
+.ws-slide-right-enter {
+  opacity: 0;
+  transform: translate3d(-14px, 0, 0);
+}
+
+.ws-slide-right-leave-to {
+  opacity: 0;
+  transform: translate3d(10px, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-admin-shell,
+  .topbar,
+  .topbar-brand h1,
+  .brand-seal,
+  .workspace-switcher,
+  .ws-tab-indicator.ready,
+  .ws-tab,
+  .ws-slide-left-enter-active,
+  .ws-slide-right-enter-active,
+  .ws-slide-left-leave-active,
+  .ws-slide-right-leave-active {
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -2048,8 +2949,20 @@ body {
 
   &.primary {
     color: #1a1309;
-    background: linear-gradient(180deg, $gold-bright, $gold);
+    background-color: $gold;
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.24),
+      rgba(0, 0, 0, 0.08)
+    );
     border-color: rgba($gold-bright, 0.8);
+    transition:
+      background-color 260ms ease,
+      border-color 260ms ease,
+      color 260ms ease,
+      box-shadow 260ms ease,
+      filter 160ms ease,
+      transform 120ms ease;
 
     &:hover:not(:disabled) {
       filter: brightness(1.06);
@@ -2348,6 +3261,64 @@ body {
   }
 }
 
+.catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  & + & {
+    margin-top: 6px;
+  }
+}
+
+.catalog-group-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba($gold, 0.16);
+  background: rgba($gold, 0.06);
+  color: $gold-bright;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+
+  &:hover {
+    background: rgba($gold, 0.12);
+  }
+
+  .group-caret {
+    font-size: 11px;
+    color: $gold;
+    width: 10px;
+    text-align: center;
+  }
+
+  strong {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .group-count {
+    font-size: 11px;
+    font-weight: 600;
+    color: $ink-soft;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+  }
+}
+
+.catalog-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .catalog-item {
   width: 100%;
   display: flex;
@@ -2431,6 +3402,12 @@ body {
   border-radius: 999px;
   color: #1c1408;
   background: $gold;
+
+  &.cleared {
+    color: #ffd7d7;
+    background: rgba(168, 48, 48, 0.65);
+    border: 1px solid rgba(255, 130, 130, 0.45);
+  }
 }
 
 .item-sub-row {
@@ -2650,6 +3627,11 @@ body {
     box-shadow: inset 0 0 0 1px rgba($gold, 0.14);
   }
 
+  &.cleared {
+    border-color: rgba(214, 92, 92, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(214, 92, 92, 0.16);
+  }
+
   textarea,
   input[type="text"] {
     width: 100%;
@@ -2716,6 +3698,41 @@ body {
   &:hover {
     color: $gold-bright;
     text-decoration: underline;
+  }
+
+  &.danger {
+    color: #e28b8b;
+
+    &:hover {
+      color: #ffb1b1;
+    }
+  }
+}
+
+.merged-helper-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba($gold, 0.22);
+}
+
+.merged-helper-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: $gold-bright;
+  }
+
+  small {
+    font-size: 11.5px;
+    color: $ink-soft;
   }
 }
 
@@ -3261,6 +4278,69 @@ body {
 .toast-fade-leave-to {
   opacity: 0;
   transform: translateY(8px);
+}
+
+.var-chips-bar {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed rgba(212, 169, 92, 0.28);
+  background: rgba(212, 169, 92, 0.05);
+}
+
+.var-chips-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: rgba(243, 226, 193, 0.72);
+  letter-spacing: 0.02em;
+}
+
+.var-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.var-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 169, 92, 0.32);
+  background: rgba(26, 20, 14, 0.85);
+  color: #f3e2c1;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+
+  code {
+    color: #f2cf88;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+  }
+
+  span {
+    color: rgba(235, 224, 206, 0.82);
+    font-size: 11px;
+  }
+
+  &:hover {
+    border-color: rgba(242, 207, 136, 0.72);
+    background: rgba(212, 169, 92, 0.16);
+  }
+}
+
+.preview-sample-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-style: normal;
+  font-size: 10px;
+  color: #f2cf88;
+  background: rgba(212, 169, 92, 0.16);
+  border: 1px solid rgba(212, 169, 92, 0.3);
 }
 
 @media (max-width: 1120px) {

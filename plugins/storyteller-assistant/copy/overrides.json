@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-24T08:04:21.762Z",
+  "updatedAt": "2026-12-25T09:09:57.217Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -128,7 +128,7 @@
       "reminder": "指向所有爪牙，并展示恶魔的伪装"
     },
     "minion-info": {
-      "reminder": "唤醒所有爪牙，指向恶魔。"
+      "reminder": "唤醒所有爪牙，为他们指认恶魔。"
     },
     "teensyville-info": {
       "roleName": "汀西维尔",

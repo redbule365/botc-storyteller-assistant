@@ -27,7 +27,11 @@ import { findSageKillerIndex } from "../../engine/roles/sage";
 import { getVigormortisPoisonCandidates } from "../../engine/roles/vigormortis";
 import { evaluateLunaticNight } from "../../engine/roles/lunatic";
 import { isPoppyGrowerBlockingRecognition } from "../../engine/roles/poppygrower";
-import { resolveRoleReminder, resolveSystemStepCopy } from "../../copy/storage";
+import {
+  resolveRoleReminder,
+  resolveSystemStepCopy,
+  resolveUiCopy,
+} from "../../copy/storage";
 
 export const NON_NIGHT_KILLING_DEMONS = new Set(["leviathan", "riot"]);
 
@@ -141,7 +145,6 @@ export const emptySelection = () => ({
   engineerCharacterIds: [],
   damselTargetIndex: -1,
   secretWord: "",
-  snakeCharmerResolved: null,
   followUpNotify: null,
 });
 
@@ -183,7 +186,10 @@ export const buildNightSteps = (state, rootState) => {
         playerIndexes: [target],
         abilityActive: true,
         action: { players: 0 },
-        reminder: "诺-达鲺致毒前，选择不在场镇民。",
+        reminder: resolveUiCopy(
+          state.copyOverrides,
+          "nightNodashiiWudaozheReminder",
+        ),
       });
   }
   if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
@@ -226,12 +232,19 @@ export const buildNightSteps = (state, rootState) => {
         order: 8,
         roleId: "demon-info",
         roleName: poppyBlocking
-          ? `${demonInfoCopy.roleName}（仅伪装）`
+          ? resolveUiCopy(
+              state.copyOverrides,
+              "nightDemonInfoPoppyBlockedTitle",
+              { roleName: demonInfoCopy.roleName },
+            )
           : demonInfoCopy.roleName,
         team: "demon",
         playerIndexes: demonIndexes,
         reminder: poppyBlocking
-          ? "互认受限：跳过恶魔与爪牙互认，仅向恶魔展示 3 个不在场善良角色作为伪装。"
+          ? resolveUiCopy(
+              state.copyOverrides,
+              "nightDemonInfoPoppyBlockedReminder",
+            )
           : demonInfoCopy.reminder,
         isPoppyGrowerMasked: poppyBlocking,
       });
@@ -263,7 +276,11 @@ export const buildNightSteps = (state, rootState) => {
           team: "minion",
           playerIndexes: demons,
           marionetteIndex: index,
-          reminder: "唤醒恶魔，告知" + (index + 1) + "号是提线木偶",
+          reminder: resolveUiCopy(
+            state.copyOverrides,
+            "nightMarionetteRevealReminder",
+            { seat: index + 1 },
+          ),
         });
     }
     const runtime =
@@ -287,7 +304,11 @@ export const buildNightSteps = (state, rootState) => {
         order: Number(swRole?.otherNight) || 19,
         roleId: "scarletwoman",
         sourceRoleId: "scarletwoman",
-        roleName: `${swRole?.name || "红唇女郎"}（接班恶魔）`,
+        roleName: resolveUiCopy(
+          state.copyOverrides,
+          "nightScarletWomanNotifyTitle",
+          { roleName: swRole?.name || "红唇女郎" },
+        ),
         team: "demon",
         playerIndexes: [index],
         playerNames: [player.name],
@@ -324,7 +345,10 @@ export const buildNightSteps = (state, rootState) => {
         id: `${notify.sourceStepId}-notify-${playerKey}`,
         order: notify.order,
         roleId: "role-change-notify",
-        roleName: "改角通知",
+        roleName: resolveUiCopy(
+          state.copyOverrides,
+          "nightRoleChangeNotifyTitle",
+        ),
         team: baseRole.team,
         playerIndexes: [index],
         playerNames: [player.name],
@@ -334,7 +358,11 @@ export const buildNightSteps = (state, rootState) => {
         action: null,
         isRoleChangeNotify: true,
         notifyPlayerKey: playerKey,
-        reminder: `唤醒 ${index + 1} 号，告知其新角色「${baseRole.name}」`,
+        reminder: resolveUiCopy(
+          state.copyOverrides,
+          "nightRoleChangeNotifyReminder",
+          { seat: index + 1, roleName: baseRole.name },
+        ),
       });
     }
     const firstWake =
@@ -554,7 +582,8 @@ export const buildNightSteps = (state, rootState) => {
         !hasRetainedAbility(player, rootState.roles),
       ability: role.ability,
       reminder:
-        (extraAttack && "梼杌可再击杀一名玩家。") ||
+        (extraAttack &&
+          resolveUiCopy(state.copyOverrides, "nightTaowuExtraKillReminder")) ||
         stepConfig.reminder ||
         resolveRoleReminder(
           state.copyOverrides,
@@ -607,15 +636,30 @@ export const buildNightSteps = (state, rootState) => {
     });
   });
 
-  // 完成一步后游标前进 0.0001，同序时保留原角色的顺序。
-  for (const step of steps) {
-    if (
-      ["nichen", "langzhong"].includes(step.roleId) &&
-      steps.some((other) => other !== step && other.order === step.order)
-    ) {
-      step.order += 0.01;
-    }
-  }
+  // 完成一步后游标前进 0.0001；若多个步骤同序（如哲学家获得在场角色能力、同序角色共存），
+  // 为同序步骤分配稳定递增微偏移，避免完成前一步后游标越过后续同序步骤。
+  const getSameOrderPriority = (step) => {
+    if (!step.sourceRoleId) return 0;
+    const isGained = Boolean(step.roleId && step.roleId !== step.sourceRoleId);
+    if (isGained) return 3;
+    if (["nichen", "langzhong"].includes(step.roleId)) return 2;
+    return 1;
+  };
+  const orderGroups = new Map();
+  steps.forEach((step) => {
+    const group = orderGroups.get(step.order);
+    if (group) group.push(step);
+    else orderGroups.set(step.order, [step]);
+  });
+  orderGroups.forEach((group, baseOrder) => {
+    if (group.length <= 1) return;
+    group.sort((a, b) => getSameOrderPriority(a) - getSameOrderPriority(b));
+    group.forEach((step, idx) => {
+      if (idx > 0) {
+        step.order = Number((baseOrder + idx * 0.01).toFixed(4));
+      }
+    });
+  });
   steps.sort((a, b) => a.order - b.order);
 
   return steps;

@@ -927,12 +927,6 @@ export default {
   setReviewStep(state, step) {
     state.reviewStep = step ? cloneState(step) : null;
   },
-  setSelectionSnakeCharmerResolved(state, { stepId, resolved }) {
-    if (state.selection.stepId !== stepId) {
-      state.selection = { ...emptySelection(), stepId };
-    }
-    state.selection.snakeCharmerResolved = resolved ? { ...resolved } : null;
-  },
   setSelectionFollowUpNotify(state, { stepId, notify }) {
     if (state.selection.stepId !== stepId) {
       state.selection = { ...emptySelection(), stepId };

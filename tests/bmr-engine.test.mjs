@@ -10,6 +10,7 @@ import rolesJSON from "@/roles.json";
 import { localizeRole } from "@/locales";
 import bmrZhCN from "@/locales/bmr.zh-CN";
 import { adjustCompositionForRoles } from "@/roleComposition";
+import { canDropPerceivedRoleTarget } from "@/bluffs";
 import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
 import {
@@ -19,6 +20,7 @@ import {
 import { DEFAULT_ROLE_COPY_MAP } from "../plugins/storyteller-assistant/copy/defaults";
 import {
   getPlayerAlignment,
+  getReminderDefinition,
   isPlayerDrunk,
   isPlayerExorcised,
   isPlayerPoisoned,
@@ -27,7 +29,10 @@ import {
   isPlayerSurvivesExecution,
   isZombuulFakeDead,
 } from "../plugins/storyteller-assistant/engine/rules";
-import { getLunaticAttackIndexes } from "../plugins/storyteller-assistant/engine/roles/lunatic";
+import {
+  evaluateLunaticNight,
+  getLunaticAttackIndexes,
+} from "../plugins/storyteller-assistant/engine/roles/lunatic";
 import { isPoCharged } from "../plugins/storyteller-assistant/engine/roles/bmrDemons";
 import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
 import { getProjectCueConfig } from "../plugins/storyteller-assistant/cue/storage";
@@ -1410,4 +1415,129 @@ test("18. Lunatic night selection count matches perceived demon (Shabaloth=2, Po
   assert.equal(pukkaStore.getters["storyteller/isActionComplete"], false);
   pukkaStore.dispatch("storyteller/selectPlayer", 0);
   assert.equal(pukkaStore.getters["storyteller/isActionComplete"], true);
+});
+
+test("19. '是疯子' reminder definition and lunatic cognitive override conversion", () => {
+  const store = createBmrStore([
+    "sailor",
+    "innkeeper",
+    "gambler",
+    "fool",
+    "pukka",
+    "godfather",
+    "po",
+  ]);
+  const roles = store.state.roles;
+
+  assert.deepEqual(
+    getReminderDefinition({ role: "lunatic", name: "是疯子" }, roles),
+    { lifecycle: "identity", effect: "isLunatic" },
+  );
+  assert.deepEqual(
+    getReminderDefinition({ role: "lunatic", name: "Is the Lunatic" }, roles),
+    { lifecycle: "identity", effect: "isLunatic" },
+  );
+
+  const target = store.state.players.players[4];
+  const prevRole = target.role;
+  assert.equal(prevRole.id, "pukka");
+  assert.equal(target.alignment, "evil");
+
+  store.commit("players/changeRole", {
+    playerIndex: 4,
+    role: roles.get("lunatic"),
+    gainedRole: prevRole,
+    preserveAlignment: false,
+    roles,
+  });
+
+  assert.equal(target.role.id, "lunatic");
+  assert.equal(target.gainedRole.id, "pukka");
+  assert.equal(target.alignment, "good");
+  const evalInfo = evaluateLunaticNight({
+    players: store.state.players.players,
+    night: 1,
+    nonTravelers: 7,
+    edition: { id: "bmr" },
+    roles,
+  });
+  assert.equal(evalInfo.lunaticIndex, 4);
+  assert.equal(evalInfo.perceivedDemonId, "pukka");
+
+  // Auto-transfer: moving lunatic from seat 4 (lunatic/pukka) to seat 6 (po)
+  // restores seat 4 to real pukka (evil) and converts seat 6 to lunatic/po (good)
+  const seat6PrevRole = store.state.players.players[6].role;
+  const seat4PerceivedRole = target.gainedRole;
+  store.commit("players/changeRole", {
+    playerIndex: 4,
+    role: seat4PerceivedRole,
+    gainedRole: null,
+    preserveAlignment: false,
+    roles,
+  });
+  store.commit("players/changeRole", {
+    playerIndex: 6,
+    role: roles.get("lunatic"),
+    gainedRole: seat6PrevRole,
+    preserveAlignment: false,
+    roles,
+  });
+
+  assert.equal(store.state.players.players[4].role.id, "pukka");
+  assert.equal(store.state.players.players[4].gainedRole.id, undefined);
+  assert.equal(store.state.players.players[4].alignment, "evil");
+  assert.equal(store.state.players.players[6].role.id, "lunatic");
+  assert.equal(store.state.players.players[6].gainedRole.id, "po");
+  assert.equal(store.state.players.players[6].alignment, "good");
+});
+
+test("20. Perceived badge drag target validation for drunk, lunatic, wudaozhe, and marionette", () => {
+  const players = [
+    { role: { id: "chef", team: "townsfolk" } }, // 0: adjacent to demon (seat 5)
+    { role: { id: "empath", team: "townsfolk" } }, // 1: non-adjacent townsfolk
+    { role: { id: "butler", team: "outsider" } }, // 2: non-adjacent outsider
+    { role: { id: "poisoner", team: "minion" } }, // 3: minion
+    { role: { id: "recluse", team: "outsider" } }, // 4: adjacent to demon (seat 5)
+    { role: { id: "imp", team: "demon" } }, // 5: demon
+  ];
+
+  // Drunk: townsfolk only
+  assert.equal(canDropPerceivedRoleTarget("drunk", players, 2, 0), true);
+  assert.equal(canDropPerceivedRoleTarget("drunk", players, 2, 1), true);
+  assert.equal(canDropPerceivedRoleTarget("drunk", players, 2, 4), false);
+  assert.equal(canDropPerceivedRoleTarget("drunk", players, 2, 3), false);
+  assert.equal(canDropPerceivedRoleTarget("drunk", players, 2, 5), false);
+
+  // Lunatic: demon only
+  assert.equal(canDropPerceivedRoleTarget("lunatic", players, 2, 5), true);
+  assert.equal(canDropPerceivedRoleTarget("lunatic", players, 2, 0), false);
+  assert.equal(canDropPerceivedRoleTarget("lunatic", players, 2, 3), false);
+
+  // Wudaozhe: outsider only (excluding perceived roles)
+  assert.equal(canDropPerceivedRoleTarget("wudaozhe", players, 0, 2), true);
+  assert.equal(canDropPerceivedRoleTarget("wudaozhe", players, 0, 4), true);
+  assert.equal(canDropPerceivedRoleTarget("wudaozhe", players, 0, 1), false);
+  assert.equal(canDropPerceivedRoleTarget("wudaozhe", players, 0, 5), false);
+
+  // Marionette: good (townsfolk or outsider) adjacent to demon
+  assert.equal(canDropPerceivedRoleTarget("marionette", players, 3, 0), true);
+  assert.equal(canDropPerceivedRoleTarget("marionette", players, 3, 4), true);
+  assert.equal(canDropPerceivedRoleTarget("marionette", players, 3, 1), false);
+  assert.equal(canDropPerceivedRoleTarget("marionette", players, 3, 2), false);
+  assert.equal(canDropPerceivedRoleTarget("marionette", players, 3, 5), false);
+
+  // Marionette without demon on board: allows any good (townsfolk/outsider)
+  const noDemonPlayers = players.slice(0, 5);
+  assert.equal(
+    canDropPerceivedRoleTarget("marionette", noDemonPlayers, 3, 1),
+    true,
+  );
+  assert.equal(
+    canDropPerceivedRoleTarget("marionette", noDemonPlayers, 3, 2),
+    true,
+  );
+  assert.equal(
+    canDropPerceivedRoleTarget("marionette", noDemonPlayers, 3, 3),
+    false,
+  );
 });

@@ -89,7 +89,7 @@
     <div
       v-else-if="phase === 'draw'"
       class="blind-draw-stage draw-stage"
-      :class="{ 'is-inspecting': Boolean(activeCard) }"
+      :class="{ 'is-inspecting': isHeroCentered }"
     >
       <header class="stage-header">
         <div class="turn-banner">
@@ -123,7 +123,9 @@
               type="button"
               class="table-token"
               :class="{
-                drawn: isCardDrawn(card.id),
+                drawn:
+                  isCardDrawn(card.id) ||
+                  (isReturningCard && activeCard && activeCard.id === card.id),
                 lifted: activeCard && activeCard.id === card.id,
               }"
               :disabled="isCardDrawn(card.id) || Boolean(activeCard)"
@@ -144,14 +146,14 @@
       <div
         v-if="activeCard"
         class="inspect-scrim"
-        :class="{ active: isHeroCentered }"
+        :class="{ active: isHeroCentered, returning: isReturningCard }"
       ></div>
 
       <!-- 顶部魔典风格玩家名牌（点击直接改名） -->
       <div
         v-if="activeCard"
         class="inspect-top-bar"
-        :class="{ visible: isHeroDetailsVisible }"
+        :class="{ visible: isHeroDetailsVisible, returning: isReturningCard }"
       >
         <div
           class="grimoire-nameplate"
@@ -189,10 +191,15 @@
       <div
         v-if="activeCard"
         class="hero-token-anchor"
+        :class="{ returning: isReturningCard }"
         :style="heroAnchorStyle"
         aria-hidden="true"
+        @transitionend="onHeroAnchorTransitionEnd"
       >
-        <div class="coin-3d" :class="{ flipped: isHeroFlipped }">
+        <div
+          class="coin-3d"
+          :class="{ flipped: isHeroFlipped, returning: isReturningCard }"
+        >
           <div class="coin-face coin-back"></div>
           <div
             v-for="layer in thicknessLayers"
@@ -210,7 +217,7 @@
       <div
         v-if="activeCard"
         class="inspect-bottom-info"
-        :class="{ visible: isHeroDetailsVisible }"
+        :class="{ visible: isHeroDetailsVisible, returning: isReturningCard }"
       >
         <div class="reveal-info-plaque">
           <div class="reveal-identity">
@@ -309,7 +316,7 @@ const TEAM_LABELS = {
   traveler: "旅行者",
 };
 
-const THICKNESS_LAYERS = [1, 2, 3, 4, 5, 6, 7];
+const THICKNESS_LAYERS = [1.5, 3.5, 5.5, 7];
 
 export default {
   name: "BlindDrawBagOverlay",
@@ -658,24 +665,30 @@ export default {
     isCardDrawn(cardId) {
       return this.drawnCardIds.includes(cardId);
     },
-    pickCard(card, event) {
-      if (!card || this.isCardDrawn(card.id) || this.activeCard) return;
-      const btnEl = event?.currentTarget;
-      const rect = btnEl
-        ? btnEl.getBoundingClientRect()
-        : {
-            left: this.viewportWidth / 2 - 50,
-            top: this.viewportHeight / 2 - 50,
-            width: 100,
-            height: 100,
-          };
-
-      this.heroOrigin = {
+    measureSlotOrigin(cardId, fallbackEl = null) {
+      const refEntry = this.$refs[`slot-btn-${cardId}`];
+      const btnEl = Array.isArray(refEntry) ? refEntry[0] : refEntry || fallbackEl;
+      // 读取未受 hover/active transform 偏移的静态父容器 .bag-slot 坐标，避免落位时产生像素跳动
+      const slotEl = btnEl?.parentElement || btnEl;
+      if (!slotEl) {
+        return {
+          cx: this.viewportWidth / 2,
+          cy: this.viewportHeight / 2,
+          size: this.gridMetrics.tokenSize,
+          rot: 0,
+        };
+      }
+      const rect = slotEl.getBoundingClientRect();
+      return {
         cx: rect.left + rect.width / 2,
         cy: rect.top + rect.height / 2,
-        size: this.gridMetrics.tokenSize,
+        size: rect.width || this.gridMetrics.tokenSize,
         rot: 0,
       };
+    },
+    pickCard(card, event) {
+      if (!card || this.isCardDrawn(card.id) || this.activeCard) return;
+      this.heroOrigin = this.measureSlotOrigin(card.id, event?.currentTarget);
       this.activeCard = card;
       this.draftName = (this.currentPlayer.name || "").trim();
       this.isEditingName = false;
@@ -712,36 +725,54 @@ export default {
     confirmCurrentPlayer() {
       if (!this.activeCard || this.isReturningCard) return;
       this.isEditingName = false;
+      this.heroOrigin = this.measureSlotOrigin(this.activeCard.id);
       this.isReturningCard = true;
       this.isHeroDetailsVisible = false;
       this.isHeroFlipped = false;
 
       this.scheduleTimer(() => {
         this.isHeroCentered = false;
-      }, 150);
+      }, 40);
 
+      // 兜底定时器，正常情况下由 hero-token-anchor 的 transform transitionend 精确触发落位交接
       this.scheduleTimer(() => {
-        const playerIndex = this.currentPlayerIndex;
-        this.drawnCardIds.push(this.activeCard.id);
-        this.draws.push({
-          playerIndex,
-          card: this.activeCard,
-        });
-        const existingName = (this.currentPlayer.name || "").trim();
-        if (this.draftName && this.draftName !== existingName) {
-          this.$set(this.playerNames, playerIndex, this.draftName);
-        }
-        this.activeCard = null;
-        this.heroOrigin = null;
-        this.draftName = "";
-        this.isReturningCard = false;
+        this.finalizeReturnCard();
+      }, 460);
+    },
+    onHeroAnchorTransitionEnd(event) {
+      if (
+        !this.isReturningCard ||
+        this.isHeroCentered ||
+        event.target !== event.currentTarget ||
+        event.propertyName !== "transform"
+      ) {
+        return;
+      }
+      this.finalizeReturnCard();
+    },
+    finalizeReturnCard() {
+      if (!this.activeCard || !this.isReturningCard) return;
+      this.clearTimers();
+      const playerIndex = this.currentPlayerIndex;
+      this.drawnCardIds.push(this.activeCard.id);
+      this.draws.push({
+        playerIndex,
+        card: this.activeCard,
+      });
+      const existingName = (this.currentPlayer.name || "").trim();
+      if (this.draftName && this.draftName !== existingName) {
+        this.$set(this.playerNames, playerIndex, this.draftName);
+      }
+      this.activeCard = null;
+      this.heroOrigin = null;
+      this.draftName = "";
+      this.isReturningCard = false;
 
-        if (this.isLastPlayer) {
-          this.phase = "handoff-st";
-        } else {
-          this.currentTurnIndex += 1;
-        }
-      }, 540);
+      if (this.isLastPlayer) {
+        this.phase = "handoff-st";
+      } else {
+        this.currentTurnIndex += 1;
+      }
     },
     completeSeating() {
       const { assignments, marionetteSeats } = resolveBlindDrawAssignments(
@@ -1093,9 +1124,9 @@ export default {
       0 5px 12px rgba(0, 0, 0, 0.52);
   }
 
-  /* 正在起飞/居中检视的原位隐身占位 */
+  /* 正在起飞/居中检视的原位隐身占位（避免卸载时 opacity 二次淡入闪烁） */
   &.lifted {
-    opacity: 0;
+    visibility: hidden;
     pointer-events: none;
   }
 }
@@ -1121,13 +1152,19 @@ export default {
     rgba(24, 17, 30, 0.72),
     rgba(6, 4, 10, 0.9) 75%
   );
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   opacity: 0;
-  transition: opacity 320ms ease;
+  will-change: opacity;
+  contain: strict;
+  transition: opacity 280ms ease;
 
   &.active {
     opacity: 1;
+  }
+
+  &.returning {
+    transition: opacity 240ms ease-out;
   }
 }
 
@@ -1140,12 +1177,16 @@ export default {
   z-index: 350;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 280ms ease, transform 280ms ease;
+  transition: opacity 260ms ease, transform 260ms ease;
 
   &.visible {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
     pointer-events: auto;
+  }
+
+  &.returning {
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
   }
 }
 
@@ -1256,6 +1297,10 @@ export default {
   pointer-events: none;
   will-change: transform;
   transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  &.returning {
+    transition: transform 340ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
 }
 
 .coin-3d {
@@ -1264,10 +1309,15 @@ export default {
   height: 100%;
   transform-style: preserve-3d;
   transform: rotateY(0deg);
+  will-change: transform;
   transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
 
   &.flipped {
     transform: rotateY(180deg);
+  }
+
+  &.returning {
+    transition: transform 320ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 }
 
@@ -1286,6 +1336,27 @@ export default {
     inset 0 -4px 8px rgba(24, 14, 6, 0.62),
     0 20px 44px rgba(0, 0, 0, 0.72);
   transform: translateZ(1px);
+  overflow: hidden;
+  transition: opacity 200ms ease-out 140ms;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(14, 9, 6, 0.48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease-out 120ms;
+  }
+
+  .returning & {
+    opacity: 0.76;
+
+    &::after {
+      opacity: 1;
+    }
+  }
 }
 
 /* 3D 翻转时可见的多层木质/厚纸板实体侧边 */
@@ -1295,6 +1366,11 @@ export default {
   border-radius: 50%;
   background: linear-gradient(135deg, #4b311c 0%, #2b1a0e 52%, #190e07 100%);
   border: 1px solid rgba(110, 74, 42, 0.45);
+  transition: opacity 140ms ease-out 180ms;
+
+  .returning & {
+    opacity: 0;
+  }
 }
 
 .coin-front {
@@ -1331,12 +1407,16 @@ export default {
   gap: clamp(12px, 2dvh, 18px);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 300ms ease, transform 300ms ease;
+  transition: opacity 280ms ease, transform 280ms ease;
 
   &.visible {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
     pointer-events: auto;
+  }
+
+  &.returning {
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
   }
 }
 
