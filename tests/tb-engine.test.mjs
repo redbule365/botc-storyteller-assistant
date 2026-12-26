@@ -12,6 +12,7 @@ import tbZhCN from "@/locales/tb.zh-CN";
 import { adjustCompositionForRoles } from "@/roleComposition";
 import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import storytellerRuntime from "../plugins/storyteller-assistant/store/runtime";
 import {
   getInformationPolicy,
   getPlayerRealRoleId,
@@ -1163,4 +1164,82 @@ test("15. Monk protection blocks non-Imp demons (No Dashii / Vortox / Fang Gu / 
       `${demonId} must not place killedByDemon reminder on Monk-protected target`,
     );
   }
+});
+
+test("Player rename is excluded from undo stack and preserved across undo", async () => {
+  const store = createTestStore("tb", [
+    "washerwoman",
+    "chef",
+    "empath",
+    "poisoner",
+    "imp",
+  ]);
+  storytellerRuntime(store);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  const undoCountBeforeRename = store.state.storyteller.undoStack.length;
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "name",
+    value: "张三",
+  });
+  assert.equal(
+    store.state.storyteller.undoStack.length,
+    undoCountBeforeRename,
+    "renaming a player must not push an undo entry",
+  );
+
+  // Execute player 1, then rename player 1 and player 0, then undo execution
+  store.dispatch("storyteller/beginDayExecution");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/confirmDayExecution");
+  assert.equal(store.state.players.players[1].isDead, true);
+
+  store.commit("players/update", {
+    player: store.state.players.players[1],
+    property: "name",
+    value: "李四",
+  });
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "name",
+    value: "王五",
+  });
+
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.players.players[1].isDead, false);
+  assert.equal(
+    store.state.players.players[0].name,
+    "王五",
+    "undo must preserve renamed player 0 name",
+  );
+  assert.equal(
+    store.state.players.players[1].name,
+    "李四",
+    "undo must preserve renamed player 1 name",
+  );
+
+  // Remove player 0, rename the remaining player (previously index 1, now index 0), then undo removal
+  await Promise.resolve();
+  store.commit("players/remove", 0);
+  await Promise.resolve();
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "name",
+    value: "赵六",
+  });
+
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.players.players.length, 5);
+  assert.equal(
+    store.state.players.players[0].name,
+    "王五",
+    "restored removed player must keep its own name rather than inheriting shifted index 0 name",
+  );
+  assert.equal(
+    store.state.players.players[1].name,
+    "赵六",
+    "existing player renamed after removal must keep its new name across undo",
+  );
 });

@@ -503,6 +503,7 @@ export default {
     if (
       !info.active ||
       getters.activeEvilTwinTask ||
+      getters.activeRedHerringTask ||
       guesses.some((i) => !Number.isInteger(i) || !players[i]) ||
       new Set(guesses).size !== guesses.length
     )
@@ -938,7 +939,12 @@ export default {
     return true;
   },
   openSlayerPanel({ getters, commit }) {
-    if (!getters.slayerWindowInfo.active || getters.activeEvilTwinTask) return;
+    if (
+      !getters.slayerWindowInfo.active ||
+      getters.activeEvilTwinTask ||
+      getters.activeRedHerringTask
+    )
+      return;
     commit("setNominationMode", false);
     commit("setSlayerPanelOpen", true);
   },
@@ -1122,8 +1128,10 @@ export default {
     const active = isPlayerAbilityActive(psychopath, rootState.roles);
 
     commit("setApplyingTransaction", true);
+    let killedTarget = false;
     if (active) {
       if (!target.isDead) {
+        killedTarget = true;
         commit(
           "players/update",
           { player: target, property: "isDead", value: true },
@@ -1154,6 +1162,12 @@ export default {
       });
     }
     commit("setPsychopathPanelOpen", false);
+    if (killedTarget) {
+      dispatch("animateDemonKills", {
+        playerIndexes: [targetIndex],
+        variant: "axe",
+      });
+    }
     dispatch("reconcileGameState", {
       mutationType: "storyteller/confirmPsychopathKill",
       previousPlayers,

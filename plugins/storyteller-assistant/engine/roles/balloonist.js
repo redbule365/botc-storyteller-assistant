@@ -25,10 +25,10 @@ export const getBalloonistLastSeen = (players = [], roles = null) => {
     if (!reminder) continue;
     const realTeam =
       getPlayerRealTeam(player, roles) || player?.role?.team || "";
-    const team = BALLOONIST_TEAM_ORDER.includes(realTeam)
-      ? realTeam
-      : BALLOONIST_TEAM_ORDER.includes(reminder.team)
+    const team = BALLOONIST_TEAM_ORDER.includes(reminder.team)
       ? reminder.team
+      : BALLOONIST_TEAM_ORDER.includes(realTeam)
+      ? realTeam
       : "";
     return {
       playerIndex,

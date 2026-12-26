@@ -17,11 +17,13 @@ import {
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
   getLleechHostIndex,
+  getPlayerRealRoleId,
   getPlayerRealTeam,
   isSourceBoundReminder,
   snapshotPlayers,
 } from "../../engine/rules";
 import { getNoDashiiPoisonTargets } from "../../engine/roles/nodashii";
+import { getWidowGoodCandidates } from "../../engine/roles/widow";
 import { getPhilosopherDrunkTargets } from "../../engine/roles/philosopher";
 import {
   getImpStarpassCandidates,
@@ -62,6 +64,7 @@ import {
   applyResurrection,
 } from "../helpers/reminders";
 import { syncEvilTwinTask } from "../helpers/evilTwin";
+import { syncRedHerringTask } from "../helpers/redHerring";
 import {
   getSageLockedKillerIndex,
   isArbitraryDemonKillStep,
@@ -489,7 +492,8 @@ export default {
     if (
       step.id === getters.activeActionStep?.id &&
       !getters.isActionComplete &&
-      (["alchemist", "pixie", "highpriestess", "langzhong", "shugenja", "dianxiaoer", "yinyangshi", "nightwatchman", "lleech", "taowu", "daoshi"].includes(step.roleId) ||
+      (getters.currentSelection?.followUpNotify?.kind === "widow" ||
+        ["alchemist", "pixie", "highpriestess", "langzhong", "shugenja", "general", "dianxiaoer", "yinyangshi", "nightwatchman", "lleech", "taowu", "daoshi", "fearmonger"].includes(step.roleId) ||
         awakeningTarget(
           step,
           getters.currentSelection.playerIndexes,
@@ -531,6 +535,12 @@ export default {
       step.roleId === "nightwatchman" &&
         selection.followUpNotify?.kind === "nightwatchman",
     );
+    const alreadyResolvedWidow = Boolean(
+      step.roleId === "widow" && selection.followUpNotify?.kind === "widow",
+    );
+    const alreadyResolvedFanggu = Boolean(
+      step.roleId === "fanggu" && selection.followUpNotify?.kind === "fanggu",
+    );
     if (snakeCharmerFollowUp?.stage === "newDemon") {
       commit("setReviewStep", step);
       commit("setSelectionFollowUpNotify", {
@@ -555,7 +565,9 @@ export default {
     const alreadyResolvedAction =
       alreadyResolvedSnakeCharmer ||
       alreadyResolvedExorcist ||
-      alreadyResolvedNightwatchman;
+      alreadyResolvedNightwatchman ||
+      alreadyResolvedWidow ||
+      alreadyResolvedFanggu;
     if (step.action && !alreadyResolvedAction) {
       const selectedPlayers = selection.playerIndexes
         .map((playerIndex) =>
@@ -604,6 +616,9 @@ export default {
       const target = rootState.players.players[targetIndex];
       if (actor && target && target.role?.team === "demon") {
         const isPhilosopher = step.sourceRoleId === "philosopher";
+        const newCharmerRoleId = isPhilosopher
+          ? "philosopher"
+          : actor.role?.id || step.sourceRoleId || "snakecharmer";
         snakeCharmerSwapInfo = {
           kind: "snakecharmer",
           stage: "newDemon",
@@ -611,7 +626,7 @@ export default {
           targetIndex,
           newDemonRoleId: target.role.id,
           newDemonAlignment: getPlayerAlignment(target),
-          newCharmerRoleId: isPhilosopher ? "philosopher" : "snakecharmer",
+          newCharmerRoleId,
           newCharmerAlignment: getPlayerAlignment(actor),
         };
       }
@@ -637,6 +652,26 @@ export default {
       rootState.players.players[selection.playerIndexes[0]]
         ? selection.playerIndexes[0]
         : -1;
+    const widowActorIndex =
+      step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+    const widowTargetIndex =
+      selection.playerIndexes.length === 1 ? selection.playerIndexes[0] : -1;
+    const widowSelfPoisoned = Boolean(
+      step.roleId === "widow" &&
+        step.abilityActive &&
+        !alreadyResolvedWidow &&
+        widowTargetIndex >= 0 &&
+        widowTargetIndex === widowActorIndex,
+    );
+    const widowNeedsFollowUp = Boolean(
+      step.roleId === "widow" &&
+        step.abilityActive &&
+        !alreadyResolvedWidow &&
+        widowTargetIndex >= 0 &&
+        widowTargetIndex !== widowActorIndex &&
+        getWidowGoodCandidates(rootState.players.players).length > 0,
+    );
+    const wasFangguJumpUsed = Boolean(state.fangguJumpUsed);
     if (step.actorIndexes?.length && !alreadyResolvedAction) {
       dispatch("completeRoleAction", {
         step,
@@ -741,6 +776,83 @@ export default {
       commit("setApplyingTransaction", false);
       return;
     }
+    if (widowSelfPoisoned) {
+      commit("addEvent", {
+        type: "night",
+        text: "寡妇对自己下毒，能力失效，不会有善良玩家得知寡妇在场",
+        details: { stepId: step.id },
+      });
+    }
+    if (widowNeedsFollowUp) {
+      commit("setReviewStep", step);
+      commit("setSelectionPlayers", {
+        stepId: step.id,
+        playerIndexes: [],
+      });
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: {
+          kind: "widow",
+          actorIndex: widowActorIndex,
+        },
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/completeNightStep",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+        triggerStepId: step.id,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}通知善良玩家`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
+    }
+    const fangguTransformedTargetIndex =
+      step.roleId === "fanggu" &&
+      !alreadyResolvedFanggu &&
+      !wasFangguJumpUsed &&
+      Boolean(state.fangguJumpUsed) &&
+      selection.playerIndexes.length === 1 &&
+      rootState.players.players[selection.playerIndexes[0]]
+        ? selection.playerIndexes[0]
+        : -1;
+    if (fangguTransformedTargetIndex >= 0) {
+      const actorIndex =
+        step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      commit("setReviewStep", step);
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: {
+          kind: "fanggu",
+          actorIndex,
+          targetIndex: fangguTransformedTargetIndex,
+        },
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/completeNightStep",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+        triggerStepId: step.id,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}转化外来者`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
+    }
     const hasLaterDemonStepTonight =
       step.roleId === "demon-info" &&
       (getters.nightSteps || []).some(
@@ -767,6 +879,22 @@ export default {
       attackNames.forEach((name) => {
         clearRoleReminder(commit, { role: "lunatic", name });
       });
+      const lunaticIndex = rootState.players.players.findIndex(
+        (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
+      );
+      if (lunaticIndex >= 0) {
+        const lunaticPlayer = rootState.players.players[lunaticIndex];
+        const lunaticKey =
+          lunaticPlayer?.storytellerId ||
+          lunaticPlayer?.id ||
+          String(lunaticIndex);
+        if (state.roleStates?.[lunaticKey]?.lunaticNoTargetNight) {
+          commit("patchRoleState", {
+            playerKey: lunaticKey,
+            patch: { lunaticNoTargetNight: null },
+          });
+        }
+      }
     }
     if (step.roleId === "leviathan" && step.abilityActive) {
       const dayNum = applyLeviathanNightDayReminder(commit, {
@@ -810,6 +938,38 @@ export default {
         playerKey: getPlayerKey(rootState.players.players[i], i),
         patch: { nemesisWake: null },
       });
+    }
+    if (alreadyResolvedWidow && selection.playerIndexes.length === 1) {
+      const knowsIndex = selection.playerIndexes[0];
+      const knowsPlayer = rootState.players.players[knowsIndex];
+      if (knowsPlayer) {
+        const widowRole = rootState.roles.get("widow");
+        const reminderName = widowRole?.remindersGlobal?.[0] || "被知晓";
+        clearRoleReminder(commit, { role: "widow", name: reminderName });
+        commit(
+          "players/setManagedReminder",
+          {
+            playerIndex: knowsIndex,
+            reminder: {
+              role: "widow",
+              imageAlt: "widow",
+              name: reminderName,
+              lifecycle: "event",
+              effect: "widowKnows",
+              storytellerKey: `widow-knows-${getPlayerKey(knowsPlayer, knowsIndex)}`,
+            },
+          },
+          { root: true },
+        );
+        commit("addEvent", {
+          type: "night",
+          text: `寡妇知情：已通知 ${formatPlayerLabel(
+            knowsPlayer,
+            knowsIndex,
+          )} 寡妇在场`,
+          details: { stepId: step.id },
+        });
+      }
     }
     commit("completeStep", step);
     dispatch("reconcileGameState", {
@@ -941,7 +1101,11 @@ export default {
 
         commit(
           "players/restoreSnapshot",
-          { snapshot: before.players, roles: rootState.roles },
+          {
+            snapshot: before.players,
+            roles: rootState.roles,
+            preserveNames: true,
+          },
           { root: true },
         );
 
@@ -1278,6 +1442,7 @@ export default {
     }
 
     syncEvilTwinTask({ state, rootState, commit }, { previous, triggerStepId });
+    syncRedHerringTask({ state, rootState, commit }, { triggerStepId });
 
     // Scarlet Woman automatic takeover check (must run BEFORE victory evaluation)
     const swTakeover = findScarletWomanTakeoverTarget({
@@ -1484,7 +1649,7 @@ export default {
     commit("setApplyingTransaction", true);
     commit(
       "players/restoreSnapshot",
-      { snapshot: players, roles: rootState.roles },
+      { snapshot: players, roles: rootState.roles, preserveNames: true },
       { root: true },
     );
     commit("restoreRoleStates", roleStates || {});
@@ -1712,6 +1877,7 @@ export default {
                     .length
                 : null,
             roleStates: state.roleStates,
+            fangguJumpUsed: Boolean(state.fangguJumpUsed),
           })
         : {};
 
@@ -1982,6 +2148,9 @@ export default {
         }
       },
     );
+    if (effectiveAbilityActive && effects.markFangguJumpUsed) {
+      commit("setFangguJumpUsed", true);
+    }
     const revivedIndexes = [];
     (effects.revivals || []).forEach((revivedIndex) => {
       if (!effectiveAbilityActive) return;
@@ -2233,6 +2402,9 @@ export default {
         return dispatch("configureEvilTwinPlayer", playerIndex);
       }
       return;
+    }
+    if (state.pendingRedHerringTask) {
+      return dispatch("resolveRedHerringTaskPlayer", playerIndex);
     }
     if (getters.pendingDeathEvent) {
       if (!getters.canSelectPlayer(playerIndex)) return;

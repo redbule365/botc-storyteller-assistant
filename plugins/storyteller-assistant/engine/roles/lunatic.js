@@ -35,6 +35,26 @@ export const getLunaticAttackIndexes = (players = [], roles = null) => {
   return indexes;
 };
 
+export const didLunaticChooseNoTargetTonight = ({
+  players = [],
+  roles = null,
+  roleStates = null,
+  night = 1,
+} = {}) => {
+  if (!roleStates || typeof roleStates !== "object") return false;
+  const lunaticIndex = players.findIndex(
+    (p) => getPlayerRealRoleId(p, roles) === "lunatic",
+  );
+  if (lunaticIndex < 0) return false;
+  const lunaticPlayer = players[lunaticIndex];
+  const key = getPlayerKey(lunaticPlayer, lunaticIndex);
+  const runtime = roleStates[key];
+  return (
+    Number(runtime?.lunaticNoTargetNight) > 0 &&
+    Number(runtime?.lunaticNoTargetNight) === Number(night)
+  );
+};
+
 export const evaluateLunaticNight = ({
   players = [],
   night = 1,
@@ -213,7 +233,7 @@ export default {
           ? [
               {
                 playerKey: sourceKey,
-                patch: { lunaticPoCharged: true },
+                patch: { lunaticPoCharged: true, lunaticNoTargetNight: night },
                 applyWhenInactive: true,
               },
             ]
@@ -238,16 +258,20 @@ export default {
       },
     }));
 
-    const roleStateUpdates =
-      isPoMode && poCharged && sourceKey
-        ? [
-            {
-              playerKey: sourceKey,
-              patch: { lunaticPoCharged: false },
-              applyWhenInactive: true,
-            },
-          ]
-        : [];
+    const roleStatePatch = {};
+    if (isPoMode && poCharged) {
+      roleStatePatch.lunaticPoCharged = false;
+    }
+    roleStatePatch.lunaticNoTargetNight = picked.length ? null : night;
+    const roleStateUpdates = sourceKey
+      ? [
+          {
+            playerKey: sourceKey,
+            patch: roleStatePatch,
+            applyWhenInactive: true,
+          },
+        ]
+      : [];
 
     const labels = picked
       .map((idx) => formatPlayerLabel(players, idx))

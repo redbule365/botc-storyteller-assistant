@@ -19,7 +19,9 @@ import { COURTIER_DRUNK_INDEX_BY_DAYS } from "../../engine/roles/bmrTownsfolk";
 export const SUSPENDED_EFFECTS_KEY = "__suspendedContinuousEffects";
 
 export const keepDemonKillReminder = (reminder, roles) =>
-  reminderHasEffect(reminder, "killedByDemon", roles);
+  reminderHasEffect(reminder, "killedByDemon", roles) ||
+  reminderHasEffect(reminder, "fangguJumpUsed", roles) ||
+  reminder?.storytellerKey === "fanggu-jump-used";
 
 export const clearRoleReminder = (
   commit,

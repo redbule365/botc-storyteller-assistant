@@ -38,6 +38,7 @@ import {
   getLeviathanDayFromPlayers,
 } from "../plugins/storyteller-assistant/engine/roles/leviathan";
 import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import { DEFAULT_CUE_CARDS } from "../plugins/storyteller-assistant/cue/storage";
 
 Vue.use(Vuex);
 
@@ -357,7 +358,95 @@ test("3. LUF Balloonist moves single Seen reminder and requires different type t
   );
 });
 
-test("4. LUF Widow permanent sourceBound poison & Knows good player", () => {
+test("3b. Balloonist remembers last night's team when seen player changes role (e.g. Pit-Hag to good Cerenovus)", () => {
+  const store = createTestStore("luf", [
+    "balloonist",
+    "savant",
+    "mutant",
+    "widow",
+    "leviathan",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  let guard = 0;
+  while (
+    store.getters["storyteller/currentStep"] &&
+    store.getters["storyteller/currentStep"].roleId !== "balloonist" &&
+    guard < 10
+  ) {
+    store.dispatch("storyteller/skipNightStep", {
+      step: store.getters["storyteller/currentStep"],
+    });
+    guard += 1;
+  }
+  assert.equal(store.getters["storyteller/currentStep"]?.roleId, "balloonist");
+
+  // Night 1: Balloonist learns idx 1 (savant, townsfolk)
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+
+  // Night 2: idx 1 is turned into Cerenovus (minion) while keeping good alignment
+  const cerenovusRole = {
+    id: "cerenovus",
+    name: "洗脑师",
+    team: "minion",
+  };
+  store.commit("players/changeRole", {
+    playerIndex: 1,
+    role: cerenovusRole,
+    preserveAlignment: true,
+    roles: store.state.roles,
+  });
+
+  const infoBeforeNight2 = getBalloonistCandidates({
+    players: store.state.players.players,
+    roles: store.state.roles,
+  });
+  assert.equal(infoBeforeNight2.lastSeenTeam, "townsfolk");
+  assert.equal(infoBeforeNight2.lastSeen?.teamLabel, "镇民");
+  assert.ok(
+    infoBeforeNight2.availableTeams.includes("minion"),
+    "Minion should be available tonight since last seen was townsfolk",
+  );
+  assert.ok(
+    (infoBeforeNight2.byTeam.minion || []).some((c) => c.playerIndex === 1),
+    "Player A (now good Cerenovus) should be a valid minion candidate tonight",
+  );
+
+  // Advance to Night 2 and let Balloonist learn idx 1 again (now minion)
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+  guard = 0;
+  while (
+    store.getters["storyteller/currentStep"] &&
+    store.getters["storyteller/currentStep"].roleId !== "balloonist" &&
+    guard < 10
+  ) {
+    store.dispatch("storyteller/skipNightStep", {
+      step: store.getters["storyteller/currentStep"],
+    });
+    guard += 1;
+  }
+  assert.equal(store.getters["storyteller/currentStep"]?.roleId, "balloonist");
+
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+
+  const infoAfterNight2 = getBalloonistCandidates({
+    players: store.state.players.players,
+    roles: store.state.roles,
+  });
+  assert.equal(infoAfterNight2.lastSeenTeam, "minion");
+  assert.equal(infoAfterNight2.lastSeen?.teamLabel, "爪牙");
+});
+
+test("4. LUF Widow two-screen flow, sourceBound poison & self-poison skips notify", () => {
   const store = createTestStore("luf", [
     "balloonist",
     "savant",
@@ -369,14 +458,97 @@ test("4. LUF Widow permanent sourceBound poison & Knows good player", () => {
   const widowStep = store.getters["storyteller/currentStep"];
   assert.equal(widowStep.roleId, "widow");
 
-  // Poison balloonist (idx 0) and mark savant (idx 1) as Knows
+  // Screen 1: only widow_grimoire cue card is shown (both fallback & bound library)
+  const screen1Cards = buildStepPresetCards({
+    step: widowStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.deepEqual(
+    screen1Cards.map((c) => c.id),
+    ["preset_widow_grimoire"],
+  );
+  const screen1BoundCards = buildStepPresetCards({
+    step: widowStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: DEFAULT_CUE_CARDS,
+  });
+  assert.deepEqual(
+    screen1BoundCards.map((c) => c.sourceCardId),
+    ["widow_grimoire"],
+  );
+
+  // Poison balloonist (idx 0) -> enters screen 2 (followUpNotify: widow)
+  // and clears screen 1 target selection so poisoned seat is no longer selected
   store.dispatch("storyteller/selectPlayer", 0);
-  store.dispatch("storyteller/setWidowKnowsPlayer", 1);
   store.dispatch("storyteller/completeNightStep", widowStep);
 
   assert.equal(
     isPlayerPoisoned(store.state.players.players[0], store.state.roles),
     true,
+  );
+  assert.equal(store.getters["storyteller/currentStep"]?.id, widowStep.id);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "widow",
+  );
+  assert.deepEqual(
+    store.getters["storyteller/currentSelection"].playerIndexes,
+    [],
+  );
+  assert.equal(store.getters["storyteller/isActionComplete"], false);
+  // Only good players are selectable on screen 2
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](3), false);
+
+  // Screen 2 without choosing good player cannot complete
+  store.dispatch("storyteller/completeNightStep", widowStep);
+  assert.equal(store.getters["storyteller/currentStep"]?.id, widowStep.id);
+
+  // Screen 2: only widow_in_play cue card is shown (both fallback & bound library)
+  const screen2Cards = buildStepPresetCards({
+    step: widowStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.deepEqual(
+    screen2Cards.map((c) => c.id),
+    ["preset_widow_in_play"],
+  );
+  const screen2BoundCards = buildStepPresetCards({
+    step: widowStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: DEFAULT_CUE_CARDS,
+  });
+  assert.deepEqual(
+    screen2BoundCards.map((c) => c.sourceCardId),
+    ["widow_in_play"],
+  );
+
+  // Pick savant (idx 1) via standard target selection (green box) & complete screen 2
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(store.getters["storyteller/isActionComplete"], true);
+  assert.deepEqual(
+    store.getters["storyteller/currentSelection"].playerIndexes,
+    [1],
+  );
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], []);
+  assert.deepEqual(store.getters["storyteller/referenceHighlight"], {
+    team: "",
+    playerIndexes: [],
+  });
+
+  store.dispatch("storyteller/completeNightStep", widowStep);
+  assert.notEqual(store.getters["storyteller/currentStep"]?.id, widowStep.id);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify,
+    null,
   );
   assert.equal(
     getWidowKnowsPlayerIndex(store.state.players.players, store.state.roles),
@@ -403,6 +575,44 @@ test("4. LUF Widow permanent sourceBound poison & Knows good player", () => {
   assert.equal(
     isPlayerPoisoned(store.state.players.players[0], store.state.roles),
     false,
+  );
+
+  // Self-poison case: Widow chooses herself (idx 3) -> skips screen 2, nobody knows
+  const selfPoisonStore = createTestStore("luf", [
+    "balloonist",
+    "savant",
+    "mutant",
+    "widow",
+    "leviathan",
+  ]);
+  selfPoisonStore.dispatch("storyteller/startGame");
+  const selfStep = selfPoisonStore.getters["storyteller/currentStep"];
+  assert.equal(selfStep.roleId, "widow");
+
+  selfPoisonStore.dispatch("storyteller/selectPlayer", 3);
+  selfPoisonStore.dispatch("storyteller/completeNightStep", selfStep);
+
+  assert.equal(
+    isPlayerPoisoned(
+      selfPoisonStore.state.players.players[3],
+      selfPoisonStore.state.roles,
+    ),
+    true,
+  );
+  assert.notEqual(
+    selfPoisonStore.getters["storyteller/currentStep"]?.id,
+    selfStep.id,
+  );
+  assert.equal(
+    selfPoisonStore.getters["storyteller/currentSelection"].followUpNotify,
+    null,
+  );
+  assert.equal(
+    getWidowKnowsPlayerIndex(
+      selfPoisonStore.state.players.players,
+      selfPoisonStore.state.roles,
+    ),
+    -1,
   );
 });
 

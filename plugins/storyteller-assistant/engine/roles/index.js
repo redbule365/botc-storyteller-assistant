@@ -65,7 +65,9 @@ import drunk from "./drunk";
 import engineer from "./engineer";
 import fanggu from "./fanggu";
 import farmer from "./farmer";
+import fearmonger from "./fearmonger";
 import fisherman from "./fisherman";
+import general from "./general";
 import goblin from "./goblin";
 import golem from "./golem";
 import huntsman from "./huntsman";
@@ -81,6 +83,7 @@ import nodashii from "./nodashii";
 import pithag from "./pithag";
 import philosopher from "./philosopher";
 import poisoner from "./poisoner";
+import politician from "./politician";
 import poppygrower from "./poppygrower";
 import psychopath from "./psychopath";
 import ravenkeeper from "./ravenkeeper";
@@ -146,10 +149,12 @@ const getSpecialRoleBehaviors = () => ({
   exorcist: exorcistBehavior,
   fanggu,
   farmer,
+  fearmonger,
   fisherman,
   fool: foolBehavior,
   fortuneteller: fortunetellerBehavior,
   gambler: gamblerBehavior,
+  general,
   goblin,
   godfather: godfatherBehavior,
   golem,
@@ -177,6 +182,7 @@ const getSpecialRoleBehaviors = () => ({
   philosopher,
   po: poBehavior,
   poisoner,
+  politician,
   poppygrower,
   professor: professorBehavior,
   psychopath,

@@ -265,6 +265,41 @@
         </span>
       </div>
     </div>
+
+    <transition name="active-vote-arrow-fade">
+      <div
+        v-if="activeVoteArrow && !nominationDragSession.active"
+        class="nomination-active-vote-overlay"
+        aria-hidden="true"
+      >
+        <svg class="nomination-arrow-svg">
+          <defs>
+            <marker
+              id="nom-active-vote-arrow-head"
+              viewBox="0 0 14 12"
+              refX="10.2"
+              refY="6"
+              markerWidth="9"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
+              <path d="M 1.5 1.5 L 12 6 L 1.5 10.5 L 4 6 z" fill="#f5cf74" />
+            </marker>
+          </defs>
+          <path
+            class="active-vote-arrow-line"
+            :d="activeVoteArrow.pathD"
+            marker-end="url(#nom-active-vote-arrow-head)"
+          />
+          <circle
+            class="active-vote-arrow-origin"
+            :cx="activeVoteArrow.startX"
+            :cy="activeVoteArrow.startY"
+            r="4.5"
+          />
+        </svg>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -301,16 +336,24 @@ export default {
   data() {
     return {
       ghostGuide: null,
+      activeVoteArrow: null,
+      voteArrowRaf: null,
     };
   },
   computed: {
     ...mapState(["storyteller"]),
     ...mapState("players", ["players"]),
     ...mapGetters("storyteller", [
+      "activeVote",
       "isNominatingDay",
       "dayNominatorIndexes",
       "dayNomineeIndexes",
     ]),
+    activeVoteTargetKey() {
+      const vote = this.storyteller?.enabled ? this.activeVote : null;
+      if (!vote) return "";
+      return `${vote.id}:${vote.resolvedNominatorIndex}:${vote.resolvedNomineeIndex}:${this.players.length}`;
+    },
     hasTopToast() {
       return Boolean(
         this.dawnAnnouncement ||
@@ -396,6 +439,17 @@ export default {
     },
   },
   watch: {
+    activeVoteTargetKey: {
+      immediate: true,
+      handler(key) {
+        if (!key) {
+          this.cancelActiveVoteArrowRaf();
+          this.activeVoteArrow = null;
+          return;
+        }
+        this.scheduleActiveVoteArrowUpdate();
+      },
+    },
     showNominationGuide(active) {
       if (!active) {
         this.ghostGuide = null;
@@ -410,9 +464,115 @@ export default {
       });
     },
   },
+  mounted() {
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", this.scheduleActiveVoteArrowUpdate);
+    }
+  },
+  beforeDestroy() {
+    this.cancelActiveVoteArrowRaf();
+    if (typeof window !== "undefined") {
+      window.removeEventListener("resize", this.scheduleActiveVoteArrowUpdate);
+    }
+  },
   methods: {
     copyText(key, vars) {
       return resolveUiCopy(this.storyteller?.copyOverrides, key, vars);
+    },
+    cancelActiveVoteArrowRaf() {
+      if (this.voteArrowRaf !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(this.voteArrowRaf);
+        this.voteArrowRaf = null;
+      }
+    },
+    scheduleActiveVoteArrowUpdate() {
+      if (!this.activeVoteTargetKey) {
+        this.activeVoteArrow = null;
+        return;
+      }
+      if (typeof window === "undefined") return;
+      this.cancelActiveVoteArrowRaf();
+      this.$nextTick(() => {
+        this.voteArrowRaf = window.requestAnimationFrame(() => {
+          this.voteArrowRaf = null;
+          this.activeVoteArrow = this.computeActiveVoteArrow();
+        });
+      });
+    },
+    getPlayerTokenGeometry(index) {
+      if (typeof document === "undefined" || !Number.isInteger(index) || index < 0)
+        return null;
+      const tokenEl = document.querySelector(
+        `#townsquare .circle:not(.status-fx-layer) .player[data-player-index="${index}"] .token`,
+      );
+      if (!tokenEl) return null;
+      const rect = tokenEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        r: Math.min(rect.width, rect.height) / 2,
+      };
+    },
+    computeActiveVoteArrow() {
+      const vote = this.storyteller?.enabled ? this.activeVote : null;
+      if (!vote) return null;
+      const fromIndex = vote.resolvedNominatorIndex;
+      const toIndex = vote.resolvedNomineeIndex;
+      const from = this.getPlayerTokenGeometry(fromIndex);
+      if (!from) return null;
+
+      if (fromIndex === toIndex) {
+        const arcR = from.r + 9;
+        const startAngle = -Math.PI / 3;
+        const endAngle = (11 * Math.PI) / 9;
+        const startX = from.cx + arcR * Math.cos(startAngle);
+        const startY = from.cy + arcR * Math.sin(startAngle);
+        const endX = from.cx + arcR * Math.cos(endAngle);
+        const endY = from.cy + arcR * Math.sin(endAngle);
+        return {
+          startX,
+          startY,
+          pathD: `M ${startX.toFixed(1)} ${startY.toFixed(1)} A ${arcR.toFixed(
+            1,
+          )} ${arcR.toFixed(1)} 0 1 1 ${endX.toFixed(1)} ${endY.toFixed(1)}`,
+        };
+      }
+
+      const to = this.getPlayerTokenGeometry(toIndex);
+      if (!to) return null;
+      const dx = to.cx - from.cx;
+      const dy = to.cy - from.cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 1) return null;
+
+      const ux = dx / dist;
+      const uy = dy / dist;
+      let startX = from.cx;
+      let startY = from.cy;
+      let endX = to.cx;
+      let endY = to.cy;
+
+      if (dist > from.r + to.r + 24) {
+        startX = from.cx + ux * (from.r + 5);
+        startY = from.cy + uy * (from.r + 5);
+        endX = to.cx - ux * (to.r + 7);
+        endY = to.cy - uy * (to.r + 7);
+      } else {
+        const inset = Math.min(from.r * 0.4, dist * 0.25);
+        startX = from.cx + ux * inset;
+        startY = from.cy + uy * inset;
+        endX = to.cx - ux * inset;
+        endY = to.cy - uy * inset;
+      }
+
+      return {
+        startX,
+        startY,
+        pathD: `M ${startX.toFixed(1)} ${startY.toFixed(1)} L ${endX.toFixed(
+          1,
+        )} ${endY.toFixed(1)}`,
+      };
     },
     computeGhostGuide() {
       if (typeof document === "undefined") return null;
@@ -867,6 +1027,56 @@ $gold-bright: #f5dfb0;
   inset: 0;
   pointer-events: none;
   z-index: 90;
+}
+
+.nomination-active-vote-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 41;
+}
+
+.active-vote-arrow-line {
+  fill: none;
+  stroke: rgba(245, 207, 116, 0.56);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: active-vote-arrow-pulse 2.4s ease-in-out infinite;
+}
+
+.active-vote-arrow-origin {
+  fill: none;
+  stroke: #f5cf74;
+  stroke-width: 1.8;
+}
+
+@keyframes active-vote-arrow-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-vote-arrow-line {
+    animation: none;
+  }
+}
+
+.active-vote-arrow-fade-enter-active {
+  transition: opacity 180ms ease-out;
+}
+
+.active-vote-arrow-fade-leave-active {
+  transition: opacity 200ms ease;
+}
+
+.active-vote-arrow-fade-enter,
+.active-vote-arrow-fade-leave-to {
+  opacity: 0;
 }
 
 .nomination-arrow-svg {

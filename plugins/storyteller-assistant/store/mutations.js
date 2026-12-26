@@ -2,6 +2,7 @@ import { getRoleBehavior } from "../engine/roles";
 import { loadCopyOverrides, normalizeCopyOverrides } from "../copy/storage";
 import { SUSPENDED_EFFECTS_KEY } from "./helpers/reminders";
 import { normalizeEvilTwinTask } from "./helpers/evilTwin";
+import { normalizeRedHerringTask } from "./helpers/redHerring";
 import { emptySelection } from "./helpers/nightSteps";
 import {
   clearPendingDemonKillTimers,
@@ -126,6 +127,9 @@ export default {
       pendingEvilTwinTask: normalizeEvilTwinTask(
         saved.pendingEvilTwinTask,
         saved.pendingEvilTwinConfiguration,
+      ),
+      pendingRedHerringTask: normalizeRedHerringTask(
+        saved.pendingRedHerringTask,
       ),
       arbitraryDeathScenario:
         typeof saved.arbitraryDeathScenario === "string"
@@ -258,6 +262,14 @@ export default {
   },
   finishEvilTwinTask(state) {
     state.pendingEvilTwinTask = null;
+    state.selection = emptySelection();
+  },
+  setRedHerringTask(state, payload) {
+    state.pendingRedHerringTask = normalizeRedHerringTask(payload);
+    state.selection = emptySelection();
+  },
+  finishRedHerringTask(state) {
+    state.pendingRedHerringTask = null;
     state.selection = emptySelection();
   },
   setSelectingRedHerring(state, value) {
@@ -1419,6 +1431,7 @@ export default {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
     state.selectingLunaticMinions = false;
@@ -1436,6 +1449,7 @@ export default {
     state.boomSelection = [];
     state.pixiePending = "";
     state.roleStates = {};
+    state.fangguJumpUsed = false;
     state.stepTransactions = {};
     state.stepHistoryIds = [];
     state.undoStack = [];
@@ -1486,6 +1500,7 @@ export default {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
     state.selectingLunaticMinions = false;
@@ -1538,6 +1553,7 @@ export default {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
     state.selectingLunaticMinions = false;
@@ -1587,6 +1603,7 @@ export default {
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
+    state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
     state.selectingLunaticMinions = false;
@@ -1684,6 +1701,7 @@ export default {
     state.winner = winner;
     state.resultReason = reason;
     state.pendingEvilTwinTask = null;
+    state.pendingRedHerringTask = null;
     state.nominationMode = false;
     state.nominationDrag = null;
     state.events = [
@@ -1693,6 +1711,9 @@ export default {
         players,
       }),
     ];
+  },
+  setFangguJumpUsed(state, value) {
+    state.fangguJumpUsed = Boolean(value);
   },
   restart(state) {
     const enabled = state.enabled;

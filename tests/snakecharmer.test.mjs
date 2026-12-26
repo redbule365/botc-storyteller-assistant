@@ -661,3 +661,307 @@ test("6. Philosopher choosing in-play Snake Charmer makes Snake Charmer drunk wi
     );
   });
 });
+
+test("7. Cannibal gaining Snake Charmer hits Demon: second follow-up screen shows Cannibal copy and Cannibal logo", () => {
+  const store = createTestStore([
+    "clockmaker",
+    "snakecharmer",
+    "dreamer",
+    "witch",
+    "vortox",
+  ]);
+  const cannibalRaw = rolesJSON.find((r) => r.id === "cannibal");
+  if (cannibalRaw) store.state.roles.set("cannibal", localizeRole(cannibalRaw));
+
+  // Seat 0 is Cannibal; Seat 1 is dead Snake Charmer executed by Cannibal
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "role",
+    value: store.state.roles.get("cannibal"),
+  });
+  store.commit("players/update", {
+    player: store.state.players.players[1],
+    property: "isDead",
+    value: true,
+  });
+  applyCannibalExecutionEffect(store.commit, {
+    players: store.state.players.players,
+    targetIndex: 1,
+    target: store.state.players.players[1],
+    roles: store.state.roles,
+  });
+  assert.equal(store.state.players.players[0].gainedRole?.id, "snakecharmer");
+
+  store.dispatch("storyteller/startGame");
+  const scStep = advanceToStep(store, "snakecharmer");
+  assert.equal(scStep?.roleId, "snakecharmer");
+  assert.equal(scStep?.sourceRoleId, "cannibal");
+  assert.equal(scStep?.sourcePlayerIndex, 0);
+  assert.equal(scStep?.abilityActive, true);
+
+  // Cannibal selects Demon (seat 4, Vortox) and confirms -> Screen 2 (newDemon)
+  store.dispatch("storyteller/selectPlayer", 4);
+  store.dispatch("storyteller/completeNightStep", scStep);
+
+  assert.equal(store.state.players.players[0].role.id, "vortox");
+  assert.equal(store.state.players.players[4].role.id, "cannibal");
+  assert.equal(store.state.players.players[4].alignment, "good");
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "snakecharmer",
+  );
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.stage,
+    "newDemon",
+  );
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify
+      ?.newCharmerRoleId,
+    "cannibal",
+  );
+
+  const screen2Cards = buildStepPresetCards({
+    step: store.getters["storyteller/currentStep"],
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: defaultCardsJSON.cards,
+  });
+  assert.equal(screen2Cards.length, 1);
+  assert.equal(screen2Cards[0].roles[0]?.id, "vortox");
+  assert.match(screen2Cards[0].storytellerNote, /原食人族/);
+
+  // Confirm Screen 2 -> Screen 3 (oldDemon)
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.stage,
+    "oldDemon",
+  );
+
+  const screen3Cards = buildStepPresetCards({
+    step: store.getters["storyteller/currentStep"],
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: defaultCardsJSON.cards,
+  });
+  assert.equal(screen3Cards.length, 1);
+  assert.equal(screen3Cards[0].title, "中毒的食人族");
+  assert.equal(screen3Cards[0].roles[0]?.id, "cannibal");
+  assert.match(screen3Cards[0].content, /善良/);
+  assert.match(screen3Cards[0].content, /食人族/);
+  assert.equal(/舞蛇人/.test(screen3Cards[0].content), false);
+});
+
+test("8. Fang Gu jump is once per game across all Fang Gus (Drunk conversion + Snake Charmer swap + Sweetheart kill)", () => {
+  const store = createTestStore([
+    "snakecharmer", // 0: C
+    "dreamer", // 1: B (the Drunk wearing Dreamer token)
+    "sweetheart", // 2: Sweetheart
+    "witch", // 3: Minion
+    "fanggu", // 4: A (original Fang Gu)
+  ]);
+  const drunkRaw = rolesJSON.find((r) => r.id === "drunk");
+  if (drunkRaw) store.state.roles.set("drunk", localizeRole(drunkRaw));
+  const drunkRole = store.state.roles.get("drunk");
+
+  // Mark seat 1 (B) as the Drunk (disguised as Dreamer)
+  store.commit("players/update", {
+    player: store.state.players.players[1],
+    property: "reminders",
+    value: [
+      {
+        role: "drunk",
+        imageAlt: "drunk",
+        name: drunkRole.reminders[0],
+        lifecycle: "identity",
+        effect: "drunk",
+      },
+    ],
+  });
+
+  store.dispatch("storyteller/startGame");
+  // Night 1 -> Day 1 -> Night 2
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight", []);
+
+  // Night 2: Snake Charmer C picks Dreamer/Drunk B (not Demon)
+  const scNight2 = advanceToStep(store, "snakecharmer");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/completeNightStep", scNight2);
+
+  // Night 2: Fang Gu A picks Drunk B -> converts B into evil Fang Gu, A dies
+  const fgNight2 = advanceToStep(store, "fanggu");
+  assert.equal(fgNight2?.roleId, "fanggu");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/completeNightStep", fgNight2);
+
+  assert.equal(store.state.players.players[4].isDead, true);
+  assert.equal(store.state.players.players[1].isDead, false);
+  assert.equal(store.state.players.players[1].role.id, "fanggu");
+  assert.equal(store.state.players.players[1].alignment, "evil");
+  assert.equal(
+    store.state.players.players[1].reminders.some((r) => r.role === "drunk"),
+    false,
+  );
+  assert.equal(store.state.storyteller.fangguJumpUsed, true);
+  assert.equal(
+    store.state.players.players[1].reminders.some(
+      (r) => r.storytellerKey === "fanggu-jump-used",
+    ),
+    true,
+  );
+
+  // Day 2 -> Night 3
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight", []);
+
+  // Night 3: Snake Charmer C picks Fang Gu B -> C becomes evil Fang Gu, B becomes good poisoned Snake Charmer
+  const scNight3 = advanceToStep(store, "snakecharmer");
+  store.dispatch("storyteller/selectPlayer", 1);
+  // Screen 1 -> Confirm swap
+  store.dispatch("storyteller/completeNightStep", scNight3);
+  // Screen 2 (newDemon) -> Screen 3 (oldDemon) -> done
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+
+  assert.equal(store.state.players.players[0].role.id, "fanggu");
+  assert.equal(store.state.players.players[0].alignment, "evil");
+  assert.equal(store.state.players.players[1].role.id, "snakecharmer");
+  assert.equal(store.state.players.players[1].alignment, "good");
+  assert.equal(store.state.storyteller.fangguJumpUsed, true);
+  assert.equal(
+    store.state.players.players[1].reminders.some(
+      (r) => r.storytellerKey === "fanggu-jump-used",
+    ),
+    true,
+  );
+
+  // Night 3: New Fang Gu C picks Sweetheart -> Sweetheart dies, NO second conversion
+  const fgNight3 = advanceToStep(store, "fanggu");
+  assert.equal(fgNight3?.roleId, "fanggu");
+  assert.deepEqual(fgNight3?.actorIndexes, [0]);
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.dispatch("storyteller/completeNightStep", fgNight3);
+
+  assert.equal(store.state.players.players[0].isDead, false);
+  assert.equal(store.state.players.players[0].role.id, "fanggu");
+  assert.equal(store.state.players.players[2].isDead, true);
+  assert.equal(store.state.players.players[2].role.id, "sweetheart");
+  assert.equal(store.state.players.players[2].alignment, "good");
+  // Second outsider kill must NOT enter two-screen follow-up
+  assert.equal(store.getters["storyteller/currentSelection"].followUpNotify, null);
+});
+
+test("9. Fang Gu first outsider transformation uses two-screen wake-notify flow and supports undo", () => {
+  const store = createTestStore([
+    "clockmaker", // 0: Townsfolk
+    "dreamer", // 1: Townsfolk
+    "sweetheart", // 2: Outsider
+    "witch", // 3: Minion
+    "fanggu", // 4: Fang Gu
+  ]);
+
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight", []);
+
+  const fgStep = advanceToStep(store, "fanggu");
+  assert.equal(fgStep?.roleId, "fanggu");
+  store.dispatch("storyteller/selectPlayer", 2);
+
+  // Screen 1: shows normal demon attack card, NOT fanggu_jump card
+  const screen1CardsBound = buildStepPresetCards({
+    step: fgStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: defaultCardsJSON.cards,
+  });
+  assert.equal(
+    screen1CardsBound.some((c) => c.id === "fanggu_jump"),
+    false,
+  );
+  assert.equal(screen1CardsBound.length, 1);
+
+  // Confirm Screen 1 -> transforms Sweetheart (2) into evil Fang Gu, enters Screen 2
+  store.dispatch("storyteller/completeNightStep", fgStep);
+  assert.equal(store.state.players.players[4].isDead, true);
+  assert.equal(store.state.players.players[2].isDead, false);
+  assert.equal(store.state.players.players[2].role.id, "fanggu");
+  assert.equal(store.state.players.players[2].alignment, "evil");
+  assert.equal(store.state.storyteller.fangguJumpUsed, true);
+
+  assert.equal(store.getters["storyteller/currentStep"]?.id, fgStep.id);
+  assert.deepEqual(
+    store.getters["storyteller/currentSelection"].followUpNotify,
+    {
+      kind: "fanggu",
+      actorIndex: 4,
+      targetIndex: 2,
+    },
+  );
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [2]);
+  assert.deepEqual(store.getters["storyteller/selectedTargetPlayerIndexes"], []);
+  assert.equal(store.getters["storyteller/isActionComplete"], true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), false);
+
+  // Screen 2 cue cards (bound & fallback) show "你现在是邪恶的方古" with Fang Gu token
+  const screen2CardsBound = buildStepPresetCards({
+    step: fgStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: defaultCardsJSON.cards,
+  });
+  assert.equal(screen2CardsBound.length, 1);
+  assert.equal(screen2CardsBound[0].sourceCardId, "fanggu_jump");
+  assert.equal(screen2CardsBound[0].defaultActive, true);
+  assert.match(screen2CardsBound[0].content, /你现在是.*邪恶.*方古/);
+  assert.equal(screen2CardsBound[0].roles[0]?.id, "fanggu");
+
+  const screen2CardsFallback = buildStepPresetCards({
+    step: fgStep,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: [],
+  });
+  assert.equal(screen2CardsFallback.length, 1);
+  assert.equal(screen2CardsFallback[0].id, "preset_fanggu_jump");
+  assert.match(screen2CardsFallback[0].content, /你现在是.*邪恶.*方古/);
+  assert.equal(screen2CardsFallback[0].roles[0]?.id, "fanggu");
+
+  // Undo from Screen 2 restores original Fang Gu, Sweetheart, and Screen 1 selection cleanly
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(store.state.players.players[4].isDead, false);
+  assert.equal(store.state.players.players[2].role.id, "sweetheart");
+  assert.equal(store.state.players.players[2].alignment, "good");
+  assert.equal(store.state.storyteller.fangguJumpUsed, false);
+  assert.equal(store.getters["storyteller/currentSelection"].followUpNotify, null);
+  assert.deepEqual(store.getters["storyteller/currentSelection"].playerIndexes, [2]);
+
+  // Re-run Screen 1 -> Screen 2 -> Complete Screen 2 advances past Fang Gu without re-waking new Fang Gu
+  const fgStepAgain = store.getters["storyteller/currentStep"];
+  assert.equal(fgStepAgain?.roleId, "fanggu");
+  store.dispatch("storyteller/completeNightStep", fgStepAgain);
+  assert.equal(
+    store.getters["storyteller/currentSelection"].followUpNotify?.kind,
+    "fanggu",
+  );
+  store.dispatch(
+    "storyteller/completeNightStep",
+    store.getters["storyteller/currentStep"],
+  );
+  assert.equal(store.getters["storyteller/currentSelection"].followUpNotify, null);
+  assert.notEqual(store.getters["storyteller/currentStep"]?.roleId, "fanggu");
+});

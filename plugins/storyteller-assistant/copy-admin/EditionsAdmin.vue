@@ -54,14 +54,6 @@
             <button
               type="button"
               class="wiki-btn block"
-              @click="openImportModal"
-            >
-              <font-awesome-icon icon="file-import" />
-              <span>导入 JSON</span>
-            </button>
-            <button
-              type="button"
-              class="wiki-btn block"
               @click="exportConfigJson"
             >
               <font-awesome-icon icon="download" />
@@ -130,7 +122,7 @@
               <input
                 v-model.trim="searchQuery"
                 type="search"
-                placeholder="搜索剧本名、ID、作者"
+                placeholder="搜索剧本名、ID、作者、版本"
               />
               <button
                 v-if="searchQuery"
@@ -196,6 +188,9 @@
               <div class="tome-caption">
                 <div class="tome-caption-top">
                   <h3 class="tome-name">{{ edition.name || "未命名剧本" }}</h3>
+                  <span v-if="edition.version" class="wiki-version-badge">
+                    {{ edition.version }}
+                  </span>
                 </div>
                 <div class="tome-sub">
                   <span>{{ edition.author || "—" }}</span>
@@ -270,7 +265,10 @@
 
         <div class="detail-side-meta">
           <div class="side-meta-name">
-            {{ selectedEdition.name || "未命名剧本" }}
+            <span>{{ selectedEdition.name || "未命名剧本" }}</span>
+            <span v-if="selectedEdition.version" class="wiki-version-badge">
+              {{ selectedEdition.version }}
+            </span>
           </div>
           <div class="side-meta-sub">
             {{ selectedEdition.author || "—" }} ·
@@ -369,9 +367,21 @@
           <div class="sheet-title-group">
             <h1>{{ selectedEdition.name || "未命名剧本" }}</h1>
             <code class="wiki-id-code">{{ selectedEdition.id }}</code>
+            <span v-if="selectedEdition.version" class="wiki-version-badge">
+              {{ selectedEdition.version }}
+            </span>
           </div>
 
           <div class="detail-header-actions">
+            <button
+              v-if="!isBuiltinOfficial(selectedEdition.id)"
+              type="button"
+              class="wiki-btn"
+              @click="openImportModal"
+            >
+              <font-awesome-icon icon="file-import" />
+              <span>导入 JSON</span>
+            </button>
             <button
               type="button"
               class="wiki-btn"
@@ -444,6 +454,16 @@
                     :value="selectedEdition.name"
                     placeholder="剧本名称"
                     @input="updateField('name', $event.target.value)"
+                  />
+                </label>
+
+                <label class="wiki-field">
+                  <span>版本</span>
+                  <input
+                    type="text"
+                    :value="selectedEdition.version || ''"
+                    placeholder="如 v1.0 / 修订版（可选）"
+                    @input="updateField('version', $event.target.value)"
                   />
                 </label>
 
@@ -1047,6 +1067,12 @@
               <div class="preview-summary">
                 <strong>{{ importPreview.edition.name }}</strong>
                 <code>{{ importPreview.edition.id }}</code>
+                <span
+                  v-if="importPreview.edition.version"
+                  class="wiki-version-badge"
+                >
+                  {{ importPreview.edition.version }}
+                </span>
                 · {{ importPreview.matchedRoles.length }} 角色
                 <span v-if="importPreview.matchedFabled.length">
                   · {{ importPreview.matchedFabled.length }} 传奇
@@ -1234,6 +1260,9 @@ export default {
             .toLowerCase()
             .includes(q) ||
           String(edition.author || "")
+            .toLowerCase()
+            .includes(q) ||
+          String(edition.version || "")
             .toLowerCase()
             .includes(q)
         );
@@ -1706,14 +1735,18 @@ export default {
       this.editions = next;
       this.persistChanges();
     },
-    generateUniqueId(base = "custom_script") {
+    generateUniqueId(base = "custom_script", excludeId = "") {
       const cleanBase =
         String(base || "custom_script")
           .toLowerCase()
           .replace(/[^a-z0-9_-]/g, "") || "custom_script";
       let candidate = cleanBase;
       let counter = 2;
-      while (this.editions.some((e) => e.id === candidate)) {
+      while (
+        this.editions.some(
+          (e) => e.id !== excludeId && e.id === candidate,
+        )
+      ) {
         candidate = `${cleanBase}_${counter}`;
         counter += 1;
       }
@@ -1941,22 +1974,56 @@ export default {
           }
         });
 
-        const baseId =
-          meta.id && meta.id !== "_meta"
-            ? meta.id
-            : this.generateUniqueId("imported");
+        const targetEdition =
+          this.viewMode === "detail" &&
+          this.selectedEdition &&
+          !this.isBuiltinOfficial(this.selectedEdition.id)
+            ? this.selectedEdition
+            : null;
+        const rawMetaId =
+          meta.id && meta.id !== "_meta" ? String(meta.id).trim() : "";
+        const nextId = rawMetaId
+          ? this.generateUniqueId(
+              rawMetaId,
+              targetEdition ? targetEdition.id : "",
+            )
+          : targetEdition
+          ? targetEdition.id
+          : this.generateUniqueId("imported");
         const edition = normalizeEdition({
-          id: this.generateUniqueId(baseId),
-          name: meta.name || "导入剧本",
-          author: meta.author || "",
-          description: meta.description || "",
-          playerRange: "支持7 - 15",
-          level: "进阶",
+          ...(targetEdition || {}),
+          id: nextId,
+          name: meta.name || (targetEdition && targetEdition.name) || "导入剧本",
+          author:
+            meta.author !== undefined
+              ? meta.author
+              : targetEdition
+              ? targetEdition.author
+              : "",
+          version:
+            meta.version !== undefined && meta.version !== null
+              ? String(meta.version).trim()
+              : targetEdition
+              ? targetEdition.version || ""
+              : "",
+          description:
+            meta.description !== undefined
+              ? meta.description
+              : targetEdition
+              ? targetEdition.description
+              : "",
+          playerRange: (targetEdition && targetEdition.playerRange) || "支持7 - 15",
+          level: (targetEdition && targetEdition.level) || "进阶",
           roles: matchedRoles,
           fabled: matchedFabled,
-          coverImage: meta.logo || "",
+          coverImage: meta.logo || (targetEdition && targetEdition.coverImage) || "",
           isOfficial: false,
-          tabs: ["featured"],
+          tabs:
+            targetEdition &&
+            Array.isArray(targetEdition.tabs) &&
+            targetEdition.tabs.length
+              ? targetEdition.tabs
+              : ["featured"],
         });
 
         this.importPreview = {
@@ -1998,7 +2065,19 @@ export default {
           ...this.importPreview.unknownIds,
         ];
       }
-      this.editions = [...this.editions, nextEdition];
+      const targetIdx =
+        this.viewMode === "detail" &&
+        this.selectedEdition &&
+        !this.isBuiltinOfficial(this.selectedEdition.id)
+          ? this.editions.findIndex((e) => e.id === this.selectedEdition.id)
+          : -1;
+      if (targetIdx !== -1) {
+        const next = this.editions.slice();
+        next.splice(targetIdx, 1, nextEdition);
+        this.editions = next;
+      } else {
+        this.editions = [...this.editions, nextEdition];
+      }
       this.filterTabId = "all";
       this.searchQuery = "";
       this.persistChanges();
@@ -2657,6 +2736,21 @@ $team-fabled: #8f6415;
   color: $brown-accent;
 }
 
+.wiki-version-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(180, 134, 44, 0.14);
+  border: 1px solid rgba(180, 134, 44, 0.45);
+  color: $gold-rule;
+  white-space: nowrap;
+}
+
 .detail-header-actions {
   display: flex;
   align-items: center;
@@ -2795,6 +2889,8 @@ $team-fabled: #8f6415;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .tome-name {
@@ -2820,12 +2916,12 @@ $team-fabled: #8f6415;
 .tome-sub {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
   font-size: 12px;
   color: $ink-sub;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-align: center;
 }
 
 .tome-actions-row {
@@ -2886,6 +2982,10 @@ $team-fabled: #8f6415;
 }
 
 .side-meta-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-family: $serif;
   font-size: 16px;
   font-weight: 700;

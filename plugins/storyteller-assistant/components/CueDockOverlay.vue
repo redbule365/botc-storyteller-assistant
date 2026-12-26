@@ -118,6 +118,8 @@ export default {
         wokeTonightPlayerIndexes: this.wokeTonightPlayerIndexes,
         edition: this.edition,
         setup: this.storyteller?.setup || null,
+        roleStates: this.storyteller?.roleStates || null,
+        night: this.storyteller?.night || 1,
       });
     },
     cueStepLabel() {
@@ -137,6 +139,12 @@ export default {
       }
       if (this.currentSelection?.followUpNotify?.kind === "nightwatchman") {
         return "守夜人 · 唤醒玩家";
+      }
+      if (this.currentSelection?.followUpNotify?.kind === "widow") {
+        return "寡妇 · 通知善良玩家";
+      }
+      if (this.currentSelection?.followUpNotify?.kind === "fanggu") {
+        return "方古 · 唤醒新方古";
       }
       return this.currentStep.roleName || "";
     },

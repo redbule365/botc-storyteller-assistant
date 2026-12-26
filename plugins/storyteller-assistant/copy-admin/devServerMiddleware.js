@@ -294,6 +294,9 @@ const sanitizeEditionsArrayPayload = (rawEditions) => {
     if (typeof raw.category === "string" && raw.category.trim()) {
       next.category = raw.category.trim();
     }
+    if (typeof raw.version === "string" && raw.version.trim()) {
+      next.version = raw.version.trim();
+    }
     if (Array.isArray(raw.fabled)) {
       const fabled = dedupeStrings(raw.fabled);
       if (fabled.length) next.fabled = fabled;

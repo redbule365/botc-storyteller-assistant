@@ -174,6 +174,9 @@ export const normalizeEdition = (raw, fallbackIndex = 0) => {
   if (typeof raw.category === "string" && raw.category.trim()) {
     next.category = raw.category.trim();
   }
+  if (typeof raw.version === "string" && raw.version.trim()) {
+    next.version = raw.version.trim();
+  }
   if (Array.isArray(raw.fabled)) {
     const fabled = dedupeStrings(raw.fabled);
     if (fabled.length) {
@@ -237,6 +240,18 @@ export const sanitizeEditionsConfig = (raw) => {
   };
 };
 
+export const mergeMissingDefaultEditions = (editions) => {
+  const list = Array.isArray(editions) ? [...editions] : [];
+  const existingIds = new Set(list.map((item) => item.id));
+  normalizeEditionsList(cloneDeep(defaultEditionsJSON)).forEach((builtin) => {
+    if (!existingIds.has(builtin.id)) {
+      list.push(builtin);
+      existingIds.add(builtin.id);
+    }
+  });
+  return list;
+};
+
 export const loadEditionsConfig = () => {
   if (typeof window === "undefined" || !window.localStorage) {
     return getDefaultEditionsConfig();
@@ -246,7 +261,9 @@ export const loadEditionsConfig = () => {
     if (!raw) {
       return getDefaultEditionsConfig();
     }
-    return sanitizeEditionsConfig(JSON.parse(raw));
+    const parsed = sanitizeEditionsConfig(JSON.parse(raw));
+    parsed.editions = mergeMissingDefaultEditions(parsed.editions);
+    return parsed;
   } catch (e) {
     return getDefaultEditionsConfig();
   }

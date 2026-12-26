@@ -22,6 +22,7 @@
 - **状态与动效**：避免多个焦点动效同时叠加干扰阅读；切本/重开时同步清理残留提醒标记与夜间状态。
 - **剧本与角色图标以用户 JSON 为准**：接入或更新用户提供的剧本 JSON 时，必须优先下载并使用其中的 `_meta.logo`（保存至 `src/assets/editions/<id>.png`）及各角色/传奇角色的 `image` URL（覆盖至 `src/assets/icons/<roleId>.png`，因 `Token.vue` 默认读取本地图标），禁止跳过 JSON 图标而直接沿用仓库旧图；仅当外链无法下载并明确告知用户后，方可采用替代图。
 - **所有亮牌支持后台配置**：新增或修改任何角色的夜间亮牌卡片时，禁止只在 `plugins/storyteller-assistant/cue/stepPresets.js` 中硬编码兜底；必须同步录入 `plugins/storyteller-assistant/cue/cards.json` 与 `cue/storage.js`（`DEFAULT_CUE_CARDS`，标记 `isDefault: true` 以自动合入旧缓存），若引入新动态占位符（`{{...}}`）须同步注册到 `CUE_DYNAMIC_VARIABLES`，并在 `stepPresets.js` 的绑定卡片路径中处理动态角色徽章与展示时机。
+- **新剧本即时事件主动评估**：开发新剧本时，主动评估新增角色是否适合做成即时事件（如白天主动技能、公开声明、随时触发类角色，例如精神病患者、哥布林、落难少女、渔夫等）；若适合且尚未接入，应同步开发对应的即时事件入口与面板（`InstantEventsDock.vue`、`InstantEventPanels.vue`、`instantEventActions.js`）。
 
 ## 5. 验证策略（省命令步数）
 - **纯 CSS / 纯文案微调**：**不跑** `npm run build`，由用户本地预览验收。

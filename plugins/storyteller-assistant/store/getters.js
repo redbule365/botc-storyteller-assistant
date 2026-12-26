@@ -3,6 +3,7 @@ import { absentMinions } from "../engine/roles/alchemist";
 import { validYinyangshi } from "../engine/roles/ccml";
 import { awakeningTarget, awakeningRoles } from "../engine/roles/wudaozhe";
 import { SHUGENJA_DIRECTIONS, directions } from "../engine/roles/shugenja";
+import { GENERAL_SIGNALS } from "../engine/roles/general";
 import zealot from "../engine/roles/zealot";
 import { hasEvilRecognition } from "@/teensyville";
 import {
@@ -54,6 +55,7 @@ import {
   findAlivePsychopathIndex,
 } from "../engine/roles/psychopath";
 import { hasGoblinClaimed } from "../engine/roles/goblin";
+import { getWidowKnowsPlayerIndex } from "../engine/roles/widow";
 import { resolveAlHadikhiaOutcome } from "../engine/roles/alhadikhia";
 import {
   getPlayerKey,
@@ -70,6 +72,11 @@ import {
   resolveEvilTwinTwinIndex,
   getEvilTwinCandidateIndexes,
 } from "./helpers/evilTwin";
+import {
+  isGainedFortuneTellerSource,
+  resolveRedHerringSourceIndex,
+  getRedHerringCandidateIndexes,
+} from "./helpers/redHerring";
 import {
   getSageLockedKillerIndex,
   normalizeSageSelectionIndexes,
@@ -300,59 +307,101 @@ export default {
       canUndoTrigger,
     };
   },
+  activeRedHerringTask: (state, getters, rootState) => {
+    const task = state.pendingRedHerringTask;
+    if (!task) return null;
+    if (["setup", "ended"].includes(state.phase)) return null;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const sourcePlayerIndex = resolveRedHerringSourceIndex(
+      players,
+      roles,
+      task.sourcePlayerIndex,
+      task.sourcePlayerKey,
+    );
+    if (sourcePlayerIndex < 0) return null;
+    const sourcePlayer = players[sourcePlayerIndex];
+    const sourcePlayerKey = getPlayerKey(sourcePlayer, sourcePlayerIndex);
+    const previousRedHerringPlayerIndex = task.previousRedHerringPlayerKey
+      ? findPlayerIndexByKey(players, task.previousRedHerringPlayerKey)
+      : Number.isInteger(task.previousRedHerringPlayerIndex) &&
+        task.previousRedHerringPlayerIndex >= 0 &&
+        task.previousRedHerringPlayerIndex < players.length
+      ? task.previousRedHerringPlayerIndex
+      : -1;
+    const candidateIndexes = getRedHerringCandidateIndexes(players, roles);
+    const lastStepId = state.stepHistoryIds[state.stepHistoryIds.length - 1];
+    const canUndoTrigger = Boolean(
+      (state.undoStack && state.undoStack.length > 0) ||
+        (["firstNight", "otherNight"].includes(state.phase) &&
+          task.triggerStepId &&
+          lastStepId === task.triggerStepId &&
+          state.stepTransactions[task.triggerStepId]),
+    );
+    return {
+      ...task,
+      sourcePlayerIndex,
+      sourcePlayerKey,
+      sourcePlayer,
+      gained: isGainedFortuneTellerSource(sourcePlayer),
+      previousRedHerringPlayerIndex,
+      candidateIndexes,
+      canUndoTrigger,
+    };
+  },
   isArbitraryDeathPanelActive: (state, getters) =>
     Boolean(
       state.phase === "otherNight" &&
         state.arbitraryDeathsTonight &&
         state.arbitraryDeathPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isSweetheartPanelActive: (state, getters) =>
     Boolean(
       getters.sweetheartDeathWindowInfo.active &&
         state.sweetheartPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isKlutzPanelActive: (state, getters) =>
     Boolean(
       getters.klutzDeathWindowInfo.active &&
         state.klutzPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isMadnessPanelActive: (state, getters) =>
     Boolean(
       getters.madnessWindowInfo.active &&
         state.madnessPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isAlsaahirPanelActive: (state, getters) =>
     Boolean(
       getters.alsaahirWindowInfo.active &&
         state.alsaahirPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isArtistPanelActive: (state, getters) =>
     Boolean(
       getters.artistWindowInfo.active &&
         state.artistPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isAmnesiacPanelActive: (state, getters) =>
     Boolean(
       getters.amnesiacWindowInfo.active &&
         state.amnesiacPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isDamselPanelActive: (state, getters) =>
     Boolean(
       getters.damselGuessWindowInfo.active &&
         state.damselPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isSlayerPanelActive: (state, getters) =>
     state.slayerPanelOpen &&
     getters.slayerWindowInfo.active &&
-    !getters.activeEvilTwinTask,
+    !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
   pendingDeathEvent: (state, getters, rootState) => {
     if (state.phase === "ended") return null;
     if (state.boomStage) {
@@ -382,43 +431,43 @@ export default {
     Boolean(
       getters.psychopathKillWindowInfo.active &&
         state.psychopathPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isTinkerPanelActive: (state, getters) =>
     Boolean(
       getters.tinkerWindowInfo.active &&
         state.tinkerPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isMoonchildPanelActive: (state, getters) =>
     Boolean(
       getters.moonchildWindowInfo.active &&
         state.moonchildPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isFishermanPanelActive: (state, getters) =>
     Boolean(
       getters.fishermanWindowInfo.active &&
         state.fishermanPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isGossipPanelActive: (state, getters) =>
     Boolean(
       getters.gossipWindowInfo.active &&
         state.gossipPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isGoblinPanelActive: (state, getters) =>
     Boolean(
       getters.goblinWindowInfo.active &&
         state.goblinPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isMezephelesPanelActive: (state, getters) =>
     Boolean(
       getters.mezephelesWindowInfo.active &&
         state.mezephelesPanelOpen &&
-        !getters.activeEvilTwinTask,
+        !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
   isAtheistEdition: (_state, _getters, rootState) =>
     isAtheistInEdition(rootState.edition, rootState.roles),
@@ -500,6 +549,9 @@ export default {
         ? [task.twinPlayerIndex]
         : [];
     }
+    if (getters.activeRedHerringTask) {
+      return [];
+    }
     if (getters.pendingDeathEvent) return getters.pendingDeathEvent.selected;
     if (getters.isArbitraryDeathPanelActive) {
       const players = rootState.players.players;
@@ -579,7 +631,10 @@ export default {
       }
       return info.selectedIndex >= 0 ? [info.selectedIndex] : [];
     }
-    if (getters.currentSelection?.followUpNotify?.kind === "snakecharmer") {
+    if (
+      getters.currentSelection?.followUpNotify?.kind === "snakecharmer" ||
+      getters.currentSelection?.followUpNotify?.kind === "fanggu"
+    ) {
       return [];
     }
     return getters.currentSelection.playerIndexes;
@@ -665,6 +720,10 @@ export default {
     if (task) {
       if (task.stage !== "reconfigure") return false;
       return task.candidateIndexes.includes(playerIndex);
+    }
+    const redHerringTask = getters.activeRedHerringTask;
+    if (redHerringTask) {
+      return redHerringTask.candidateIndexes.includes(playerIndex);
     }
     const player = rootState.players.players[playerIndex];
     if (getters.pendingDeathEvent)
@@ -815,6 +874,9 @@ export default {
       return false;
     }
     if (getters.currentSelection.followUpNotify) {
+      if (getters.currentSelection.followUpNotify.kind === "widow") {
+        return getPlayerAlignment(player) === "good";
+      }
       return false;
     }
     return true;
@@ -876,7 +938,7 @@ export default {
     return {
       active: true,
       panelOpen: Boolean(
-        state.arbitraryDeathPanelOpen && !getters.activeEvilTwinTask,
+        state.arbitraryDeathPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
       ),
       remainingDemons,
       scenario: state.arbitraryDeathScenario || "",
@@ -976,7 +1038,7 @@ export default {
     return {
       active: true,
       panelOpen: Boolean(
-        state.sweetheartPanelOpen && !getters.activeEvilTwinTask,
+        state.sweetheartPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
       ),
       handled: Boolean(activeItem.handled),
       sweetheartIndex: activeItem.playerIndex,
@@ -1078,7 +1140,7 @@ export default {
 
     return {
       active: true,
-      panelOpen: Boolean(state.klutzPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(state.klutzPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask),
       handled: Boolean(activeItem.handled),
       klutzIndex: activeItem.playerIndex,
       klutzKey: activeItem.playerKey,
@@ -1223,7 +1285,7 @@ export default {
 
     return {
       active: true,
-      panelOpen: Boolean(state.madnessPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(state.madnessPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask),
       handled: executedEntries.length > 0,
       candidates,
       selectedKey: validSelected,
@@ -1359,7 +1421,7 @@ export default {
         });
     return {
       active: true,
-      panelOpen: Boolean(state.tinkerPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(state.tinkerPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask),
       handled,
       tinkerIndex,
       tinkerKey: getPlayerKey(tinker, tinkerIndex),
@@ -1429,7 +1491,7 @@ export default {
     return {
       active: true,
       panelOpen: Boolean(
-        state.moonchildPanelOpen && !getters.activeEvilTwinTask,
+        state.moonchildPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
       ),
       handled,
       moonchildIndex,
@@ -1479,7 +1541,7 @@ export default {
     return {
       active: true,
       panelOpen: Boolean(
-        state.fishermanPanelOpen && !getters.activeEvilTwinTask,
+        state.fishermanPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
       ),
       handled,
       fishermanIndex,
@@ -1510,7 +1572,7 @@ export default {
     const gossip = players[gossipIndex];
     return {
       active: true,
-      panelOpen: Boolean(state.gossipPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(state.gossipPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask),
       handled: Boolean(state.gossipStatementTrue),
       gossipIndex,
       gossipKey: getPlayerKey(gossip, gossipIndex),
@@ -1542,7 +1604,7 @@ export default {
     const claimed = hasGoblinClaimed(goblin, roles);
     return {
       active: true,
-      panelOpen: Boolean(state.goblinPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(state.goblinPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask),
       handled: Boolean(claimed),
       claimed: Boolean(claimed),
       goblinIndex,
@@ -1615,7 +1677,7 @@ export default {
     return {
       active: true,
       panelOpen: Boolean(
-        state.mezephelesPanelOpen && !getters.activeEvilTwinTask,
+        state.mezephelesPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
       ),
       handled,
       used,
@@ -1764,7 +1826,7 @@ export default {
     if (!activeItem) return empty;
     return {
       active: true,
-      panelOpen: Boolean(state.artistPanelOpen && !getters.activeEvilTwinTask),
+      panelOpen: Boolean(state.artistPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask),
       handled: activeItem.handled,
       isMarionette: isPlayerTheMarionette(activeItem.player, roles),
       artistIndex: activeItem.index,
@@ -1830,7 +1892,7 @@ export default {
     return {
       active: true,
       panelOpen: Boolean(
-        state.amnesiacPanelOpen && !getters.activeEvilTwinTask,
+        state.amnesiacPanelOpen && !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
       ),
       handled: activeItem.handled,
       amnesiacIndex: activeItem.index,
@@ -1845,7 +1907,22 @@ export default {
     const action = step && step.action;
     if (!action) return true;
     const selection = getters.currentSelection;
-    if (selection.followUpNotify) return true;
+    if (selection.followUpNotify) {
+      if (selection.followUpNotify.kind === "widow") {
+        const pickedIndex =
+          selection.playerIndexes.length === 1
+            ? selection.playerIndexes[0]
+            : -1;
+        const pickedPlayer =
+          pickedIndex >= 0 ? rootState.players.players[pickedIndex] : null;
+        return (
+          Boolean(pickedPlayer && getPlayerAlignment(pickedPlayer) === "good") ||
+          getWidowKnowsPlayerIndex(rootState.players.players, rootState.roles) >=
+            0
+        );
+      }
+      return true;
+    }
     const seats = rootState.players.players;
     if (
       awakeningTarget(step, selection.playerIndexes, seats, rootState.roles) >=
@@ -1874,6 +1951,9 @@ export default {
         options.length === 1 ||
         SHUGENJA_DIRECTIONS.includes(selection.secretWord)
       );
+    }
+    if (step.roleId === "general") {
+      return GENERAL_SIGNALS.includes(selection.secretWord);
     }
     if (action.allowZeroOutsiders && selection.librarianZeroOutsiders) {
       return true;
@@ -2034,6 +2114,12 @@ export default {
     if (task) {
       return task.sourcePlayerIndex >= 0 ? [task.sourcePlayerIndex] : [];
     }
+    const redHerringTask = getters.activeRedHerringTask;
+    if (redHerringTask) {
+      return redHerringTask.sourcePlayerIndex >= 0
+        ? [redHerringTask.sourcePlayerIndex]
+        : [];
+    }
     if (getters.isArbitraryDeathPanelActive) {
       return [];
     }
@@ -2095,6 +2181,9 @@ export default {
       return idx >= 0 ? [idx] : [];
     }
     const followUp = getters.currentSelection?.followUpNotify;
+    if (followUp?.kind === "widow") {
+      return [];
+    }
     if (
       followUp?.kind === "snakecharmer" &&
       followUp.stage === "newDemon" &&
@@ -2114,6 +2203,7 @@ export default {
     if (
       state.selectingLunaticMinions ||
       state.pendingEvilTwinTask ||
+      state.pendingRedHerringTask ||
       getters.isArbitraryDeathPanelActive ||
       getters.isSweetheartPanelActive ||
       getters.isKlutzPanelActive ||

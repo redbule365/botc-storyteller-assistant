@@ -559,6 +559,12 @@ export default (store) => {
       return;
     }
     if (!RELEVANT_MUTATIONS.includes(type)) return;
+    if (
+      type === "players/update" &&
+      (payload?.property === "name" || payload?.property === "pronouns")
+    ) {
+      return;
+    }
 
     reconciling = true;
     Promise.resolve(

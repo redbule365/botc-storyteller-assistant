@@ -234,6 +234,7 @@ export default {
           Boolean(store.state.storyteller?.selectingLunaticMinions) ||
           store.getters["storyteller/activeEvilTwinTask"]?.stage ===
             "reconfigure" ||
+          Boolean(store.getters["storyteller/activeRedHerringTask"]) ||
           isVigormortisPoisonActive);
       const isStorytellerPrivate =
         !store.state.session?.isSpectator && !store.state.grimoire?.isPublic;
@@ -361,6 +362,8 @@ export default {
         "storyteller-blade-kill-slash":
           demonKillAnim?.stage === "slash" &&
           demonKillAnim?.variant === "blade",
+        "storyteller-axe-kill-slash":
+          demonKillAnim?.stage === "slash" && demonKillAnim?.variant === "axe",
         "storyteller-demon-kill-shroud": demonKillAnim?.stage === "shroud",
         "storyteller-fake-dead": fakeDead,
         "storyteller-fake-dead-good":
@@ -585,6 +588,8 @@ export default {
       const canSelect = store.getters["storyteller/canSelectPlayer"];
       const activeEvilTwinTask =
         store.getters["storyteller/activeEvilTwinTask"];
+      const activeRedHerringTask =
+        store.getters["storyteller/activeRedHerringTask"];
       const isRoleEditLocked = Boolean(storyteller?.roleEditLocked);
       const isVigormortisPoisonActive = Boolean(
         store.getters["storyteller/vigormortisPoisonStepActive"],
@@ -595,6 +600,7 @@ export default {
         Boolean(storyteller?.selectingGrandchild) ||
         Boolean(storyteller?.selectingLunaticMinions) ||
         activeEvilTwinTask?.stage === "reconfigure" ||
+        Boolean(activeRedHerringTask) ||
         isVigormortisPoisonActive
       ) {
         if (canSelect && canSelect(index)) {

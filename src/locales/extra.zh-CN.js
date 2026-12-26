@@ -40,7 +40,7 @@ export default {
     ability:
       "在你的首个夜晚，你能查看魔典并选择一名玩家：他中毒。随后，始终会有一名善良玩家知道寡妇在场。",
     firstNightReminder:
-      "给寡妇展示魔典，她想看多久就看多久。等她看完后，让她指向一个玩家。那个玩家中毒。唤醒一名善良玩家，告诉他场上有寡妇。",
+      "给寡妇展示魔典，她想看多久就看多久。等她看完后，让她指向一名玩家：该玩家中毒。",
   },
   goblin: {
     name: "哥布林",
@@ -292,5 +292,29 @@ export default {
       "你以为你是一个善良角色，但其实你不是。恶魔会知道你是提线木偶。[提线木偶会与恶魔邻座]",
     firstNightReminder:
       "选择一个邻近恶魔的善良玩家放置提线木偶标记。唤醒恶魔并告知他谁是提线木偶。",
+  },
+  general: {
+    name: "将军",
+    reminders: [],
+    remindersGlobal: [],
+    ability: "每个夜晚，你会得知说书人认为哪个阵营当前更有优势（善良/邪恶/均势）。",
+    firstNightReminder: "告诉将军你认为的答案。",
+    otherNightReminder: "告诉将军你认为的答案。",
+  },
+  politician: {
+    name: "政客",
+    reminders: [],
+    remindersGlobal: [],
+    ability: "如果你是对你的阵营落败负最大责任的人，你转变阵营并获胜，即使你已死亡。",
+  },
+  fearmonger: {
+    name: "恐惧之灵",
+    reminders: ["恐惧蔓延"],
+    remindersGlobal: [],
+    ability:
+      "每个夜晚，你要选择一名玩家：如果你提名他且他被处决，他的阵营落败。当你首次选择或更换目标时，所有玩家都会得知你选择了新的玩家。",
+    firstNightReminder: "恐惧之灵指向一名玩家，放置恐惧标记。宣布恐惧之灵选中或改变了目标。",
+    otherNightReminder:
+      "恐惧之灵指向一名玩家。如果与之前选择的不同，则更换恐惧标记并宣布恐惧之灵选中或改变了目标。",
   },
 };

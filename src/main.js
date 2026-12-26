@@ -14,6 +14,8 @@ import {
   faPoisonNodashii,
   faPoisonVigormortis,
   faPoisonPukka,
+  faAxe,
+  faHighHeel,
 } from "./icons/customIcons";
 
 const faIcons = [
@@ -114,6 +116,8 @@ library.add(
   faPoisonNodashii,
   faPoisonVigormortis,
   faPoisonPukka,
+  faAxe,
+  faHighHeel,
 );
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 pluginHost.installVue(Vue);

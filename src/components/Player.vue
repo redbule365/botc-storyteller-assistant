@@ -641,6 +641,168 @@
             </g>
           </svg>
         </template>
+        <template v-else-if="pluginKillEffect.variant === 'axe'">
+          <span class="axe-impact-vignette"></span>
+          <svg
+            class="axe-kill-slash"
+            viewBox="0 0 144 144"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient
+                :id="`axe-aura-${pluginKillEffect.seq}`"
+                x1="72"
+                y1="-18"
+                x2="72"
+                y2="162"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0" />
+                <stop offset="26%" stop-color="#f1f5f9" stop-opacity="0.95" />
+                <stop offset="64%" stop-color="#e31926" stop-opacity="0.82" />
+                <stop offset="100%" stop-color="#5a030a" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient
+                :id="`axe-core-${pluginKillEffect.seq}`"
+                x1="72"
+                y1="-14"
+                x2="72"
+                y2="156"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                <stop offset="22%" stop-color="#ffffff" />
+                <stop offset="56%" stop-color="#f1f5f9" />
+                <stop offset="84%" stop-color="#ff3b47" />
+                <stop offset="100%" stop-color="#7a040e" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient
+                :id="`axe-blood-${pluginKillEffect.seq}`"
+                x1="72"
+                y1="-14"
+                x2="72"
+                y2="158"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#480208" stop-opacity="0.15" />
+                <stop offset="24%" stop-color="#e31926" />
+                <stop offset="56%" stop-color="#ff303e" />
+                <stop offset="84%" stop-color="#9e0814" />
+                <stop offset="100%" stop-color="#2e0105" stop-opacity="0.1" />
+              </linearGradient>
+              <filter
+                :id="`axe-glow-${pluginKillEffect.seq}`"
+                x="-40%"
+                y="-40%"
+                width="180%"
+                height="180%"
+              >
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <mask :id="`axe-sweep-mask-${pluginKillEffect.seq}`">
+                <rect
+                  class="axe-sweep-wipe"
+                  x="-24"
+                  y="-28"
+                  width="192"
+                  height="204"
+                  fill="#fff"
+                />
+              </mask>
+            </defs>
+            <!-- Horizontal heavy-slam shockwave oval -->
+            <ellipse
+              class="axe-shock-oval"
+              cx="72"
+              cy="78"
+              rx="44"
+              ry="19"
+              stroke="#f3e8ea"
+              stroke-width="2.4"
+            />
+            <!-- Right-handed heavy cleave (-18deg, top-left to bottom-right) -->
+            <g transform="rotate(-18 72 72)">
+              <!-- Deep tapered crimson cleave gash (spans full token) -->
+              <g class="axe-blood-gash">
+                <path
+                  d="M 72 -14 C 81 36, 83 102, 72 158 C 61 102, 63 36, 72 -14 Z"
+                  :fill="`url(#axe-blood-${pluginKillEffect.seq})`"
+                />
+                <path
+                  d="M 72 -4 C 77 42, 78 98, 72 148 C 66 98, 67 42, 72 -4 Z"
+                  fill="#260104"
+                  opacity="0.92"
+                />
+              </g>
+              <!-- Heavy tapered steel-and-crimson axe arc -->
+              <g
+                class="axe-beam-sweep"
+                :mask="`url(#axe-sweep-mask-${pluginKillEffect.seq})`"
+                :filter="`url(#axe-glow-${pluginKillEffect.seq})`"
+              >
+                <path
+                  d="M 72 -24 C 86 24, 92 78, 72 168 C 56 82, 58 26, 72 -24 Z"
+                  :fill="`url(#axe-aura-${pluginKillEffect.seq})`"
+                />
+                <path
+                  class="axe-beam-core"
+                  d="M 72 -18 Q 76 68 72 162"
+                  :stroke="`url(#axe-core-${pluginKillEffect.seq})`"
+                  stroke-width="9.5"
+                  stroke-linecap="round"
+                  stroke-dasharray="220"
+                  stroke-dashoffset="225"
+                />
+              </g>
+              <!-- High-velocity directional blood & steel spark streaks -->
+              <g class="axe-streaks">
+                <path
+                  class="axe-streak axe-streak-1"
+                  d="M 62 84 L 38 106"
+                  stroke="#ff2b3a"
+                  stroke-width="2.8"
+                  stroke-linecap="round"
+                />
+                <path
+                  class="axe-streak axe-streak-2"
+                  d="M 82 84 L 106 106"
+                  stroke="#d61220"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                />
+                <path
+                  class="axe-streak axe-streak-3"
+                  d="M 60 72 L 34 76"
+                  stroke="#fff4f4"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+                <path
+                  class="axe-streak axe-streak-4"
+                  d="M 84 72 L 110 76"
+                  stroke="#e2f0ff"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </g>
+            </g>
+            <!-- Crisp center impact cross-glint -->
+            <g
+              class="axe-impact-spark"
+              :filter="`url(#axe-glow-${pluginKillEffect.seq})`"
+            >
+              <path
+                d="M72 44 L75.2 68.8 L100 72 L75.2 75.2 L72 100 L68.8 75.2 L44 72 L68.8 68.8 Z"
+                fill="#ffffff"
+              />
+            </g>
+          </svg>
+        </template>
         <template v-else>
           <span class="demon-kill-vignette"></span>
           <span class="demon-kill-glint"></span>

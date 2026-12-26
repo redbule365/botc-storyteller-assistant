@@ -136,6 +136,50 @@ export const hasMarionetteBluffConflict = (players, bluffs, roles) => {
   });
 };
 
+export const hasFixableLunaticBluffOverlap = ({
+  players = [],
+  roles,
+  demonBluffs = [],
+  lunaticBluffs = [],
+  excludedRoleIds = EXCLUDED_AUTO_BLUFF_ROLE_IDS,
+  count = 3,
+} = {}) => {
+  const demonBluffIds = new Set(
+    (demonBluffs || [])
+      .map((entry) => (typeof entry === "string" ? entry : entry?.id))
+      .filter(Boolean),
+  );
+  if (!demonBluffIds.size) return false;
+  const hasOverlap = (lunaticBluffs || []).some((entry) => {
+    const id = typeof entry === "string" ? entry : entry?.id;
+    return Boolean(id && demonBluffIds.has(id));
+  });
+  if (!hasOverlap || !roles) return false;
+
+  const inPlayIds = new Set();
+  const marionetteRoleIds = getMarionettePerceivedRoleIds(players, roles);
+  (players || []).forEach((p) => {
+    if (p?.role?.id) inPlayIds.add(p.role.id);
+    if (p?.gainedRole?.id) inPlayIds.add(p.gainedRole.id);
+  });
+  let primaryCount = 0;
+  for (const role of roles.values()) {
+    if (
+      role &&
+      role.id &&
+      (role.team === "townsfolk" || role.team === "outsider") &&
+      !inPlayIds.has(role.id) &&
+      !marionetteRoleIds.has(role.id) &&
+      !excludedRoleIds.has(role.id) &&
+      !demonBluffIds.has(role.id)
+    ) {
+      primaryCount += 1;
+      if (primaryCount >= count) return true;
+    }
+  }
+  return false;
+};
+
 export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const players = rootState.players?.players || [];
   const bluffs = rootState.players?.bluffs || [];
@@ -217,7 +261,13 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
       );
       if (
         validLunaticBluffs.length < 3 ||
-        hasMarionetteBluffConflict(players, validLunaticBluffs, roles)
+        hasMarionetteBluffConflict(players, validLunaticBluffs, roles) ||
+        hasFixableLunaticBluffOverlap({
+          players,
+          roles,
+          demonBluffs: bluffs,
+          lunaticBluffs: validLunaticBluffs,
+        })
       ) {
         return { canAutoSetup: true, isFullyConfigured: false };
       }
@@ -502,6 +552,7 @@ export const pickBluffRoles = ({
   roles,
   existingBluffs = [],
   excludedRoleIds = new Set(),
+  preferredExcludedRoleIds = new Set(),
   count = 3,
   allowInPlayFallback = false,
   random = Math.random,
@@ -514,6 +565,21 @@ export const pickBluffRoles = ({
     if (p?.gainedRole?.id) inPlayIds.add(p.gainedRole.id);
   });
 
+  const goodRoles = Array.from(roles.values()).filter(
+    (role) =>
+      role &&
+      role.id &&
+      (role.team === "townsfolk" || role.team === "outsider"),
+  );
+  const primaryCandidates = goodRoles.filter(
+    (role) =>
+      !inPlayIds.has(role.id) &&
+      !marionetteRoleIds.has(role.id) &&
+      !excludedRoleIds.has(role.id) &&
+      !preferredExcludedRoleIds.has(role.id),
+  );
+  const allowFallback = allowInPlayFallback && primaryCandidates.length < count;
+
   const kept = [];
   const usedIds = new Set();
   (existingBluffs || []).forEach((role) => {
@@ -524,27 +590,16 @@ export const pickBluffRoles = ({
       !usedIds.has(role.id) &&
       !excludedRoleIds.has(role.id) &&
       !marionetteRoleIds.has(role.id) &&
-      (allowInPlayFallback || !inPlayIds.has(role.id))
+      (allowFallback ||
+        (!inPlayIds.has(role.id) && !preferredExcludedRoleIds.has(role.id)))
     ) {
       kept.push(role);
       usedIds.add(role.id);
     }
   });
 
-  const goodRoles = Array.from(roles.values()).filter(
-    (role) =>
-      role &&
-      role.id &&
-      (role.team === "townsfolk" || role.team === "outsider"),
-  );
   const primaryPool = shuffleList(
-    goodRoles.filter(
-      (role) =>
-        !usedIds.has(role.id) &&
-        !inPlayIds.has(role.id) &&
-        !marionetteRoleIds.has(role.id) &&
-        !excludedRoleIds.has(role.id),
-    ),
+    primaryCandidates.filter((role) => !usedIds.has(role.id)),
     random,
   );
 

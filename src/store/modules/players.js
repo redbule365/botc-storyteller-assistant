@@ -314,13 +314,16 @@ const mutations = {
   restoreSnapshot(state, { snapshot, roles, preserveNames = false }) {
     if (!Array.isArray(snapshot)) return;
     state.players = snapshot.map((saved, index) => {
-      const existing =
-        (saved.storytellerId &&
-          state.players.find(
+      const matchedById = saved.storytellerId
+        ? state.players.find(
             (player) => player.storytellerId === saved.storytellerId,
-          )) ||
-        state.players[index] ||
-        {};
+          )
+        : null;
+      const fallbackByIndex =
+        !saved.storytellerId || !state.players[index]?.storytellerId
+          ? state.players[index]
+          : null;
+      const existing = matchedById || fallbackByIndex || {};
       const role = saved.roleId
         ? roles.get(saved.roleId) || existing.role || {}
         : {};

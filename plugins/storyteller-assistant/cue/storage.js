@@ -129,7 +129,7 @@ export const CUE_DYNAMIC_VARIABLES = [
   {
     token: "{{lunaticAttackSeats}}",
     label: "疯子选择目标",
-    desc: "疯子当晚选择攻击的玩家座位号与昵称",
+    desc: "疯子当晚选择攻击的玩家座位号与昵称（若疯子未选目标如疯子珀憋刀，则显示“没有选择目标”）",
   },
   {
     token: "{{outsiderRoles}}",
@@ -252,8 +252,9 @@ export const DEFAULT_CUE_CARDS = [
   },
   {
     id: "fanggu_jump",
-    title: "方古跳转通知",
-    content: '你是\n<span style="color: #d64545">方古</span>\n你是邪恶的',
+    title: "外来接方古",
+    content:
+      '你现在是<span style="color: #d64545">邪恶</span>的<span style="color: #d64545">方古</span>',
     icon: "😈",
     fontSize: 52,
     boundRoles: ["fanggu"],
@@ -432,6 +433,17 @@ export const DEFAULT_CUE_CARDS = [
     isDefault: true,
   },
   {
+    id: "general_info",
+    title: "将军信息",
+    content: '<span style="color: #d8b26e">{{answer}}</span>',
+    icon: "🎖️",
+    fontSize: 56,
+    boundRoles: ["general"],
+    showTokens: false,
+    tokenRoles: [],
+    isDefault: true,
+  },
+  {
     id: "langzhong_info",
     title: "郎中信息",
     content: '<span style="color: #d8b26e">{{answer}}</span>',
@@ -509,6 +521,28 @@ export const DEFAULT_CUE_CARDS = [
     boundRoles: ["bingbi"],
     showTokens: false,
     tokenRoles: [],
+    isDefault: true,
+  },
+  {
+    id: "widow_grimoire",
+    title: "寡妇查看魔典",
+    content: "请查看魔典",
+    icon: "🕷️",
+    fontSize: 58,
+    boundRoles: ["widow"],
+    showTokens: false,
+    tokenRoles: [],
+    isDefault: true,
+  },
+  {
+    id: "widow_in_play",
+    title: "通知善良玩家寡妇在场",
+    content: '场上有一名<span style="color: #d64545">寡妇</span>',
+    icon: "🕷️",
+    fontSize: 50,
+    boundRoles: ["widow"],
+    showTokens: true,
+    tokenRoles: ["widow"],
     isDefault: true,
   },
 ];

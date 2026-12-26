@@ -31,6 +31,7 @@ import {
   isZombuulFakeDead,
 } from "../plugins/storyteller-assistant/engine/rules";
 import {
+  didLunaticChooseNoTargetTonight,
   evaluateLunaticNight,
   getLunaticAttackIndexes,
 } from "../plugins/storyteller-assistant/engine/roles/lunatic";
@@ -1603,4 +1604,126 @@ test("Chambermaid counts Professor and Assassin when woken and skipping ability 
     false,
     "Automatic skip must not count as woken",
   );
+});
+
+test("22. Lunatic Po charge shows '没有选择目标' cue card on real Demon step and clears after Demon acts", () => {
+  const store = createBmrStore([
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "gambler",
+    "lunatic",
+    "godfather",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Advance to Night 2 where Lunatic (perceiving uncharged Po) chooses to charge (憋刀)
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  const lunaticN2 = advanceUntilRole(store, "lunatic");
+  assert.ok(lunaticN2);
+  assert.equal(lunaticN2.action?.poMode, true);
+  assert.equal(lunaticN2.action?.poCharged, false);
+
+  store.commit("storyteller/setSelectionBmrOption", {
+    stepId: lunaticN2.id,
+    option: "charge",
+  });
+  store.dispatch("storyteller/completeNightStep", lunaticN2);
+
+  assert.deepEqual(
+    getLunaticAttackIndexes(store.state.players.players, store.state.roles),
+    [],
+  );
+  assert.equal(
+    didLunaticChooseNoTargetTonight({
+      players: store.state.players.players,
+      roles: store.state.roles,
+      roleStates: store.state.storyteller.roleStates,
+      night: store.state.storyteller.night,
+    }),
+    true,
+  );
+
+  // Real Demon Po step should receive the lunatic_attack_to_demon card showing "没有选择目标"
+  const poN2 = advanceUntilRole(store, "po");
+  assert.ok(poN2);
+  const projectCards = getProjectCueConfig().cards;
+  const poCuesWithLibrary = buildStepPresetCards({
+    step: poN2,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: projectCards,
+    roleStates: store.state.storyteller.roleStates,
+    night: store.state.storyteller.night,
+  });
+  const cardFromLibrary = poCuesWithLibrary.find(
+    (c) => c.sourceCardId === "lunatic_attack_to_demon",
+  );
+  assert.ok(cardFromLibrary, "Real Demon step should show lunatic target card when Lunatic Po charges");
+  assert.ok(cardFromLibrary.content.includes("没有选择目标"));
+  assert.ok(!cardFromLibrary.content.includes("疯子选择了"));
+
+  // Fallback path (without library cards) also renders "没有选择目标"
+  const poCuesFallback = buildStepPresetCards({
+    step: poN2,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    roleStates: store.state.storyteller.roleStates,
+    night: store.state.storyteller.night,
+  });
+  const cardFallback = poCuesFallback.find(
+    (c) => c.sourceCardId === "lunatic_attack_to_demon",
+  );
+  assert.ok(cardFallback);
+  assert.ok(cardFallback.content.includes("没有选择目标"));
+  assert.ok(!cardFallback.content.includes("疯子选择了"));
+
+  // Completing real Demon step clears lunaticNoTargetNight
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", poN2);
+  assert.equal(
+    didLunaticChooseNoTargetTonight({
+      players: store.state.players.players,
+      roles: store.state.roles,
+      roleStates: store.state.storyteller.roleStates,
+      night: store.state.storyteller.night,
+    }),
+    false,
+    "lunaticNoTargetNight should clear after real Demon finishes",
+  );
+
+  // Night 3: Lunatic is now charged (3 targets); selecting 3 targets restores normal target list
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  const lunaticN3 = advanceUntilRole(store, "lunatic");
+  assert.ok(lunaticN3);
+  assert.equal(lunaticN3.action?.poCharged, true);
+  assert.equal(lunaticN3.action?.players, 3);
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/selectPlayer", 2);
+  store.dispatch("storyteller/selectPlayer", 3);
+  store.dispatch("storyteller/completeNightStep", lunaticN3);
+
+  const poN3 = advanceUntilRole(store, "po");
+  const poCuesN3 = buildStepPresetCards({
+    step: poN3,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: projectCards,
+    roleStates: store.state.storyteller.roleStates,
+    night: store.state.storyteller.night,
+  });
+  const cardN3 = poCuesN3.find(
+    (c) => c.sourceCardId === "lunatic_attack_to_demon",
+  );
+  assert.ok(cardN3);
+  assert.ok(cardN3.content.includes("疯子选择了"));
+  assert.ok(!cardN3.content.includes("没有选择目标"));
 });

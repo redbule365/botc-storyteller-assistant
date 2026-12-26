@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-26T05:29:03.101Z",
+  "updatedAt": "2026-12-26T18:19:41.781Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -86,7 +86,7 @@
       "otherNightReminder": "让教父可以选择一名玩家，他死亡。"
     },
     "lunatic": {
-      "firstNightReminder": "唤醒疯子，展示“爪牙”和“伪装”。在恶魔阶段，告知谁是疯子。",
+      "firstNightReminder": "唤醒疯子，展示“爪牙”和“伪装”。",
       "otherNightReminder": "模拟当前认知恶魔的行动，“选择一名玩家，他死亡”。"
     },
     "ravenkeeper": {
@@ -127,11 +127,26 @@
     },
     "monk": {
       "otherNightReminder": "让僧侣选择一名玩家（除自己）免于恶魔负面能力。"
+    },
+    "devilsadvocate": {
+      "firstNightReminder": "让魔鬼代言人选择一名存活玩家，该玩家明天处决不死。",
+      "otherNightReminder": "让魔鬼代言人选择一名存活玩家（与上个夜晚不同），该玩家明天处决不死。"
+    },
+    "sailor": {
+      "firstNightReminder": "让水手选择一名存活玩家，标记那名玩家或水手醉酒。",
+      "otherNightReminder": "让水手选择一名存活玩家，标记那名玩家或水手醉酒。"
+    },
+    "po": {
+      "otherNightReminder": "选 1 名玩家击杀，或选择憋刀（下夜 3 杀）"
+    },
+    "widow": {
+      "firstNightReminder": "给寡妇展示魔典，并让她选一名玩家中毒。"
     }
   },
   "system": {
     "demon-info": {
-      "reminder": "为恶魔指认所有爪牙，并展示恶魔的伪装"
+      "roleName": "恶魔信息",
+      "reminder": "为恶魔指认爪牙，并展示恶魔的伪装"
     },
     "minion-info": {
       "reminder": "唤醒所有爪牙，为他们指认恶魔。"
@@ -151,6 +166,11 @@
     "nightCompleteDesc": "核对玩家状态，唤醒众人迎来黎明。",
     "vortoxAlert": "涡流生效 · 镇民信息必错",
     "philosopherPrompt": "发动限次能力？",
-    "nightCompleteTitle": "夜晚结束"
+    "nightCompleteTitle": "夜晚结束",
+    "helperLunaticPoChargedHeadline": "疯子{{perceived}}：已憋刀，点选 3 名目标",
+    "helperLunaticPoNormalHeadline": "疯子{{perceived}}：点选 1 名目标或憋刀",
+    "helperLunaticSelectHeadline": "疯子{{perceived}}：点选 {{count}} 名目标",
+    "helperPrevNightNoRepeatDetail": "上夜目标：{{player}}",
+    "nightFollowUpSnakeCharmerOldDemonReminder": "唤醒 {{target}}，告知其现在是{{alignment}}的{{roleName}}"
   }
 }

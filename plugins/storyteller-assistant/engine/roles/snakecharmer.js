@@ -13,6 +13,8 @@ export default {
     const target = players[targetIndex];
     if (!actor || !target || target.role.team !== "demon") return {};
 
+    const actorRoleName = actor.role?.name || "舞蛇人";
+    const isDirectSnakeCharmer = actor.role?.id === "snakecharmer";
     const sharedEffects = {
       clearReminders: [{ key: "snakecharmer-poisoned", role: "snakecharmer" }],
       reminders: [
@@ -21,20 +23,28 @@ export default {
           reminder: {
             role: "snakecharmer",
             imageAlt: "snakecharmer",
-            name: actor.role.reminders[0],
+            name: actor.role?.reminders?.[0] || "中毒",
             lifecycle: "continuous",
             effect: "poisoned",
             storytellerKey: "snakecharmer-poisoned",
           },
         },
       ],
-      eventText: `${formatPlayerLabel(
-        actor,
-        actorIndex,
-      )}的舞蛇人选中了恶魔${formatPlayerLabel(
-        target,
-        targetIndex,
-      )}，双方交换角色与阵营`,
+      eventText: isDirectSnakeCharmer
+        ? `${formatPlayerLabel(
+            actor,
+            actorIndex,
+          )}的舞蛇人选中了恶魔${formatPlayerLabel(
+            target,
+            targetIndex,
+          )}，双方交换角色与阵营`
+        : `${formatPlayerLabel(
+            actor,
+            actorIndex,
+          )}以${actorRoleName}获得的舞蛇人能力选中了恶魔${formatPlayerLabel(
+            target,
+            targetIndex,
+          )}，双方交换角色与阵营`,
     };
 
     if (step.sourceRoleId === "philosopher") {

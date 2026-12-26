@@ -126,6 +126,7 @@ export const initialState = () => ({
   phaseTransitioning: false,
   editionRevealActive: false,
   pendingEvilTwinTask: null,
+  pendingRedHerringTask: null,
   preStartSnapshot: null,
   selectingRedHerring: false,
   selectingGrandchild: false,
@@ -135,6 +136,7 @@ export const initialState = () => ({
   gossipStatementTrue: false,
   gossipNote: "",
   mastermindState: null,
+  fangguJumpUsed: false,
   copyOverrides: loadCopyOverrides(),
 });
 

@@ -19,6 +19,7 @@ export const countVotes = (entry, players, voterKeys) => {
 export const executionStanding = (entries) => {
   let highest = -1;
   let markedPlayer = -1;
+  let markedNominator = -1;
   let isTied = false;
   for (const entry of entries) {
     if (
@@ -33,6 +34,7 @@ export const executionStanding = (entries) => {
     markedPlayer = isTied
       ? -1
       : entry.resolvedNomineeIndex ?? entry.nomineeIndex;
+    markedNominator = isTied ? -1 : entry.nominatorIndex ?? -1;
   }
-  return { highest, markedPlayer, isTied };
+  return { highest, markedPlayer, markedNominator, isTied };
 };

@@ -28,6 +28,7 @@ import {
   evaluateGoblinExecution,
   hasGoblinClaimed,
 } from "../../engine/roles/goblin";
+import { evaluateFearmongerExecution } from "../../engine/roles/fearmonger";
 import { evaluateStorytellerExecution } from "../../engine/roles/atheist";
 import { evaluateGolemNomination } from "../../engine/roles/golem";
 import { evaluatePsychopathExecution } from "../../engine/roles/psychopath";
@@ -567,9 +568,10 @@ export default {
     commit("setApplyingTransaction", false);
   },
   executeDayTarget(
-    { state, rootState, commit, dispatch },
+    { state, rootState, getters, commit, dispatch },
     {
       targetIndex,
+      nominatorIndex = -1,
       source = "normal",
       sourceLabel = "",
       closeManualRole = false,
@@ -629,6 +631,41 @@ export default {
         });
     const goblinEval = evaluateGoblinExecution({
       goblin: target,
+      roles: rootState.roles,
+    });
+    let resolvedNominatorIndex = Number.isInteger(nominatorIndex)
+      ? nominatorIndex
+      : -1;
+    if (resolvedNominatorIndex < 0 && source === "normal") {
+      const entries = getters?.dayNominationEntries || [];
+      const standing = executionStanding(entries);
+      if (
+        standing.markedPlayer === targetIndex &&
+        standing.markedNominator >= 0
+      ) {
+        resolvedNominatorIndex = standing.markedNominator;
+      } else {
+        for (let i = entries.length - 1; i >= 0; i -= 1) {
+          const entry = entries[i];
+          const nomineeIdx =
+            entry?.resolvedNomineeIndex ?? entry?.nomineeIndex ?? -1;
+          if (
+            !entry?.isExile &&
+            nomineeIdx === targetIndex &&
+            Number.isInteger(entry?.nominatorIndex) &&
+            entry.nominatorIndex >= 0
+          ) {
+            resolvedNominatorIndex = entry.nominatorIndex;
+            break;
+          }
+        }
+      }
+    }
+    const fearmongerEval = evaluateFearmongerExecution({
+      target,
+      targetIndex,
+      nominatorIndex: resolvedNominatorIndex,
+      players,
       roles: rootState.roles,
     });
 
@@ -791,6 +828,9 @@ export default {
         condition: "goblinExecutedAfterClaim",
         reason: goblinEval.reason,
       });
+    }
+    if (fearmongerEval.triggers && fearmongerEval.candidate) {
+      commit("addSpecialWinCandidate", fearmongerEval.candidate);
     }
     const leviathanEval = evaluateLeviathanExecution({
       players,

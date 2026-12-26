@@ -1,5 +1,6 @@
 import { validYinyangshi } from "../engine/roles/ccml";
 import { SHUGENJA_DIRECTIONS, directions } from "../engine/roles/shugenja";
+import { GENERAL_SIGNALS } from "../engine/roles/general";
 import projectCards from "./cards.json";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { computeTbInfoHelper } from "../engine/roles/tbInfo";
@@ -10,6 +11,7 @@ import {
   getBalloonistCandidates,
 } from "../engine/roles/balloonist";
 import {
+  didLunaticChooseNoTargetTonight,
   evaluateLunaticNight,
   getLunaticAttackIndexes,
 } from "../engine/roles/lunatic";
@@ -193,6 +195,12 @@ const policyNote = (step) => {
   return "";
 };
 
+const resolveStepNight = (step, night) => {
+  if (Number(night) > 0) return Number(night);
+  const match = String(step?.id || "").match(/otherNight-(\d+)/);
+  return match ? Number(match[1]) || 1 : 1;
+};
+
 const buildStepRuntimeContext = ({
   step,
   players = [],
@@ -200,6 +208,8 @@ const buildStepRuntimeContext = ({
   roles = null,
   selection = null,
   setup = null,
+  roleStates = null,
+  night = null,
 }) => {
   const selectedPlayers = (selection?.playerIndexes || []).filter(
     (idx) => idx >= 0 && idx < players.length,
@@ -375,6 +385,7 @@ const buildStepRuntimeContext = ({
 
   let answer = "0";
   let shugenjaDirection = "";
+  let generalSignal = "";
   if (step?.roleId === "shugenja") {
     const options = directions(
       players,
@@ -388,6 +399,11 @@ const buildStepRuntimeContext = ({
       ? options[0]
       : "";
     answer = shugenjaDirection;
+  } else if (step?.roleId === "general") {
+    generalSignal = GENERAL_SIGNALS.includes(selection?.secretWord)
+      ? selection.secretWord
+      : "";
+    answer = generalSignal;
   } else if (step?.roleId === "langzhong") {
     answer = selection?.secretWord?.trim() || "";
   } else if (typeof tbInfo?.referenceNumber === "number") {
@@ -437,9 +453,20 @@ const buildStepRuntimeContext = ({
     evilTwinSeat,
     lunaticSeat,
     lunaticMinionSeats,
-    lunaticAttackSeats: getLunaticAttackIndexes(players, roles)
-      .map((idx) => formatSeat(players, idx))
-      .join("、"),
+    lunaticAttackSeats: (() => {
+      const seats = getLunaticAttackIndexes(players, roles).map((idx) =>
+        formatSeat(players, idx),
+      );
+      if (seats.length) return seats.join("、");
+      return didLunaticChooseNoTargetTonight({
+        players,
+        roles,
+        roleStates,
+        night: resolveStepNight(step, night),
+      })
+        ? "没有选择目标"
+        : "";
+    })(),
     outsiderRoles,
     currentDemon: currentDemonRole?.name || "（未找到恶魔）",
     answer,
@@ -517,6 +544,7 @@ const buildStepRuntimeContext = ({
     lunaticBluffs,
     contextRoles,
     shugenjaDirection,
+    generalSignal,
     nightwatchmanFollowUp,
     variables,
     storytellerNote: noteParts.join("；"),
@@ -599,9 +627,12 @@ export const buildStepPresetCards = ({
   wokeTonightPlayerIndexes = [],
   edition = null,
   setup = null,
+  roleStates = null,
+  night = null,
 }) => {
   if (!step || !step.roleId) return [];
 
+  const resolvedNight = resolveStepNight(step, night);
   const ctx = buildStepRuntimeContext({
     step,
     players,
@@ -609,6 +640,8 @@ export const buildStepPresetCards = ({
     roles,
     selection,
     setup,
+    roleStates,
+    night: resolvedNight,
   });
 
   const buildLunaticRevealToDemonCard = ({
@@ -648,6 +681,7 @@ export const buildStepPresetCards = ({
   const buildLunaticAttackToDemonCard = ({
     stepRoleId = step.roleId,
     attackSeats = "",
+    noTarget = false,
     defaultActive = true,
   } = {}) => {
     const templateCard = (libraryCards || []).find(
@@ -661,12 +695,20 @@ export const buildStepPresetCards = ({
       fixedRoles,
       lunaticRole ? [lunaticRole] : [],
     );
-    const content = templateCard?.content
-      ? interpolateCueContent(templateCard.content, {
+    const displayTarget = noTarget ? "没有选择目标" : attackSeats;
+    const rawTemplate = templateCard?.content
+      ? noTarget
+        ? templateCard.content.replace(/疯子选择了/g, "疯子")
+        : templateCard.content
+      : "";
+    const content = rawTemplate
+      ? interpolateCueContent(rawTemplate, {
           ...ctx.variables,
-          lunaticAttackSeats: attackSeats,
+          lunaticAttackSeats: displayTarget,
         })
-      : `疯子选择了\n<span style="color: #d64545">${attackSeats}</span>`;
+      : noTarget
+        ? '疯子\n<span style="color: #d64545">没有选择目标</span>'
+        : `疯子选择了\n<span style="color: #d64545">${attackSeats}</span>`;
     return makePresetCard({
       id: `${stepRoleId}_lunatic_attacks`,
       sourceCardId: templateCard?.id || "lunatic_attack_to_demon",
@@ -675,7 +717,9 @@ export const buildStepPresetCards = ({
       icon: templateCard?.icon || "🤪",
       fontSize: templateCard?.fontSize || 48,
       roles: cardRoles,
-      storytellerNote: `先向真恶魔展示疯子今晚的选择（${attackSeats}），再让真恶魔行动`,
+      storytellerNote: noTarget
+        ? "先向真恶魔展示疯子今晚没有选择目标，再让真恶魔行动"
+        : `先向真恶魔展示疯子今晚的选择（${attackSeats}），再让真恶魔行动`,
       badge: templateCard ? "角色绑定" : "本步推荐",
       defaultActive,
     });
@@ -698,14 +742,23 @@ export const buildStepPresetCards = ({
     );
     if (alreadyHasCard) return;
     const lunaticAttacks = getLunaticAttackIndexes(players, roles);
-    if (!lunaticAttacks.length) return;
-    const seats = lunaticAttacks
-      .map((idx) => formatSeat(players, idx))
-      .join("、");
+    const lunaticNoTarget =
+      !lunaticAttacks.length &&
+      didLunaticChooseNoTargetTonight({
+        players,
+        roles,
+        roleStates,
+        night: resolvedNight,
+      });
+    if (!lunaticAttacks.length && !lunaticNoTarget) return;
+    const seats = lunaticAttacks.length
+      ? lunaticAttacks.map((idx) => formatSeat(players, idx)).join("、")
+      : "";
     targetCards.push(
       buildLunaticAttackToDemonCard({
         stepRoleId: step.roleId,
         attackSeats: seats,
+        noTarget: lunaticNoTarget,
         defaultActive: true,
       }),
     );
@@ -789,11 +842,13 @@ export const buildStepPresetCards = ({
       players[actorIndex]?.role ||
       null;
     const newDemonAlignment = resolved.newDemonAlignment || "evil";
+    const fallbackCharmerRoleId = isPhilosopher
+      ? "philosopher"
+      : step.sourceRoleId || "snakecharmer";
     const newCharmerRole =
       getRoleFromMap(
         roles,
-        resolved.newCharmerRoleId ||
-          (isPhilosopher ? "philosopher" : "snakecharmer"),
+        resolved.newCharmerRoleId || fallbackCharmerRoleId,
       ) ||
       players[targetIndex]?.role ||
       null;
@@ -821,11 +876,15 @@ export const buildStepPresetCards = ({
     const charmerAlignColor = getAlignmentColor(newCharmerAlignment);
     const charmerRoleName =
       newCharmerRole?.name || (isPhilosopher ? "哲学家" : "舞蛇人");
+    const isSnakeCharmerRole =
+      !newCharmerRole?.id || newCharmerRole.id === "snakecharmer";
     const actorSeat =
-      actorIndex >= 0 ? formatSeat(players, actorIndex) : "原舞蛇人";
+      actorIndex >= 0
+        ? formatSeat(players, actorIndex)
+        : `原${charmerRoleName}`;
     const targetSeat =
       targetIndex >= 0 ? formatSeat(players, targetIndex) : "原恶魔";
-    const sourceLabel = isPhilosopher ? "哲学家" : "舞蛇人";
+    const sourceLabel = charmerRoleName;
     const badge = matchedBoundCards.length ? "角色绑定" : "本步推荐";
 
     const newDemonCard = makePresetCard({
@@ -843,9 +902,9 @@ export const buildStepPresetCards = ({
     const oldDemonCard = makePresetCard({
       id: charmerTemplate?.id || "snakecharmer_old_demon",
       sourceCardId: charmerTemplate?.id || "",
-      title: isPhilosopher
-        ? "中毒的哲学家"
-        : charmerTemplate?.title || "中毒的舞蛇人",
+      title: isSnakeCharmerRole
+        ? charmerTemplate?.title || "中毒的舞蛇人"
+        : `中毒的${charmerRoleName}`,
       content: `你现在是<span style="color: ${charmerAlignColor}">${charmerAlignText}</span>的\n<span style="color: ${charmerAlignColor}">${charmerRoleName}</span>`,
       icon: charmerTemplate?.icon || "🐍",
       fontSize: charmerTemplate?.fontSize || 48,
@@ -896,6 +955,7 @@ export const buildStepPresetCards = ({
       });
     }
     if (step.roleId === "shugenja" && !ctx.shugenjaDirection) return [];
+    if (step.roleId === "general" && !ctx.generalSignal) return [];
     if (
       step.roleId === "langzhong" &&
       (ctx.selectedPlayers.length !== 1 || !selection?.secretWord?.trim())
@@ -918,6 +978,98 @@ export const buildStepPresetCards = ({
     }
     if (step.roleId === "snakecharmer") {
       return buildSnakeCharmerPresetCards(boundCards);
+    }
+    if (step.roleId === "fanggu") {
+      const followUp =
+        selection?.followUpNotify?.kind === "fanggu"
+          ? selection.followUpNotify
+          : null;
+      const isFangguFollowUp = Boolean(followUp);
+      const stageCards = boundCards.filter((card) =>
+        isFangguFollowUp
+          ? card.id === "fanggu_jump"
+          : card.id !== "fanggu_jump",
+      );
+      if (stageCards.length) {
+        const targetIdx = isFangguFollowUp
+          ? Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0
+            ? followUp.targetIndex
+            : ctx.selectedPlayers[0]
+          : -1;
+        const wakeNote =
+          isFangguFollowUp && Number.isInteger(targetIdx) && targetIdx >= 0
+            ? `唤醒 ${formatSeat(players, targetIdx)}，展示此卡`
+            : ctx.storytellerNote;
+        const result = stageCards.map((card, idx) => {
+          const dynamicRoles =
+            isFangguFollowUp && card.showTokens ? ctx.contextRoles : [];
+          const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
+          const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
+          return makePresetCard({
+            id: card.id,
+            sourceCardId: card.id,
+            title: card.title,
+            content: interpolateCueContent(card.content, ctx.variables),
+            icon: card.icon || "😈",
+            fontSize: card.fontSize || 52,
+            roles: cardRoles,
+            storytellerNote: wakeNote,
+            badge: "角色绑定",
+            defaultActive: idx === 0,
+          });
+        });
+        if (!isFangguFollowUp) {
+          appendDemonStepLunaticAttackCard(result);
+        }
+        return result;
+      }
+      if (!isFangguFollowUp) {
+        const result = [];
+        appendDemonStepLunaticAttackCard(result);
+        return result;
+      }
+    }
+    if (step.roleId === "widow") {
+      const isWidowFollowUp = selection?.followUpNotify?.kind === "widow";
+      const widowRole = getRoleFromMap(roles, "widow");
+      const pickedIdx =
+        isWidowFollowUp &&
+        Array.isArray(selection?.playerIndexes) &&
+        selection.playerIndexes.length === 1 &&
+        Number.isInteger(selection.playerIndexes[0])
+          ? selection.playerIndexes[0]
+          : -1;
+      const knowsIdx =
+        pickedIdx >= 0 ? pickedIdx : getWidowKnowsPlayerIndex(players, roles);
+      const knowsLabel =
+        knowsIdx >= 0 ? formatSeat(players, knowsIdx) : "一名善良玩家";
+      const stageCards = boundCards.filter((card) =>
+        isWidowFollowUp
+          ? card.id === "widow_in_play"
+          : card.id !== "widow_in_play",
+      );
+      if (stageCards.length) {
+        return stageCards.map((card, idx) => {
+          const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
+          const dynamicRoles =
+            isWidowFollowUp && card.showTokens && widowRole ? [widowRole] : [];
+          const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
+          return makePresetCard({
+            id: card.id,
+            sourceCardId: card.id,
+            title: card.title,
+            content: interpolateCueContent(card.content, ctx.variables),
+            icon: card.icon || "🕷️",
+            fontSize: card.fontSize || (isWidowFollowUp ? 50 : 58),
+            roles: cardRoles,
+            storytellerNote: isWidowFollowUp
+              ? `唤醒善良玩家（${knowsLabel}）展示此卡`
+              : "先向寡妇展示魔典，让她指认中毒目标",
+            badge: "角色绑定",
+            defaultActive: idx === 0,
+          });
+        });
+      }
     }
     if (step.roleId === "barber") {
       const wakeCards = boundCards.filter(
@@ -1322,26 +1474,31 @@ export const buildStepPresetCards = ({
     }
 
     case "fanggu": {
-      const targetPlayer = selectedPlayers.length
-        ? players[selectedPlayers[0]]
-        : null;
+      const followUp =
+        selection?.followUpNotify?.kind === "fanggu"
+          ? selection.followUpNotify
+          : null;
+      if (!followUp) break;
       const fangguRole = getRoleFromMap(roles, "fanggu");
-      if (targetPlayer?.role?.team === "outsider") {
-        cards.push(
-          makePresetCard({
-            id: "fanggu_jump",
-            title: "方古跳转通知",
-            content: `你是\n<span style="color: #d64545">方古</span>\n你是邪恶的`,
-            icon: "😈",
-            fontSize: 52,
-            roles: fangguRole ? [fangguRole] : [],
-            storytellerNote: `若为首次杀外来者，唤醒 ${formatSeat(
-              players,
-              selectedPlayers[0],
-            )} 展示此卡`,
-          }),
-        );
-      }
+      const targetIdx =
+        Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0
+          ? followUp.targetIndex
+          : selectedPlayers[0];
+      cards.push(
+        makePresetCard({
+          id: "fanggu_jump",
+          title: "外来接方古",
+          content: `你现在是<span style="color: #d64545">邪恶</span>的<span style="color: #d64545">方古</span>`,
+          icon: "😈",
+          fontSize: 52,
+          roles: fangguRole ? [fangguRole] : [],
+          storytellerNote:
+            Number.isInteger(targetIdx) && targetIdx >= 0
+              ? `唤醒 ${formatSeat(players, targetIdx)}，展示此卡`
+              : "唤醒新方古，展示此卡",
+          defaultActive: true,
+        }),
+      );
       break;
     }
 
@@ -1678,6 +1835,7 @@ export const buildStepPresetCards = ({
     }
 
     case "shugenja":
+    case "general":
     case "langzhong":
     case "dianxiaoer": {
       let content = "";
@@ -1692,6 +1850,10 @@ export const buildStepPresetCards = ({
           ? selection.secretWord
           : options.length === 1
           ? options[0]
+          : "";
+      } else if (step.roleId === "general") {
+        content = GENERAL_SIGNALS.includes(selection?.secretWord)
+          ? selection.secretWord
           : "";
       } else if (step.roleId === "langzhong" && selectedPlayers.length === 1) {
         content = selection?.secretWord?.trim();
@@ -2028,30 +2190,45 @@ export const buildStepPresetCards = ({
     }
 
     case "widow": {
+      const isWidowFollowUp = selection?.followUpNotify?.kind === "widow";
       const widowRole = getRoleFromMap(roles, "widow");
-      const knowsIdx = getWidowKnowsPlayerIndex(players, roles);
+      const pickedIdx =
+        isWidowFollowUp &&
+        Array.isArray(selection?.playerIndexes) &&
+        selection.playerIndexes.length === 1 &&
+        Number.isInteger(selection.playerIndexes[0])
+          ? selection.playerIndexes[0]
+          : -1;
+      const knowsIdx =
+        pickedIdx >= 0 ? pickedIdx : getWidowKnowsPlayerIndex(players, roles);
       const knowsLabel =
         knowsIdx >= 0 ? formatSeat(players, knowsIdx) : "一名善良玩家";
-      cards.push(
-        makePresetCard({
-          id: "widow_grimoire",
-          title: "寡妇查看魔典",
-          content: "请查看魔典\n并选择一名玩家中毒",
-          icon: "🕷️",
-          fontSize: 50,
-          storytellerNote: "先向寡妇展示魔典，让她指认中毒目标",
-          defaultActive: true,
-        }),
-        makePresetCard({
-          id: "widow_in_play",
-          title: "通知善良玩家寡妇在场",
-          content: `这些角色在场\n<span style="color: #d64545">寡妇</span>`,
-          icon: "🕷️",
-          fontSize: 52,
-          roles: widowRole ? [widowRole] : [],
-          storytellerNote: `唤醒善良玩家（${knowsLabel}）展示此卡`,
-        }),
-      );
+      if (isWidowFollowUp) {
+        cards.push(
+          makePresetCard({
+            id: "widow_in_play",
+            title: "通知善良玩家寡妇在场",
+            content: `场上有一名<span style="color: #d64545">寡妇</span>`,
+            icon: "🕷️",
+            fontSize: 50,
+            roles: widowRole ? [widowRole] : [],
+            storytellerNote: `唤醒善良玩家（${knowsLabel}）展示此卡`,
+            defaultActive: true,
+          }),
+        );
+      } else {
+        cards.push(
+          makePresetCard({
+            id: "widow_grimoire",
+            title: "寡妇查看魔典",
+            content: "请查看魔典",
+            icon: "🕷️",
+            fontSize: 58,
+            storytellerNote: "先向寡妇展示魔典，让她指认中毒目标",
+            defaultActive: true,
+          }),
+        );
+      }
       break;
     }
 

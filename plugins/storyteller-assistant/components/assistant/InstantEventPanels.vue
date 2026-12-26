@@ -260,6 +260,82 @@
     </template>
   </div>
 
+  <!-- FORTUNE TELLER RED HERRING IMMEDIATE RECONFIGURE FLOW (Night & Day) -->
+  <div
+    v-else-if="isMidgameRedHerringTask"
+    class="phase-content eviltwin-interrupt"
+  >
+    <div class="step-hero">
+      <div class="role-medallion" :class="[redHerringMedallionTone]">
+        <Token
+          v-if="fortuneTellerRole"
+          :role="fortuneTellerRole"
+          :alignment="redHerringTaskAlignment"
+        />
+        <div v-else class="system-sigil">
+          <font-awesome-icon icon="eye" />
+        </div>
+      </div>
+      <div class="step-identity">
+        <div class="step-title-row">
+          <h2 class="role-title">重配宿敌</h2>
+          <span :class="['team-pill', redHerringMedallionTone]">即时处理</span>
+        </div>
+        <div class="actor-seat">
+          占卜师：<SeatText
+            :text="formatPlayerLabel(activeRedHerringTask.sourcePlayerIndex)"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="alert-pill warning compact">
+      <font-awesome-icon icon="exclamation-triangle" />
+      <SeatText :text="redHerringReconfigureReasonText" />
+    </div>
+
+    <div
+      v-if="activeRedHerringTask.candidateIndexes.length"
+      class="interactive-strip"
+    >
+      <font-awesome-icon icon="hand-point-right" />
+      <span>{{ copyText("instantRedHerringPickPrompt") }}</span>
+    </div>
+    <div v-else class="alert-pill danger compact">
+      <font-awesome-icon icon="exclamation-triangle" />
+      <span>{{ copyText("instantRedHerringNoCandidates") }}</span>
+    </div>
+
+    <div
+      v-if="
+        activeRedHerringTask.canUndoTrigger ||
+        !activeRedHerringTask.candidateIndexes.length
+      "
+      class="hub-actions"
+    >
+      <button
+        v-if="activeRedHerringTask.canUndoTrigger"
+        type="button"
+        class="hub-btn secondary"
+        :class="{ grow: activeRedHerringTask.candidateIndexes.length }"
+        :title="undoTooltip"
+        @click="$emit('undo-red-herring-trigger')"
+      >
+        <font-awesome-icon icon="undo" />
+        <span>撤销上一步</span>
+      </button>
+      <button
+        v-if="!activeRedHerringTask.candidateIndexes.length"
+        type="button"
+        class="hub-btn primary grow"
+        @click="completeRedHerringTask"
+      >
+        <font-awesome-icon icon="check" />
+        <span>确认继续</span>
+      </button>
+    </div>
+  </div>
+
   <!-- INSTANT EVENT: SWEETHEART DEATH -->
   <div v-else-if="isSweetheartPanelActive" class="phase-content instant-event">
     <div class="step-hero">
@@ -872,7 +948,7 @@
       <div class="role-medallion outsider">
         <Token v-if="damselRole" :role="damselRole" />
         <div v-else class="system-sigil">
-          <font-awesome-icon icon="crosshairs" />
+          <font-awesome-icon icon="high-heel" />
         </div>
       </div>
       <div class="step-identity">
@@ -1008,7 +1084,7 @@
       <div class="role-medallion minion">
         <Token v-if="psychopathRole" :role="psychopathRole" />
         <div v-else class="system-sigil">
-          <font-awesome-icon icon="skull-crossbones" />
+          <font-awesome-icon icon="axe" />
         </div>
       </div>
       <div class="step-identity">
@@ -1048,7 +1124,7 @@
             :disabled="psychopathKillWindowInfo.selectedIndex < 0"
             @click="confirmPsychopathKill"
           >
-            <font-awesome-icon icon="skull-crossbones" />
+            <font-awesome-icon icon="axe" />
             <span>确认击杀</span>
           </button>
         </div>
@@ -1684,6 +1760,18 @@ export default {
       type: String,
       default: "",
     },
+    isMidgameRedHerringTask: {
+      type: Boolean,
+      default: false,
+    },
+    redHerringTaskAlignment: {
+      type: String,
+      default: "",
+    },
+    redHerringMedallionTone: {
+      type: String,
+      default: "",
+    },
     isNight: {
       type: Boolean,
       default: false,
@@ -1716,6 +1804,7 @@ export default {
     ...mapState("storyteller", { storyteller: (state) => state }),
     ...mapGetters("storyteller", [
       "activeEvilTwinTask",
+      "activeRedHerringTask",
       "isSweetheartPanelActive",
       "sweetheartDeathWindowInfo",
       "isKlutzPanelActive",
@@ -1821,6 +1910,24 @@ export default {
     evilTwinRole() {
       return this.roles.get("eviltwin") || null;
     },
+    fortuneTellerRole() {
+      return this.roles.get("fortuneteller") || null;
+    },
+    redHerringReconfigureReasonText() {
+      const task = this.activeRedHerringTask;
+      if (!task) return "";
+      const prevLabel =
+        task.previousRedHerringPlayerIndex >= 0
+          ? `原宿敌（${this.formatPlayerLabel(
+              task.previousRedHerringPlayerIndex,
+            )}）`
+          : task.previousRedHerringName
+          ? `原宿敌（${task.previousRedHerringName}）`
+          : "原宿敌";
+      return this.copyText("instantRedHerringTurnedEvilReason", {
+        prevRedHerring: prevLabel,
+      });
+    },
     evilTwinTaskTargetAlignmentLabel() {
       return this.activeEvilTwinTask?.targetAlignment === "evil"
         ? "邪恶"
@@ -1880,6 +1987,9 @@ export default {
     },
     completeEvilTwinTask() {
       this.$store.dispatch("storyteller/completeEvilTwinTask");
+    },
+    completeRedHerringTask() {
+      this.$store.dispatch("storyteller/completeRedHerringTask");
     },
     clearSweetheartSelection() {
       this.$store.dispatch("storyteller/clearSweetheartSelection");

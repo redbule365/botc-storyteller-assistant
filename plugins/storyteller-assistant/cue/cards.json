@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T06:28:31.652Z",
+  "updatedAt": "2026-12-26T18:17:38.030Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -42,6 +42,19 @@
       "isDefault": false
     },
     {
+      "id": "custom_1797010750240_o2hz",
+      "title": "选择目标",
+      "content": "选择你的目标",
+      "icon": "📋",
+      "fontSize": 48,
+      "boundRoles": [
+        "snakecharmer"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": false
+    },
+    {
       "id": "you_are",
       "title": "你的新角色",
       "content": "你现在是<span style=\"color: #d64545\">邪恶</span>的<span style=\"color: #d64545\">{{targetRole}}</span>",
@@ -53,17 +66,6 @@
       "showTokens": true,
       "tokenRoles": [],
       "isDefault": true
-    },
-    {
-      "id": "custom_1797010750240_o2hz",
-      "title": "选择目标",
-      "content": "选择你的目标",
-      "icon": "📋",
-      "fontSize": 48,
-      "boundRoles": [],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": false
     },
     {
       "id": "eviltwin_to_evil",
@@ -633,7 +635,7 @@
     {
       "id": "lunatic_fake_bluffs",
       "title": "向疯子展示伪装（7人+）",
-      "content": "以下三名角色不在场",
+      "content": "以下<span style=\"color: #4b7db4\">三名角色</span>不在场",
       "icon": "😵",
       "fontSize": 48,
       "boundRoles": [
@@ -646,7 +648,7 @@
     {
       "id": "lunatic_reveal_to_demon",
       "title": "告知真恶魔疯子",
-      "content": "<span style=\"color: #d89454\">{{lunaticSeat}}</span>是<span style=\"color: #4b7db4\">疯子</span>",
+      "content": "<span style=\"color: #d89454\">{{lunaticSeat}}</span> 是<span style=\"color: #4b7db4\">疯子</span>",
       "icon": "😵",
       "fontSize": 50,
       "boundRoles": [
@@ -661,7 +663,7 @@
     {
       "id": "widow_grimoire",
       "title": "寡妇查看魔典",
-      "content": "请查看魔典",
+      "content": "请查看魔典，并让选一名玩家中毒",
       "icon": "🕷️",
       "fontSize": 58,
       "boundRoles": [
@@ -669,12 +671,12 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "widow_in_play",
       "title": "通知善良玩家寡妇在场",
-      "content": "场上有一名<span style=\"color: #d64545\">寡妇</span>",
+      "content": "<span style=\"color: #d64545\">寡妇</span>在场",
       "icon": "🕷️",
       "fontSize": 50,
       "boundRoles": [
@@ -684,7 +686,7 @@
       "tokenRoles": [
         "widow"
       ],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "leviathan_day",
@@ -915,7 +917,7 @@
       "id": "butler_choose",
       "title": "管家",
       "content": "选择一名其他玩家\n作为明日的<span style=\"color: #d89454\">主人</span>",
-      "icon": "🛎️",
+      "icon": "��️",
       "fontSize": 48,
       "boundRoles": [
         "butler"
@@ -1105,6 +1107,19 @@
       "fontSize": 56,
       "boundRoles": [
         "shugenja"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "general_info",
+      "title": "将军信息",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "icon": "🎖️",
+      "fontSize": 56,
+      "boundRoles": [
+        "general"
       ],
       "showTokens": false,
       "tokenRoles": [],

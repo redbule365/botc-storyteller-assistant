@@ -1,31 +1,56 @@
-import { formatPlayerLabel } from "../rules";
+import {
+  formatPlayerLabel,
+  getPlayerRealTeam,
+  isPlayerTheDrunk,
+} from "../rules";
 
 export default {
   id: "fanggu",
   action: { players: 1, reminderIndex: 0 },
   reminders: {
     0: { lifecycle: "event", effect: "killedByDemon" },
-    1: { lifecycle: "usage", effect: "abilityUsed" },
+    1: { lifecycle: "usage", effect: "fangguJumpUsed" },
   },
-  onUse({ players, roles, step, night, selectedPlayerIndexes }) {
+  onUse({
+    players,
+    roles,
+    step,
+    night,
+    selectedPlayerIndexes,
+    fangguJumpUsed = false,
+  }) {
     const sourceIndex = step.actorIndexes[0];
     const targetIndex = selectedPlayerIndexes[0];
     const source = players[sourceIndex];
     const target = players[targetIndex];
     const fangGu = roles.get("fanggu");
-    const jumpUsed = players.some((player) =>
-      (player.reminders || []).some(
-        (reminder) =>
-          reminder.role === "fanggu" && reminder.name === fangGu.reminders[1],
-      ),
-    );
-    if (!source || !target || target.role?.team !== "outsider" || jumpUsed) {
+    const jumpUsed =
+      Boolean(fangguJumpUsed) ||
+      players.some((player) =>
+        (player.reminders || []).some(
+          (reminder) =>
+            reminder.role === "fanggu" &&
+            (reminder.name === fangGu?.reminders?.[1] ||
+              reminder.storytellerKey === "fanggu-jump-used" ||
+              reminder.effect === "fangguJumpUsed"),
+        ),
+      );
+    if (
+      !source ||
+      !target ||
+      getPlayerRealTeam(target, roles) !== "outsider" ||
+      jumpUsed
+    ) {
       return {};
     }
 
     return {
       suppressDemonKill: true,
       suppressGenericReminder: true,
+      markFangguJumpUsed: true,
+      ...(isPlayerTheDrunk(target, roles)
+        ? { clearReminders: [{ role: "drunk" }] }
+        : {}),
       deaths: [sourceIndex],
       roleChanges: [
         {
@@ -57,7 +82,7 @@ export default {
             imageAlt: "fanggu",
             name: fangGu.reminders[1],
             lifecycle: "usage",
-            effect: "abilityUsed",
+            effect: "fangguJumpUsed",
             storytellerKey: "fanggu-jump-used",
           },
         },

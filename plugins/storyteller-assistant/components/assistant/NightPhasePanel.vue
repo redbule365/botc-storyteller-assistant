@@ -368,28 +368,6 @@
             </button>
           </div>
         </div>
-        <div
-          v-if="teensyNightHelper.kind === 'widow'"
-          class="teensy-inline-box"
-        >
-          <div class="teensy-sub-label">
-            {{ copyText("helperWidowPickLabel") }}
-          </div>
-          <div class="teensy-chip-row">
-            <button
-              v-for="cand in teensyNightHelper.goodCandidates"
-              :key="cand.playerIndex"
-              type="button"
-              class="teensy-chip-btn"
-              :class="{
-                active: teensyNightHelper.knowsIndex === cand.playerIndex,
-              }"
-              @click="setWidowKnowsPlayer(cand.playerIndex)"
-            >
-              <SeatText :text="cand.label" />
-            </button>
-          </div>
-        </div>
       </div>
 
       <!-- BMR Night Helper & Alerts -->
@@ -543,6 +521,38 @@
               >
                 {{ direction }}
               </button>
+            </div>
+            <div
+              v-if="currentStep.roleId === 'general'"
+              class="hub-actions compact"
+            >
+              <button
+                v-for="signal in generalSignals"
+                :key="signal"
+                type="button"
+                class="hub-btn grow"
+                :class="
+                  selectedGeneralSignal === signal ? 'primary' : 'secondary'
+                "
+                :aria-pressed="selectedGeneralSignal === signal"
+                @click="setNightWord(signal)"
+              >
+                {{ signal }}
+              </button>
+            </div>
+            <div
+              v-if="fearmongerAnnounceNotice"
+              class="alert-pill compact"
+              :class="fearmongerAnnounceNotice.changed ? 'warning' : 'info'"
+            >
+              <font-awesome-icon
+                :icon="
+                  fearmongerAnnounceNotice.changed
+                    ? 'bullhorn'
+                    : 'info-circle'
+                "
+              />
+              <span>{{ fearmongerAnnounceNotice.text }}</span>
             </div>
             <div
               v-if="currentStep.roleId === 'dianxiaoer'"
@@ -1360,6 +1370,8 @@
 import { awakeningTarget, awakeningRoles } from "../../engine/roles/wudaozhe";
 import { absentMinions } from "../../engine/roles/alchemist";
 import { SHUGENJA_DIRECTIONS, directions } from "../../engine/roles/shugenja";
+import { GENERAL_SIGNALS } from "../../engine/roles/general";
+import { isFearmongerTargetChanged } from "../../engine/roles/fearmonger";
 import { teaGuests } from "../../engine/roles/hatter";
 import { mapGetters, mapState } from "vuex";
 import Token from "@/components/Token";
@@ -1384,6 +1396,7 @@ import {
   getBalloonistCandidates,
 } from "../../engine/roles/balloonist";
 import {
+  didLunaticChooseNoTargetTonight,
   evaluateLunaticNight,
   getLunaticAttackIndexes,
 } from "../../engine/roles/lunatic";
@@ -1400,17 +1413,14 @@ import {
   getPukkaPoisonedIndexes,
   getShabalothRegurgitateCandidates,
 } from "../../engine/roles/bmrDemons";
-import {
-  getWidowGoodCandidates,
-  getWidowKnowsPlayerIndex,
-} from "../../engine/roles/widow";
+import { getWidowKnowsPlayerIndex } from "../../engine/roles/widow";
 import { resolveUiCopy } from "../../copy/storage";
 
 const teamLabels = {
-  townsfolk: "镇民",
-  outsider: "外来者",
-  minion: "爪牙",
-  demon: "恶魔",
+  townsfolk: "镇",
+  outsider: "外",
+  minion: "爪",
+  demon: "魔",
   traveler: "旅行者",
   fabled: "传奇",
 };
@@ -1468,6 +1478,14 @@ export default {
     followUpNotify() {
       return this.currentSelection?.followUpNotify || null;
     },
+    widowNotifyTargetIndex() {
+      if (this.followUpNotify?.kind !== "widow") return -1;
+      const selected = this.currentSelection?.playerIndexes || [];
+      if (selected.length === 1 && Number.isInteger(selected[0])) {
+        return selected[0];
+      }
+      return getWidowKnowsPlayerIndex(this.players, this.roles);
+    },
     displayStepTitle() {
       if (this.followUpNotify?.kind === "exorcist") {
         return this.copyText("nightFollowUpExorcistTitle");
@@ -1479,6 +1497,12 @@ export default {
       }
       if (this.followUpNotify?.kind === "nightwatchman") {
         return this.copyText("nightFollowUpNightwatchmanTitle");
+      }
+      if (this.followUpNotify?.kind === "widow") {
+        return this.copyText("nightFollowUpWidowTitle");
+      }
+      if (this.followUpNotify?.kind === "fanggu") {
+        return this.copyText("nightFollowUpFangguTitle");
       }
       return this.currentStep?.roleName || "";
     },
@@ -1502,6 +1526,14 @@ export default {
           "townsfolk"
         );
       }
+      if (this.followUpNotify?.kind === "widow") {
+        const knowsIndex = this.widowNotifyTargetIndex;
+        return (
+          (knowsIndex >= 0 && this.players[knowsIndex]?.role?.team) ||
+          "townsfolk"
+        );
+      }
+      if (this.followUpNotify?.kind === "fanggu") return "demon";
       return this.currentStep?.team || "";
     },
     displayStepMedallionTone() {
@@ -1564,7 +1596,65 @@ export default {
           actor: actorLabel,
         });
       }
+      if (this.followUpNotify?.kind === "widow") {
+        const knowsIndex = this.widowNotifyTargetIndex;
+        if (knowsIndex >= 0) {
+          return this.copyText("nightFollowUpWidowReminderChosen", {
+            target: this.formatPlayerLabel(knowsIndex),
+          });
+        }
+        return this.copyText("nightFollowUpWidowReminderPending");
+      }
+      if (this.followUpNotify?.kind === "fanggu") {
+        return this.copyText("nightFollowUpFangguReminder", {
+          target: this.formatPlayerLabel(this.followUpNotify.targetIndex),
+        });
+      }
+      if (this.lunaticOtherNightHeadline) {
+        return this.lunaticOtherNightHeadline;
+      }
       return this.currentStep?.reminder || "";
+    },
+    lunaticOtherNightHeadline() {
+      const step = this.currentStep;
+      if (
+        !step ||
+        step.roleId !== "lunatic" ||
+        this.storyteller.phase !== "otherNight"
+      ) {
+        return "";
+      }
+      const nonTravelers = this.players.filter(
+        (p) => p.role?.team !== "traveler",
+      ).length;
+      const evalInfo = evaluateLunaticNight({
+        players: this.players,
+        night: this.storyteller.night || 1,
+        nonTravelers,
+        edition: this.edition,
+        roles: this.roles,
+      });
+      const perceivedText = evalInfo.perceivedDemonName
+        ? `（${evalInfo.perceivedDemonName}）`
+        : "";
+      if (step.action?.poMode) {
+        return step.action.poCharged
+          ? this.copyText("helperLunaticPoChargedHeadline", {
+              perceived: perceivedText,
+            })
+          : this.copyText("helperLunaticPoNormalHeadline", {
+              perceived: perceivedText,
+            });
+      }
+      if (step.action?.players) {
+        return this.copyText("helperLunaticSelectHeadline", {
+          perceived: perceivedText,
+          count: step.action.players,
+        });
+      }
+      return this.copyText("helperLunaticNoTargetHeadline", {
+        perceived: perceivedText,
+      });
     },
     currentStepRole() {
       if (!this.currentStep || !this.currentStep.roleId) return null;
@@ -1593,6 +1683,21 @@ export default {
         return (
           this.players[this.followUpNotify.targetIndex]?.role ||
           this.roles.get("nightwatchman") ||
+          null
+        );
+      }
+      if (this.followUpNotify?.kind === "widow") {
+        const knowsIndex = this.widowNotifyTargetIndex;
+        return (
+          (knowsIndex >= 0 && this.players[knowsIndex]?.role) ||
+          this.roles.get("widow") ||
+          null
+        );
+      }
+      if (this.followUpNotify?.kind === "fanggu") {
+        return (
+          this.roles.get("fanggu") ||
+          this.players[this.followUpNotify.targetIndex]?.role ||
           null
         );
       }
@@ -1650,6 +1755,13 @@ export default {
     currentStepAlignment() {
       if (!this.currentStep) return "";
       if (this.followUpNotify) {
+        if (this.followUpNotify.kind === "widow") {
+          const knowsIndex = this.widowNotifyTargetIndex;
+          if (knowsIndex >= 0 && this.players[knowsIndex]) {
+            return getPlayerAlignment(this.players[knowsIndex]);
+          }
+          return "evil";
+        }
         if (
           this.followUpNotify.kind === "snakecharmer" &&
           this.followUpNotify.stage === "newDemon"
@@ -1707,6 +1819,17 @@ export default {
       }
       if (this.followUpNotify?.kind === "nightwatchman") {
         return `唤醒玩家：${this.formatPlayerLabel(
+          this.followUpNotify.targetIndex,
+        )}`;
+      }
+      if (this.followUpNotify?.kind === "widow") {
+        const knowsIndex = this.widowNotifyTargetIndex;
+        return knowsIndex >= 0
+          ? `唤醒善良玩家：${this.formatPlayerLabel(knowsIndex)}`
+          : "请选择善良玩家";
+      }
+      if (this.followUpNotify?.kind === "fanggu") {
+        return `唤醒新方古：${this.formatPlayerLabel(
           this.followUpNotify.targetIndex,
         )}`;
       }
@@ -1847,6 +1970,35 @@ export default {
     shugenjaDirections() {
       return SHUGENJA_DIRECTIONS;
     },
+    generalSignals() {
+      return GENERAL_SIGNALS;
+    },
+    selectedGeneralSignal() {
+      const chosen = this.currentSelection.secretWord;
+      return GENERAL_SIGNALS.includes(chosen) ? chosen : "";
+    },
+    fearmongerAnnounceNotice() {
+      if (this.currentStep?.roleId !== "fearmonger") return null;
+      const targetIndex = this.currentSelection.playerIndexes[0];
+      const target = this.players[targetIndex];
+      if (!target) return null;
+      const sourceIndex =
+        this.currentStep.sourcePlayerIndex ??
+        this.currentStep.actorIndexes?.[0];
+      const source = this.players[sourceIndex];
+      const sourceKey = source?.storytellerId || source?.id || String(sourceIndex);
+      const targetKey = target.storytellerId || target.id || String(targetIndex);
+      const changed = isFearmongerTargetChanged(
+        this.roleStates?.[sourceKey],
+        targetKey,
+      );
+      return {
+        changed,
+        text: changed
+          ? "目标已变更，请公开宣布恐惧之灵选择了新玩家"
+          : "与上次目标相同，无需公开宣布",
+      };
+    },
     directionOptions() {
       const step = this.currentStep;
       return directions(
@@ -1900,9 +2052,12 @@ export default {
       return absentMinions(this.players, this.roles);
     },
     showInteractiveCard() {
-      if (!this.currentStep || this.followUpNotify) return false;
+      if (!this.currentStep) return false;
+      if (this.followUpNotify) {
+        return this.followUpNotify.kind === "widow";
+      }
       return Boolean(
-        ["shugenja", "hatter", "wudaozhe"].includes(this.currentStep.roleId) ||
+        ["shugenja", "general", "hatter", "wudaozhe"].includes(this.currentStep.roleId) ||
           this.currentStep.roleId === "philosopher" ||
           this.currentStep.roleId === "courtier" ||
           this.isEngineerStep ||
@@ -1958,21 +2113,14 @@ export default {
           players: this.players,
           roles: this.roles,
         });
+        if (!info.lastSeen) {
+          return null;
+        }
         const availableText = info.availableTeams.length
           ? info.availableTeams
               .map((t) => BALLOONIST_TEAM_LABELS[t] || t)
               .join("、")
           : "无";
-        if (!info.lastSeen) {
-          return {
-            kind: "balloonist",
-            headline: this.copyText("helperBalloonistFirstHeadline", {
-              teams: availableText,
-            }),
-            detail: this.copyText("helperBalloonistFirstDetail"),
-            warnings: [],
-          };
-        }
         const lastTeamLabel =
           info.lastSeen.teamLabel ||
           BALLOONIST_TEAM_LABELS[info.lastSeenTeam] ||
@@ -1981,12 +2129,10 @@ export default {
           kind: "balloonist",
           headline: this.copyText("helperBalloonistOtherHeadline", {
             lastTeam: lastTeamLabel,
+            lastPlayer: info.lastSeen.label,
             teams: availableText,
           }),
-          detail: this.copyText("helperBalloonistOtherDetail", {
-            lastPlayer: info.lastSeen.label,
-            lastTeam: lastTeamLabel,
-          }),
+          detail: "",
           warnings: [],
         };
       }
@@ -2014,7 +2160,7 @@ export default {
           roles: this.roles,
         });
         const perceivedText = evalInfo.perceivedDemonName
-          ? `（认知为${evalInfo.perceivedDemonName}）`
+          ? `（${evalInfo.perceivedDemonName}）`
           : "";
         const fakeMinionLabels = (
           this.storyteller.setup?.lunaticMinionIndexes || []
@@ -2054,71 +2200,32 @@ export default {
                 lunatic: evalInfo.lunaticLabel,
               }),
         ];
-        const lunaticOtherNightHeadline = (() => {
-          if (step.action?.poMode) {
-            return step.action.poCharged
-              ? this.copyText("helperLunaticPoChargedHeadline", {
-                  perceived: perceivedText,
-                })
-              : this.copyText("helperLunaticPoNormalHeadline", {
-                  perceived: perceivedText,
-                });
-          }
-          if (step.action?.players) {
-            return this.copyText("helperLunaticSelectHeadline", {
-              perceived: perceivedText,
-              count: step.action.players,
-            });
-          }
-          return this.copyText("helperLunaticNoTargetHeadline", {
-            perceived: perceivedText,
-          });
-        })();
+        const isOtherNight = this.storyteller.phase === "otherNight";
+        const headline =
+          !isOtherNight && evalInfo.isTeensyville
+            ? this.copyText("helperLunaticTeensyHeadline", {
+                perceived: perceivedText,
+              })
+            : "";
+        const detail =
+          isOtherNight || canAdjustFakeInfo ? "" : detailParts.join("；");
+        const warnings = evalInfo.isNonNightKillingPerceived
+          ? [this.copyText("helperLunaticNonKillingWarning")]
+          : evalInfo.needsFirstNightAttackChoice
+          ? [this.copyText("helperLunaticFirstNightAttackWarning")]
+          : [];
+        if (!canAdjustFakeInfo && !headline && !detail && !warnings.length) {
+          return null;
+        }
         return {
           kind: "lunatic",
           canAdjustFakeInfo,
           fakeMinionLabels,
           fakeBluffNames,
           maxMinions,
-          headline:
-            this.storyteller.phase === "otherNight"
-              ? lunaticOtherNightHeadline
-              : evalInfo.isTeensyville
-              ? this.copyText("helperLunaticTeensyHeadline", {
-                  perceived: perceivedText,
-                })
-              : "",
-          detail: canAdjustFakeInfo ? "" : detailParts.join("；"),
-          warnings: evalInfo.isNonNightKillingPerceived
-            ? [this.copyText("helperLunaticNonKillingWarning")]
-            : evalInfo.needsFirstNightAttackChoice
-            ? [this.copyText("helperLunaticFirstNightAttackWarning")]
-            : [],
-        };
-      }
-      if (step.roleId === "widow") {
-        const knowsIndex = getWidowKnowsPlayerIndex(this.players, this.roles);
-        const goodCandidates = getWidowGoodCandidates(this.players).map(
-          ({ player, playerIndex }) => ({
-            playerIndex,
-            label: formatPlayerLabel(player, playerIndex),
-          }),
-        );
-        return {
-          kind: "widow",
-          headline: this.copyText("helperWidowHeadline"),
-          detail:
-            knowsIndex >= 0
-              ? this.copyText("helperWidowDetailChosen", {
-                  player: formatPlayerLabel(
-                    this.players[knowsIndex],
-                    knowsIndex,
-                  ),
-                })
-              : this.copyText("helperWidowDetailPending"),
-          warnings: [],
-          knowsIndex,
-          goodCandidates,
+          headline,
+          detail,
+          warnings,
         };
       }
       if (step.roleId === "leviathan") {
@@ -2191,6 +2298,15 @@ export default {
               targets: labels,
             }),
           );
+        } else if (
+          didLunaticChooseNoTargetTonight({
+            players: this.players,
+            roles: this.roles,
+            roleStates: this.storyteller?.roleStates,
+            night: this.storyteller?.night || 1,
+          })
+        ) {
+          warnings.push("疯子今晚没有选择目标");
         }
       }
 

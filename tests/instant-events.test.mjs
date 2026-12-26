@@ -902,3 +902,214 @@ test("13. Mezepheles instant event tracks spoken secret word in day, restricts t
   assert.match(mezStep.reminder, /玫瑰/);
   assert.match(mezStep.reminder, /玩家2/);
 });
+
+test("11. Fortune Teller red herring turning evil triggers immediate reconfigure task and updates red herring", () => {
+  const store = createTestStore("tb", [
+    "fortuneteller",
+    "washerwoman",
+    "empath",
+    "poisoner",
+    "imp",
+  ]);
+  // Configure player 1 (washerwoman) as red herring during setup
+  store.dispatch("storyteller/beginRedHerringConfiguration");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/startGame");
+
+  // Day 1: player 1 turns evil
+  store.dispatch("storyteller/beginDay");
+  const players = store.state.players.players;
+  store.commit("players/update", {
+    player: players[1],
+    property: "alignment",
+    value: "evil",
+  });
+  store.dispatch("storyteller/reconcileGameState", {
+    mutationType: "players/update",
+  });
+
+  // Old red herring reminder is cleared and immediate reconfigure task is active
+  const task = store.getters["storyteller/activeRedHerringTask"];
+  assert.ok(task, "activeRedHerringTask should be created");
+  assert.equal(task.sourcePlayerIndex, 0);
+  assert.equal(task.previousRedHerringPlayerIndex, 1);
+  assert.equal(
+    players[1].reminders.some((r) => r.role === "fortuneteller"),
+    false,
+    "old evil red herring reminder should be cleared",
+  );
+
+  // Only good players (0: fortuneteller self, 2: empath) are selectable
+  assert.equal(store.getters["storyteller/canSelectPlayer"](0), true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), true);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](3), false);
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), false);
+
+  // Clicking an evil player is ignored
+  store.dispatch("storyteller/selectPlayer", 3);
+  assert.ok(store.getters["storyteller/activeRedHerringTask"]);
+
+  // Clicking a good player assigns the new red herring and finishes the task
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.equal(store.getters["storyteller/activeRedHerringTask"], null);
+  assert.equal(
+    players[2].reminders.some(
+      (r) => r.role === "fortuneteller" && r.effect === "redHerring",
+    ),
+    true,
+    "new good player should receive red herring reminder",
+  );
+
+  // Undo restores pending reconfigure task and clears the newly assigned reminder
+  store.dispatch("storyteller/undoLastAction");
+  assert.ok(store.getters["storyteller/activeRedHerringTask"]);
+  assert.equal(
+    store.state.players.players[2].reminders.some(
+      (r) => r.role === "fortuneteller",
+    ),
+    false,
+  );
+});
+
+test("12. Fortune Teller red herring reconfigure triggers when poisoned, ignores dead/drunk-disguise, and triggers on revival", () => {
+  const store = createTestStore("tb", [
+    "fortuneteller",
+    "washerwoman",
+    "empath",
+    "poisoner",
+    "imp",
+  ]);
+  store.dispatch("storyteller/beginRedHerringConfiguration");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  const players = store.state.players.players;
+  // Poison the Fortune Teller: should still trigger when red herring turns evil
+  store.commit("players/setManagedReminder", {
+    playerIndex: 0,
+    reminder: {
+      role: "poisoner",
+      imageAlt: "poisoner",
+      name: "中毒",
+      effect: "poisoned",
+      lifecycle: "night",
+    },
+  });
+  store.commit("players/update", {
+    player: players[1],
+    property: "alignment",
+    value: "evil",
+  });
+  store.dispatch("storyteller/reconcileGameState", {
+    mutationType: "players/update",
+  });
+  assert.ok(
+    store.getters["storyteller/activeRedHerringTask"],
+    "poisoned Fortune Teller should still trigger red herring reconfigure",
+  );
+
+  // Reassign to player 2, then kill Fortune Teller before player 2 turns evil
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.equal(store.getters["storyteller/activeRedHerringTask"], null);
+
+  store.commit("players/update", {
+    player: players[0],
+    property: "isDead",
+    value: true,
+  });
+  store.commit("players/update", {
+    player: players[2],
+    property: "alignment",
+    value: "evil",
+  });
+  store.dispatch("storyteller/reconcileGameState", {
+    mutationType: "players/update",
+  });
+  assert.equal(
+    store.getters["storyteller/activeRedHerringTask"],
+    null,
+    "dead Fortune Teller should not trigger red herring reconfigure",
+  );
+
+  // Revive Fortune Teller while red herring is still evil -> triggers reconfigure
+  store.commit("players/update", {
+    player: players[0],
+    property: "isDead",
+    value: false,
+  });
+  store.dispatch("storyteller/reconcileGameState", {
+    mutationType: "players/update",
+  });
+  assert.ok(
+    store.getters["storyteller/activeRedHerringTask"],
+    "revived Fortune Teller with evil red herring should trigger reconfigure",
+  );
+
+  // Drunk disguised as Fortune Teller should not trigger reconfigure
+  const drunkStore = createTestStore("tb", [
+    "drunk",
+    "washerwoman",
+    "empath",
+    "poisoner",
+    "imp",
+  ]);
+  drunkStore.dispatch("storyteller/configureDrunkPlayer", {
+    playerIndex: 0,
+    disguiseRoleId: "fortuneteller",
+  });
+  drunkStore.dispatch("storyteller/beginRedHerringConfiguration");
+  drunkStore.dispatch("storyteller/selectPlayer", 1);
+  drunkStore.dispatch("storyteller/startGame");
+  drunkStore.dispatch("storyteller/beginDay");
+  drunkStore.commit("players/update", {
+    player: drunkStore.state.players.players[1],
+    property: "alignment",
+    value: "evil",
+  });
+  drunkStore.dispatch("storyteller/reconcileGameState", {
+    mutationType: "players/update",
+  });
+  assert.equal(
+    drunkStore.getters["storyteller/activeRedHerringTask"],
+    null,
+    "Drunk disguised as Fortune Teller should not trigger reconfigure",
+  );
+});
+
+test("13. Fortune Teller red herring reconfigure allows confirming to continue when no good candidates exist", () => {
+  const store = createTestStore("tb", [
+    "fortuneteller",
+    "washerwoman",
+    "poisoner",
+    "imp",
+    "baron",
+  ]);
+  store.dispatch("storyteller/beginRedHerringConfiguration");
+  store.dispatch("storyteller/selectPlayer", 1);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+
+  const players = store.state.players.players;
+  store.commit("players/update", {
+    player: players[0],
+    property: "alignment",
+    value: "evil",
+  });
+  store.commit("players/update", {
+    player: players[1],
+    property: "alignment",
+    value: "evil",
+  });
+  store.dispatch("storyteller/reconcileGameState", {
+    mutationType: "players/update",
+  });
+
+  const task = store.getters["storyteller/activeRedHerringTask"];
+  assert.ok(task);
+  assert.deepEqual(task.candidateIndexes, []);
+
+  store.dispatch("storyteller/completeRedHerringTask");
+  assert.equal(store.getters["storyteller/activeRedHerringTask"], null);
+});

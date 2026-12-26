@@ -290,6 +290,115 @@ test("autoSetup works for Teensyville (6 players, no demon bluffs)", async () =>
   );
 });
 
+test("autoSetup keeps lunatic bluffs distinct from demon bluffs when >= 3 unused roles remain, and allows parallel fallback in tight pools", async () => {
+  // Normal pool (BMR 7p): >= 3 unused non-demon-bluff good roles -> strictly 6 distinct bluffs
+  const bmrStore = createTestStore("bmr", 7);
+  const bmrRoleIds = [
+    "grandmother",
+    "sailor",
+    "chambermaid",
+    "exorcist",
+    "innkeeper",
+    "lunatic",
+    "pukka",
+  ];
+  bmrStore.commit("players/bulkChangeRoles", {
+    assignments: bmrRoleIds.map((id, playerIndex) => ({
+      playerIndex,
+      role: bmrStore.state.roles.get(id),
+    })),
+    preserveAlignment: false,
+    roles: bmrStore.state.roles,
+  });
+  await bmrStore.dispatch("storyteller/autoConfigureSetup", {
+    random: makeSeededRandom(1010),
+  });
+  const bmrDemonBluffs = bmrStore.state.players.bluffs
+    .map((role) => role?.id)
+    .filter(Boolean);
+  const bmrLunaticBluffs = bmrStore.state.storyteller.setup.lunaticBluffIds || [];
+  assert.equal(bmrDemonBluffs.length, 3);
+  assert.equal(bmrLunaticBluffs.length, 3);
+  assert.equal(new Set([...bmrDemonBluffs, ...bmrLunaticBluffs]).size, 6);
+
+  // Overlapping lunatic bluff is flagged and fixed when >= 3 unused roles remain
+  bmrStore.commit("storyteller/setLunaticBluffIds", [
+    bmrDemonBluffs[0],
+    bmrLunaticBluffs[1],
+    bmrLunaticBluffs[2],
+  ]);
+  assert.equal(
+    bmrStore.getters["storyteller/setupAutoStatus"].isFullyConfigured,
+    false,
+  );
+  await bmrStore.dispatch("storyteller/autoConfigureSetup", {
+    random: makeSeededRandom(1011),
+  });
+  const fixedBmrLunaticBluffs =
+    bmrStore.state.storyteller.setup.lunaticBluffIds || [];
+  assert.equal(
+    new Set([...bmrDemonBluffs, ...fixedBmrLunaticBluffs]).size,
+    6,
+  );
+  assert.equal(
+    bmrStore.getters["storyteller/setupAutoStatus"].isFullyConfigured,
+    true,
+  );
+
+  // Tight pool (jcjc 9p with drunk + lunatic + marionette): only 1 unused non-demon-bluff role left
+  // -> must include that 1 unused role, fallback allows both in-play good roles and demon bluffs, never marionette disguise, and marks fully configured
+  const jcjcStore = createTestStore("jcjc", 9);
+  const jcjcRoleIds = [
+    "steward",
+    "chef",
+    "chambermaid",
+    "empath",
+    "cannibal",
+    "drunk",
+    "lunatic",
+    "marionette",
+    "vortox",
+  ];
+  jcjcStore.commit("players/bulkChangeRoles", {
+    assignments: jcjcRoleIds.map((id, playerIndex) => ({
+      playerIndex,
+      role: jcjcStore.state.roles.get(id),
+    })),
+    preserveAlignment: false,
+    roles: jcjcStore.state.roles,
+  });
+
+  let sawDemonOverlapFallback = false;
+  let sawInPlayFallback = false;
+  for (let seed = 1020; seed < 1060; seed += 1) {
+    jcjcStore.commit("storyteller/setLunaticBluffIds", []);
+    await jcjcStore.dispatch("storyteller/autoConfigureSetup", {
+      random: makeSeededRandom(seed),
+    });
+    const demonBluffs = jcjcStore.state.players.bluffs
+      .map((role) => role?.id)
+      .filter(Boolean);
+    const lunaticBluffs =
+      jcjcStore.state.storyteller.setup.lunaticBluffIds || [];
+    const marionetteDisguiseId =
+      jcjcStore.state.players.players[7]?.gainedRole?.id;
+    assert.equal(lunaticBluffs.length, 3);
+    assert.ok(!lunaticBluffs.includes(marionetteDisguiseId));
+    assert.equal(
+      jcjcStore.getters["storyteller/setupAutoStatus"].isFullyConfigured,
+      true,
+    );
+    if (lunaticBluffs.some((id) => demonBluffs.includes(id))) {
+      sawDemonOverlapFallback = true;
+    }
+    if (lunaticBluffs.some((id) => jcjcRoleIds.includes(id))) {
+      sawInPlayFallback = true;
+    }
+  }
+  assert.equal(sawDemonOverlapFallback, true);
+  assert.equal(sawInPlayFallback, true);
+});
+
 test("autoSetup excludes drunk, atheist, and lunatic from demon and lunatic bluffs", async () => {
   const excludedIds = new Set(["drunk", "atheist", "lunatic"]);
 

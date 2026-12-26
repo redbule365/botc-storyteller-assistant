@@ -188,7 +188,7 @@
                 v-if="
                   isNight &&
                   arbitraryDeathWindowInfo.active &&
-                  !isMidgameEvilTwinTask
+                  !isMidgameEvilTwinTask && !isMidgameRedHerringTask
                 "
                 type="button"
                 class="hub-top-arbitrary-btn"
@@ -237,7 +237,7 @@
 
               <button
                 v-if="
-                  sweetheartDeathWindowInfo.active && !isMidgameEvilTwinTask
+                  sweetheartDeathWindowInfo.active && !isMidgameEvilTwinTask && !isMidgameRedHerringTask
                 "
                 type="button"
                 class="hub-top-arbitrary-btn is-sweetheart"
@@ -325,7 +325,7 @@
               </button>
 
               <button
-                v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask"
+                v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask && !isMidgameRedHerringTask"
                 type="button"
                 class="hub-top-arbitrary-btn is-madness"
                 :class="{
@@ -375,7 +375,7 @@
                 v-if="
                   storyteller.phase === 'day' &&
                   artistWindowInfo.active &&
-                  !isMidgameEvilTwinTask
+                  !isMidgameEvilTwinTask && !isMidgameRedHerringTask
                 "
                 type="button"
                 class="hub-top-arbitrary-btn is-artist"
@@ -412,7 +412,7 @@
                 v-if="
                   storyteller.phase === 'day' &&
                   amnesiacWindowInfo.active &&
-                  !isMidgameEvilTwinTask
+                  !isMidgameEvilTwinTask && !isMidgameRedHerringTask
                 "
                 type="button"
                 class="hub-top-arbitrary-btn is-artist"
@@ -721,6 +721,7 @@
               v-else-if="
                 pendingDeathEvent ||
                 isMidgameEvilTwinTask ||
+                isMidgameRedHerringTask ||
                 isSweetheartPanelActive ||
                 isKlutzPanelActive ||
                 isMadnessPanelActive ||
@@ -742,6 +743,9 @@
               :evil-twin-task-alignment="evilTwinTaskAlignment"
               :evil-twin-medallion-tone="evilTwinMedallionTone"
               :evil-twin-task-title="evilTwinTaskTitle"
+              :is-midgame-red-herring-task="isMidgameRedHerringTask"
+              :red-herring-task-alignment="redHerringTaskAlignment"
+              :red-herring-medallion-tone="redHerringMedallionTone"
               :is-night="isNight"
               :step-cue-summary="stepCueSummary"
               :undo-tooltip="undoTooltip"
@@ -749,6 +753,7 @@
               @launch-step-cue="launchStepCue"
               @close-bianlianshi="closeBianlianshiPanel"
               @undo-evil-twin-trigger="undoEvilTwinTrigger"
+              @undo-red-herring-trigger="undoRedHerringTrigger"
               @undo-last-day-execution="undoLastDayExecution"
             />
 
@@ -1060,6 +1065,7 @@ export default {
       "currentStep",
       "currentSelection",
       "activeEvilTwinTask",
+      "activeRedHerringTask",
       "isActionComplete",
       "progress",
       "nightOverviewSteps",
@@ -1119,7 +1125,7 @@ export default {
       return Boolean(
         this.isNight &&
           this.progress.total &&
-          !this.isMidgameEvilTwinTask &&
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask &&
           !this.hasOtherInstantPanelActive &&
           !this.isArbitraryDeathPanelActive &&
           !this.isBianlianshiPanelActive,
@@ -1153,6 +1159,9 @@ export default {
     collapsedSummary() {
       if (this.isMidgameEvilTwinTask) {
         return `${this.phaseTitle} · 镜像双子：${this.evilTwinTaskTitle}`;
+      }
+      if (this.isMidgameRedHerringTask) {
+        return `${this.phaseTitle} · 占卜师：重配宿敌`;
       }
       if (this.isArbitraryDeathPanelActive) {
         return `${this.phaseTitle} · ${this.copyText("arbitraryDeathsTitle")}`;
@@ -1227,107 +1236,107 @@ export default {
       return Boolean(
         this.isNight &&
           this.arbitraryDeathWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showSweetheartEvent() {
       return Boolean(
-        this.sweetheartDeathWindowInfo.active && !this.isMidgameEvilTwinTask,
+        this.sweetheartDeathWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showKlutzEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.klutzDeathWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showMadnessEvent() {
       return Boolean(
-        this.madnessWindowInfo.active && !this.isMidgameEvilTwinTask,
+        this.madnessWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showAlsaahirEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.alsaahirWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showArtistEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.artistWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showAmnesiacEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.amnesiacWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showDamselEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.damselGuessWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showSlayerEvent() {
-      return this.slayerWindowInfo.active && !this.isMidgameEvilTwinTask;
+      return this.slayerWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask;
     },
     showPsychopathEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.psychopathKillWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showBianlianshiEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.bianlianshiWindowInfo?.available &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showTinkerEvent() {
       return Boolean(
-        this.tinkerWindowInfo.active && !this.isMidgameEvilTwinTask,
+        this.tinkerWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showMoonchildEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.moonchildWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showFishermanEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.fishermanWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showGossipEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.gossipWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showGoblinEvent() {
       return Boolean(
         this.storyteller.phase === "day" &&
           this.goblinWindowInfo.active &&
-          !this.isMidgameEvilTwinTask,
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     showMezephelesEvent() {
       return Boolean(
-        this.mezephelesWindowInfo.active && !this.isMidgameEvilTwinTask,
+        this.mezephelesWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
       );
     },
     isBianlianshiPanelActive() {
@@ -1340,6 +1349,7 @@ export default {
     hasOtherInstantPanelActive() {
       return Boolean(
         this.isMidgameEvilTwinTask ||
+          this.isMidgameRedHerringTask ||
           this.isArbitraryDeathPanelActive ||
           this.isSweetheartPanelActive ||
           this.isKlutzPanelActive ||
@@ -1392,7 +1402,8 @@ export default {
       if (
         this.storyteller.phase === "setup" ||
         this.pendingDeathEvent ||
-        this.isMidgameEvilTwinTask
+        this.isMidgameEvilTwinTask ||
+        this.isMidgameRedHerringTask
       ) {
         return false;
       }
@@ -1439,6 +1450,21 @@ export default {
       if (task.stage === "introduce") return "双子互认";
       return task.reason === "created" ? "配置对立双子" : "重配对立双子";
     },
+    isMidgameRedHerringTask() {
+      return Boolean(
+        this.activeRedHerringTask &&
+          !["setup", "ended"].includes(this.storyteller.phase),
+      );
+    },
+    redHerringTaskAlignment() {
+      const task = this.activeRedHerringTask;
+      if (!task) return "";
+      const sourcePlayer = this.players[task.sourcePlayerIndex];
+      return sourcePlayer ? getPlayerAlignment(sourcePlayer) : "";
+    },
+    redHerringMedallionTone() {
+      return resolveAlignmentTone("townsfolk", this.redHerringTaskAlignment);
+    },
     currentStepId() {
       return this.currentStep ? this.currentStep.id : "";
     },
@@ -1480,6 +1506,9 @@ export default {
     hubThemeClass() {
       if (this.isMidgameEvilTwinTask) {
         return `team-${this.evilTwinMedallionTone}`;
+      }
+      if (this.isMidgameRedHerringTask) {
+        return `team-${this.redHerringMedallionTone}`;
       }
       if (this.isArbitraryDeathPanelActive) {
         return "team-demon";
@@ -1797,6 +1826,9 @@ export default {
         );
         if (distance > 8) return;
       }
+      if (this.hasCloseableInstantEventPanel) {
+        this.closeActiveInstantEventPanel();
+      }
       this.setCollapsed(true);
     },
     copyText(key, vars) {
@@ -1874,6 +1906,11 @@ export default {
       this.abilitySkipStepId = "";
       this.closeCharacterChoice();
       this.$store.dispatch("storyteller/undoEvilTwinTrigger");
+    },
+    undoRedHerringTrigger() {
+      this.abilitySkipStepId = "";
+      this.closeCharacterChoice();
+      this.$store.dispatch("storyteller/undoRedHerringTrigger");
     },
     completeCurrent() {
       if (!this.currentStep) return;
@@ -2717,6 +2754,7 @@ export default {
       if (
         !this.isNight ||
         this.isMidgameEvilTwinTask ||
+        this.isMidgameRedHerringTask ||
         !this.currentStep ||
         !this.currentStep.skipDead
       )
@@ -2724,7 +2762,7 @@ export default {
       const stepId = this.currentStep.id;
       this.$nextTick(() => {
         if (
-          !this.isMidgameEvilTwinTask &&
+          !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask &&
           this.currentStep &&
           this.currentStep.id === stepId &&
           this.currentStep.skipDead
@@ -3384,6 +3422,12 @@ export default {
     },
     "storyteller.stepIndex": "resetAssistantScroll",
     isMidgameEvilTwinTask(active) {
+      this.resetAssistantScroll();
+      if (!active) {
+        this.skipDeadCurrentStep();
+      }
+    },
+    isMidgameRedHerringTask(active) {
       this.resetAssistantScroll();
       if (!active) {
         this.skipDeadCurrentStep();

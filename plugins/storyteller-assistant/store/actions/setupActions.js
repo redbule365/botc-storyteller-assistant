@@ -50,6 +50,7 @@ import {
   getLunaticExpectedMinionCount,
   getSetupAutoStatus,
   pickBluffRoles,
+  hasFixableLunaticBluffOverlap,
   hasMarionetteBluffConflict,
   pickMarionetteDisguiseRole,
   pickDrunkDisguiseRole,
@@ -1090,6 +1091,99 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
+  resolveRedHerringTaskPlayer(
+    { state, rootState, getters, commit, dispatch },
+    playerIndex,
+  ) {
+    const task = getters.activeRedHerringTask;
+    if (!task) return;
+    if (!task.candidateIndexes.includes(playerIndex)) return;
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const target = players[playerIndex];
+    if (!target) return;
+    const ftRole = roles.get("fortuneteller");
+    const reminderName = ftRole?.reminders?.[0] || "宿敌";
+    const sourceKey = task.sourcePlayerKey;
+    const beforeUndo = !state.isApplyingTransaction
+      ? captureUndoSnapshot(state, rootState)
+      : null;
+    const beforePlayers = beforeUndo ? beforeUndo.players : [];
+    const previousRoleStates = cloneState(state.roleStates);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRoleReminder(commit, {
+        role: "fortuneteller",
+        name: reminderName,
+        sourceKey,
+        includeLegacy: !task.gained,
+      });
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "fortuneteller",
+            imageAlt: "fortuneteller",
+            name: reminderName,
+            lifecycle: "identity",
+            effect: "redHerring",
+            storytellerSourceKey: sourceKey,
+            storytellerKey: task.gained
+              ? `fortuneteller-red-herring-${sourceKey}`
+              : "fortuneteller-red-herring",
+          },
+        },
+        { root: true },
+      );
+      commit("finishRedHerringTask");
+      commit("addEvent", {
+        type: state.phase === "day" ? "day" : "night",
+        text: `占卜师重配宿敌：${formatPlayerLabel(target, playerIndex)}`,
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/resolveRedHerringTaskPlayer",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+      });
+      if (beforeUndo) {
+        commit(
+          "pushUndoEntry",
+          createUndoEntry({
+            kind: "red-herring-reconfigure",
+            label: `重配宿敌：${formatPlayerLabel(target, playerIndex)}`,
+            before: beforeUndo,
+          }),
+        );
+      }
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  completeRedHerringTask({ state, rootState, getters, commit }) {
+    const task = getters.activeRedHerringTask;
+    if (!task) return;
+    if (task.candidateIndexes.length > 0) return;
+    const beforeUndo = !state.isApplyingTransaction
+      ? captureUndoSnapshot(state, rootState)
+      : null;
+    commit("finishRedHerringTask");
+    if (beforeUndo) {
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "red-herring-reconfigure",
+          label: "完成占卜师宿敌重配",
+          before: beforeUndo,
+        }),
+      );
+    }
+  },
+  undoRedHerringTrigger({ getters, dispatch }) {
+    if (!getters.activeRedHerringTask?.canUndoTrigger) return;
+    dispatch("undoLastAction");
+  },
   beginGrandchildConfiguration({ commit }) {
     commit("setTbIntroDraft", null);
     commit("setSelectingRedHerring", false);
@@ -1575,6 +1669,11 @@ export default {
           commit("setLunaticMinionIndexes", nextMinions);
         }
 
+        const demonBluffIds = new Set(
+          (rootState.players.bluffs || [])
+            .map((role) => role?.id)
+            .filter(Boolean),
+        );
         const currentLunaticBluffs = (state.setup?.lunaticBluffIds || [])
           .map((id) => roles.get(id))
           .filter(
@@ -1583,13 +1682,20 @@ export default {
           );
         if (
           currentLunaticBluffs.length < 3 ||
-          hasMarionetteBluffConflict(players, currentLunaticBluffs, roles)
+          hasMarionetteBluffConflict(players, currentLunaticBluffs, roles) ||
+          hasFixableLunaticBluffOverlap({
+            players,
+            roles,
+            demonBluffs: rootState.players.bluffs,
+            lunaticBluffs: currentLunaticBluffs,
+          })
         ) {
           const nextLunaticBluffs = pickBluffRoles({
             players,
             roles,
             existingBluffs: currentLunaticBluffs,
             excludedRoleIds: EXCLUDED_AUTO_BLUFF_ROLE_IDS,
+            preferredExcludedRoleIds: demonBluffIds,
             count: 3,
             allowInPlayFallback: true,
             random,

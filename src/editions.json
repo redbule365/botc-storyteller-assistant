@@ -2,7 +2,7 @@
   {
     "id": "tb",
     "name": "暗流涌动",
-    "author": "The Pandemonium Institute",
+    "author": "官方剧本",
     "description": "乌云在鸦木布拉夫的天空中翻滚着，让这个沉睡中的小镇和迷信的居民们笼罩在不祥的阴影之中。刚洗过的衣物在屋舍间的细绳上诡异地起舞。烟囱向外吐出滚滚的浓烟。\n\n坩埚在角落里悄悄地冒着泡，混杂着奇异的气味从窗户和门缝中飘散开来。一股不寻常的秋日暖风环绕着藤蔓覆盖的墙壁，向那些敢于行走在鹅卵石街道上的人们发出不祥的低语。\n\n当远处的地平线上雷声响起时，焦虑的母亲们把玩耍中的孩子唤回家中。然而，如果你再仔细聆听，仍然可以听见近处森林里的诡异回声。远处一座隐约可见的修道院里，有人影在一道道门洞间穿行。\n\n只有那些读懂迹象的人，才能明白，有什么正在……\n\n暗流涌动。",
     "playerRange": "支持5 - 15",
     "level": "初学者",
@@ -12,7 +12,7 @@
   {
     "id": "bmr",
     "name": "黯月初升",
-    "author": "The Pandemonium Institute",
+    "author": "官方剧本",
     "description": "冬日的暮色渐近，太阳被盘陀的天际线所吞噬，橙红的枫叶被黑色斑点逐渐侵蚀，森林无声地期待着雪花将至。\n\n小镇边缘的岩隙深处传来阵阵饿狼的嚎叫，受惊的鸦群从舒适的栖身之处四散而逃。旅行者们匆匆步入旅店，试图回避渐增的刺骨寒意。众人靠着温热的茶水、悠扬的乐曲和浓烈的麦酒来暖和身子，却浑然不觉一双双怪异而邪恶的眼睛正向他们悄然逼近。\n\n众生皆知，今夜将有……\n\n黯月初升。",
     "playerRange": "支持7 - 15",
     "level": "中等",
@@ -22,7 +22,7 @@
   {
     "id": "snv",
     "name": "梦殒春宵",
-    "author": "The Pandemonium Institute",
+    "author": "官方剧本",
     "description": "生机勃勃的春天让位于温暖宜人的盛夏，各式各样的鲜花在公共花园与窗台花箱中竞相绽放。鸟儿歌唱，画家作画，哲学家在热闹的酒馆中思索人生奥秘，马戏团也在镇边搭起了破旧却充满生气的帐篷。\n\n然而当镇民们沉醉于欢愉、演出与美酒之中时，黑暗而隐秘的势力正在悄然集结。女巫与教派潜伏在社区边缘宏伟的废墟与地下洞穴中，密谋摧毁鸦木布拉夫与它的狂欢者。\n\n此刻正是……梦殒春宵之时。",
     "playerRange": "支持7 - 15",
     "level": "中等",
@@ -32,11 +32,9 @@
   {
     "id": "ngj",
     "name": "无上愉悦",
-    "author": "The Pandemonium Institute",
+    "author": "官方剧本",
     "description": "《无上愉悦》是官方的第一个小型剧本，也是官方的第一个成型作品，作为一个巧妙运用简单角色进行游戏理念传达的小型剧本，《无上愉悦》设计得非常成功。",
     "playerRange": "支持5 - 6",
-    "maxPlayers": 6,
-    "isTeensyville": true,
     "level": "初学者",
     "roles": [
       "clockmaker",
@@ -51,16 +49,16 @@
       "baron",
       "imp"
     ],
-    "isOfficial": true
+    "isOfficial": true,
+    "maxPlayers": 6,
+    "isTeensyville": true
   },
   {
     "id": "luf",
     "name": "窃窃私语",
-    "author": "The Pandemonium Institute",
+    "author": "官方剧本",
     "description": "来自于官方第四个大型剧本《游园惊梦》的利维坦虽然早就被设计了出来，但是却因为后续剧本的长期测试而难以在测试人员之外的玩家群体中带来乐趣。因此在一个闲暇的午后，几位设计师闲聊时决定要为利维坦这个有趣的恶魔设计一个专门的小型剧本，经过一段时间的测试和修改，这个逻辑缜密，受人喜爱的小型剧本就诞生了。\n\n一开始此剧本的难度被定为5级，不过随着《凶宅魅影》的逐渐完善，Steven直言没有一个剧本能比我的《凶宅》难，于是《窃窃私语》的难度便下调为了4级。",
     "playerRange": "支持5 - 6",
-    "maxPlayers": 6,
-    "isTeensyville": true,
     "level": "进阶",
     "roles": [
       "balloonist",
@@ -75,7 +73,9 @@
       "goblin",
       "leviathan"
     ],
-    "isOfficial": true
+    "isOfficial": true,
+    "maxPlayers": 6,
+    "isTeensyville": true
   },
   {
     "id": "wflm",
@@ -154,8 +154,12 @@
       "harlot",
       "bureaucrat"
     ],
-    "fabled": ["sentinel", "spiritofivory", "djinn"],
-    "isOfficial": false
+    "isOfficial": false,
+    "fabled": [
+      "sentinel",
+      "spiritofivory",
+      "djinn"
+    ]
   },
   {
     "id": "fyj",
@@ -191,10 +195,10 @@
       "imp",
       "vortox"
     ],
+    "isOfficial": false,
     "fabled": [
       "spiritofivory"
-    ],
-    "isOfficial": false
+    ]
   },
   {
     "id": "jcjc",
@@ -202,9 +206,6 @@
     "author": "刘中奇",
     "description": "高信息量与多重认知偏差交织的进阶剧本。事务官、秉笔、戏法师与食人族联手破局，直面酒鬼、疯子、提线木偶与诺-达鲺、涡流的真假迷雾。",
     "playerRange": "支持7 - 9",
-    "minPlayers": 7,
-    "maxPlayers": 9,
-    "category": "脏镇中型剧本",
     "level": "进阶",
     "roles": [
       "steward",
@@ -226,7 +227,10 @@
       "nodashii",
       "vortox"
     ],
-    "isOfficial": false
+    "isOfficial": false,
+    "minPlayers": 7,
+    "maxPlayers": 9,
+    "category": "脏镇中型剧本"
   },
   {
     "id": "jcj",
@@ -332,12 +336,12 @@
       "taowu",
       "imp"
     ],
+    "isOfficial": false,
     "fabled": [
       "bootlegger",
       "huangchengsi",
       "antiquer"
-    ],
-    "isOfficial": false
+    ]
   },
   {
     "id": "xzbh",
@@ -345,11 +349,7 @@
     "author": "刘中奇",
     "description": "高爆发与强规则碰撞的进阶剧本。炼金术士、小精灵与食人族轮番借力，精神病患者、炸弹人与异端分子彻底打破常规节奏，痢蛭与小恶魔在暗处掌控生死。",
     "playerRange": "支持7 - 9",
-    "minPlayers": 7,
-    "maxPlayers": 9,
-    "category": "脏镇中型剧本",
     "level": "进阶",
-    "isOfficial": false,
     "roles": [
       "alchemist",
       "pixie",
@@ -370,6 +370,57 @@
       "imp",
       "lleech"
     ],
+    "isOfficial": false,
+    "minPlayers": 7,
+    "maxPlayers": 9,
+    "category": "脏镇中型剧本",
+    "fabled": [
+      "sentinel"
+    ],
+    "jinxes": [
+      "痢蛭&异端分子：如果痢蛭选择异端分子作为宿主，痢蛭死亡时异端分子仍会中毒。"
+    ]
+  },
+  {
+    "id": "hxbd",
+    "name": "横行霸道",
+    "author": "Manny",
+    "description": "明牌邪恶与强能力碰撞的经典进阶剧本。水手、茶艺师与魔鬼代言人制造不死迷雾，精神病患者、哥布林与恐惧之灵肆无忌惮地横行全场，而异端分子、政客、罂粟种植者与炼金术士更让胜负与阵营博弈充满剧烈反转。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "sailor",
+      "snakecharmer",
+      "fortuneteller",
+      "general",
+      "savant",
+      "philosopher",
+      "huntsman",
+      "fisherman",
+      "juggler",
+      "tealady",
+      "alchemist",
+      "poppygrower",
+      "cannibal",
+      "lunatic",
+      "damsel",
+      "politician",
+      "barber",
+      "heretic",
+      "poisoner",
+      "devilsadvocate",
+      "fearmonger",
+      "psychopath",
+      "goblin",
+      "imp",
+      "lleech",
+      "apprentice",
+      "bureaucrat",
+      "thief",
+      "butcher",
+      "deviant"
+    ],
+    "isOfficial": false,
     "fabled": [
       "sentinel"
     ],

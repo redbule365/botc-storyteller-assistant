@@ -301,7 +301,7 @@
         :aria-pressed="!storyteller.collapsed && isDamselPanelActive"
         @click="$emit('toggle-damsel')"
       >
-        <font-awesome-icon icon="crosshairs" />
+        <font-awesome-icon icon="high-heel" />
         <span>落难少女</span>
       </button>
 
@@ -348,7 +348,7 @@
         :aria-pressed="!storyteller.collapsed && isPsychopathPanelActive"
         @click="$emit('toggle-psychopath')"
       >
-        <font-awesome-icon icon="skull-crossbones" />
+        <font-awesome-icon icon="axe" />
         <span>精神病患者</span>
       </button>
 

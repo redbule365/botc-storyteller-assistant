@@ -160,6 +160,11 @@
             </button>
           </div>
 
+          <div v-if="politicianNotice" class="politician-notice">
+            <font-awesome-icon icon="balance-scale" />
+            <span>{{ politicianNotice }}</span>
+          </div>
+
           <div class="reason-section">
             <input
               ref="reasonInput"
@@ -216,6 +221,8 @@
 
 <script>
 import { resolveUiCopy } from "../../copy/storage";
+import { findActivePolitician } from "../../engine/roles/politician";
+import { formatPlayerLabel } from "../../engine/rules";
 
 const DEFAULT_REASON = "说书人裁定";
 
@@ -252,6 +259,14 @@ export default {
       if (this.winner === "善良") return "good-confirm";
       if (this.winner === "邪恶") return "evil-confirm";
       return "secondary";
+    },
+    politicianNotice() {
+      const players = this.$store?.state?.players?.players || [];
+      const roles = this.$store?.state?.roles || null;
+      const found = findActivePolitician(players, roles);
+      if (!found) return "";
+      const label = formatPlayerLabel(found.player, found.index);
+      return `政客在场（${label}）：若其对原阵营落败负最大责任，则转变阵营并一同获胜`;
     },
   },
   watch: {
@@ -546,6 +561,19 @@ export default {
       filter: drop-shadow(0 0 6px rgba(#ff6b6b, 0.55));
     }
   }
+}
+
+.politician-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba($gold, 0.36);
+  background: rgba($gold, 0.1);
+  color: $gold-bright;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .reason-section {
