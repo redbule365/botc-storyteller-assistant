@@ -248,10 +248,11 @@
           currentStep.informationPolicy === 'arbitrary' &&
           !['drunk', 'marionette'].includes(currentStep.sourceRoleId)
         "
-        class="alert-pill warning compact"
+        class="alert-pill compact"
+        :class="arbitraryInfoAlert.tone"
       >
         <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ copyText("drunkPoisonAlert") }}</span>
+        <span>{{ copyText(arbitraryInfoAlert.copyKey) }}</span>
       </div>
       <div
         v-else-if="currentStep.abilityActive === false"
@@ -1829,6 +1830,19 @@ export default {
     },
     confirmUseIcon() {
       return this.currentStep?.action?.confirmUseIcon || "";
+    },
+    arbitraryInfoAlert() {
+      const status = this.currentStep?.healthStatus;
+      if (status === "poisoned") {
+        return { copyKey: "poisonedAlert", tone: "danger" };
+      }
+      if (status === "drunk") {
+        return { copyKey: "drunkAlert", tone: "warning" };
+      }
+      return {
+        copyKey: "drunkPoisonAlert",
+        tone: status === "both" ? "danger" : "warning",
+      };
     },
     shugenjaDirections() {
       return SHUGENJA_DIRECTIONS;

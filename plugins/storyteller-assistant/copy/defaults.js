@@ -277,10 +277,24 @@ export const DEFAULT_UI_ITEMS = [
     defaultText: "涡流生效 · 必须给假信息",
   },
   {
+    key: "drunkAlert",
+    group: "night",
+    label: "醉酒状态告警",
+    description: "当前唤醒角色处于醉酒状态时显示的琥珀色提醒条。",
+    defaultText: "醉酒 · 信息可真可假",
+  },
+  {
+    key: "poisonedAlert",
+    group: "night",
+    label: "中毒状态告警",
+    description: "当前唤醒角色处于中毒状态时显示的红色提醒条。",
+    defaultText: "中毒 · 信息可真可假",
+  },
+  {
     key: "drunkPoisonAlert",
     group: "night",
     label: "醉酒/中毒状态告警",
-    description: "当前唤醒角色处于醉酒或中毒状态时显示的琥珀色提醒条。",
+    description: "当前唤醒角色同时处于醉酒与中毒状态时显示的红色提醒条。",
     defaultText: "醉酒/中毒 · 信息可真可假",
   },
   {

@@ -8,7 +8,6 @@ export default {
     players: 1,
     excludeSelf: true,
     learnAlignment: "good",
-    reminderIndex: 0,
     selectionMode: "tbIntro",
   },
   reminders: { 0: { lifecycle: "permanent", effect: "seen" } },
@@ -19,6 +18,7 @@ export default {
       players[index]?.storytellerId || players[index]?.id || String(index);
     const prefix = `tb-intro-${key}-`;
     return {
+      suppressGenericReminder: true,
       clearStorytellerKeyPrefix: prefix,
       reminders: buildTbIntroReminders({
         roleId: "steward",

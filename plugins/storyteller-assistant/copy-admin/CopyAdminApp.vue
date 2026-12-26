@@ -1901,6 +1901,8 @@ export default {
         "unsupportedEditionTitle",
         "unsupportedEditionDesc",
         "vortoxAlert",
+        "drunkAlert",
+        "poisonedAlert",
         "drunkPoisonAlert",
         "inactiveAbilityAlert",
         "arbitraryDeathsTitle",
@@ -1915,6 +1917,8 @@ export default {
     isDangerUiKey(key) {
       return [
         "vortoxAlert",
+        "poisonedAlert",
+        "drunkPoisonAlert",
         "arbitraryDeathsTitle",
         "arbitraryDeathsRecDemonChanged",
         "arbitraryDeathsRecEvilDemon",

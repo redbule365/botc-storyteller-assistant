@@ -686,6 +686,22 @@ test("事务官一键配置不给到疯子", () => {
   );
 });
 
+test("事务官提前配置后首夜确认只保留一个提醒标记", async () => {
+  const f = roleFlow("steward", "farmer", "engineer", "imp", "spy");
+  await f.dispatch("autoConfigureSetup");
+  const countStewardReminders = () =>
+    f.players.reduce(
+      (sum, p) =>
+        sum + (p.reminders || []).filter((r) => r.role === "steward").length,
+      0,
+    );
+  assert.equal(countStewardReminders(), 1);
+  f.start(1);
+  assert.equal(f.current().roleId, "steward");
+  f.complete();
+  assert.equal(countStewardReminders(), 1);
+});
+
 test("酒鬼贵族自动配置、更换认知清理", async () => {
   const f = roleFlow("drunk", "farmer", "engineer", "imp", "spy");
   f.dispatch("configureDrunkPlayer", {
