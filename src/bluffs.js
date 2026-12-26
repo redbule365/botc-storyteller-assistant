@@ -2,7 +2,7 @@ function isRoleAssignedInPlay(players, roleId) {
   return (players || []).some(
     (player) =>
       player?.role?.id === roleId ||
-      (["drunk", "marionette"].includes(player?.role?.id) &&
+      (["drunk", "marionette", "wudaozhe"].includes(player?.role?.id) &&
         player?.gainedRole?.id === roleId),
   );
 }

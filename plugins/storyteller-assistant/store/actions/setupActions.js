@@ -1308,6 +1308,7 @@ export default {
       });
 
       // 3. Demon bluffs
+      players = rootState.players.players || [];
       const showBluffs = shouldShowDemonBluffs(players, edition);
       if (showBluffs) {
         const existingBluffs = (rootState.players.bluffs || []).filter(
@@ -1580,7 +1581,10 @@ export default {
             (role) =>
               role && (role.team === "townsfolk" || role.team === "outsider"),
           );
-        if (currentLunaticBluffs.length < 3) {
+        if (
+          currentLunaticBluffs.length < 3 ||
+          hasMarionetteBluffConflict(players, currentLunaticBluffs, roles)
+        ) {
           const nextLunaticBluffs = pickBluffRoles({
             players,
             roles,

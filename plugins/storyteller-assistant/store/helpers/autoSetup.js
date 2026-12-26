@@ -117,12 +117,24 @@ export const findGrandmotherSetupSeat = (players = [], roles) => {
   return { seatIndex: -1, isDrunkDisguise: false };
 };
 
-export const hasMarionetteBluffConflict = (players, bluffs, roles) =>
-  players.some((p) => {
-    if (!isPlayerTheMarionette(p, roles)) return false;
-    const id = p.role.id === "marionette" ? p.gainedRole?.id : p.role.id;
-    return id && bluffs.some((role) => role?.id === id);
+export const getMarionettePerceivedRoleIds = (players = [], roles) => {
+  const ids = new Set();
+  (players || []).forEach((p) => {
+    if (!isPlayerTheMarionette(p, roles)) return;
+    const id = p.role?.id === "marionette" ? p.gainedRole?.id : p.role?.id;
+    if (id) ids.add(id);
   });
+  return ids;
+};
+
+export const hasMarionetteBluffConflict = (players, bluffs, roles) => {
+  const marionetteRoleIds = getMarionettePerceivedRoleIds(players, roles);
+  if (!marionetteRoleIds.size) return false;
+  return (bluffs || []).some((entry) => {
+    const id = typeof entry === "string" ? entry : entry?.id;
+    return Boolean(id && marionetteRoleIds.has(id));
+  });
+};
 
 export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const players = rootState.players?.players || [];
@@ -203,7 +215,10 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
           );
         },
       );
-      if (validLunaticBluffs.length < 3) {
+      if (
+        validLunaticBluffs.length < 3 ||
+        hasMarionetteBluffConflict(players, validLunaticBluffs, roles)
+      ) {
         return { canAutoSetup: true, isFullyConfigured: false };
       }
     }
@@ -493,6 +508,7 @@ export const pickBluffRoles = ({
 }) => {
   if (!roles) return [];
   const inPlayIds = new Set();
+  const marionetteRoleIds = getMarionettePerceivedRoleIds(players, roles);
   players.forEach((p) => {
     if (p?.role?.id) inPlayIds.add(p.role.id);
     if (p?.gainedRole?.id) inPlayIds.add(p.gainedRole.id);
@@ -507,6 +523,7 @@ export const pickBluffRoles = ({
       (role.team === "townsfolk" || role.team === "outsider") &&
       !usedIds.has(role.id) &&
       !excludedRoleIds.has(role.id) &&
+      !marionetteRoleIds.has(role.id) &&
       (allowInPlayFallback || !inPlayIds.has(role.id))
     ) {
       kept.push(role);
@@ -525,6 +542,7 @@ export const pickBluffRoles = ({
       (role) =>
         !usedIds.has(role.id) &&
         !inPlayIds.has(role.id) &&
+        !marionetteRoleIds.has(role.id) &&
         !excludedRoleIds.has(role.id),
     ),
     random,
@@ -540,7 +558,10 @@ export const pickBluffRoles = ({
   if (result.length < count && allowInPlayFallback) {
     const fallbackPool = shuffleList(
       goodRoles.filter(
-        (role) => !usedIds.has(role.id) && !excludedRoleIds.has(role.id),
+        (role) =>
+          !usedIds.has(role.id) &&
+          !marionetteRoleIds.has(role.id) &&
+          !excludedRoleIds.has(role.id),
       ),
       random,
     );

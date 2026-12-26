@@ -101,6 +101,7 @@ import { evaluateVotingInfo } from "../plugins/storyteller-assistant/engine/role
 import { evaluateLunaticNight } from "../plugins/storyteller-assistant/engine/roles/lunatic";
 import { buildNightSteps } from "../plugins/storyteller-assistant/store/helpers/nightSteps";
 import {
+  pickBluffRoles,
   pickMarionetteDisguiseRole,
   pickTbIntroConfig,
   rollRandomRoleAssignments,
@@ -690,4 +691,39 @@ test("使用「是提线木偶」转为提线木偶并保留原角色徽章与�
   assert.equal(players[1].alignment, "evil");
   assert.equal(players[1].reminders.length, 0);
   assert.equal(isPlayerTheMarionette(players[1], roles), true);
+});
+
+test("一键配置时提线木偶认知覆盖不与恶魔或疯子伪装重叠", async () => {
+  const { store, players } = table("empath");
+  players[2].role = roles.get("lunatic");
+  players[2].gainedRole = roles.get("pukka");
+  const demonBluffs = ["monk", "oracle", "recluse"].map((id) => roles.get(id));
+  demonBluffs.forEach((role, index) =>
+    store.commit("players/setBluff", { index, role }),
+  );
+  store.commit("storyteller/setLunaticMinionIndexes", [1]);
+  store.commit("storyteller/setLunaticBluffIds", ["empath", "monk", "recluse"]);
+
+  assert.equal(
+    store.getters["storyteller/setupAutoStatus"].isFullyConfigured,
+    false,
+  );
+  await store.dispatch("storyteller/autoConfigureSetup", {
+    random: makeSeededRandom(),
+  });
+  assert.ok(!store.state.players.bluffs.some((r) => r?.id === "empath"));
+  assert.ok(!store.state.storyteller.setup.lunaticBluffIds.includes("empath"));
+
+  const tinyRoles = new Map(
+    ["empath", "monk", "oracle"].map((id) => [id, roles.get(id)]),
+  );
+  const fallbackBluffs = pickBluffRoles({
+    players: [seat("marionette", "empath"), seat("monk")],
+    roles: tinyRoles,
+    existingBluffs: [roles.get("empath")],
+    count: 3,
+    allowInPlayFallback: true,
+    random: makeSeededRandom(),
+  });
+  assert.ok(!fallbackBluffs.some((r) => r.id === "empath"));
 });
