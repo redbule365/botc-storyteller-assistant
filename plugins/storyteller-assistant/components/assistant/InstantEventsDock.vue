@@ -4,6 +4,7 @@
     v-if="
       storyteller.enabled &&
       !session.isSpectator &&
+      !grimoire.isPublic &&
       !isVoting &&
       hasRightDockInstantEvents
     "
@@ -666,7 +667,7 @@ export default {
     },
   },
   computed: {
-    ...mapState(["session"]),
+    ...mapState(["session", "grimoire"]),
     ...mapState("storyteller", { storyteller: (state) => state }),
     ...mapGetters("storyteller", [
       "currentStep",

@@ -2316,10 +2316,13 @@ export default {
     return "";
   },
   wokeTonightPlayerIndexes: (state, getters) => {
-    const completedSet = new Set(state.completedStepIds || []);
+    const wokeStepSet = new Set([
+      ...(state.completedStepIds || []),
+      ...(state.wokeSkippedStepIds || []),
+    ]);
     const woke = new Set();
     (getters.nightSteps || []).forEach((step) => {
-      if (!completedSet.has(step.id)) return;
+      if (!wokeStepSet.has(step.id)) return;
       if (step.playerWoke === false) return;
       if (
         step.roleId === "teensyville-info" ||

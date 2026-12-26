@@ -843,6 +843,7 @@ export default {
   skipNightStep({ state, rootState, commit, dispatch }, payload) {
     const step = payload?.step || payload;
     const automatic = Boolean(payload?.automatic);
+    const woke = Boolean(!automatic && payload?.woke);
     if (!step) return;
     commit("setSelectingLunaticMinions", false);
     const beforeUndo = captureUndoSnapshot(state, rootState, { isNight: true });
@@ -893,7 +894,7 @@ export default {
         });
       }
     }
-    commit("skipStep", step);
+    commit("skipStep", woke ? { step, woke: true } : step);
     dispatch("reconcileGameState", {
       mutationType: "storyteller/skipNightStep",
       previousPlayers: beforePlayers,

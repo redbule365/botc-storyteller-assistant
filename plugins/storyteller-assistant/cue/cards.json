@@ -592,18 +592,16 @@
       "isDefault": false
     },
     {
-      "id": "exorcist_notify_demon",
-      "title": "驱魔人通知恶魔",
-      "content": "你今晚被<span style=\"color: #4b7db4\">驱魔人</span>选中\n今晚无法醒来",
-      "icon": "🕯️",
-      "fontSize": 46,
+      "id": "custom_1798132674717_2d3n",
+      "title": "驱魔人的选择",
+      "content": "选择一名玩家进行驱魔",
+      "icon": "📋",
+      "fontSize": 48,
       "boundRoles": [
         "exorcist"
       ],
-      "showTokens": true,
-      "tokenRoles": [
-        "exorcist"
-      ],
+      "showTokens": false,
+      "tokenRoles": [],
       "isDefault": false
     },
     {
@@ -1202,6 +1200,21 @@
       "showTokens": false,
       "tokenRoles": [],
       "isDefault": true
+    },
+    {
+      "id": "exorcist_notify_demon",
+      "title": "驱魔人通知恶魔",
+      "content": "你今晚被<span style=\"color: #4b7db4\">驱魔人</span>选中\n今晚无法醒来",
+      "icon": "🕯️",
+      "fontSize": 46,
+      "boundRoles": [
+        "exorcist"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "exorcist"
+      ],
+      "isDefault": false
     }
   ]
 }

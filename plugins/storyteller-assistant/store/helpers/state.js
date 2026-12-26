@@ -47,6 +47,7 @@ export const initialState = () => ({
   stepIndex: 0,
   completedStepIds: [],
   skippedStepIds: [],
+  wokeSkippedStepIds: [],
   events: [],
   startedAt: "",
   winner: "",

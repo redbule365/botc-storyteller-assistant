@@ -660,6 +660,32 @@ test("贵族注册干扰与自动配置兜底", () => {
   }
 });
 
+test("事务官一键配置不给到疯子", () => {
+  const players = playersOf("steward", "lunatic", "farmer");
+  for (const isDrunkDisguise of [false, true]) {
+    const picked = pickTbIntroConfig({
+      roleId: "steward",
+      actorIndex: 0,
+      roles,
+      isDrunkDisguise,
+      players,
+      random: () => 0,
+    });
+    assert.deepEqual(picked.playerIndexes, [2]);
+  }
+  const onlyLunatic = playersOf("steward", "lunatic");
+  assert.equal(
+    pickTbIntroConfig({
+      roleId: "steward",
+      actorIndex: 0,
+      roles,
+      isDrunkDisguise: false,
+      players: onlyLunatic,
+    }),
+    null,
+  );
+});
+
 test("酒鬼贵族自动配置、更换认知清理", async () => {
   const f = roleFlow("drunk", "farmer", "engineer", "imp", "spy");
   f.dispatch("configureDrunkPlayer", {

@@ -1878,17 +1878,21 @@ export default {
     completeCurrent() {
       if (!this.currentStep) return;
       if (this.isAbilitySkipSelected) {
-        this.skipCurrent();
+        this.skipCurrent({ woke: true });
         return;
       }
       if (!this.isActionComplete) return;
       this.abilitySkipStepId = "";
       this.$store.dispatch("storyteller/completeNightStep", this.currentStep);
     },
-    skipCurrent() {
+    skipCurrent(options = {}) {
       if (!this.currentStep) return;
+      const woke = Boolean(options?.woke);
       this.abilitySkipStepId = "";
-      this.$store.dispatch("storyteller/skipNightStep", this.currentStep);
+      this.$store.dispatch(
+        "storyteller/skipNightStep",
+        woke ? { step: this.currentStep, woke: true } : this.currentStep,
+      );
       this.closeCharacterChoice();
     },
     previous() {

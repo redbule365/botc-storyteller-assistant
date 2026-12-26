@@ -636,8 +636,11 @@ export const pickTbIntroConfig = ({
   }
 
   if (roleId === "steward") {
-    if (otherIndexes.length < 1) return null;
-    const pool = shuffleList(otherIndexes, random);
+    const candidates = otherIndexes.filter(
+      (i) => getPlayerRealRoleId(players[i], roles) !== "lunatic",
+    );
+    if (candidates.length < 1) return null;
+    const pool = shuffleList(candidates, random);
     const good = pool.filter(
       (i) => getPlayerAlignment(players[i], roles) === "good",
     );

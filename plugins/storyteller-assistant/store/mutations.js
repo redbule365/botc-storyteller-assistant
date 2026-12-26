@@ -1415,6 +1415,7 @@ export default {
     state.stepIndex = 0;
     state.completedStepIds = [];
     state.skippedStepIds = [];
+    state.wokeSkippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
@@ -1481,6 +1482,7 @@ export default {
     state.stepIndex = 0;
     state.completedStepIds = [];
     state.skippedStepIds = [];
+    state.wokeSkippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
@@ -1581,6 +1583,7 @@ export default {
     state.stepIndex = 0;
     state.completedStepIds = [];
     state.skippedStepIds = [];
+    state.wokeSkippedStepIds = [];
     state.selection = emptySelection();
     state.manualStep = null;
     state.pendingEvilTwinTask = null;
@@ -1640,10 +1643,20 @@ export default {
     state.reviewStep = null;
     state.selection = emptySelection();
   },
-  skipStep(state, step) {
+  skipStep(state, payload) {
+    const step = payload?.step || payload;
+    const woke = Boolean(payload?.step && payload?.woke);
     const stepId = typeof step === "string" ? step : step?.id;
     if (stepId && !state.skippedStepIds.includes(stepId)) {
       state.skippedStepIds.push(stepId);
+    }
+    if (woke && stepId) {
+      if (!Array.isArray(state.wokeSkippedStepIds)) {
+        state.wokeSkippedStepIds = [];
+      }
+      if (!state.wokeSkippedStepIds.includes(stepId)) {
+        state.wokeSkippedStepIds.push(stepId);
+      }
     }
     if (stepId && !state.stepHistoryIds.includes(stepId)) {
       state.stepHistoryIds.push(stepId);

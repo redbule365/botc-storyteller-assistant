@@ -1166,6 +1166,7 @@ import { mapGetters, mapState } from "vuex";
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  getPlayerPoisonSources,
   getPlayerRealTeam,
   isPlayerAbilityActive,
   isPlayerPoisoned,
@@ -1358,10 +1359,23 @@ export default {
             ? "食人族"
             : `${cannibal.role?.name || "哲学家"}（食人族）`;
           if (isPlayerPoisoned(cannibal, this.roles)) {
+            const sources = getPlayerPoisonSources(cannibal, this.roles);
+            const reasons = [];
+            if (sources.includes("cannibal")) {
+              reasons.push("上次处决了邪恶玩家");
+            }
+            const externalNames = sources
+              .filter((roleId) => roleId !== "cannibal")
+              .map((roleId) => this.roles?.get?.(roleId)?.name || roleId)
+              .filter(Boolean);
+            if (externalNames.length) {
+              reasons.push(`受${externalNames.join("、")}影响`);
+            }
+            const reasonText = reasons.length ? `（${reasons.join("、")}）` : "";
             badges.push({
               id: `cannibal-poisoned-${idx}`,
               tone: "warning",
-              text: `${label}当前中毒（上次处决了邪恶玩家）`,
+              text: `${label}当前中毒${reasonText}`,
             });
             return;
           }

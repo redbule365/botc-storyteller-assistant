@@ -13,6 +13,7 @@ import { adjustCompositionForRoles } from "@/roleComposition";
 import { canDropPerceivedRoleTarget } from "@/bluffs";
 import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import { calculateChambermaidInfo } from "../plugins/storyteller-assistant/engine/roles/chambermaid";
 import {
   isSupportedEdition,
   SUPPORTED_EDITION_IDS,
@@ -1539,5 +1540,67 @@ test("20. Perceived badge drag target validation for drunk, lunatic, wudaozhe, a
   assert.equal(
     canDropPerceivedRoleTarget("marionette", noDemonPlayers, 3, 3),
     false,
+  );
+});
+
+test("Chambermaid counts Professor and Assassin when woken and skipping ability (woke: true)", () => {
+  const store = createBmrStore([
+    "professor",
+    "chambermaid",
+    "pacifist",
+    "gossip",
+    "tinker",
+    "assassin",
+    "po",
+  ]);
+  store.dispatch("storyteller/startGame");
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/beginNight");
+
+  // Kill a player so Professor is able to wake on Night 2 if desired
+  store.commit("players/update", {
+    player: store.state.players.players[2],
+    property: "isDead",
+    value: true,
+  });
+
+  const assassinStep = advanceUntilRole(store, "assassin");
+  assert.ok(assassinStep, "Assassin step should exist on Night 2");
+  store.dispatch("storyteller/skipNightStep", {
+    step: assassinStep,
+    woke: true,
+  });
+
+  const professorStep = advanceUntilRole(store, "professor");
+  assert.ok(professorStep, "Professor step should exist on Night 2");
+  store.dispatch("storyteller/skipNightStep", {
+    step: professorStep,
+    woke: true,
+  });
+
+  const woke = store.getters["storyteller/wokeTonightPlayerIndexes"];
+  assert.equal(woke.includes(5), true, "Assassin woken without using ability should count for Chambermaid");
+  assert.equal(woke.includes(0), true, "Professor woken without using ability should count for Chambermaid");
+
+  const info = calculateChambermaidInfo({
+    players: store.state.players.players,
+    targetIndexes: [0, 5],
+    wokePlayerIndexes: woke,
+    roles: store.state.roles,
+  });
+  assert.equal(info.count, 2);
+
+  // Automatic skip should NOT count as woken
+  const chambermaidStep = advanceUntilRole(store, "chambermaid");
+  assert.ok(chambermaidStep);
+  store.dispatch("storyteller/skipNightStep", {
+    step: chambermaidStep,
+    woke: true,
+    automatic: true,
+  });
+  assert.equal(
+    store.getters["storyteller/wokeTonightPlayerIndexes"].includes(1),
+    false,
+    "Automatic skip must not count as woken",
   );
 });

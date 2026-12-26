@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T09:09:57.217Z",
+  "updatedAt": "2026-12-26T05:29:03.101Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -121,11 +121,17 @@
     },
     "chef": {
       "firstNightReminder": "告知厨师场上邻座邪恶玩家有多少对。"
+    },
+    "professor": {
+      "otherNightReminder": "教授可以选择一名死亡玩家。若为镇民，他将会起死回生。"
+    },
+    "monk": {
+      "otherNightReminder": "让僧侣选择一名玩家（除自己）免于恶魔负面能力。"
     }
   },
   "system": {
     "demon-info": {
-      "reminder": "指向所有爪牙，并展示恶魔的伪装"
+      "reminder": "为恶魔指认所有爪牙，并展示恶魔的伪装"
     },
     "minion-info": {
       "reminder": "唤醒所有爪牙，为他们指认恶魔。"
