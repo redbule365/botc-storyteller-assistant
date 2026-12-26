@@ -336,37 +336,53 @@ export default {
     const role = rootState.roles.get("nodashii");
     const reminderName = role?.reminders?.[1];
     if (!reminderName) return;
-    clearRoleReminder(commit, { role: "nodashii", name: reminderName });
-    if (demonIndex < 0) return;
-    getNoDashiiPoisonTargets(players, demonIndex, rootState.roles).forEach(
-      (playerIndex) => {
-        if (
-          awakeningTarget(
-            { abilityActive: true, sourcePlayerIndex: demonIndex },
-            [playerIndex],
-            players,
-            rootState.roles,
-          ) >= 0
+    const desiredIndexes =
+      demonIndex < 0
+        ? []
+        : getNoDashiiPoisonTargets(players, demonIndex, rootState.roles).filter(
+            (playerIndex) =>
+              awakeningTarget(
+                { abilityActive: true, sourcePlayerIndex: demonIndex },
+                [playerIndex],
+                players,
+                rootState.roles,
+              ) < 0,
+          );
+    const desiredSet = new Set(desiredIndexes);
+    const currentIndexes = players
+      .map((player, index) =>
+        (player.reminders || []).some(
+          (r) => r?.role === "nodashii" && r?.name === reminderName,
         )
-          return;
-        commit(
-          "players/setManagedReminder",
-          {
-            playerIndex,
-            reminder: {
-              role: "nodashii",
-              imageAlt: "nodashii",
-              name: reminderName,
-              lifecycle: "continuous",
-              effect: "poisoned",
-              sourceBound: true,
-              storytellerKey: `nodashii-poisoned-${playerIndex}`,
-            },
+          ? index
+          : -1,
+      )
+      .filter((index) => index >= 0);
+    if (
+      currentIndexes.length === desiredIndexes.length &&
+      currentIndexes.every((idx) => desiredSet.has(idx))
+    ) {
+      return;
+    }
+    clearRoleReminder(commit, { role: "nodashii", name: reminderName });
+    desiredIndexes.forEach((playerIndex) => {
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "nodashii",
+            imageAlt: "nodashii",
+            name: reminderName,
+            lifecycle: "continuous",
+            effect: "poisoned",
+            sourceBound: true,
+            storytellerKey: `nodashii-poisoned-${playerIndex}`,
           },
-          { root: true },
-        );
-      },
-    );
+        },
+        { root: true },
+      );
+    });
   },
   syncPhilosopherDrunk({ rootState, commit }) {
     const players = rootState.players.players;

@@ -25,6 +25,32 @@ const RELEVANT_MUTATIONS = [
   "players/mapAllReminders",
 ];
 
+const SETUP_NODASHII_MUTATIONS = new Set([
+  "players/set",
+  "players/changeRole",
+  "players/setGainedRole",
+  "players/bulkChangeRoles",
+  "players/swapRoles",
+  "players/swap",
+  "players/move",
+  "players/add",
+  "players/remove",
+  "players/setManagedReminder",
+  "players/addReminderIfMissing",
+  "players/filterAllReminders",
+  "players/mapAllReminders",
+  "players/update",
+  "storyteller/toggle",
+  "storyteller/restart",
+]);
+
+const SETUP_NODASHII_PLAYER_PROPS = new Set([
+  "role",
+  "isDead",
+  "reminders",
+  "alignment",
+]);
+
 const SILENT_STATUS_MUTATIONS = new Set([
   "players/restoreSnapshot",
   "players/restoreRoles",
@@ -506,10 +532,33 @@ export default (store) => {
       scheduleHealthStatusCheck(SILENT_STATUS_MUTATIONS.has(type));
     }
 
-    if (reconciling || !RELEVANT_MUTATIONS.includes(type)) return;
-    if (!state.storyteller || state.storyteller.isApplyingTransaction) return;
-    if (!state.storyteller.enabled || state.storyteller.phase === "setup")
+    if (reconciling || !state.storyteller || state.storyteller.isApplyingTransaction)
       return;
+    if (!state.storyteller.enabled) return;
+    if (state.storyteller.phase === "setup") {
+      if (!SETUP_NODASHII_MUTATIONS.has(type)) return;
+      if (
+        type === "players/update" &&
+        !SETUP_NODASHII_PLAYER_PROPS.has(payload?.property)
+      ) {
+        return;
+      }
+      reconciling = true;
+      try {
+        store.dispatch("storyteller/syncNoDashiiPoison");
+      } finally {
+        previousPlayers = snapshotPlayers(store.state.players.players);
+        if (store.state.storyteller) {
+          previousGlobalSnapshot = captureUndoSnapshot(
+            store.state.storyteller,
+            store.state,
+          );
+        }
+        reconciling = false;
+      }
+      return;
+    }
+    if (!RELEVANT_MUTATIONS.includes(type)) return;
 
     reconciling = true;
     Promise.resolve(

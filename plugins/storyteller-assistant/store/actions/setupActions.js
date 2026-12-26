@@ -1195,7 +1195,7 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
-  autoConfigureSetup({ state, rootState, getters, commit }, options = {}) {
+  autoConfigureSetup({ state, rootState, getters, commit, dispatch }, options = {}) {
     const random =
       typeof options?.random === "function" ? options.random : Math.random;
     const status = getSetupAutoStatus({ state, getters, rootState });
@@ -1566,6 +1566,7 @@ export default {
         if (currentMinions.length < expectedMinions) {
           const nextMinions = pickLunaticMinionIndexes({
             players,
+            roles,
             lunaticIndex: lunaticIdx,
             existingIndexes: currentMinions,
             random,
@@ -1595,6 +1596,8 @@ export default {
           );
         }
       }
+
+      dispatch("syncNoDashiiPoison");
 
       const actionLabel = isReroll ? "重随配置" : "一键配置";
       commit("addEvent", {

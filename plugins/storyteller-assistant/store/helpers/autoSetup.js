@@ -556,6 +556,7 @@ export const pickBluffRoles = ({
 
 export const pickLunaticMinionIndexes = ({
   players = [],
+  roles,
   lunaticIndex = -1,
   existingIndexes = [],
   random = Math.random,
@@ -576,11 +577,16 @@ export const pickLunaticMinionIndexes = ({
     }
   });
 
-  const remaining = shuffleList(
-    eligible.filter((idx) => !result.includes(idx)),
+  const remaining = eligible.filter((idx) => !result.includes(idx));
+  const evilRemaining = shuffleList(
+    remaining.filter((idx) => getPlayerAlignment(players[idx], roles) === "evil"),
     random,
   );
-  for (const idx of remaining) {
+  const otherRemaining = shuffleList(
+    remaining.filter((idx) => getPlayerAlignment(players[idx], roles) !== "evil"),
+    random,
+  );
+  for (const idx of [...evilRemaining, ...otherRemaining]) {
     if (result.length >= expected) break;
     result.push(idx);
   }
