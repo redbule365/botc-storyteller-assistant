@@ -50,41 +50,9 @@
       :hub-theme-class="hubThemeClass"
       :is-voting="isVoting"
       :is-night="isNight"
-      :show-arbitrary-death-event="showArbitraryDeathEvent"
-      :show-sweetheart-event="showSweetheartEvent"
-      :show-klutz-event="showKlutzEvent"
-      :show-madness-event="showMadnessEvent"
-      :show-alsaahir-event="showAlsaahirEvent"
-      :show-artist-event="showArtistEvent"
-      :show-amnesiac-event="showAmnesiacEvent"
-      :show-damsel-event="showDamselEvent"
-      :show-slayer-event="showSlayerEvent"
-      :show-psychopath-event="showPsychopathEvent"
-      :show-bianlianshi-event="showBianlianshiEvent"
-      :show-tinker-event="showTinkerEvent"
-      :show-moonchild-event="showMoonchildEvent"
-      :show-fisherman-event="showFishermanEvent"
-      :show-gossip-event="showGossipEvent"
-      :show-goblin-event="showGoblinEvent"
-      :show-mezepheles-event="showMezephelesEvent"
+      :visibility="instantEventVisibility"
       :is-bianlianshi-panel-active="isBianlianshiPanelActive"
-      @toggle-arbitrary-death="toggleArbitraryDeathPanel"
-      @toggle-sweetheart="toggleSweetheartPanel"
-      @toggle-klutz="toggleKlutzPanel"
-      @toggle-madness="toggleMadnessPanel"
-      @toggle-alsaahir="toggleAlsaahirPanel"
-      @toggle-artist="toggleArtistPanel"
-      @toggle-amnesiac="toggleAmnesiacPanel"
-      @toggle-damsel="toggleDamselPanel"
-      @toggle-slayer="toggleSlayerPanel"
-      @toggle-psychopath="togglePsychopathPanel"
-      @toggle-bianlianshi="toggleBianlianshiPanel"
-      @toggle-tinker="toggleTinkerPanel"
-      @toggle-moonchild="toggleMoonchildPanel"
-      @toggle-fisherman="toggleFishermanPanel"
-      @toggle-gossip="toggleGossipPanel"
-      @toggle-goblin="toggleGoblinPanel"
-      @toggle-mezepheles="toggleMezephelesPanel"
+      @trigger="handleInstantEventTrigger"
     />
 
     <!-- Centered Grimoire Hub (yields automatically during daytime voting) -->
@@ -183,490 +151,14 @@
             >
               <font-awesome-icon icon="dice" />
             </button>
-            <div v-if="hasTopInstantEvents" class="hub-top-instant-events">
-              <button
-                v-if="
-                  isNight &&
-                  arbitraryDeathWindowInfo.active &&
-                  !isMidgameEvilTwinTask && !isMidgameRedHerringTask
-                "
-                type="button"
-                class="hub-top-arbitrary-btn"
-                :class="{
-                  active: isArbitraryDeathPanelActive,
-                  'needs-attention':
-                    !isArbitraryDeathPanelActive &&
-                    !arbitraryDeathWindowInfo.handled,
-                  'is-handled':
-                    !isArbitraryDeathPanelActive &&
-                    arbitraryDeathWindowInfo.handled,
-                }"
-                :title="
-                  isArbitraryDeathPanelActive
-                    ? currentStep
-                      ? '返回步骤'
-                      : '返回复核'
-                    : arbitraryDeathWindowInfo.handled
-                    ? '生死无常（本夜已处理）'
-                    : '生死无常（本夜尚未处理）'
-                "
-                :aria-label="
-                  isArbitraryDeathPanelActive
-                    ? currentStep
-                      ? '返回步骤'
-                      : '返回复核'
-                    : arbitraryDeathWindowInfo.handled
-                    ? '生死无常（本夜已处理）'
-                    : '生死无常（本夜尚未处理）'
-                "
-                @click="toggleArbitraryDeathPanel"
-              >
-                <font-awesome-icon
-                  :icon="isArbitraryDeathPanelActive ? 'undo' : 'skull'"
-                />
-                <span v-if="!isArbitraryDeathPanelActive">生死无常</span>
-                <span
-                  v-if="
-                    !isArbitraryDeathPanelActive &&
-                    !arbitraryDeathWindowInfo.handled
-                  "
-                  class="arbitrary-alert-dot"
-                  aria-hidden="true"
-                ></span>
-              </button>
-
-              <button
-                v-if="
-                  sweetheartDeathWindowInfo.active && !isMidgameEvilTwinTask && !isMidgameRedHerringTask
-                "
-                type="button"
-                class="hub-top-arbitrary-btn is-sweetheart"
-                :class="{
-                  active: isSweetheartPanelActive,
-                  'needs-attention':
-                    !isSweetheartPanelActive &&
-                    !sweetheartDeathWindowInfo.handled,
-                  'is-handled':
-                    !isSweetheartPanelActive &&
-                    sweetheartDeathWindowInfo.handled,
-                }"
-                :title="
-                  isSweetheartPanelActive
-                    ? isNight
-                      ? currentStep
-                        ? '返回步骤'
-                        : '返回复核'
-                      : '返回白天'
-                    : sweetheartDeathWindowInfo.handled
-                    ? '心上人死亡（已处理）'
-                    : '心上人死亡（待指派醉酒）'
-                "
-                :aria-label="
-                  isSweetheartPanelActive
-                    ? isNight
-                      ? '返回夜晚'
-                      : '返回白天'
-                    : sweetheartDeathWindowInfo.handled
-                    ? '心上人死亡（已处理）'
-                    : '心上人死亡（待指派醉酒）'
-                "
-                @click="toggleSweetheartPanel"
-              >
-                <font-awesome-icon
-                  :icon="isSweetheartPanelActive ? 'undo' : 'beer'"
-                />
-                <span v-if="!isSweetheartPanelActive">心上人</span>
-                <span
-                  v-if="
-                    !isSweetheartPanelActive &&
-                    !sweetheartDeathWindowInfo.handled
-                  "
-                  class="arbitrary-alert-dot"
-                  aria-hidden="true"
-                ></span>
-              </button>
-
-              <button
-                v-if="showKlutzEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-sweetheart"
-                :class="{
-                  active: isKlutzPanelActive,
-                  'needs-attention':
-                    !isKlutzPanelActive && !klutzDeathWindowInfo.handled,
-                  'is-handled':
-                    !isKlutzPanelActive && klutzDeathWindowInfo.handled,
-                }"
-                :title="
-                  isKlutzPanelActive
-                    ? '返回白天'
-                    : klutzDeathWindowInfo.handled
-                    ? '呆瓜死亡（已处理）'
-                    : '呆瓜死亡（待公开选择）'
-                "
-                :aria-label="
-                  isKlutzPanelActive
-                    ? '返回白天'
-                    : klutzDeathWindowInfo.handled
-                    ? '呆瓜死亡（已处理）'
-                    : '呆瓜死亡（待公开选择）'
-                "
-                @click="toggleKlutzPanel"
-              >
-                <font-awesome-icon
-                  :icon="isKlutzPanelActive ? 'undo' : 'hand-point-right'"
-                />
-                <span v-if="!isKlutzPanelActive">呆瓜</span>
-                <span
-                  v-if="!isKlutzPanelActive && !klutzDeathWindowInfo.handled"
-                  class="arbitrary-alert-dot"
-                  aria-hidden="true"
-                ></span>
-              </button>
-
-              <button
-                v-if="madnessWindowInfo.active && !isMidgameEvilTwinTask && !isMidgameRedHerringTask"
-                type="button"
-                class="hub-top-arbitrary-btn is-madness"
-                :class="{
-                  active: isMadnessPanelActive,
-                  'is-standby':
-                    !isMadnessPanelActive && !madnessWindowInfo.handled,
-                  'is-handled':
-                    !isMadnessPanelActive && madnessWindowInfo.handled,
-                }"
-                :title="
-                  isMadnessPanelActive
-                    ? isNight
-                      ? '返回夜晚'
-                      : '返回白天'
-                    : madnessWindowInfo.handled
-                    ? '疯狂处决（已触发）'
-                    : '疯狂处决（打破疯狂时点击）'
-                "
-                :aria-label="
-                  isMadnessPanelActive
-                    ? isNight
-                      ? '返回夜晚'
-                      : '返回白天'
-                    : madnessWindowInfo.handled
-                    ? '疯狂处决（已触发）'
-                    : '疯狂处决（打破疯狂时点击）'
-                "
-                @click="toggleMadnessPanel"
-              >
-                <font-awesome-icon
-                  :icon="isMadnessPanelActive ? 'undo' : 'theater-masks'"
-                />
-                <span v-if="!isMadnessPanelActive">疯狂处决</span>
-              </button>
-
-              <button
-                v-if="showAlsaahirEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-artist"
-                :class="{ active: isAlsaahirPanelActive, 'is-standby': !isAlsaahirPanelActive }"
-                @click="toggleAlsaahirPanel"
-              >
-                <font-awesome-icon icon="question" />
-                <span>戏法师</span>
-              </button>
-              <button
-                v-if="
-                  storyteller.phase === 'day' &&
-                  artistWindowInfo.active &&
-                  !isMidgameEvilTwinTask && !isMidgameRedHerringTask
-                "
-                type="button"
-                class="hub-top-arbitrary-btn is-artist"
-                :class="{
-                  active: isArtistPanelActive,
-                  'is-standby':
-                    !isArtistPanelActive && !artistWindowInfo.handled,
-                  'is-handled':
-                    !isArtistPanelActive && artistWindowInfo.handled,
-                }"
-                :title="
-                  isArtistPanelActive
-                    ? '返回白天'
-                    : artistWindowInfo.handled
-                    ? '艺术家（本局已提问）'
-                    : '艺术家（每局一次是非提问）'
-                "
-                :aria-label="
-                  isArtistPanelActive
-                    ? '返回白天'
-                    : artistWindowInfo.handled
-                    ? '艺术家（本局已提问）'
-                    : '艺术家（每局一次是非提问）'
-                "
-                @click="toggleArtistPanel"
-              >
-                <font-awesome-icon
-                  :icon="isArtistPanelActive ? 'undo' : 'question'"
-                />
-                <span v-if="!isArtistPanelActive">艺术家</span>
-              </button>
-
-              <button
-                v-if="
-                  storyteller.phase === 'day' &&
-                  amnesiacWindowInfo.active &&
-                  !isMidgameEvilTwinTask && !isMidgameRedHerringTask
-                "
-                type="button"
-                class="hub-top-arbitrary-btn is-artist"
-                :class="{
-                  active: isAmnesiacPanelActive,
-                  'is-standby':
-                    !isAmnesiacPanelActive && !amnesiacWindowInfo.handled,
-                  'is-handled':
-                    !isAmnesiacPanelActive && amnesiacWindowInfo.handled,
-                }"
-                :title="
-                  isAmnesiacPanelActive
-                    ? '返回白天'
-                    : amnesiacWindowInfo.handled
-                    ? '失忆者（今日已询问）'
-                    : '失忆者（每日一次能力询问）'
-                "
-                :aria-label="
-                  isAmnesiacPanelActive
-                    ? '返回白天'
-                    : amnesiacWindowInfo.handled
-                    ? '失忆者（今日已询问）'
-                    : '失忆者（每日一次能力询问）'
-                "
-                @click="toggleAmnesiacPanel"
-              >
-                <font-awesome-icon
-                  :icon="isAmnesiacPanelActive ? 'undo' : 'question'"
-                />
-                <span v-if="!isAmnesiacPanelActive">失忆者</span>
-              </button>
-
-              <button
-                v-if="showSlayerEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-slayer"
-                :class="{
-                  active: isSlayerPanelActive,
-                  'is-standby':
-                    !isSlayerPanelActive && !slayerWindowInfo.handled,
-                  'is-handled': slayerWindowInfo.handled,
-                }"
-                title="猎手"
-                :aria-pressed="isSlayerPanelActive"
-                @click="toggleSlayerPanel"
-              >
-                <font-awesome-icon icon="crosshairs" />
-                <span>猎手</span>
-              </button>
-
-              <button
-                v-if="showBianlianshiEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-sweetheart"
-                :class="{
-                  active: isBianlianshiPanelActive,
-                  'is-standby':
-                    !isBianlianshiPanelActive && !bianlianshiWindowInfo.handled,
-                  'is-handled':
-                    !isBianlianshiPanelActive && bianlianshiWindowInfo.handled,
-                }"
-                :title="
-                  isBianlianshiPanelActive
-                    ? '返回白天'
-                    : bianlianshiWindowInfo.handled
-                    ? '变脸师（已指定今晚能力）'
-                    : '变脸师（指定今晚获得的善良能力）'
-                "
-                :aria-label="
-                  isBianlianshiPanelActive
-                    ? '返回白天'
-                    : bianlianshiWindowInfo.handled
-                    ? '变脸师（已指定今晚能力）'
-                    : '变脸师（指定今晚获得的善良能力）'
-                "
-                @click="toggleBianlianshiPanel"
-              >
-                <font-awesome-icon
-                  :icon="isBianlianshiPanelActive ? 'undo' : 'theater-masks'"
-                />
-                <span v-if="!isBianlianshiPanelActive">变脸师</span>
-              </button>
-
-              <button
-                v-if="showTinkerEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-sweetheart"
-                :class="{
-                  active: isTinkerPanelActive,
-                  'is-standby':
-                    !isTinkerPanelActive && !tinkerWindowInfo.handled,
-                  'is-handled':
-                    !isTinkerPanelActive && tinkerWindowInfo.handled,
-                }"
-                :title="
-                  isTinkerPanelActive
-                    ? isNight
-                      ? '返回夜晚'
-                      : '返回白天'
-                    : tinkerWindowInfo.handled
-                    ? '修补匠（已触发死亡）'
-                    : '修补匠（随时可能死亡）'
-                "
-                :aria-label="
-                  isTinkerPanelActive
-                    ? isNight
-                      ? '返回夜晚'
-                      : '返回白天'
-                    : tinkerWindowInfo.handled
-                    ? '修补匠（已触发死亡）'
-                    : '修补匠（随时可能死亡）'
-                "
-                @click="toggleTinkerPanel"
-              >
-                <font-awesome-icon
-                  :icon="isTinkerPanelActive ? 'undo' : 'wrench'"
-                />
-                <span v-if="!isTinkerPanelActive">修补匠</span>
-              </button>
-
-              <button
-                v-if="showMoonchildEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-sweetheart"
-                :class="{
-                  active: isMoonchildPanelActive,
-                  'needs-attention':
-                    !isMoonchildPanelActive && !moonchildWindowInfo.handled,
-                  'is-handled':
-                    !isMoonchildPanelActive && moonchildWindowInfo.handled,
-                }"
-                :title="
-                  isMoonchildPanelActive
-                    ? '返回白天'
-                    : moonchildWindowInfo.handled
-                    ? '月之子（已公开选择）'
-                    : '月之子（待公开选择）'
-                "
-                @click="toggleMoonchildPanel"
-              >
-                <font-awesome-icon
-                  :icon="isMoonchildPanelActive ? 'undo' : 'moon'"
-                />
-                <span v-if="!isMoonchildPanelActive">月之子</span>
-              </button>
-
-              <button
-                v-if="showFishermanEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-artist"
-                :class="{
-                  active: isFishermanPanelActive,
-                  'is-standby':
-                    !isFishermanPanelActive && !fishermanWindowInfo.handled,
-                  'is-handled':
-                    !isFishermanPanelActive && fishermanWindowInfo.handled,
-                }"
-                :title="
-                  isFishermanPanelActive
-                    ? '返回白天'
-                    : fishermanWindowInfo.handled
-                    ? '渔夫（本局已使用建议）'
-                    : '渔夫（每局一次获取建议）'
-                "
-                @click="toggleFishermanPanel"
-              >
-                <font-awesome-icon
-                  :icon="isFishermanPanelActive ? 'undo' : 'book-open'"
-                />
-                <span v-if="!isFishermanPanelActive">渔夫</span>
-              </button>
-
-              <button
-                v-if="showGossipEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-artist"
-                :class="{
-                  active: isGossipPanelActive,
-                  'is-standby':
-                    !isGossipPanelActive && !gossipWindowInfo.handled,
-                  'is-handled':
-                    !isGossipPanelActive && gossipWindowInfo.handled,
-                }"
-                :title="
-                  isGossipPanelActive
-                    ? '返回白天'
-                    : gossipWindowInfo.handled
-                    ? '造谣者（今日声明为真）'
-                    : '造谣者（记录公开声明）'
-                "
-                @click="toggleGossipPanel"
-              >
-                <font-awesome-icon
-                  :icon="isGossipPanelActive ? 'undo' : 'bullhorn'"
-                />
-                <span v-if="!isGossipPanelActive">造谣者</span>
-              </button>
-
-              <button
-                v-if="showGoblinEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-madness"
-                :class="{
-                  active: isGoblinPanelActive,
-                  'is-standby':
-                    !isGoblinPanelActive && !goblinWindowInfo.handled,
-                  'is-handled':
-                    !isGoblinPanelActive && goblinWindowInfo.handled,
-                }"
-                :title="
-                  isGoblinPanelActive
-                    ? '返回白天'
-                    : goblinWindowInfo.handled
-                    ? '哥布林（已公开宣称）'
-                    : '哥布林（标记公开宣称）'
-                "
-                @click="toggleGoblinPanel"
-              >
-                <font-awesome-icon
-                  :icon="isGoblinPanelActive ? 'undo' : 'mask'"
-                />
-                <span v-if="!isGoblinPanelActive">哥布林</span>
-              </button>
-
-              <button
-                v-if="showMezephelesEvent"
-                type="button"
-                class="hub-top-arbitrary-btn is-madness"
-                :class="{
-                  active: isMezephelesPanelActive,
-                  'is-standby':
-                    !isMezephelesPanelActive && !mezephelesWindowInfo.handled,
-                  'is-handled':
-                    !isMezephelesPanelActive && mezephelesWindowInfo.handled,
-                }"
-                :title="
-                  isMezephelesPanelActive
-                    ? isNight
-                      ? '返回夜晚'
-                      : '返回白天'
-                    : mezephelesWindowInfo.used
-                    ? '灵言师（已转化邪恶）'
-                    : mezephelesWindowInfo.handled
-                    ? '灵言师（已标记说出秘密词）'
-                    : '灵言师（标记说出秘密词）'
-                "
-                @click="toggleMezephelesPanel"
-              >
-                <font-awesome-icon
-                  :icon="isMezephelesPanelActive ? 'undo' : 'key'"
-                />
-                <span v-if="!isMezephelesPanelActive">灵言师</span>
-              </button>
-            </div>
+            <InstantEventButtonList
+              v-if="hasTopInstantEvents"
+              layout="top"
+              :is-night="isNight"
+              :visibility="instantEventVisibility"
+              :is-bianlianshi-panel-active="isBianlianshiPanelActive"
+              @trigger="handleInstantEventTrigger"
+            />
             <button
               v-if="hasCloseableInstantEventPanel"
               type="button"
@@ -751,6 +243,7 @@
               :undo-tooltip="undoTooltip"
               :is-bianlianshi-panel-active="isBianlianshiPanelActive"
               @launch-step-cue="launchStepCue"
+              @open-bianlianshi-choice="openBianlianshiChoice"
               @close-bianlianshi="closeBianlianshiPanel"
               @undo-evil-twin-trigger="undoEvilTwinTrigger"
               @undo-red-herring-trigger="undoRedHerringTrigger"
@@ -784,7 +277,6 @@
               ref="dayPhasePanel"
               v-else-if="storyteller.phase === 'day'"
               :undo-tooltip="undoTooltip"
-              :show-day-summary="false"
               @previous="previous"
               @begin-night="beginNight"
               @peaceful-day="showPeacefulDayAnnouncement"
@@ -843,9 +335,8 @@
             :visible="isNightOverviewOpen"
             @close="closeNightOverview"
           />
-          <DayPhasePanel
+          <DaySummaryBack
             v-else-if="canToggleDaySummary"
-            :show-day-summary="true"
             :phase-title="phaseTitle"
             :phase-icon="phaseIcon"
             :visible="isDaySummaryOpen"
@@ -901,7 +392,8 @@ import { mapGetters, mapMutations, mapState } from "vuex";
 import CharacterChoiceModal from "./CharacterChoiceModal";
 import CueDockOverlay from "./CueDockOverlay";
 import DayPhasePanel from "./assistant/DayPhasePanel";
-import FinishGameModal from "./assistant/FinishGameModal";
+import DaySummaryBack from "./assistant/DaySummaryBack";
+import InstantEventButtonList from "./assistant/InstantEventButtonList";
 import InstantEventPanels from "./assistant/InstantEventPanels";
 import InstantEventsDock from "./assistant/InstantEventsDock";
 import NightOverviewBack from "./assistant/NightOverviewBack";
@@ -962,7 +454,9 @@ export default {
     CharacterChoiceModal,
     CueDockOverlay,
     DayPhasePanel,
-    FinishGameModal,
+    DaySummaryBack,
+    FinishGameModal: () => import("./assistant/FinishGameModal"),
+    InstantEventButtonList,
     InstantEventPanels,
     InstantEventsDock,
     NightOverviewBack,
@@ -996,6 +490,7 @@ export default {
       nightOverviewOpen: false,
       characterChoiceMode: "action",
       drunkSetupSeatIndex: -1,
+      bianlianshiSeatIndex: -1,
       activeCharacterSlotKey: "",
       pendingCharacterId: "",
       pendingCharacterIds: [],
@@ -1376,6 +871,27 @@ export default {
           !this.isBianlianshiPanelActive,
       );
     },
+    instantEventVisibility() {
+      return {
+        arbitraryDeath: this.showArbitraryDeathEvent,
+        sweetheart: this.showSweetheartEvent,
+        klutz: this.showKlutzEvent,
+        madness: this.showMadnessEvent,
+        alsaahir: this.showAlsaahirEvent,
+        artist: this.showArtistEvent,
+        amnesiac: this.showAmnesiacEvent,
+        damsel: this.showDamselEvent,
+        slayer: this.showSlayerEvent,
+        psychopath: this.showPsychopathEvent,
+        bianlianshi: this.showBianlianshiEvent,
+        tinker: this.showTinkerEvent,
+        moonchild: this.showMoonchildEvent,
+        fisherman: this.showFishermanEvent,
+        gossip: this.showGossipEvent,
+        goblin: this.showGoblinEvent,
+        mezepheles: this.showMezephelesEvent,
+      };
+    },
     hasTopInstantEvents() {
       return Boolean(
         this.showArbitraryDeathEvent ||
@@ -1572,6 +1088,9 @@ export default {
           : "";
         return `${roleName}选择${teamLabel}角色`;
       }
+      if (this.characterChoiceMode === "bianlianshi") {
+        return "变脸师选择善良角色";
+      }
       if (
         this.characterChoiceMode === "philosopher" &&
         this.actionStep?.roleId === "philosopher"
@@ -1584,6 +1103,16 @@ export default {
       return `${this.actionStep.roleName}选择角色`;
     },
     availableActionCharacterStates() {
+      if (this.characterChoiceMode === "bianlianshi") {
+        const actor = (this.bianlianshiWindowInfo?.actors || []).find(
+          (item) => item.playerIndex === this.bianlianshiSeatIndex,
+        );
+        if (!actor) return {};
+        return actor.usedRoleIds.reduce((acc, roleId) => {
+          acc[roleId] = { tone: "dimmed", badge: "已", disabled: true };
+          return acc;
+        }, {});
+      }
       if (this.characterChoiceMode !== "lunatic-bluffs-setup") {
         return {};
       }
@@ -1594,6 +1123,15 @@ export default {
       });
     },
     availableActionCharacters() {
+      if (this.characterChoiceMode === "bianlianshi") {
+        const actor = (this.bianlianshiWindowInfo?.actors || []).find(
+          (item) => item.playerIndex === this.bianlianshiSeatIndex,
+        );
+        if (!actor) return [];
+        return actor.availableRoles
+          .map((item) => this.roles.get(item.id))
+          .filter(Boolean);
+      }
       if (this.characterChoiceMode === "drunk-setup") {
         if (this.players[this.drunkSetupSeatIndex]?.role?.id === "wudaozhe") {
           return Array.from(this.roles.values()).filter(
@@ -1960,7 +1498,9 @@ export default {
       if (!this.actionStep) return;
       if (
         this.storyteller.selection.stepId !== this.actionStep.id &&
-        this.actionStep.action?.selectionMode === "tbIntro" &&
+        ["tbIntro", "grandmother"].includes(
+          this.actionStep.action?.selectionMode,
+        ) &&
         this.currentSelection.stepId === this.actionStep.id &&
         this.currentSelection.playerIndexes.length
       ) {
@@ -1981,6 +1521,28 @@ export default {
         slotKey,
         characterId,
       });
+    },
+    handleInstantEventTrigger(key) {
+      const handlers = {
+        arbitraryDeath: this.toggleArbitraryDeathPanel,
+        sweetheart: this.toggleSweetheartPanel,
+        klutz: this.toggleKlutzPanel,
+        madness: this.toggleMadnessPanel,
+        alsaahir: this.toggleAlsaahirPanel,
+        artist: this.toggleArtistPanel,
+        amnesiac: this.toggleAmnesiacPanel,
+        damsel: this.toggleDamselPanel,
+        slayer: this.toggleSlayerPanel,
+        psychopath: this.togglePsychopathPanel,
+        bianlianshi: this.toggleBianlianshiPanel,
+        tinker: this.toggleTinkerPanel,
+        moonchild: this.toggleMoonchildPanel,
+        fisherman: this.toggleFishermanPanel,
+        gossip: this.toggleGossipPanel,
+        goblin: this.toggleGoblinPanel,
+        mezepheles: this.toggleMezephelesPanel,
+      };
+      handlers[key]?.();
     },
     toggleArbitraryDeathPanel() {
       if (this.storyteller.collapsed) {
@@ -2276,6 +1838,20 @@ export default {
     },
     closeBianlianshiPanel() {
       this.bianlianshiPanelOpen = false;
+      if (this.characterChoiceMode === "bianlianshi") {
+        this.closeCharacterChoice();
+      }
+    },
+    openBianlianshiChoice(playerIndex) {
+      const actor = (this.bianlianshiWindowInfo?.actors || []).find(
+        (item) => item.playerIndex === playerIndex,
+      );
+      if (!actor) return;
+      this.characterChoiceMode = "bianlianshi";
+      this.bianlianshiSeatIndex = playerIndex;
+      this.activeCharacterSlotKey = "";
+      this.pendingCharacterId = actor.pendingRoleId || "";
+      this.showCharacterChoice = true;
     },
     closeActiveInstantEventPanel() {
       this.closeOtherInstantEventPanelsForBianlianshi();
@@ -2341,6 +1917,7 @@ export default {
     },
     closeCharacterChoice() {
       this.showCharacterChoice = false;
+      this.bianlianshiSeatIndex = -1;
       this.activeCharacterSlotKey = "";
       this.pendingCharacterId = "";
       this.pendingCharacterIds = [];
@@ -2381,6 +1958,16 @@ export default {
           });
         }
         this.drunkSetupSeatIndex = -1;
+        this.closeCharacterChoice();
+        return;
+      }
+      if (this.characterChoiceMode === "bianlianshi") {
+        if (this.bianlianshiSeatIndex >= 0) {
+          this.$store.dispatch("storyteller/setBianlianshiPendingRole", {
+            playerIndex: this.bianlianshiSeatIndex,
+            roleId: this.pendingCharacterId,
+          });
+        }
         this.closeCharacterChoice();
         return;
       }
@@ -3997,14 +3584,6 @@ export default {
   }
 }
 
-.hub-top-instant-events {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
 .hub-top-close-btn {
   flex: 0 0 auto;
   width: 24px;
@@ -4028,229 +3607,6 @@ export default {
 
   &:active {
     transform: scale(0.92);
-  }
-}
-
-@media (min-aspect-ratio: 6/5) {
-  .hub-top-instant-events {
-    display: none;
-  }
-}
-
-.hub-top-arbitrary-btn {
-  position: relative;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 99px;
-  border: 1px solid rgba(#ff7878, 0.68);
-  background: linear-gradient(
-    135deg,
-    rgba($demon, 0.52),
-    rgba(32, 10, 14, 0.82)
-  );
-  color: #ffe8e8;
-  font-size: 62%;
-  font-weight: 700;
-  line-height: 1.25;
-  white-space: nowrap;
-  cursor: pointer;
-  text-shadow: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  transition:
-    border-color 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease,
-    opacity 180ms ease,
-    box-shadow 180ms ease,
-    transform 120ms ease;
-
-  &:hover {
-    border-color: rgba(#ff9a9a, 0.92);
-    background: linear-gradient(
-      135deg,
-      rgba($demon, 0.68),
-      rgba(40, 12, 16, 0.88)
-    );
-  }
-
-  &:active {
-    transform: scale(0.97);
-  }
-
-  &.is-sweetheart {
-    border-color: rgba($outsider, 0.72);
-    background: linear-gradient(
-      135deg,
-      rgba($outsider, 0.44),
-      rgba(14, 24, 38, 0.84)
-    );
-    color: #e6f4ff;
-
-    &:hover {
-      border-color: rgba(#7bc8ff, 0.92);
-      background: linear-gradient(
-        135deg,
-        rgba($outsider, 0.62),
-        rgba(18, 32, 48, 0.9)
-      );
-    }
-
-    &.needs-attention {
-      border-color: rgba(#7bc8ff, 0.95);
-      background: linear-gradient(
-        135deg,
-        rgba($outsider, 0.68),
-        rgba(16, 30, 48, 0.92)
-      );
-      color: #f2f9ff;
-    }
-  }
-
-  &.is-madness.is-standby {
-    border-color: rgba(#d78bff, 0.52);
-    background: linear-gradient(
-      135deg,
-      rgba(130, 46, 170, 0.42),
-      rgba(26, 12, 38, 0.84)
-    );
-    color: #f4e4ff;
-
-    &:hover {
-      border-color: rgba(#e6b3ff, 0.85);
-      background: linear-gradient(
-        135deg,
-        rgba(150, 56, 194, 0.58),
-        rgba(34, 14, 48, 0.9)
-      );
-    }
-  }
-
-  &.is-slayer.is-standby {
-    color: #ffe5aa;
-    border-color: #b68b4d;
-    background: linear-gradient(135deg, #54351f, #24191b);
-
-    &:hover {
-      border-color: #ffdb88;
-      color: #fff2ce;
-    }
-  }
-
-  &.is-artist.is-standby {
-    border-color: rgba($townsfolk, 0.62);
-    background: linear-gradient(
-      135deg,
-      rgba($townsfolk, 0.42),
-      rgba(14, 24, 38, 0.84)
-    );
-    color: #e6f4ff;
-
-    &:hover {
-      border-color: rgba(#7bc8ff, 0.88);
-      background: linear-gradient(
-        135deg,
-        rgba($townsfolk, 0.58),
-        rgba(18, 32, 48, 0.9)
-      );
-    }
-  }
-
-  &.needs-attention {
-    border-color: rgba(#ff9191, 0.92);
-    background: linear-gradient(
-      135deg,
-      rgba($demon, 0.72),
-      rgba(48, 12, 18, 0.9)
-    );
-    color: #fff2f2;
-    animation: arbitrary-btn-pulse 1.9s ease-in-out infinite;
-  }
-
-  &.is-handled {
-    border-color: rgba($gold, 0.26);
-    background: rgba(0, 0, 0, 0.36);
-    color: $ink-muted;
-    opacity: 0.78;
-    box-shadow: none;
-
-    &:hover {
-      opacity: 1;
-      border-color: rgba($gold, 0.52);
-      background: rgba(0, 0, 0, 0.48);
-      color: #f3e4c6;
-    }
-  }
-
-  &.active {
-    justify-content: center;
-    padding: 4px 8px;
-    border-color: rgba($gold, 0.56);
-    background: rgba(0, 0, 0, 0.5);
-    color: #f6e7c8;
-
-    &:hover {
-      border-color: rgba($gold-bright, 0.85);
-      background: rgba($gold, 0.2);
-    }
-  }
-}
-
-.arbitrary-alert-dot {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 99px;
-  background: #ff4d4f;
-  border: 1.5px solid #180d1e;
-  pointer-events: none;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -2px;
-    border-radius: 99px;
-    background: #ff6b6b;
-    animation: arbitrary-dot-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-}
-
-@keyframes arbitrary-btn-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 0 rgba(255, 92, 92, 0.55),
-      0 2px 10px rgba(180, 20, 30, 0.55);
-    border-color: rgba(255, 130, 130, 0.9);
-  }
-  50% {
-    box-shadow:
-      0 0 0 5px rgba(255, 92, 92, 0),
-      0 0 14px rgba(255, 86, 86, 0.72);
-    border-color: rgba(255, 185, 185, 1);
-  }
-}
-
-@keyframes arbitrary-dot-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  75%,
-  100% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hub-top-arbitrary-btn.needs-attention,
-  .arbitrary-alert-dot::before {
-    animation: none;
   }
 }
 

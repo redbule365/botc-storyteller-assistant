@@ -4,6 +4,40 @@ export const voteThreshold = (players, isExile = false) =>
 export const canVote = (player) =>
   Boolean(player && !(player.isDead && player.isVoteless));
 
+const defaultVotePlayerKey = (player, index) =>
+  player?.storytellerId || player?.id || String(index);
+
+export const computeVoteOrderMap = (
+  players,
+  voterKeys,
+  nomineeIndex,
+  getKey = defaultVotePlayerKey,
+) => {
+  const orderMap = {};
+  if (
+    !Array.isArray(players) ||
+    !players.length ||
+    !Array.isArray(voterKeys) ||
+    !voterKeys.length
+  ) {
+    return orderMap;
+  }
+  const voterSet = new Set(voterKeys);
+  const count = players.length;
+  const hasValidNominee =
+    Number.isInteger(nomineeIndex) && nomineeIndex >= 0 && nomineeIndex < count;
+  let rank = 0;
+  for (let step = 0; step < count; step += 1) {
+    const seatIndex = hasValidNominee ? (nomineeIndex + 1 + step) % count : step;
+    const key = getKey(players[seatIndex], seatIndex);
+    if (voterSet.has(key)) {
+      rank += 1;
+      orderMap[key] = rank;
+    }
+  }
+  return orderMap;
+};
+
 export const countVotes = (entry, players, voterKeys) => {
   const voters = players.filter(
     (player) => canVote(player) && voterKeys.includes(player.key),

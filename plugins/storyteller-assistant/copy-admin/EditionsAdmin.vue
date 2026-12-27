@@ -37,6 +37,21 @@
                 <em class="sidebar-count">{{ getTabCount(tab.id) }}</em>
               </button>
             </li>
+            <li class="sidebar-nav-divider">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="isEncyclopediaTab"
+                class="sidebar-link"
+                :class="{ active: isEncyclopediaTab }"
+                @click="filterTabId = 'encyclopedia'"
+              >
+                <span class="sidebar-link-text">角色图鉴</span>
+                <em class="sidebar-count">
+                  {{ encyclopediaStats.developed }}/{{ encyclopediaStats.total }}
+                </em>
+              </button>
+            </li>
           </ul>
         </div>
 
@@ -95,14 +110,52 @@
         <header class="wiki-sheet-header">
           <div class="sheet-title-group">
             <h1>{{ activeTabLabel }}</h1>
-            <span class="sheet-meta-count" :class="{ dirty: hasLocalChanges }">
+            <span v-if="isEncyclopediaTab" class="sheet-meta-count">
+              已开发 {{ encyclopediaStats.developed }} /
+              {{ encyclopediaStats.total }}
+            </span>
+            <span v-else class="sheet-meta-count" :class="{ dirty: hasLocalChanges }">
               共 {{ filteredEditions.length }} 本{{
                 hasLocalChanges ? " · 已修改" : ""
               }}
             </span>
           </div>
 
-          <div class="sheet-header-tools">
+          <div v-if="isEncyclopediaTab" class="sheet-header-tools">
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="encyclopediaOnlyDeveloped"
+              class="wiki-edit-switch"
+              :class="{ active: encyclopediaOnlyDeveloped }"
+              @click="encyclopediaOnlyDeveloped = !encyclopediaOnlyDeveloped"
+            >
+              <span class="switch-track" aria-hidden="true">
+                <span class="switch-thumb"></span>
+              </span>
+              <span>仅看已开发</span>
+            </button>
+
+            <label class="wiki-search-pill">
+              <font-awesome-icon icon="search" />
+              <input
+                v-model.trim="encyclopediaSearchQuery"
+                type="search"
+                placeholder="搜索角色名、来源"
+              />
+              <button
+                v-if="encyclopediaSearchQuery"
+                type="button"
+                class="clear-btn"
+                aria-label="清空搜索"
+                @click="encyclopediaSearchQuery = ''"
+              >
+                <font-awesome-icon icon="times" />
+              </button>
+            </label>
+          </div>
+
+          <div v-else class="sheet-header-tools">
             <button
               type="button"
               role="switch"
@@ -138,7 +191,14 @@
         </header>
 
         <div class="wiki-sheet-body">
-          <div v-if="!filteredEditions.length" class="wiki-empty">
+          <RoleEncyclopedia
+            v-if="isEncyclopediaTab"
+            :editions="editions"
+            :search-query="encyclopediaSearchQuery"
+            :only-developed="encyclopediaOnlyDeveloped"
+          />
+
+          <div v-else-if="!filteredEditions.length" class="wiki-empty">
             <p>暂无匹配剧本</p>
             <button
               v-if="searchQuery || filterTabId !== 'all'"
@@ -1124,6 +1184,8 @@
 import rolesJSON from "../../../src/roles.json";
 import fabledJSON from "../../../src/fabled.json";
 import { localizeRole } from "../../../src/locales";
+import { getRoleEncyclopediaSections } from "../../../src/roleEncyclopedia";
+import RoleEncyclopedia from "./RoleEncyclopedia";
 import {
   BUILTIN_AUTO_ROLE_EDITION_IDS,
   BUILTIN_OFFICIAL_EDITION_IDS,
@@ -1194,6 +1256,9 @@ const serializeComparable = (editions, tabs) =>
 
 export default {
   name: "EditionsAdmin",
+  components: {
+    RoleEncyclopedia,
+  },
   data() {
     const initial = loadEditionsConfig();
     return {
@@ -1205,6 +1270,8 @@ export default {
       hasLocalChanges: hasLocalEditionsOverride(),
       searchQuery: "",
       filterTabId: "all",
+      encyclopediaSearchQuery: "",
+      encyclopediaOnlyDeveloped: false,
       roleSearchQuery: "",
       roleTeamFilter: "all",
       onlySelectedRoles: false,
@@ -1229,10 +1296,28 @@ export default {
     };
   },
   computed: {
+    isEncyclopediaTab() {
+      return this.filterTabId === "encyclopedia";
+    },
+    encyclopediaStats() {
+      const sections = getRoleEncyclopediaSections(this.editions);
+      let total = 0;
+      let developed = 0;
+      sections.forEach((section) => {
+        section.groups.forEach((group) => {
+          group.roles.forEach((entry) => {
+            total += 1;
+            if (entry.isDeveloped) developed += 1;
+          });
+        });
+      });
+      return { total, developed };
+    },
     visibleTabsCount() {
       return this.tabs.filter((tab) => !tab.hidden).length;
     },
     activeTabLabel() {
+      if (this.isEncyclopediaTab) return "角色图鉴";
       const hit = this.tabs.find((tab) => tab.id === this.filterTabId);
       if (!hit || hit.id === "all") return "全部剧本";
       return hit.label;
@@ -2296,6 +2381,12 @@ $team-fabled: #8f6415;
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.sidebar-nav-divider {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba($sepia-rule, 0.72);
 }
 
 .sidebar-link {

@@ -1727,3 +1727,123 @@ test("22. Lunatic Po charge shows '没有选择目标' cue card on real Demon st
   assert.ok(cardN3.content.includes("疯子选择了"));
   assert.ok(!cardN3.content.includes("没有选择目标"));
 });
+
+test("Grandmother drunk/poisoned on First Night keeps grandchild reminder and allows arbitrary player+character", () => {
+  const store = createBmrStore([
+    "grandmother",
+    "pacifist",
+    "chambermaid",
+    "gossip",
+    "fool",
+    "godfather",
+    "pukka",
+  ]);
+  // Configure Grandchild (seat 1: Pacifist) in setup
+  store.dispatch("storyteller/beginGrandchildConfiguration");
+  store.dispatch("storyteller/selectPlayer", 1);
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+  );
+
+  // Start First Night: Pukka (order 28) poisons Grandmother (seat 0) before Grandmother wakes (order 39)
+  store.dispatch("storyteller/startGame");
+  const pukkaFN = advanceUntilRole(store, "pukka");
+  assert.ok(pukkaFN);
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", pukkaFN);
+
+  // Grandchild reminder MUST NOT be removed when Grandmother is poisoned
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+    "Grandchild reminder stays on original grandchild even when Grandmother is poisoned",
+  );
+
+  const gmFN = advanceUntilRole(store, "grandmother");
+  assert.ok(gmFN);
+  assert.equal(gmFN.abilityActive, false);
+  assert.equal(gmFN.action?.characters, 1);
+
+  // Default prefill: correct grandchild (1) + correct role ("pacifist")
+  assert.deepEqual(
+    store.getters["storyteller/currentSelection"].playerIndexes,
+    [1],
+  );
+  assert.equal(
+    store.getters["storyteller/currentSelection"].characterId,
+    "pacifist",
+  );
+
+  // Wrong grandchild (seat 2) + keep original role ("pacifist")
+  store.dispatch("storyteller/selectPlayer", 2);
+  assert.deepEqual(
+    store.getters["storyteller/currentSelection"].playerIndexes,
+    [2],
+  );
+  assert.equal(
+    store.getters["storyteller/currentSelection"].characterId,
+    "pacifist",
+  );
+
+  // Wrong grandchild (seat 2) + wrong role ("gossip")
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: gmFN.id,
+    characterId: "gossip",
+  });
+  const presetCues = buildStepPresetCards({
+    step: gmFN,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+  });
+  assert.equal(presetCues[0].roles[0].id, "gossip");
+  assert.ok(presetCues[0].content.includes("玩家3"));
+
+  const boundCues = buildStepPresetCards({
+    step: gmFN,
+    players: store.state.players.players,
+    roles: store.state.roles,
+    selection: store.getters["storyteller/currentSelection"],
+    libraryCards: getProjectCueConfig().cards,
+  });
+  const boundCard = boundCues.find(
+    (c) => c.sourceCardId === "grandmother_grandchild",
+  );
+  assert.ok(boundCard);
+  assert.equal(boundCard.roles[0].id, "gossip");
+  assert.ok(boundCard.content.includes("玩家3"));
+
+  // Completing the step while poisoned MUST NOT move or remove the original grandchild reminder
+  store.dispatch("storyteller/completeNightStep", gmFN);
+  assert.ok(
+    store.state.players.players[1].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+    "Original grandchild keeps reminder after poisoned Grandmother step",
+  );
+  assert.equal(
+    store.state.players.players[2].reminders.some(
+      (r) => r.role === "grandmother" && r.name === "孙子",
+    ),
+    false,
+    "Wrong grandchild must not receive reminder",
+  );
+
+  // Legacy persisted grandchild reminder with sourceBound: true must also survive poisoning (e.g. Widow)
+  const gcReminder = store.state.players.players[1].reminders.find(
+    (r) => r.role === "grandmother" && r.name === "孙子",
+  );
+  gcReminder.sourceBound = true;
+  store.dispatch("storyteller/reconcileGameState");
+  const afterLegacyReconcile = store.state.players.players[1].reminders.find(
+    (r) => r.role === "grandmother" && r.name === "孙子",
+  );
+  assert.ok(
+    afterLegacyReconcile,
+    "Legacy sourceBound:true grandchild reminder must not be cleared when Grandmother is poisoned",
+  );
+  assert.equal(afterLegacyReconcile.sourceBound, false);
+});

@@ -10,6 +10,7 @@ import rolesJSON from "@/roles.json";
 import { localizeRole } from "@/locales";
 import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import runtime from "../plugins/storyteller-assistant/store/runtime";
 
 Vue.use(Vuex);
 
@@ -56,6 +57,7 @@ const createTestStore = (editionId = "tb", roleIds = []) => {
       grimoire: {
         isNight: false,
         isPublic: false,
+        isRemindersHidden: false,
       },
       roles,
     },
@@ -63,6 +65,12 @@ const createTestStore = (editionId = "tb", roleIds = []) => {
       toggleNight(state, value) {
         state.grimoire.isNight =
           typeof value === "boolean" ? value : !state.grimoire.isNight;
+      },
+      toggleRemindersHidden(state, value) {
+        state.grimoire.isRemindersHidden =
+          typeof value === "boolean"
+            ? value
+            : !state.grimoire.isRemindersHidden;
       },
     },
   });
@@ -611,4 +619,80 @@ test("处决界面未选目标时确认平安日退出处决并记录日志", as
       ?.text,
     "今天没有人被处决",
   );
+});
+
+test("计票阶段投票顺位从被提名者的下一位开始顺时针编号并动态更新", async () => {
+  const store = votingStore();
+  // 5 players (indices 0..4); 0 nominates 2 (3号被提名)
+  // Clockwise voting order from nominee+1: 3 -> 4 -> 0 -> 1 -> 2
+  const keyOf = (idx) =>
+    store.state.players.players[idx]?.storytellerId || String(idx);
+
+  await store.dispatch("storyteller/submitDayNomination", {
+    nominatorIndex: 0,
+    nomineeIndex: 2,
+  });
+  assert.deepEqual(store.getters["storyteller/activeVoteOrderByKey"], {});
+
+  // Click in non-clockwise order: 0号, 2号(nominee), 4号
+  await toggle(store, 0);
+  await toggle(store, 2);
+  await toggle(store, 4);
+  assert.deepEqual(store.getters["storyteller/activeVoteOrderByKey"], {
+    [keyOf(4)]: 1,
+    [keyOf(0)]: 2,
+    [keyOf(2)]: 3,
+  });
+
+  // Add 3号 (nominee+1) -> becomes #1 and shifts others
+  await toggle(store, 3);
+  assert.deepEqual(store.getters["storyteller/activeVoteOrderByKey"], {
+    [keyOf(3)]: 1,
+    [keyOf(4)]: 2,
+    [keyOf(0)]: 3,
+    [keyOf(2)]: 4,
+  });
+
+  // Switching to count-only clears vote order badges
+  await store.dispatch("storyteller/toggleActiveVoteCountOnly", true);
+  assert.deepEqual(store.getters["storyteller/activeVoteOrderByKey"], {});
+
+  // Finishing vote clears order map
+  await store.dispatch("storyteller/confirmActiveNominationVote");
+  assert.deepEqual(store.getters["storyteller/activeVoteOrderByKey"], {});
+});
+
+test("计票阶段自动收起场上 reminder，计票结束恢复进入前状态", async () => {
+  const store = votingStore();
+  runtime(store);
+
+  // Case 1: reminders visible before vote -> auto-hidden during vote -> restored on confirm
+  assert.equal(store.state.grimoire.isRemindersHidden, false);
+  await nominate(store, 0, 1);
+  await Vue.nextTick();
+  assert.equal(store.state.grimoire.isRemindersHidden, true);
+
+  await store.dispatch("storyteller/confirmActiveNominationVote");
+  await Vue.nextTick();
+  assert.equal(store.state.grimoire.isRemindersHidden, false);
+
+  // Case 2: reminders visible before vote -> auto-hidden during vote -> restored on skip
+  await nominate(store, 1, 2);
+  await Vue.nextTick();
+  assert.equal(store.state.grimoire.isRemindersHidden, true);
+
+  await store.dispatch("storyteller/cancelOrSkipActiveNominationVote");
+  await Vue.nextTick();
+  assert.equal(store.state.grimoire.isRemindersHidden, false);
+
+  // Case 3: reminders already manually hidden before vote -> remain hidden after vote finishes
+  store.commit("toggleRemindersHidden", true);
+  assert.equal(store.state.grimoire.isRemindersHidden, true);
+  await nominate(store, 2, 3);
+  await Vue.nextTick();
+  assert.equal(store.state.grimoire.isRemindersHidden, true);
+
+  await store.dispatch("storyteller/confirmActiveNominationVote");
+  await Vue.nextTick();
+  assert.equal(store.state.grimoire.isRemindersHidden, true);
 });

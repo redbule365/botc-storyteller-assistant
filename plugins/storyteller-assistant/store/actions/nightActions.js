@@ -2498,7 +2498,7 @@ export default {
     const action = step.action;
     if (
       state.selection.stepId !== step.id &&
-      action.selectionMode === "tbIntro"
+      ["tbIntro", "grandmother"].includes(action.selectionMode)
     ) {
       const prefilledSelection = getters.currentSelection;
       if (prefilledSelection.stepId === step.id) {
@@ -2606,6 +2606,29 @@ export default {
     }
 
     commit("setSelectionPlayers", { stepId: step.id, playerIndexes: selected });
+
+    if (
+      action.selectionMode === "grandmother" &&
+      action.characters &&
+      selected.length === 1 &&
+      !state.selection.characterId
+    ) {
+      const targetRoleId = getPlayerRealRoleId(
+        rootState.players.players[selected[0]],
+        rootState.roles,
+      );
+      const targetRole = rootState.roles.get(targetRoleId);
+      if (
+        targetRole &&
+        (!action.characterTeams ||
+          action.characterTeams.includes(targetRole.team))
+      ) {
+        commit("setSelectionCharacter", {
+          stepId: step.id,
+          characterId: targetRole.id,
+        });
+      }
+    }
 
     if (action.characterOnHitRoleId && state.selection.characterId) {
       commit("setSelectionCharacter", { stepId: step.id, characterId: "" });

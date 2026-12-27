@@ -2078,7 +2078,8 @@ export const buildStepPresetCards = ({
       const targetSeat = targetPlayer
         ? formatSeat(players, targetIdx)
         : "（请先点选孙子）";
-      const targetRole = targetPlayer?.role?.id ? targetPlayer.role : null;
+      const targetRole =
+        selectedRole || (targetPlayer?.role?.id ? targetPlayer.role : null);
       cards.push(
         makePresetCard({
           id: "grandmother_grandchild",

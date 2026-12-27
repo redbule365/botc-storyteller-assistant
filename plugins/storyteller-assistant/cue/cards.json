@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-26T18:17:38.030Z",
+  "updatedAt": "2026-12-27T16:22:50.712Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -663,7 +663,7 @@
     {
       "id": "widow_grimoire",
       "title": "寡妇查看魔典",
-      "content": "请查看魔典，并让选一名玩家中毒",
+      "content": "请查看魔典，并选一名玩家中毒",
       "icon": "🕷️",
       "fontSize": 58,
       "boundRoles": [
@@ -1113,19 +1113,6 @@
       "isDefault": true
     },
     {
-      "id": "general_info",
-      "title": "将军信息",
-      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
-      "icon": "🎖️",
-      "fontSize": 56,
-      "boundRoles": [
-        "general"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": true
-    },
-    {
       "id": "langzhong_info",
       "title": "郎中信息",
       "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
@@ -1230,6 +1217,19 @@
         "exorcist"
       ],
       "isDefault": false
+    },
+    {
+      "id": "general_info",
+      "title": "将军信息",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "icon": "🎖️",
+      "fontSize": 56,
+      "boundRoles": [
+        "general"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
     }
   ]
 }

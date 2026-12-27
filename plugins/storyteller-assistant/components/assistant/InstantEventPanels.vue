@@ -1,24 +1,12 @@
 <template>
-  <div v-if="pendingDeathEvent" class="phase-content instant-event">
-    <div class="step-hero">
-      <div
-        class="role-medallion"
-        :class="pendingDeathRole ? pendingDeathRole.team : 'minion'"
-      >
-        <Token v-if="pendingDeathRole" :role="pendingDeathRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="hand-point-right" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <h2 class="role-title">{{ pendingDeathEvent.name }}</h2>
-        <SeatText
-          tag="p"
-          class="instant-sub-meta"
-          :text="pendingDeathEvent.prompt"
-        />
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-if="pendingDeathEvent"
+    :tone="pendingDeathRole ? pendingDeathRole.team : 'minion'"
+    :role="pendingDeathRole"
+    fallback-icon="hand-point-right"
+    :title="pendingDeathEvent.name"
+    :subtitle="pendingDeathEvent.prompt"
+  >
     <div class="interactive-zone">
       <div v-if="pendingDeathEvent.count" class="target-row">
         <div class="target-chips">
@@ -48,32 +36,26 @@
         >{{ pendingDeathEvent.count === 3 ? "保留三人" : pendingDeathEvent.count ? "确认击杀" : "获得能力" }}</button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
   <!-- EVIL TWIN IMMEDIATE INTERRUPTION FLOW (Night & Day) -->
-  <div v-else-if="isMidgameEvilTwinTask" class="phase-content eviltwin-interrupt">
-    <div class="step-hero">
-      <div class="role-medallion" :class="[evilTwinMedallionTone]">
-        <Token
-          v-if="evilTwinRole"
-          :role="evilTwinRole"
-          :alignment="evilTwinTaskAlignment"
+  <InstantEventPanelShell
+    v-else-if="isMidgameEvilTwinTask"
+    variant="eviltwin-interrupt"
+    :tone="[evilTwinMedallionTone]"
+    :pill-tone="evilTwinMedallionTone"
+    :role="evilTwinRole"
+    :alignment="evilTwinTaskAlignment"
+    fallback-icon="user-friends"
+    :title="evilTwinTaskTitle"
+    pill-text="即时处理"
+  >
+    <template #subtitle>
+      <div class="actor-seat">
+        镜像双子：<SeatText
+          :text="formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)"
         />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="user-friends" />
-        </div>
       </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">{{ evilTwinTaskTitle }}</h2>
-          <span :class="['team-pill', evilTwinMedallionTone]">即时处理</span>
-        </div>
-        <div class="actor-seat">
-          镜像双子：<SeatText
-            :text="formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)"
-          />
-        </div>
-      </div>
-    </div>
+    </template>
 
     <!-- Stage 1: Reconfigure new opposing twin -->
     <template v-if="activeEvilTwinTask.stage === 'reconfigure'">
@@ -258,36 +240,27 @@
         </div>
       </div>
     </template>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- FORTUNE TELLER RED HERRING IMMEDIATE RECONFIGURE FLOW (Night & Day) -->
-  <div
+  <InstantEventPanelShell
     v-else-if="isMidgameRedHerringTask"
-    class="phase-content eviltwin-interrupt"
+    variant="eviltwin-interrupt"
+    :tone="[redHerringMedallionTone]"
+    :pill-tone="redHerringMedallionTone"
+    :role="fortuneTellerRole"
+    :alignment="redHerringTaskAlignment"
+    fallback-icon="eye"
+    title="重配宿敌"
+    pill-text="即时处理"
   >
-    <div class="step-hero">
-      <div class="role-medallion" :class="[redHerringMedallionTone]">
-        <Token
-          v-if="fortuneTellerRole"
-          :role="fortuneTellerRole"
-          :alignment="redHerringTaskAlignment"
+    <template #subtitle>
+      <div class="actor-seat">
+        占卜师：<SeatText
+          :text="formatPlayerLabel(activeRedHerringTask.sourcePlayerIndex)"
         />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="eye" />
-        </div>
       </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">重配宿敌</h2>
-          <span :class="['team-pill', redHerringMedallionTone]">即时处理</span>
-        </div>
-        <div class="actor-seat">
-          占卜师：<SeatText
-            :text="formatPlayerLabel(activeRedHerringTask.sourcePlayerIndex)"
-          />
-        </div>
-      </div>
-    </div>
+    </template>
 
     <div class="alert-pill warning compact">
       <font-awesome-icon icon="exclamation-triangle" />
@@ -334,27 +307,22 @@
         <span>确认继续</span>
       </button>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: SWEETHEART DEATH -->
-  <div v-else-if="isSweetheartPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion outsider">
-        <Token v-if="sweetheartRole" :role="sweetheartRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="heart-broken" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">{{ copyText("instantSweetheartTitle") }}</h2>
-          <span class="team-pill outsider">即时裁定</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="sweetheartDeathWindowInfo.sweetheartLabel" /> 已死亡
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isSweetheartPanelActive"
+    tone="outsider"
+    :role="sweetheartRole"
+    fallback-icon="heart-broken"
+    :title="copyText('instantSweetheartTitle')"
+    pill-text="即时裁定"
+  >
+    <template #subtitle>
+      <p class="instant-sub-meta">
+        <SeatText :text="sweetheartDeathWindowInfo.sweetheartLabel" /> 已死亡
+      </p>
+    </template>
 
     <div
       v-if="sweetheartDeathWindowInfo.healthStatus !== 'healthy'"
@@ -478,27 +446,22 @@
         </button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: KLUTZ DEATH -->
-  <div v-else-if="isKlutzPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion outsider">
-        <Token v-if="klutzRole" :role="klutzRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="dizzy" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">呆瓜死亡</h2>
-          <span class="team-pill outsider">即时裁定</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="klutzDeathWindowInfo.klutzLabel" /> 已死亡
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isKlutzPanelActive"
+    tone="outsider"
+    :role="klutzRole"
+    fallback-icon="dizzy"
+    title="呆瓜死亡"
+    pill-text="即时裁定"
+  >
+    <template #subtitle>
+      <p class="instant-sub-meta">
+        <SeatText :text="klutzDeathWindowInfo.klutzLabel" /> 已死亡
+      </p>
+    </template>
 
     <div
       v-if="klutzDeathWindowInfo.healthStatus !== 'healthy'"
@@ -614,23 +577,16 @@
         </button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: MADNESS EXECUTION (CERENOVUS + MUTANT) -->
-  <div v-else-if="isMadnessPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion minion">
-        <div class="system-sigil">
-          <font-awesome-icon icon="brain" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">疯狂处决</h2>
-          <span class="team-pill minion">即时裁定</span>
-        </div>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isMadnessPanelActive"
+    tone="minion"
+    fallback-icon="brain"
+    title="疯狂处决"
+    pill-text="即时裁定"
+  >
 
     <div
       v-if="madnessWindowInfo.candidates.length"
@@ -732,26 +688,23 @@
         </button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: ALSAAHIR -->
-  <div v-else-if="isAlsaahirPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="alsaahirRole" :role="alsaahirRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="question" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <h2 class="role-title">戏法师</h2>
-        <p class="instant-sub-meta">
-          <SeatText :text="alsaahirWindowInfo.label" />{{
-            alsaahirWindowInfo.enabled ? "" : " · 能力无效"
-          }}
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isAlsaahirPanelActive"
+    tone="townsfolk"
+    :role="alsaahirRole"
+    fallback-icon="question"
+    title="戏法师"
+  >
+    <template #subtitle>
+      <p class="instant-sub-meta">
+        <SeatText :text="alsaahirWindowInfo.label" />{{
+          alsaahirWindowInfo.enabled ? "" : " · 能力无效"
+        }}
+      </p>
+    </template>
     <div class="interactive-zone">
       <div class="inline-prompt">
         {{ guessedDemon < 0 ? "选择恶魔" : "选择爪牙 · 再点恶魔可重选" }}
@@ -778,29 +731,22 @@
           })">确认猜测</button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: ARTIST -->
-  <div v-else-if="isArtistPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="artistRole" :role="artistRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="palette" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">艺术家</h2>
-          <span class="team-pill townsfolk">{{
-            artistWindowInfo.isMarionette ? "提线木偶假能力" : "即时裁定"
-          }}</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="artistWindowInfo.artistLabel" /> · 每局一次是非提问
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isArtistPanelActive"
+    tone="townsfolk"
+    :role="artistRole"
+    fallback-icon="palette"
+    title="艺术家"
+    :pill-text="artistWindowInfo.isMarionette ? '提线木偶假能力' : '即时裁定'"
+  >
+    <template #subtitle>
+      <p class="instant-sub-meta">
+        <SeatText :text="artistWindowInfo.artistLabel" /> · 每局一次是非提问
+      </p>
+    </template>
 
     <div
       v-if="
@@ -859,27 +805,22 @@
         </button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: AMNESIAC -->
-  <div v-else-if="isAmnesiacPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="amnesiacRole" :role="amnesiacRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="question" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">失忆者</h2>
-          <span class="team-pill townsfolk">即时裁定</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="amnesiacWindowInfo.amnesiacLabel" /> · 每日一次能力询问
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isAmnesiacPanelActive"
+    tone="townsfolk"
+    :role="amnesiacRole"
+    fallback-icon="question"
+    title="失忆者"
+    pill-text="即时裁定"
+  >
+    <template #subtitle>
+      <p class="instant-sub-meta">
+        <SeatText :text="amnesiacWindowInfo.amnesiacLabel" /> · 每日一次能力询问
+      </p>
+    </template>
 
     <div
       v-if="amnesiacWindowInfo.healthStatus !== 'healthy'"
@@ -940,27 +881,18 @@
         </button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: DAMSEL GUESS -->
-  <div v-else-if="isDamselPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion outsider">
-        <Token v-if="damselRole" :role="damselRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="high-heel" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">落难少女</h2>
-          <span class="team-pill outsider">爪牙猜测</span>
-        </div>
-        <p class="instant-sub-meta">
-          {{ copyText("instantAlsaahirSubMeta") }}
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isDamselPanelActive"
+    tone="outsider"
+    :role="damselRole"
+    fallback-icon="high-heel"
+    title="落难少女"
+    pill-text="爪牙猜测"
+    :subtitle="copyText('instantAlsaahirSubMeta')"
+  >
 
     <div v-if="!damselGuessWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
@@ -1000,23 +932,16 @@
         <span>本局落难少女已被猜测</span>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
-  <div v-else-if="isSlayerPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="slayerRole" :role="slayerRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="crosshairs" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <h2 class="role-title">猎手</h2>
-        <p class="instant-sub-meta">
-          <SeatText :text="formatPlayerLabel(slayerWindowInfo.slayerIndex)" />
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isSlayerPanelActive"
+    tone="townsfolk"
+    :role="slayerRole"
+    fallback-icon="crosshairs"
+    title="猎手"
+    :subtitle="formatPlayerLabel(slayerWindowInfo.slayerIndex)"
+  >
     <div class="interactive-zone">
       <div v-if="slayerWindowInfo.handled" class="inline-prompt">已处理</div>
       <template v-else-if="slayerWindowInfo.evaluation">
@@ -1076,27 +1001,18 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: PSYCHOPATH DAY KILL -->
-  <div v-else-if="isPsychopathPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion minion">
-        <Token v-if="psychopathRole" :role="psychopathRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="axe" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">精神病患者</h2>
-          <span class="team-pill minion">提名开始前</span>
-        </div>
-        <p class="instant-sub-meta">
-          {{ copyText("instantPsychopathSubMeta") }}
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isPsychopathPanelActive"
+    tone="minion"
+    :role="psychopathRole"
+    fallback-icon="axe"
+    title="精神病患者"
+    pill-text="提名开始前"
+    :subtitle="copyText('instantPsychopathSubMeta')"
+  >
 
     <div class="interactive-zone">
       <div class="inline-prompt">
@@ -1130,27 +1046,18 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: TINKER DEATH -->
-  <div v-else-if="isTinkerPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion outsider">
-        <Token v-if="tinkerRole" :role="tinkerRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="wrench" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">修补匠</h2>
-          <span class="team-pill outsider">随时死亡</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="tinkerWindowInfo.tinkerLabel" />
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isTinkerPanelActive"
+    tone="outsider"
+    :role="tinkerRole"
+    fallback-icon="wrench"
+    title="修补匠"
+    pill-text="随时死亡"
+    :subtitle="tinkerWindowInfo.tinkerLabel"
+  >
 
     <div
       v-if="
@@ -1216,27 +1123,18 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: MOONCHILD PUBLIC CHOICE -->
-  <div v-else-if="isMoonchildPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion outsider">
-        <Token v-if="moonchildRole" :role="moonchildRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="moon" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">月之子</h2>
-          <span class="team-pill outsider">公开选择</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="moonchildWindowInfo.moonchildLabel" />
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isMoonchildPanelActive"
+    tone="outsider"
+    :role="moonchildRole"
+    fallback-icon="moon"
+    title="月之子"
+    pill-text="公开选择"
+    :subtitle="moonchildWindowInfo.moonchildLabel"
+  >
 
     <div
       v-if="
@@ -1317,27 +1215,18 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: FISHERMAN -->
-  <div v-else-if="isFishermanPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="fishermanRole" :role="fishermanRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="book-open" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">渔夫</h2>
-          <span class="team-pill townsfolk">每局一次</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="fishermanWindowInfo.fishermanLabel" />
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isFishermanPanelActive"
+    tone="townsfolk"
+    :role="fishermanRole"
+    fallback-icon="book-open"
+    title="渔夫"
+    pill-text="每局一次"
+    :subtitle="fishermanWindowInfo.fishermanLabel"
+  >
 
     <div
       v-if="
@@ -1388,27 +1277,18 @@
         </button>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: GOSSIP -->
-  <div v-else-if="isGossipPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="gossipRole" :role="gossipRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="bullhorn" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">造谣者</h2>
-          <span class="team-pill townsfolk">公开声明</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="gossipWindowInfo.gossipLabel" />
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isGossipPanelActive"
+    tone="townsfolk"
+    :role="gossipRole"
+    fallback-icon="bullhorn"
+    title="造谣者"
+    pill-text="公开声明"
+    :subtitle="gossipWindowInfo.gossipLabel"
+  >
 
     <div
       v-if="gossipWindowInfo.healthStatus !== 'healthy'"
@@ -1455,27 +1335,18 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: GOBLIN -->
-  <div v-else-if="isGoblinPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion minion">
-        <Token v-if="goblinRole" :role="goblinRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="mask" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">哥布林</h2>
-          <span class="team-pill minion">被提名宣称</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="goblinWindowInfo.goblinLabel" />
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isGoblinPanelActive"
+    tone="minion"
+    :role="goblinRole"
+    fallback-icon="mask"
+    title="哥布林"
+    pill-text="被提名宣称"
+    :subtitle="goblinWindowInfo.goblinLabel"
+  >
 
     <div
       v-if="goblinWindowInfo.healthStatus !== 'healthy'"
@@ -1517,31 +1388,26 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: MEZEPHELES SECRET WORD -->
-  <div v-else-if="isMezephelesPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion minion">
-        <Token v-if="mezephelesRole" :role="mezephelesRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="key" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">灵言师</h2>
-          <span class="team-pill minion">秘密词</span>
-        </div>
-        <p class="instant-sub-meta">
-          <SeatText :text="mezephelesWindowInfo.mezephelesLabel" />{{
-            mezephelesWindowInfo.secretWord
-              ? ` · 秘密词「${mezephelesWindowInfo.secretWord}」`
-              : ""
-          }}
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isMezephelesPanelActive"
+    tone="minion"
+    :role="mezephelesRole"
+    fallback-icon="key"
+    title="灵言师"
+    pill-text="秘密词"
+  >
+    <template #subtitle>
+      <p class="instant-sub-meta">
+        <SeatText :text="mezephelesWindowInfo.mezephelesLabel" />{{
+          mezephelesWindowInfo.secretWord
+            ? ` · 秘密词「${mezephelesWindowInfo.secretWord}」`
+            : ""
+        }}
+      </p>
+    </template>
 
     <div
       v-if="
@@ -1628,27 +1494,18 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 
   <!-- INSTANT EVENT: BIANLIANSHI DAY MADNESS -->
-  <div v-else-if="isBianlianshiPanelActive" class="phase-content instant-event">
-    <div class="step-hero">
-      <div class="role-medallion townsfolk">
-        <Token v-if="bianlianshiRole" :role="bianlianshiRole" />
-        <div v-else class="system-sigil">
-          <font-awesome-icon icon="theater-masks" />
-        </div>
-      </div>
-      <div class="step-identity">
-        <div class="step-title-row">
-          <h2 class="role-title">变脸师</h2>
-          <span class="team-pill townsfolk">今晚生效</span>
-        </div>
-        <p class="instant-sub-meta">
-          {{ copyText("instantBianlianshiSubMeta") }}
-        </p>
-      </div>
-    </div>
+  <InstantEventPanelShell
+    v-else-if="isBianlianshiPanelActive"
+    tone="townsfolk"
+    :role="bianlianshiRole"
+    fallback-icon="theater-masks"
+    title="变脸师"
+    pill-text="今晚生效"
+    :subtitle="copyText('instantBianlianshiSubMeta')"
+  >
 
     <div class="interactive-zone bianlianshi-zone">
       <div
@@ -1678,38 +1535,24 @@
           当前能力：{{ actor.currentGainedRoleName }}（黄昏失效）
         </div>
 
-        <div class="bianlianshi-role-grid">
+        <div class="bianlianshi-picker-row">
           <button
-            v-for="role in actor.availableRoles"
-            :key="role.id"
             type="button"
-            class="bianlianshi-role-btn"
-            :class="{
-              'is-selected': actor.pendingRoleId === role.id,
-              'is-used': role.used,
-              'is-outsider': role.team === 'outsider',
-            }"
-            :disabled="role.used"
-            :title="role.used ? `${role.name}（此前已获得）` : role.name"
-            @click="
-              toggleBianlianshiRole(
-                actor.playerIndex,
-                role.id,
-                actor.pendingRoleId,
-              )
-            "
+            class="hub-btn grow"
+            :class="actor.pendingRoleName ? 'primary' : 'secondary'"
+            :aria-pressed="Boolean(actor.pendingRoleName)"
+            @click="$emit('open-bianlianshi-choice', actor.playerIndex)"
           >
-            <span>{{ role.name }}</span>
+            <font-awesome-icon icon="id-badge" />
+            <span>{{ actor.pendingRoleName || "选择善良角色" }}</span>
           </button>
-        </div>
-
-        <div v-if="actor.pendingRoleId" class="bianlianshi-actor-footer">
           <button
+            v-if="actor.pendingRoleId"
             type="button"
             class="hub-btn secondary bianlianshi-clear-btn"
             @click="clearBianlianshiRole(actor.playerIndex)"
           >
-            <span>清除选择</span>
+            <span>清除</span>
           </button>
         </div>
       </div>
@@ -1726,13 +1569,13 @@
         </div>
       </div>
     </div>
-  </div>
+  </InstantEventPanelShell>
 </template>
 
 <script>
 import { mapGetters, mapState } from "vuex";
-import Token from "@/components/Token";
 import SeatText from "../SeatText";
+import InstantEventPanelShell from "./InstantEventPanelShell";
 import { formatPlayerLabel } from "../../engine/rules";
 import { AMNESIAC_GUESS_RATINGS } from "../../engine/roles/amnesiac";
 import { resolveUiCopy } from "../../copy/storage";
@@ -1740,8 +1583,8 @@ import { resolveUiCopy } from "../../copy/storage";
 export default {
   name: "InstantEventPanels",
   components: {
+    InstantEventPanelShell,
     SeatText,
-    Token,
   },
   props: {
     isMidgameEvilTwinTask: {
@@ -2120,13 +1963,6 @@ export default {
     undoMezephelesSpoken() {
       this.$store.dispatch("storyteller/undoMezephelesSpoken");
     },
-    toggleBianlianshiRole(playerIndex, roleId, currentPendingRoleId) {
-      const nextRoleId = currentPendingRoleId === roleId ? "" : roleId;
-      this.$store.dispatch("storyteller/setBianlianshiPendingRole", {
-        playerIndex,
-        roleId: nextRoleId,
-      });
-    },
     clearBianlianshiRole(playerIndex) {
       this.$store.dispatch("storyteller/setBianlianshiPendingRole", {
         playerIndex,
@@ -2337,64 +2173,14 @@ export default {
   color: $ink-muted;
 }
 
-.bianlianshi-role-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 6px;
-}
-
-.bianlianshi-role-btn {
-  padding: 6px 6px;
-  border-radius: 8px;
-  border: 1px solid rgba($gold, 0.26);
-  background: rgba(24, 19, 36, 0.72);
-  color: $ink;
-  font-size: 74%;
-  text-align: center;
-  cursor: pointer;
-  transition:
-    border-color 140ms ease,
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
-
-  &:hover:not(:disabled) {
-    border-color: rgba($gold-bright, 0.65);
-    background: rgba($gold, 0.16);
-    color: #fff5d6;
-  }
-
-  &.is-outsider:not(.is-selected):not(:disabled) {
-    border-color: rgba($outsider, 0.4);
-  }
-
-  &.is-selected {
-    border-color: rgba($gold-bright, 0.92);
-    background: linear-gradient(
-      135deg,
-      rgba($gold, 0.34),
-      rgba(48, 34, 14, 0.86)
-    );
-    color: #fff7dc;
-    font-weight: 700;
-    box-shadow: 0 0 0 1px rgba($gold-bright, 0.36);
-  }
-
-  &.is-used,
-  &:disabled {
-    opacity: 0.42;
-    text-decoration: line-through;
-    cursor: not-allowed;
-  }
-}
-
-.bianlianshi-actor-footer {
+.bianlianshi-picker-row {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
 }
 
 .bianlianshi-clear-btn {
-  padding: 4px 10px;
-  font-size: 70%;
+  flex: 0 0 auto;
+  padding: 0 12px;
 }
 </style>

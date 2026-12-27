@@ -18,7 +18,7 @@ import {
   hasFalseGoodRole,
   reminderHasEffect,
 } from "../engine/rules";
-import { voteThreshold } from "../engine/rules/voting";
+import { computeVoteOrderMap, voteThreshold } from "../engine/rules/voting";
 import { evaluateVotingInfo } from "../engine/roles/votingInfo";
 import { TB_INTRO_META, findAliveNeighbors } from "../engine/roles/tbInfo";
 import {
@@ -176,10 +176,26 @@ export default {
         getPlayerKey(rootState.players.players[actorIndex], actorIndex),
       );
       if (grandchildIdx >= 0 && grandchildIdx !== actorIndex) {
+        let characterId = "";
+        if (step.action?.characters) {
+          const realId = getPlayerRealRoleId(
+            rootState.players.players[grandchildIdx],
+            rootState.roles,
+          );
+          const realRole = rootState.roles.get(realId);
+          if (
+            realRole &&
+            (!step.action.characterTeams ||
+              step.action.characterTeams.includes(realRole.team))
+          ) {
+            characterId = realId;
+          }
+        }
         base = {
           ...emptySelection(),
           stepId: step.id,
           playerIndexes: [grandchildIdx],
+          characterId,
         };
       }
     }
@@ -2490,6 +2506,15 @@ export default {
           (entry) => entry.id === state.activeVoteEntryId,
         )
       : null,
+  activeVoteOrderByKey: (state, getters, rootState) => {
+    const vote = getters.activeVote;
+    if (!vote || vote.voteCountOnly) return {};
+    return computeVoteOrderMap(
+      rootState.players.players || [],
+      vote.voterKeys || [],
+      vote.resolvedNomineeIndex,
+    );
+  },
   isNominatingDay: (state, getters, rootState) =>
     Boolean(
       state.phase === "day" &&

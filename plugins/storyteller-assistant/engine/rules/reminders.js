@@ -17,7 +17,10 @@ export const getReminderDefinition = (reminder, roles) => {
     return {
       lifecycle: reminder.lifecycle || REMINDER_LIFECYCLE.EVENT,
       effect: reminder.effect || "",
-      sourceBound: Boolean(reminder.sourceBound),
+      sourceBound:
+        reminder.effect === "grandchild"
+          ? false
+          : Boolean(reminder.sourceBound),
       expires: reminder.expires || "",
     };
   }

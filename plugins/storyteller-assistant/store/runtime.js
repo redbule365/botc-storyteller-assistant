@@ -584,4 +584,33 @@ export default (store) => {
       reconciling = false;
     });
   });
+
+  let remindersHiddenBeforeVote = null;
+  store.watch(
+    (state, getters) =>
+      Boolean(state.storyteller?.enabled && getters["storyteller/activeVote"]),
+    (isVoting) => {
+      const hasToggle = Boolean(store._mutations?.toggleRemindersHidden);
+      if (isVoting) {
+        if (remindersHiddenBeforeVote === null) {
+          const prevHidden = Boolean(store.state.grimoire?.isRemindersHidden);
+          remindersHiddenBeforeVote = prevHidden;
+          if (!prevHidden && hasToggle) {
+            store.commit("toggleRemindersHidden", true);
+          }
+        }
+      } else if (remindersHiddenBeforeVote !== null) {
+        const shouldRestoreVisible = !remindersHiddenBeforeVote;
+        remindersHiddenBeforeVote = null;
+        if (
+          shouldRestoreVisible &&
+          store.state.grimoire?.isRemindersHidden &&
+          hasToggle
+        ) {
+          store.commit("toggleRemindersHidden", false);
+        }
+      }
+    },
+    { immediate: true },
+  );
 };

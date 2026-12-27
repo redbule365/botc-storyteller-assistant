@@ -403,6 +403,20 @@ export default {
       };
     },
 
+    getPlayerVoteOrder({ store, player, index }) {
+      if (
+        !store.state.storyteller?.enabled ||
+        store.state.session?.isSpectator ||
+        store.state.grimoire?.isPublic
+      ) {
+        return null;
+      }
+      const orderMap = store.getters["storyteller/activeVoteOrderByKey"];
+      if (!orderMap) return null;
+      const playerKey = getPlayerKey(player, index);
+      return orderMap[playerKey] || null;
+    },
+
     getPlayerStatusEffect({ store, player, index }) {
       if (
         !store.state.storyteller?.enabled ||

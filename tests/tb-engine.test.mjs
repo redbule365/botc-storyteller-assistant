@@ -866,6 +866,60 @@ test("12. SNV regression: Vortox false policy, peaceful day win, and Fang Gu jum
     INFORMATION_POLICY.FALSE,
   );
 
+  // Townsfolk protected by Monk is safe from Vortox's forced-false effect
+  store.commit("players/setManagedReminder", {
+    playerIndex: 0,
+    reminder: {
+      role: "monk",
+      imageAlt: "monk",
+      name: "安全",
+      lifecycle: "duration",
+      effect: "monkProtected",
+      sourceBound: false,
+      expires: "nextDawn",
+      storytellerKey: "test-monk-vortox-safe",
+    },
+  });
+  assert.equal(
+    getInformationPolicy({
+      actor: store.state.players.players[0],
+      players: store.state.players.players,
+      roles: store.state.roles,
+    }),
+    INFORMATION_POLICY.TRUE,
+  );
+  // Unprotected Townsfolk still gets FALSE
+  assert.equal(
+    getInformationPolicy({
+      actor: store.state.players.players[1],
+      players: store.state.players.players,
+      roles: store.state.roles,
+    }),
+    INFORMATION_POLICY.FALSE,
+  );
+  // Monk-protected Townsfolk who is poisoned by another source gets ARBITRARY (not FALSE)
+  store.commit("players/setManagedReminder", {
+    playerIndex: 0,
+    reminder: {
+      role: "poisoner",
+      imageAlt: "poisoner",
+      name: "中毒",
+      lifecycle: "duration",
+      effect: "poisoned",
+      sourceBound: false,
+      expires: "nextNight",
+      storytellerKey: "test-poison-monk-vortox",
+    },
+  });
+  assert.equal(
+    getInformationPolicy({
+      actor: store.state.players.players[0],
+      players: store.state.players.players,
+      roles: store.state.roles,
+    }),
+    INFORMATION_POLICY.ARBITRARY,
+  );
+
   // Peaceful day with Vortox -> Evil wins on beginNight
   store.dispatch("storyteller/beginDay");
   store.dispatch("storyteller/beginNight", []);

@@ -35,8 +35,6 @@
 
 <script>
 import { mapGetters, mapState } from "vuex";
-import CueBoardModal from "./CueBoardModal";
-import CueFullscreen from "./CueFullscreen";
 import {
   CUE_CARDS_STORAGE_KEY,
   loadCueCards,
@@ -55,7 +53,10 @@ import {
 
 export default {
   name: "CueDockOverlay",
-  components: { CueBoardModal, CueFullscreen },
+  components: {
+    CueBoardModal: () => import("./CueBoardModal"),
+    CueFullscreen: () => import("./CueFullscreen"),
+  },
   data() {
     return {
       showCueBoard: false,

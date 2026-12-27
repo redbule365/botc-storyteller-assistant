@@ -118,12 +118,13 @@ export const grandmotherBehavior = {
     0: {
       lifecycle: "continuous",
       effect: "grandchild",
-      sourceBound: true,
+      sourceBound: false,
     },
     1: { lifecycle: "event", effect: "grandmotherDead" },
   },
   getStepConfig({ phase, players, roles, playerIndex, player }) {
     if (phase === "firstNight") {
+      const impaired = !isPlayerAbilityActive(player, roles);
       return {
         playerWoke: true,
         action: {
@@ -131,6 +132,12 @@ export const grandmotherBehavior = {
           excludeSelf: true,
           excludeTravelers: true,
           selectionMode: "grandmother",
+          ...(impaired
+            ? {
+                characters: 1,
+                characterTeams: ["townsfolk", "outsider"],
+              }
+            : {}),
         },
       };
     }
@@ -190,7 +197,7 @@ export const grandmotherBehavior = {
               name: reminderName,
               lifecycle: "continuous",
               effect: "grandchild",
-              sourceBound: true,
+              sourceBound: false,
               storytellerSourceKey: sourceKey,
               storytellerKey: `grandmother-grandchild-${sourceKey}`,
             },

@@ -1,6 +1,7 @@
 import {
   isPlayerTheMarionette,
   getPlayerRealTeam,
+  isPlayerProtectedByMonk,
   isPlayerSoberAndHealthy,
   isRoleAbilityActive,
 } from "./players";
@@ -15,6 +16,7 @@ export const getInformationPolicy = ({ actor, players, roles }) => {
   if (isPlayerTheMarionette(actor, roles)) return INFORMATION_POLICY.ARBITRARY;
   const vortoxForcesFalse =
     getPlayerRealTeam(actor, roles) === "townsfolk" &&
+    !isPlayerProtectedByMonk(actor, roles) &&
     isRoleAbilityActive(players, "vortox", roles);
   if (vortoxForcesFalse) return INFORMATION_POLICY.FALSE;
   if (!isPlayerSoberAndHealthy(actor, roles)) {

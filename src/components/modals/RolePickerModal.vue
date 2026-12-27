@@ -109,6 +109,7 @@ export default {
       return role.id === this.selectedId;
     },
     isRoleDisabled(role) {
+      if (this.getRoleState(role)?.disabled) return true;
       if (!this.multiSelect || this.maxSelect <= 0) return false;
       const count = Array.isArray(this.selectedIds)
         ? this.selectedIds.length

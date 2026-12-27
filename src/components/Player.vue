@@ -109,6 +109,16 @@
         </div>
       </transition>
 
+      <transition name="vote-order-badge">
+        <div
+          v-if="pluginVoteOrder"
+          class="vote-order-badge"
+          :title="`第 ${pluginVoteOrder} 票`"
+        >
+          {{ pluginVoteOrder }}
+        </div>
+      </transition>
+
       <div
         v-if="pluginStatusEffect && pluginStatusEffect.transient"
         :key="`status-fx-${pluginStatusEffect.transient.seq}`"
@@ -1420,6 +1430,15 @@ export default {
     pluginStatusEffect() {
       return this.$plugins
         ? this.$plugins.getPlayerStatusEffect(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : null;
+    },
+    pluginVoteOrder() {
+      return this.$plugins
+        ? this.$plugins.getPlayerVoteOrder(
             this.$store,
             this.player,
             this.index,
