@@ -1230,6 +1230,47 @@
       "showTokens": false,
       "tokenRoles": [],
       "isDefault": true
+    },
+    {
+      "id": "bountyhunter_info",
+      "title": "赏金猎人信息",
+      "content": "<span style=\"color: #d64545\">{{targetPlayers}}</span>是<span style=\"color: #d64545\">邪恶</span>玩家",
+      "icon": "🎯",
+      "fontSize": 44,
+      "boundRoles": [
+        "bountyhunter"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "bountyhunter_evil_notify",
+      "title": "赏金猎人转邪恶通知",
+      "content": "你现在是<span style=\"color: #d64545\">邪恶</span>阵营",
+      "icon": "👎",
+      "fontSize": 54,
+      "boundRoles": [
+        "bountyhunter"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "lilmonsta_hold",
+      "title": "小怪宝照看投票",
+      "content": "请共同指向一名玩家\n由他今晚照看<span style=\"color: #d64545\">小怪宝</span>",
+      "icon": "👾",
+      "fontSize": 46,
+      "boundRoles": [
+        "lilmonsta"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "lilmonsta"
+      ],
+      "isDefault": true
     }
   ]
 }

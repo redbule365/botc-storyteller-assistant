@@ -1,4 +1,8 @@
-import { isPlayerAbilityActive } from "../rules";
+import {
+  isPlayerDemon,
+  isPlayerHoldingLilMonsta,
+  isPlayerAbilityActive,
+} from "../rules";
 
 export const findScarletWomanTakeoverTarget = ({
   players = [],
@@ -8,17 +12,17 @@ export const findScarletWomanTakeoverTarget = ({
   if (!players.length) return null;
 
   const livingDemonsNow = players.filter(
-    (player) => !player.isDead && player.role?.team === "demon",
+    (player) => !player.isDead && isPlayerDemon(player, roles),
   );
   if (livingDemonsNow.length > 0) return null;
 
   // Must have had a demon in the game (prefer the one that just died)
   const previousLivingDemon = previous.find(
-    (player) => !player.isDead && player.role?.team === "demon",
+    (player) => !player.isDead && isPlayerDemon(player, roles),
   );
   const deadDemon =
     previousLivingDemon ||
-    players.find((player) => player.isDead && player.role?.team === "demon");
+    players.find((player) => player.isDead && isPlayerDemon(player, roles));
   if (!deadDemon) return null;
 
   // Official rule: 5 or more non-travelers alive BEFORE the Demon's death
@@ -39,7 +43,9 @@ export const findScarletWomanTakeoverTarget = ({
   );
   if (scarletWomanIndex < 0) return null;
 
-  const demonRoleId = deadDemon.role?.id || "imp";
+  const demonRoleId = isPlayerHoldingLilMonsta(deadDemon, roles)
+    ? "lilmonsta"
+    : deadDemon.role?.id || "imp";
   const demonRole =
     (roles && typeof roles.get === "function" && roles.get(demonRoleId)) ||
     deadDemon.role;

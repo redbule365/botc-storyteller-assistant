@@ -367,7 +367,7 @@ export const expireRoleReminders = (commit, { timing, night, roles }) => {
       }
       if (
         timing === "night" &&
-        definition.expires === "nextDusk" &&
+        ["dusk", "nextDusk"].includes(definition.expires) &&
         reminder.storytellerNight < night
       ) {
         return false;

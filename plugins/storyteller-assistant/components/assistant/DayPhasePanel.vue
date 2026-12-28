@@ -1758,27 +1758,32 @@ export default {
   }
 
   &.is-valid {
-    border-color: rgba(#6ee7b7, 0.72);
+    border-color: rgba($gold-bright, 0.92);
     box-shadow:
-      inset 0 1px 0 rgba(#a7f3d0, 0.28),
+      inset 0 1px 0 rgba(#fff0c2, 0.36),
       0 14px 34px rgba(0, 0, 0, 0.66),
-      0 0 26px rgba(#34d399, 0.22);
+      0 0 28px rgba($gold-bright, 0.34);
+    animation: vote-dial-valid-pulse 1.5s ease-in-out infinite;
 
     &::before {
-      border-color: rgba(#6ee7b7, 0.26);
+      border-color: rgba($gold-bright, 0.42);
+    }
+
+    .vote-dial-rim {
+      animation: vote-rim-twinkle 1.5s ease-in-out infinite;
     }
 
     .vote-rim-spark {
-      background: #ecfdf5;
+      background: #fff9e6;
       box-shadow:
-        0 0 6px #6ee7b7,
-        0 0 14px rgba(#34d399, 0.85);
+        0 0 7px #fff0c2,
+        0 0 16px rgba($gold-bright, 0.95);
 
       &::after {
         background: radial-gradient(
           circle,
-          rgba(#6ee7b7, 0.75) 0%,
-          rgba(#34d399, 0) 70%
+          rgba($gold-bright, 0.82) 0%,
+          rgba($gold, 0) 70%
         );
       }
     }
@@ -1790,7 +1795,6 @@ export default {
   inset: -1.5px;
   border-radius: 50%;
   pointer-events: none;
-  animation: vote-rim-twinkle 1.7s ease-in-out infinite;
 }
 
 .vote-rim-spoke {
@@ -1807,10 +1811,10 @@ export default {
   height: 7px;
   transform: translate(-50%, -50%) rotate(45deg);
   border-radius: 1.5px;
-  background: #fff6dc;
+  background: rgba(#ffecc2, 0.88);
   box-shadow:
-    0 0 6px $gold-bright,
-    0 0 13px rgba($gold, 0.88);
+    0 0 4px rgba($gold, 0.72),
+    0 0 9px rgba($gold, 0.38);
   transition:
     background-color 200ms ease,
     box-shadow 220ms ease;
@@ -1822,7 +1826,7 @@ export default {
     border-radius: 50%;
     background: radial-gradient(
       circle,
-      rgba($gold-bright, 0.72) 0%,
+      rgba($gold-bright, 0.36) 0%,
       rgba($gold, 0) 70%
     );
   }
@@ -1846,15 +1850,33 @@ export default {
   }
 }
 
+@keyframes vote-dial-valid-pulse {
+  0%,
+  100% {
+    border-color: rgba($gold-bright, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba($gold-bright, 0.28),
+      0 14px 34px rgba(0, 0, 0, 0.66),
+      0 0 18px rgba($gold, 0.2);
+  }
+  50% {
+    border-color: rgba(#fff0c2, 0.96);
+    box-shadow:
+      inset 0 1px 0 rgba(#fff0c2, 0.42),
+      0 14px 34px rgba(0, 0, 0, 0.66),
+      0 0 32px rgba($gold-bright, 0.44);
+  }
+}
+
 @keyframes vote-rim-twinkle {
   0%,
   100% {
-    opacity: 0.62;
-    filter: brightness(0.92);
+    opacity: 0.42;
+    filter: brightness(0.85);
   }
   50% {
     opacity: 1;
-    filter: brightness(1.28);
+    filter: brightness(1.38);
   }
 }
 
@@ -1940,8 +1962,8 @@ export default {
   }
 
   &.is-valid {
-    color: #6ee7b7;
-    text-shadow: 0 0 14px rgba(#34d399, 0.34);
+    color: $gold-bright;
+    text-shadow: 0 0 14px rgba($gold-bright, 0.42);
   }
 
   &:hover {

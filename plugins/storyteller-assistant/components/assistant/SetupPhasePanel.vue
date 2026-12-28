@@ -89,6 +89,27 @@
         </li>
 
         <li
+          v-if="showLilMonstaToggle"
+          class="soft-item"
+          :class="{ done: storyteller.lilMonstaInPlay }"
+        >
+          <span class="check-icon">
+            <font-awesome-icon
+              :icon="storyteller.lilMonstaInPlay ? 'check-square' : 'square'"
+            />
+          </span>
+          <span class="check-title">小怪宝局</span>
+          <button
+            type="button"
+            class="mini-action"
+            @click="toggleLilMonstaInPlay"
+          >
+            <font-awesome-icon icon="demon-sigil" />
+            <span>{{ storyteller.lilMonstaInPlay ? "已启用" : "启用" }}</span>
+          </button>
+        </li>
+
+        <li
           v-if="showDemonBluffs"
           class="soft-item"
           :class="{ done: validBluffsCount === 3 }"
@@ -665,7 +686,15 @@ export default {
     validBluffsCount() {
       return (this.bluffs || []).filter((role) => role && role.id).length;
     },
+    showLilMonstaToggle() {
+      if (!this.roles || !this.roles.has("lilmonsta")) return false;
+      const hasOtherDemon = this.players.some(
+        (p) => p.role?.team === "demon" && p.role?.id !== "lilmonsta",
+      );
+      return !hasOtherDemon;
+    },
     showDemonBluffs() {
+      if (this.storyteller.lilMonstaInPlay) return false;
       const hasAtheist = this.players.some((p) => p.role?.id === "atheist");
       const hasDemon = this.players.some((p) => p.role?.team === "demon");
       if (hasAtheist && !hasDemon) return false;
@@ -716,10 +745,14 @@ export default {
     marionetteLabel() {
       const i = this.marionetteIndex;
       const n = this.players.length;
+      const targetTeam = this.storyteller.lilMonstaInPlay ? "minion" : "demon";
       const adjacent = [1, -1].some(
-        (d) => this.players[(i + d + n) % n]?.role?.team === "demon",
+        (d) => this.players[(i + d + n) % n]?.role?.team === targetTeam,
       );
-      return this.formatPlayerLabel(i) + (adjacent ? "" : " · 未与恶魔邻座");
+      const hint = this.storyteller.lilMonstaInPlay
+        ? " · 未与爪牙邻座"
+        : " · 未与恶魔邻座";
+      return this.formatPlayerLabel(i) + (adjacent ? "" : hint);
     },
     marionetteRows() {
       return this.disguiseRows.filter(
@@ -1255,6 +1288,12 @@ export default {
     },
     openRolesModal() {
       this.$store.commit("toggleModal", "roles");
+    },
+    toggleLilMonstaInPlay() {
+      this.$store.commit(
+        "storyteller/setLilMonstaInPlay",
+        !this.storyteller.lilMonstaInPlay,
+      );
     },
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);

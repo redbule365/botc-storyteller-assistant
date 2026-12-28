@@ -723,6 +723,47 @@
                 </button>
               </div>
 
+              <div class="theme-color-row">
+                <span class="theme-color-label">剧本主题色</span>
+                <label class="theme-color-picker" title="点击修改剧本主题色">
+                  <input
+                    type="color"
+                    :value="effectiveSelectedThemeColor"
+                    @input="onThemeColorPicked($event.target.value)"
+                  />
+                  <span
+                    class="theme-color-swatch"
+                    :style="{ backgroundColor: effectiveSelectedThemeColor }"
+                  ></span>
+                  <span class="theme-color-hex">{{
+                    effectiveSelectedThemeColor
+                  }}</span>
+                </label>
+                <span
+                  class="theme-color-preview-badge"
+                  :style="selectedThemePreviewStyle"
+                  title="投票高亮与票数上标预览"
+                >
+                  1
+                </span>
+                <span class="theme-color-source">
+                  {{
+                    selectedEdition.themeColor
+                      ? "已手动指定"
+                      : "默认从封面自动取色"
+                  }}
+                </span>
+                <button
+                  v-if="selectedEdition.themeColor"
+                  type="button"
+                  class="wiki-btn"
+                  @click="updateField('themeColor', '')"
+                >
+                  <font-awesome-icon icon="undo" />
+                  <span>恢复自动取色</span>
+                </button>
+              </div>
+
               <label class="wiki-field full-width">
                 <span>简介</span>
                 <textarea
@@ -1284,6 +1325,12 @@ import {
   resolveScriptImageUrl,
   saveEditionsConfig,
 } from "../../../src/editionsStorage";
+import {
+  DEFAULT_EDITION_THEME_COLOR,
+  buildVoteThemeVars,
+  extractThemeColorFromImageUrl,
+  normalizeHexColor,
+} from "../../../src/editionThemeColor";
 
 const EDITIONS_API_ENDPOINT = "/__storyteller_copy_api/editions";
 
@@ -1379,6 +1426,8 @@ export default {
       draggingId: "",
       dragOverId: "",
       isGalleryEditMode: false,
+      autoThemeColor: DEFAULT_EDITION_THEME_COLOR,
+      autoThemeReqId: 0,
     };
   },
   computed: {
@@ -1551,6 +1600,36 @@ export default {
         ? `写回 ${this.projectFilePath}`
         : `已与 ${this.projectFilePath} 同步`;
     },
+    selectedThemeSourceKey() {
+      const ed = this.selectedEdition;
+      if (!ed) return "";
+      return `${ed.id || ""}|${ed.coverImage || ""}|${ed.themeColor || ""}`;
+    },
+    effectiveSelectedThemeColor() {
+      return (
+        normalizeHexColor(this.selectedEdition?.themeColor) ||
+        this.autoThemeColor ||
+        DEFAULT_EDITION_THEME_COLOR
+      );
+    },
+    selectedThemePreviewStyle() {
+      const vars = buildVoteThemeVars(this.effectiveSelectedThemeColor);
+      return {
+        background: vars["--vote-theme-badge-bg"],
+        borderColor: vars["--vote-theme-badge-border"],
+        color: vars["--vote-theme-badge-ink"],
+        textShadow: vars["--vote-theme-badge-ink-shadow"],
+        boxShadow: `0 0 10px ${vars["--vote-theme-glow"]}, 0 0 0 2px ${vars["--vote-theme-outline"]}`,
+      };
+    },
+  },
+  watch: {
+    selectedThemeSourceKey: {
+      immediate: true,
+      handler() {
+        this.refreshSelectedAutoThemeColor();
+      },
+    },
   },
   created() {
     this.probeProjectFileApi();
@@ -1668,6 +1747,29 @@ export default {
         }
       }
       return require("../../../src/assets/editions/custom.png");
+    },
+    refreshSelectedAutoThemeColor() {
+      if (!this.selectedEdition) {
+        this.autoThemeColor = DEFAULT_EDITION_THEME_COLOR;
+        return;
+      }
+      const coverUrl = this.getCoverUrl(this.selectedEdition);
+      if (!coverUrl) {
+        this.autoThemeColor = DEFAULT_EDITION_THEME_COLOR;
+        return;
+      }
+      const reqId = ++this.autoThemeReqId;
+      extractThemeColorFromImageUrl(coverUrl).then((hex) => {
+        if (reqId === this.autoThemeReqId) {
+          this.autoThemeColor = hex || DEFAULT_EDITION_THEME_COLOR;
+        }
+      });
+    },
+    onThemeColorPicked(rawValue) {
+      const normalized = normalizeHexColor(rawValue);
+      if (normalized) {
+        this.updateField("themeColor", normalized);
+      }
     },
     persistChanges() {
       const saved = saveEditionsConfig({
@@ -3481,6 +3583,83 @@ $team-fabled: #8f6415;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.theme-color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(214, 179, 114, 0.22);
+  background: rgba(18, 16, 22, 0.5);
+}
+
+.theme-color-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ead7b0;
+}
+
+.theme-color-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(214, 179, 114, 0.35);
+  background: rgba(12, 11, 16, 0.78);
+  cursor: pointer;
+  transition: border-color 150ms ease;
+
+  &:hover {
+    border-color: rgba(235, 200, 130, 0.72);
+  }
+
+  input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.theme-color-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.theme-color-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #f3e8d2;
+  text-transform: uppercase;
+}
+
+.theme-color-preview-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.theme-color-source {
+  font-size: 12px;
+  color: rgba(232, 220, 198, 0.72);
 }
 
 .script-images-grid {

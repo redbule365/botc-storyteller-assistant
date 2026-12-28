@@ -14,6 +14,7 @@ import {
   hasRetainedAbility,
   isPlayerAbilityActive,
   isPlayerActuallyAlive,
+  isPlayerDemon,
   isPlayerTheMarionette,
   hasFalseGoodRole,
   reminderHasEffect,
@@ -87,10 +88,16 @@ import {
   buildNightSteps,
 } from "./helpers/nightSteps";
 import { getPhaseInstanceKey } from "./helpers/state";
-import { getSetupAutoStatus } from "./helpers/autoSetup";
+import { xwnComposition, getSetupAutoStatus } from "./helpers/autoSetup";
 import { buildNightOverviewSteps } from "./helpers/nightOverview";
 
 export default {
+  xwnComposition: (state, getters, rootState) =>
+    xwnComposition(
+      rootState.players.players,
+      rootState.roles,
+      state.lilMonstaInPlay,
+    ),
   nightSteps: (state, getters, rootState) => buildNightSteps(state, rootState),
   remainingNightSteps: (state, getters) =>
     getters.nightSteps.filter(
@@ -817,6 +824,9 @@ export default {
       return false;
     if (action.aliveOnly && player.isDead) return false;
     if (action.deadOnly && !player.isDead) return false;
+    if (step.type === "bountyhunter-known")
+      return step.candidateIndexes.includes(playerIndex);
+    if (action.candidates) return action.candidates.includes(playerIndex);
     if (
       action.learnAlignment &&
       step.informationPolicy === "true" &&
@@ -861,7 +871,10 @@ export default {
       if (lockedKiller >= 0 && playerIndex === lockedKiller) {
         return false;
       }
-      if (step.informationPolicy === "false" && player.role.team === "demon") {
+      if (
+        step.informationPolicy === "false" &&
+        isPlayerDemon(player, rootState.roles)
+      ) {
         return false;
       }
       return true;
@@ -2262,6 +2275,8 @@ export default {
       return { team: "", playerIndexes: [] };
     }
     if (step.roleId === "minion-info") {
+      if (state.lilMonstaInPlay)
+        return { team: "minion", playerIndexes: step.playerIndexes };
       return {
         team: "demon",
         playerIndexes: rootState.players.players
@@ -2397,8 +2412,11 @@ export default {
     const alive = players.filter((player) =>
       isPlayerActuallyAlive(player, rootState.roles),
     );
-    const demons = players.filter((player) => player.role?.team === "demon");
+    const demons = players.filter((player) =>
+      isPlayerDemon(player, rootState.roles),
+    );
     const allDemonsDead =
+      !state.pendingLilMonstaKey &&
       demons.length > 0 &&
       demons.every((player) => !isPlayerActuallyAlive(player, rootState.roles));
     const hasEvilTwin = players.some(

@@ -262,6 +262,118 @@
         <span>{{ copyText("inactiveAbilityAlert") }}</span>
       </div>
 
+      <!-- Xaan Status Info -->
+      <div
+        v-if="currentStep.roleId === 'xaan'"
+        class="tb-info-card"
+        :class="xaanTonightTriggered ? 'danger' : 'info'"
+      >
+        <div class="tb-info-head">
+          <font-awesome-icon
+            :icon="xaanTonightTriggered ? 'skull-crossbones' : 'info-circle'"
+          />
+          <span>
+            {{
+              xaanTonightTriggered
+                ? `第 ${storyteller.night} 晚 · 大限将至（全镇民中毒至下个黄昏）`
+                : `第 ${storyteller.night} 晚 · 初始外来者 ${storyteller.initialOutsiderCount} 名`
+            }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Lord of Typhon First-Night Conversion -->
+      <div
+        v-if="currentStep.type === 'typhon-setup'"
+        class="tb-info-card"
+        :class="currentStep.typhonReady ? 'info' : 'warning'"
+      >
+        <div class="tb-info-head">
+          <font-awesome-icon
+            :icon="currentStep.typhonReady ? 'check-circle' : 'exclamation-triangle'"
+          />
+          <span>
+            {{
+              currentStep.typhonReady
+                ? "两侧邻座邪恶爪牙已就位，确认继续"
+                : "将堤丰之首两侧邻座转化为邪恶爪牙"
+            }}
+          </span>
+        </div>
+        <template v-if="!currentStep.typhonReady">
+          <div class="typhon-convert-list">
+            <div
+              v-for="(seatIdx, idx) in typhonActiveSeats"
+              :key="seatIdx"
+              class="typhon-select-row"
+            >
+              <span class="typhon-seat-label">
+                <SeatText :text="formatPlayerLabel(seatIdx)" />
+              </span>
+              <select
+                class="typhon-minion-select"
+                :value="typhonMinionIds[idx] || ''"
+                @change="setTyphonMinionId(idx, $event.target.value)"
+              >
+                <option value="">选择爪牙</option>
+                <option
+                  v-for="role in scriptMinionRoles"
+                  :key="role.id"
+                  :value="role.id"
+                >
+                  {{ role.name }}
+                </option>
+              </select>
+            </div>
+          </div>
+          <div class="hub-actions compact">
+            <button
+              v-if="typhonCanToggleReverse"
+              type="button"
+              class="hub-btn secondary"
+              @click="toggleTyphonReverse"
+            >
+              <span>切换偏侧</span>
+            </button>
+            <button
+              type="button"
+              class="hub-btn primary grow"
+              :disabled="!canSubmitTyphonConvert"
+              @click="applyTyphonConvert"
+            >
+              <span>执行转化</span>
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <!-- Bounty Hunter Candidate Quick Pick -->
+      <div
+        v-if="
+          currentStep.type === 'bountyhunter-known' &&
+          Array.isArray(currentStep.candidateIndexes) &&
+          currentStep.candidateIndexes.length
+        "
+        class="tb-info-card info"
+      >
+        <div class="tb-info-head">
+          <font-awesome-icon icon="crosshairs" />
+          <span>可选邪恶目标</span>
+        </div>
+        <div class="tb-choice-chips">
+          <button
+            v-for="idx in currentStep.candidateIndexes"
+            :key="idx"
+            type="button"
+            class="tb-choice-chip"
+            :class="{ active: currentSelection.playerIndexes.includes(idx) }"
+            @click="selectSingleNightPlayer(idx)"
+          >
+            <SeatText :text="formatPlayerLabel(idx)" />
+          </button>
+        </div>
+      </div>
+
       <!-- Role Night Reminder (kept as user-configured in locales / overrides.json) -->
       <SeatText
         v-if="displayStepReminder"
@@ -1309,6 +1421,7 @@
             class="hub-btn secondary icon-compact"
             title="跳过当前步骤"
             aria-label="跳过当前步骤"
+            :disabled="isCurrentStepSkipDisabled"
             @click="$emit('skip-current')"
           >
             <font-awesome-icon icon="forward" />
@@ -1451,6 +1564,18 @@ export default {
     canCompleteCurrent: {
       type: Boolean,
       default: false,
+    },
+  },
+  data() {
+    return {
+      typhonReverse: false,
+      typhonMinionIds: [],
+    };
+  },
+  watch: {
+    "currentStep.id"() {
+      this.typhonReverse = false;
+      this.syncTyphonMinionDefaults();
     },
   },
   computed: {
@@ -2652,10 +2777,95 @@ export default {
       const role = this.roles.get(this.currentSelection.characterId);
       return role ? role.name : "";
     },
+    isCurrentStepSkipDisabled() {
+      return ["lilmonsta-hold", "bountyhunter-evil"].includes(
+        this.currentStep?.type,
+      );
+    },
+    xaanTonightTriggered() {
+      return (
+        this.currentStep?.roleId === "xaan" &&
+        this.storyteller.night > 0 &&
+        this.storyteller.night === this.storyteller.initialOutsiderCount &&
+        this.currentStep?.abilityActive !== false
+      );
+    },
+    scriptMinionRoles() {
+      return Array.from(this.roles.values()).filter(
+        (role) => role && role.team === "minion",
+      );
+    },
+    typhonActiveSeats() {
+      if (this.currentStep?.type !== "typhon-setup") return [];
+      const base = Array.isArray(this.currentStep.targetIndexes)
+        ? this.currentStep.targetIndexes
+        : [];
+      if (!this.typhonReverse || !base.length) return base;
+      const demonIndex = this.players.findIndex(
+        (p) => p.role?.id === "lordoftyphon",
+      );
+      if (demonIndex < 0) return base;
+      const n = this.players.length;
+      const seats = [];
+      for (let i = 0; i < base.length; i += 1) {
+        const dist = Math.floor(i / 2) + 1;
+        const dir = i % 2 === 0 ? -1 : 1;
+        seats.push((demonIndex + dir * dist + n) % n);
+      }
+      return seats;
+    },
+    typhonCanToggleReverse() {
+      return (
+        this.currentStep?.type === "typhon-setup" &&
+        this.typhonActiveSeats.length % 2 === 1
+      );
+    },
+    canSubmitTyphonConvert() {
+      const seats = this.typhonActiveSeats;
+      if (!seats.length || this.typhonMinionIds.length !== seats.length) {
+        return false;
+      }
+      if (this.typhonMinionIds.some((id) => !id)) return false;
+      return new Set(this.typhonMinionIds).size === seats.length;
+    },
   },
   methods: {
     copyText(key, vars) {
       return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
+    },
+    selectSingleNightPlayer(index) {
+      if (!this.currentStep) return;
+      this.$store.commit("storyteller/setSelectionPlayers", [index]);
+    },
+    syncTyphonMinionDefaults() {
+      const seats = this.typhonActiveSeats;
+      if (!seats.length) {
+        this.typhonMinionIds = [];
+        return;
+      }
+      const minions = this.scriptMinionRoles.map((r) => r.id);
+      this.typhonMinionIds = seats.map((seatIdx, idx) => {
+        const currentRole = this.players[seatIdx]?.role;
+        if (currentRole?.team === "minion") return currentRole.id;
+        return minions[idx] || "";
+      });
+    },
+    setTyphonMinionId(idx, roleId) {
+      const next = [...this.typhonMinionIds];
+      next[idx] = roleId;
+      this.typhonMinionIds = next;
+    },
+    toggleTyphonReverse() {
+      this.typhonReverse = !this.typhonReverse;
+      this.syncTyphonMinionDefaults();
+    },
+    applyTyphonConvert() {
+      if (!this.canSubmitTyphonConvert || !this.currentStep) return;
+      this.$store.dispatch("storyteller/convertTyphon", {
+        step: this.currentStep,
+        minionIds: [...this.typhonMinionIds],
+        reverse: this.typhonReverse,
+      });
     },
     teamLabel(team) {
       return teamLabels[team] || "系统";
@@ -3451,5 +3661,36 @@ export default {
   border: none;
   border-radius: 0;
   background: transparent;
+}
+
+.typhon-convert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+
+.typhon-select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.typhon-seat-label {
+  font-size: 12px;
+  color: #f3dca8;
+  white-space: nowrap;
+}
+
+.typhon-minion-select {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(216, 178, 110, 0.4);
+  background: rgba(24, 20, 18, 0.92);
+  color: #f5ebd6;
+  font-size: 12px;
 }
 </style>

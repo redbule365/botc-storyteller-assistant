@@ -12,6 +12,7 @@ import {
   isPlayerSoberAndHealthy,
   isPlayerTheMarionette,
   isPlayerTheDrunk,
+  isPlayerDemon,
 } from "../rules";
 
 const getRole = (roles, roleId) =>
@@ -214,7 +215,7 @@ export const calculateFortuneTellerInfo = (
   validSelected.forEach((idx) => {
     const player = players[idx];
     if (!player) return;
-    if (player.role?.team === "demon") {
+    if (isPlayerDemon(player, roles)) {
       hitDemon = true;
     }
     if (idx === redHerringIndex) {
@@ -529,7 +530,9 @@ export const computeTbInfoHelper = ({
     case "clockmaker": {
       if (players.some((p) => canRegisterAsEvil(p, roles)))
         interferences.push("陌客可视为恶魔或爪牙");
-      const teams = players.map((p) => getPlayerRealTeam(p, roles));
+      const teams = players.map((p) =>
+        isPlayerDemon(p, roles) ? "demon" : getPlayerRealTeam(p, roles),
+      );
       let distance = Infinity;
       teams.forEach((team, demon) => {
         if (team !== "demon") return;

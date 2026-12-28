@@ -62,7 +62,8 @@ const shuffleList = (items = [], random = Math.random) => {
 export const shouldShowDemonBluffs = (players = [], edition = null) => {
   const hasAtheist = players.some((p) => p?.role?.id === "atheist");
   const hasDemon = players.some((p) => p?.role?.team === "demon");
-  if (hasAtheist && !hasDemon) return false;
+  if (!hasDemon && (hasAtheist || edition?.roles?.includes("lilmonsta")))
+    return false;
   return hasDemonBluffs({ players, edition });
 };
 
@@ -208,7 +209,13 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
     return { canAutoSetup: true, isFullyConfigured: false };
   }
 
-  const showBluffs = shouldShowDemonBluffs(players, edition);
+  if (
+    edition?.id === "xwn" &&
+    !xwnComposition(players, roles, state.lilMonstaInPlay).valid
+  )
+    return { canAutoSetup: true, isFullyConfigured: false };
+  const showBluffs =
+    !state.lilMonstaInPlay && shouldShowDemonBluffs(players, edition);
   if (showBluffs) {
     const validBluffsCount = bluffs.filter((role) => role && role.id).length;
     if (
@@ -330,7 +337,143 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   return { canAutoSetup: true, isFullyConfigured: true };
 };
 
+export function xwnComposition(players, roles, lilMonstaInPlay) {
+  const seats = players.filter((p) => p.role?.team !== "traveler");
+  const base = gameJSON[Math.min(seats.length, 15) - 5];
+  if (!base) return { valid: false };
+  const ids = seats.map((p) => getPlayerRealRoleId(p, roles));
+  const count = (team) =>
+    seats.filter((p) => getPlayerRealTeam(p, roles) === team).length;
+  const typhon = ids.includes("lordoftyphon");
+  const puppet = seats.find((p) => isPlayerTheMarionette(p, roles));
+  const balloon =
+    puppet &&
+    (puppet.role.id === "balloonist" || puppet.gainedRole?.id === "balloonist");
+  const minion = base.minion + Number(typhon || lilMonstaInPlay);
+  const demon = lilMonstaInPlay ? 0 : 1;
+  const outsiderCounts = allowedOutsiders(
+    base,
+    ids,
+    balloon,
+    roles,
+    seats.length - minion - demon,
+  );
+  return {
+    minion,
+    demon,
+    outsiderCounts,
+    valid:
+      count("minion") === minion &&
+      count("demon") === demon &&
+      outsiderCounts.includes(count("outsider")) &&
+      ids.every(Boolean),
+  };
+}
+
+function allowedOutsiders(base, ids, balloon, roles, good) {
+  const max = Math.min(
+    good,
+    Array.from(roles.values()).filter((r) => r.team === "outsider").length,
+  );
+  if (ids.includes("lordoftyphon") || ids.includes("xaan"))
+    return Array.from({ length: max + 1 }, (_, i) => i).filter(
+      (n) => !balloon || n > 0,
+    );
+  const values = new Set();
+  for (const delta of ids.includes("godfather") ? [-1, 1] : [0]) {
+    for (const extra of ids.includes("balloonist") ? [0, 1] : [0]) {
+      const n = base.outsider + delta + extra + Number(Boolean(balloon));
+      if (n >= 0 && n <= max) values.add(n);
+    }
+  }
+  return [...values];
+}
+
+function rollXwn({ roles, random, base, indexes, demonId }) {
+  const pool = (team) =>
+    Array.from(roles.values())
+      .filter((r) => r.team === team)
+      .map((r) => r.id);
+  const demon = pool("demon").includes(demonId)
+    ? demonId
+    : pickRandom(pool("demon"), random);
+  const baby = demon === "lilmonsta",
+    typhon = demon === "lordoftyphon";
+  const minions = shuffleList(pool("minion"), random).slice(
+    0,
+    base.minion + Number(baby || typhon),
+  );
+  const good = indexes.length - minions.length - Number(!baby);
+  const town = shuffleList(pool("townsfolk"), random);
+  const outsiders = shuffleList(pool("outsider"), random);
+  const puppet = minions.includes("marionette");
+  const plans = [];
+  for (let n = 0; n <= Math.min(good, outsiders.length); n++) {
+    const chosen = town.slice(0, good - n);
+    if (chosen.length !== good - n) continue;
+    const disguises = puppet ? town.slice(good - n) : [""];
+    const legal = disguises.filter((id) =>
+      allowedOutsiders(
+        base,
+        [demon, ...minions, ...chosen],
+        id === "balloonist",
+        roles,
+        good,
+      ).includes(n),
+    );
+    if (legal.length) plans.push({ chosen, n, legal });
+  }
+  const plan = pickRandom(plans, random);
+  if (!plan) return [];
+  const disguise = pickRandom(plan.legal, random);
+  const goods = shuffleList(
+    [...plan.chosen, ...outsiders.slice(0, plan.n)],
+    random,
+  );
+  let ids;
+  if (typhon) {
+    const middle = Math.floor(minions.length / 2);
+    const puppetIndex = minions.indexOf("marionette");
+    if (puppetIndex >= 0)
+      [minions[puppetIndex], minions[middle]] = [
+        minions[middle],
+        minions[puppetIndex],
+      ];
+    ids = [
+      ...minions.slice(0, middle),
+      demon,
+      ...minions.slice(middle),
+      ...goods,
+    ];
+  } else {
+    ids = shuffleList(
+      [
+        ...goods,
+        ...minions.filter((id) => id !== "marionette"),
+        ...(baby ? [] : [demon]),
+      ],
+      random,
+    );
+    if (puppet) {
+      const neighbor = baby
+        ? ids.findIndex((id) => minions.includes(id))
+        : ids.indexOf(demon);
+      ids.splice(neighbor + 1, 0, "marionette");
+    }
+  }
+  const offset = Math.min(ids.length - 1, Math.floor(random() * ids.length));
+  return indexes.map((playerIndex, i) => {
+    const roleId = ids[(i + offset) % ids.length];
+    return {
+      playerIndex,
+      roleId,
+      ...(roleId === "marionette" ? { disguise } : {}),
+    };
+  });
+}
+
 export const rollRandomRoleAssignments = ({
+  demonId,
   players = [],
   roles,
   fabled = [],
@@ -343,6 +486,14 @@ export const rollRandomRoleAssignments = ({
   if (nonTravelers < 5 || !roles) return [];
 
   const baseComposition = gameJSON[Math.min(nonTravelers, 15) - 5] || {};
+  if (roles.has("lordoftyphon") || roles.has("xaan") || roles.has("lilmonsta"))
+    return rollXwn({
+      roles,
+      random,
+      base: baseComposition,
+      indexes: targetPlayerIndexes,
+      demonId,
+    });
   const availableRoles = Array.from(roles.values()).filter((role) =>
     TEAM_ORDER.includes(role.team),
   );

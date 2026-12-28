@@ -274,29 +274,75 @@
       >
         <svg class="nomination-arrow-svg">
           <defs>
-            <marker
-              id="nom-active-vote-arrow-head"
-              viewBox="0 0 14 12"
-              refX="10.2"
-              refY="6"
-              markerWidth="9"
-              markerHeight="8"
-              orient="auto-start-reverse"
+            <filter
+              id="vote-clock-hand-shadow"
+              x="-30%"
+              y="-30%"
+              width="160%"
+              height="160%"
             >
-              <path d="M 1.5 1.5 L 12 6 L 1.5 10.5 L 4 6 z" fill="#f5cf74" />
-            </marker>
+              <feDropShadow
+                dx="0"
+                dy="2"
+                stdDeviation="2.5"
+                flood-color="#000000"
+                flood-opacity="0.78"
+              />
+            </filter>
+            <linearGradient
+              id="vote-clock-gold-bright"
+              x1="0"
+              y1="1"
+              x2="0"
+              y2="0"
+            >
+              <stop offset="0%" stop-color="#6b4e1e" />
+              <stop offset="32%" stop-color="#c99e52" />
+              <stop offset="72%" stop-color="#f3d692" />
+              <stop offset="100%" stop-color="#fff4cf" />
+            </linearGradient>
+            <linearGradient
+              id="vote-clock-gold-muted"
+              x1="0"
+              y1="1"
+              x2="0"
+              y2="0"
+            >
+              <stop offset="0%" stop-color="#4d3a1a" />
+              <stop offset="40%" stop-color="#9e7b3f" />
+              <stop offset="85%" stop-color="#d6b472" />
+              <stop offset="100%" stop-color="#ebd29e" />
+            </linearGradient>
           </defs>
-          <path
-            class="active-vote-arrow-line"
-            :d="activeVoteArrow.pathD"
-            marker-end="url(#nom-active-vote-arrow-head)"
-          />
-          <circle
-            class="active-vote-arrow-origin"
-            :cx="activeVoteArrow.startX"
-            :cy="activeVoteArrow.startY"
-            r="4.5"
-          />
+          <g filter="url(#vote-clock-hand-shadow)">
+            <!-- 时针：指向提名者（哥特鸢尾短针） -->
+            <g :transform="activeVoteArrow.hourTransform">
+              <g :transform="activeVoteArrow.hourScale">
+                <path
+                  class="vote-clock-hour-body"
+                  d="M 0 15 C -3.8 15 -5.5 11 -3 6 L -3.6 0 C -5.5 -14 -5.5 -28 -3.2 -42 C -9.5 -40 -14.5 -46 -12.5 -53 C -10.8 -58 -6 -57 -4.8 -53 C -7.2 -62 -8 -72 -4.8 -80 C -2.6 -86 -1.2 -91 -0.8 -100 L 0.8 -100 C 1.2 -91 2.6 -86 4.8 -80 C 8 -72 7.2 -62 4.8 -53 C 6 -57 10.8 -58 12.5 -53 C 14.5 -46 9.5 -40 3.2 -42 C 5.5 -28 5.5 -14 3.6 0 L 3 6 C 5.5 11 3.8 15 0 15 Z M 0 -55 C -3.6 -61 -4.4 -70 -2.2 -77 C -1 -80 -0.4 -82 0 -84 C 0.4 -82 1 -80 2.2 -77 C 4.4 -70 3.6 -61 0 -55 Z M 0 -13 C -2.2 -20 -2.2 -29 0 -36 C 2.2 -29 2.2 -20 0 -13 Z"
+                />
+              </g>
+            </g>
+            <!-- 分针：指向被提名者（哥特尖顶长针） -->
+            <g :transform="activeVoteArrow.minuteTransform">
+              <g :transform="activeVoteArrow.minuteScale">
+                <path
+                  class="vote-clock-minute-body"
+                  d="M 0 18 C -4 18 -6 14 -3.2 8 L -3.5 0 C -5 -12 -5.5 -26 -3.5 -44 C -6.5 -52 -9.5 -62 -6.5 -74 C -3.8 -82 -1.6 -88 -0.9 -100 L 0.9 -100 C 1.6 -88 3.8 -82 6.5 -74 C 9.5 -62 6.5 -52 3.5 -44 C 5.5 -26 5 -12 3.5 0 L 3.2 8 C 6 14 4 18 0 18 Z M 0 -53 C -3.2 -58 -4.4 -66 -2.6 -74 C -1.4 -78 -0.6 -80 0 -82 C 0.6 -80 1.4 -78 2.6 -74 C 4.4 -66 3.2 -58 0 -53 Z M 0 -14 C -2 -22 -2.2 -32 0 -41 C 2.2 -32 2 -22 0 -14 Z"
+                />
+                <path
+                  class="vote-clock-minute-barbs"
+                  d="M -4.2 -51 Q -9 -48 -10.5 -44 Q -6.5 -46 -3.8 -46 Z M 4.2 -51 Q 9 -48 10.5 -44 Q 6.5 -46 3.8 -46 Z"
+                />
+              </g>
+            </g>
+            <!-- 中心表轴 -->
+            <g :transform="activeVoteArrow.hubTransform">
+              <circle class="vote-clock-hub-ring" r="6.5" />
+              <circle class="vote-clock-hub-core" r="2.2" />
+            </g>
+          </g>
         </svg>
       </div>
     </transition>
@@ -514,64 +560,82 @@ export default {
         r: Math.min(rect.width, rect.height) / 2,
       };
     },
+    getClockCenter() {
+      if (typeof document === "undefined") return null;
+      const circleEl = document.querySelector(
+        "#townsquare .circle:not(.status-fx-layer)",
+      );
+      if (circleEl) {
+        const rect = circleEl.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          return {
+            cx: rect.left + rect.width / 2,
+            cy: rect.top + rect.height / 2,
+          };
+        }
+      }
+      const tokens = document.querySelectorAll(
+        "#townsquare .circle:not(.status-fx-layer) .player[data-player-index] .token",
+      );
+      if (tokens.length > 0) {
+        let sumX = 0;
+        let sumY = 0;
+        let count = 0;
+        tokens.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          sumX += r.left + r.width / 2;
+          sumY += r.top + r.height / 2;
+          count += 1;
+        });
+        if (count > 0) {
+          return { cx: sumX / count, cy: sumY / count };
+        }
+      }
+      if (typeof window !== "undefined") {
+        return { cx: window.innerWidth / 2, cy: window.innerHeight / 2 };
+      }
+      return null;
+    },
     computeActiveVoteArrow() {
       const vote = this.storyteller?.enabled ? this.activeVote : null;
       if (!vote) return null;
-      const fromIndex = vote.resolvedNominatorIndex;
-      const toIndex = vote.resolvedNomineeIndex;
-      const from = this.getPlayerTokenGeometry(fromIndex);
-      if (!from) return null;
+      const center = this.getClockCenter();
+      if (!center) return null;
 
-      if (fromIndex === toIndex) {
-        const arcR = from.r + 9;
-        const startAngle = -Math.PI / 3;
-        const endAngle = (11 * Math.PI) / 9;
-        const startX = from.cx + arcR * Math.cos(startAngle);
-        const startY = from.cy + arcR * Math.sin(startAngle);
-        const endX = from.cx + arcR * Math.cos(endAngle);
-        const endY = from.cy + arcR * Math.sin(endAngle);
-        return {
-          startX,
-          startY,
-          pathD: `M ${startX.toFixed(1)} ${startY.toFixed(1)} A ${arcR.toFixed(
-            1,
-          )} ${arcR.toFixed(1)} 0 1 1 ${endX.toFixed(1)} ${endY.toFixed(1)}`,
-        };
-      }
+      const from = this.getPlayerTokenGeometry(vote.resolvedNominatorIndex);
+      const to =
+        vote.resolvedNominatorIndex === vote.resolvedNomineeIndex
+          ? from
+          : this.getPlayerTokenGeometry(vote.resolvedNomineeIndex);
+      if (!from || !to) return null;
 
-      const to = this.getPlayerTokenGeometry(toIndex);
-      if (!to) return null;
-      const dx = to.cx - from.cx;
-      const dy = to.cy - from.cy;
-      const dist = Math.hypot(dx, dy);
-      if (dist < 1) return null;
+      const buildHandVector = (target) => {
+        const dx = target.cx - center.cx;
+        const dy = target.cy - center.cy;
+        const dist = Math.hypot(dx, dy);
+        const angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        const edgeLen = Math.max(52, dist - target.r - 6);
+        return { angle, edgeLen };
+      };
 
-      const ux = dx / dist;
-      const uy = dy / dist;
-      let startX = from.cx;
-      let startY = from.cy;
-      let endX = to.cx;
-      let endY = to.cy;
+      const hourVec = buildHandVector(from);
+      const minVec = buildHandVector(to);
 
-      if (dist > from.r + to.r + 24) {
-        startX = from.cx + ux * (from.r + 5);
-        startY = from.cy + uy * (from.r + 5);
-        endX = to.cx - ux * (to.r + 7);
-        endY = to.cy - uy * (to.r + 7);
-      } else {
-        const inset = Math.min(from.r * 0.4, dist * 0.25);
-        startX = from.cx + ux * inset;
-        startY = from.cy + uy * inset;
-        endX = to.cx - ux * inset;
-        endY = to.cy - uy * inset;
-      }
+      const hourSy = (hourVec.edgeLen * 0.85) / 100;
+      const hourSx = Math.min(1.22, Math.max(0.76, hourSy * 0.72));
+      const minSy = minVec.edgeLen / 100;
+      const minSx = Math.min(1.18, Math.max(0.72, minSy * 0.64));
+
+      const cx = center.cx.toFixed(1);
+      const cy = center.cy.toFixed(1);
 
       return {
-        startX,
-        startY,
-        pathD: `M ${startX.toFixed(1)} ${startY.toFixed(1)} L ${endX.toFixed(
-          1,
-        )} ${endY.toFixed(1)}`,
+        hubTransform: `translate(${cx}, ${cy})`,
+        hourTransform: `translate(${cx}, ${cy}) rotate(${hourVec.angle.toFixed(2)})`,
+        hourScale: `scale(${hourSx.toFixed(3)}, ${hourSy.toFixed(3)})`,
+        minuteTransform: `translate(${cx}, ${cy}) rotate(${minVec.angle.toFixed(2)})`,
+        minuteScale: `scale(${minSx.toFixed(3)}, ${minSy.toFixed(3)})`,
       };
     },
     computeGhostGuide() {
@@ -1033,37 +1097,37 @@ $gold-bright: #f5dfb0;
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 41;
+  z-index: 0;
 }
 
-.active-vote-arrow-line {
-  fill: none;
-  stroke: rgba(245, 207, 116, 0.56);
-  stroke-width: 2;
-  stroke-linecap: round;
-  animation: active-vote-arrow-pulse 2.4s ease-in-out infinite;
+.vote-clock-hour-body {
+  fill: url(#vote-clock-gold-muted);
+  fill-rule: evenodd;
+  stroke: rgba(20, 14, 8, 0.75);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
 }
 
-.active-vote-arrow-origin {
-  fill: none;
-  stroke: #f5cf74;
+.vote-clock-minute-body {
+  fill: url(#vote-clock-gold-bright);
+  fill-rule: evenodd;
+  stroke: rgba(20, 14, 8, 0.75);
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+
+.vote-clock-minute-barbs {
+  fill: url(#vote-clock-gold-bright);
+}
+
+.vote-clock-hub-ring {
+  fill: #181424;
+  stroke: #e6c37a;
   stroke-width: 1.8;
 }
 
-@keyframes active-vote-arrow-pulse {
-  0%,
-  100% {
-    opacity: 0.78;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .active-vote-arrow-line {
-    animation: none;
-  }
+.vote-clock-hub-core {
+  fill: #fff3cf;
 }
 
 .active-vote-arrow-fade-enter-active {

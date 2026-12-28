@@ -1,5 +1,6 @@
 import defaultEditionsJSON from "./editions.json";
 import defaultEditionTabsJSON from "./editionTabs.json";
+import { normalizeHexColor } from "./editionThemeColor";
 
 export const EDITIONS_STORAGE_KEY = "botc_storyteller_editions_config_v1";
 
@@ -239,6 +240,10 @@ export const normalizeEdition = (raw, fallbackIndex = 0) => {
   }
   if (typeof raw.coverImage === "string" && raw.coverImage.trim()) {
     next.coverImage = raw.coverImage.trim();
+  }
+  const themeColor = normalizeHexColor(raw.themeColor);
+  if (themeColor) {
+    next.themeColor = themeColor;
   }
   const scriptImages = normalizeScriptImages(raw.scriptImages);
   if (scriptImages) {

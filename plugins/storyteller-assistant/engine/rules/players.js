@@ -98,12 +98,30 @@ export const defaultAlignmentForRole = (role = {}) => {
   return role.team === "traveler" ? "traveler" : "";
 };
 
+export const isPlayerHoldingLilMonsta = (player, roles) =>
+  playerHasEffect(player, "isLilMonsta", roles) ||
+  Boolean(
+    player?.reminders?.some(
+      (r) =>
+        r.role === "lilmonsta" && ["Is the Demon", "是恶魔"].includes(r.name),
+    ),
+  );
+export const isPlayerDemon = (player, roles) =>
+  player?.role?.team === "demon" || isPlayerHoldingLilMonsta(player, roles);
+
 export const getPlayerAlignment = (player = {}, roles) => {
   const manualAlignment = [...(player.reminders || [])]
     .reverse()
-    .find((reminder) => ["good", "evil"].includes(reminder.role));
+    .find(
+      (r) =>
+        ["good", "evil"].includes(r.role) ||
+        (r.role === "bountyhunter" &&
+          (r.effect === "bountyEvil" || ["邪恶", "Evil"].includes(r.name))),
+    );
   return (
-    manualAlignment?.role ||
+    (manualAlignment?.role === "bountyhunter"
+      ? "evil"
+      : manualAlignment?.role) ||
     (isPlayerTheMarionette(player, roles) && "evil") ||
     player.alignment ||
     defaultAlignmentForRole(player.role)

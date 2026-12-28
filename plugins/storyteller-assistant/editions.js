@@ -16,6 +16,7 @@ export const SUPPORTED_EDITIONS = Object.freeze([
   { id: "jcj", name: "江城★决", shortName: "江城★决", isTeensyville: false },
   { id: "swds", name: "死无定数", shortName: "死无定数", isTeensyville: false },
   { id: "hxbd", name: "横行霸道", shortName: "横行霸道", isTeensyville: false },
+  { id: "xwn", name: "小涡牛", shortName: "小涡牛", isTeensyville: false },
 ]);
 
 export const SUPPORTED_EDITION_IDS = Object.freeze(

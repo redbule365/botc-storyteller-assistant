@@ -2,6 +2,7 @@
   <div
     id="townsquare"
     class="square"
+    :style="voteThemeStyle"
     :class="{
       public: grimoire.isPublic,
       'reminders-hidden': grimoire.isRemindersHidden,
@@ -218,6 +219,13 @@ import Token from "./Token";
 import ReminderModal from "./modals/ReminderModal";
 import RoleModal from "./modals/RoleModal";
 import { hasDemonBluffs } from "../teensyville";
+import { getEditionById } from "../editionsStorage";
+import {
+  DEFAULT_EDITION_THEME_COLOR,
+  buildVoteThemeVars,
+  extractThemeColorFromImageUrl,
+  normalizeHexColor,
+} from "../editionThemeColor";
 
 export default {
   components: {
@@ -261,6 +269,23 @@ export default {
         ? this.$plugins.isCenterOccupied(this.$store)
         : false;
     },
+    editionThemeSourceKey() {
+      const ed = this.edition || {};
+      return `${ed.id || ""}|${ed.themeColor || ""}|${ed.coverImage || ""}|${
+        ed.logo || ""
+      }`;
+    },
+    effectiveEditionThemeColor() {
+      const explicit =
+        normalizeHexColor(this.edition?.themeColor) ||
+        (this.edition?.id && this.edition.id !== "custom"
+          ? normalizeHexColor(getEditionById(this.edition.id)?.themeColor)
+          : "");
+      return explicit || this.autoEditionThemeColor || DEFAULT_EDITION_THEME_COLOR;
+    },
+    voteThemeStyle() {
+      return buildVoteThemeVars(this.effectiveEditionThemeColor);
+    },
   },
   data() {
     return {
@@ -275,9 +300,17 @@ export default {
       isFabledOpen: true,
       isBluffsFullscreen: false,
       isBluffsFlipped: false,
+      autoEditionThemeColor: DEFAULT_EDITION_THEME_COLOR,
+      editionThemeReqId: 0,
     };
   },
   watch: {
+    editionThemeSourceKey: {
+      immediate: true,
+      handler() {
+        this.refreshAutoEditionThemeColor();
+      },
+    },
     "players.length"() {
       this.openMenuIndex = -1;
     },
@@ -315,6 +348,41 @@ export default {
     }
   },
   methods: {
+    resolveEditionCoverUrl(edition) {
+      if (!edition) return "";
+      if (edition.coverImage) return edition.coverImage;
+      if (edition.logo) return edition.logo;
+      if (edition.id) {
+        try {
+          return require("../assets/editions/" + edition.id + ".png");
+        } catch (e) {
+          // fallback below
+        }
+      }
+      return require("../assets/editions/custom.png");
+    },
+    refreshAutoEditionThemeColor() {
+      const explicit =
+        normalizeHexColor(this.edition?.themeColor) ||
+        (this.edition?.id && this.edition.id !== "custom"
+          ? normalizeHexColor(getEditionById(this.edition.id)?.themeColor)
+          : "");
+      if (explicit) {
+        this.autoEditionThemeColor = explicit;
+        return;
+      }
+      const coverUrl = this.resolveEditionCoverUrl(this.edition);
+      if (!coverUrl) {
+        this.autoEditionThemeColor = DEFAULT_EDITION_THEME_COLOR;
+        return;
+      }
+      const reqId = ++this.editionThemeReqId;
+      extractThemeColorFromImageUrl(coverUrl).then((hex) => {
+        if (reqId === this.editionThemeReqId) {
+          this.autoEditionThemeColor = hex || DEFAULT_EDITION_THEME_COLOR;
+        }
+      });
+    },
     getPluginStatusTransient(player, index) {
       const effect = this.$plugins
         ? this.$plugins.getPlayerStatusEffect(this.$store, player, index)

@@ -1,3 +1,9 @@
+import {
+  syncXaan,
+  convertTyphon,
+  moveBaby,
+  resolveSpecialStep,
+} from "../helpers/xwn";
 import pixie from "../../engine/roles/pixie";
 import { awakeningTarget, awakeningRoles } from "../../engine/roles/wudaozhe";
 import { getRoleBehavior } from "../../engine/roles";
@@ -173,6 +179,8 @@ function grantBianlianshiRoles(state, rootState, commit, pending) {
 const HUNDUN_POISON = "hundun-poison";
 
 export default {
+  syncXaan,
+  convertTyphon,
   syncHundunPoison({ state, rootState, commit }) {
     const { roles } = rootState;
     const players = rootState.players.players;
@@ -484,11 +492,28 @@ export default {
   },
   initializeGameEffects({ dispatch }) {
     dispatch("syncNoDashiiPoison");
+    dispatch("syncXaan");
     dispatch("syncPhilosopherDrunk");
     dispatch("syncTeaLadyProtection");
   },
   completeNightStep({ state, rootState, getters, commit, dispatch }, step) {
     if (!step) return;
+    if (
+      step.type === "typhon-setup" &&
+      !getters.nightSteps.find((s) => s.id === step.id)?.typhonReady
+    )
+      return;
+    if (
+      [
+        "bountyhunter-evil",
+        "bountyhunter-known",
+        "lilmonsta-hold",
+        "lilmonsta-kill",
+      ].includes(step.type) &&
+      (!getters.currentSelection.playerIndexes.length ||
+        step.id !== getters.activeActionStep?.id)
+    )
+      return;
     if (
       step.id === getters.activeActionStep?.id &&
       !getters.isActionComplete &&
@@ -672,7 +697,10 @@ export default {
         getWidowGoodCandidates(rootState.players.players).length > 0,
     );
     const wasFangguJumpUsed = Boolean(state.fangguJumpUsed);
-    if (step.actorIndexes?.length && !alreadyResolvedAction) {
+    if (
+      (step.actorIndexes?.length || step.type === "lilmonsta-hold") &&
+      !alreadyResolvedAction
+    ) {
       dispatch("completeRoleAction", {
         step,
         characterId: selection.characterId,
@@ -1003,6 +1031,8 @@ export default {
   skipNightStep({ state, rootState, commit, dispatch }, payload) {
     const step = payload?.step || payload;
     const automatic = Boolean(payload?.automatic);
+    if (step?.type === "lilmonsta-hold" || step?.type === "bountyhunter-evil")
+      return;
     const woke = Boolean(!automatic && payload?.woke);
     if (!step) return;
     commit("setSelectingLunaticMinions", false);
@@ -1201,6 +1231,7 @@ export default {
   ) {
     if (["setup", "ended"].includes(state.phase)) return;
     const players = rootState.players.players;
+    dispatch("syncXaan");
     const undoSpecialWinCandidates = [...(previousSpecialWinCandidates || [])];
     if (
       mutationType === "players/setGainedRole" &&
@@ -1450,7 +1481,28 @@ export default {
       previous,
       roles: rootState.roles,
     });
-    if (swTakeover) {
+    if (state.pendingLilMonstaKey) {
+      const heir = players.findIndex(
+        (p, i) =>
+          getPlayerKey(p, i) === state.pendingLilMonstaKey &&
+          !p.isDead &&
+          p.role.id === "scarletwoman",
+      );
+      if (heir < 0) commit("setPendingLilMonsta", "");
+      else if (state.phase === "otherNight") {
+        moveBaby(commit, rootState.roles, heir, state.night);
+        commit("setPendingLilMonsta", "");
+        commit("addEvent", { type: "night", text: "红唇女郎接管小怪宝" });
+      }
+    } else if (swTakeover?.demonRole.id === "lilmonsta") {
+      const i = swTakeover.scarletWomanIndex;
+      if (state.phase === "day")
+        commit("setPendingLilMonsta", getPlayerKey(players[i], i));
+      else {
+        moveBaby(commit, rootState.roles, i, state.night);
+        commit("addEvent", { type: "night", text: "红唇女郎接管小怪宝" });
+      }
+    } else if (swTakeover) {
       const { scarletWomanIndex, demonRole } = swTakeover;
       const swPlayer = players[scarletWomanIndex];
       const swRole = rootState.roles.get("scarletwoman");
@@ -1577,6 +1629,8 @@ export default {
     }
     if (state.boomStage) return;
     const result = evaluateVictory({
+      lilMonstaInPlay: state.lilMonstaInPlay,
+      pendingLilMonstaKey: state.pendingLilMonstaKey,
       players,
       roles: rootState.roles,
       specialCandidates: state.specialWinCandidates,
@@ -1683,7 +1737,21 @@ export default {
       secretWord = "",
     },
   ) {
-    if (!step || !step.actorIndexes.length) return;
+    if (
+      !step ||
+      resolveSpecialStep(
+        { state, rootState, commit },
+        step,
+        selectedPlayerIndexes,
+      ) ||
+      !step.actorIndexes.length
+    )
+      return;
+    if (
+      step.type === "bountyhunter-known" &&
+      !step.candidateIndexes.includes(selectedPlayerIndexes[0])
+    )
+      return;
     if (
       step.isRoleChangeNotify ||
       (step.action?.engineerMode && !engineerTargetTeam) ||
@@ -1812,7 +1880,15 @@ export default {
     }
     if (
       effectiveAbilityActive &&
-      (["fanggu", "hundun", "nodashii", "vigormortis", "vortox"].includes(step.roleId) ||
+      ([
+        "lordoftyphon",
+        "lilmonsta",
+        "fanggu",
+        "hundun",
+        "nodashii",
+        "vigormortis",
+        "vortox",
+      ].includes(step.roleId) ||
         (step.roleId === "imp" && rootState.roles.has("daoshi"))) &&
       selectedPlayerIndexes.length
     ) {
@@ -1922,10 +1998,14 @@ export default {
       action.reminderIndex !== undefined
     ) {
       const effectiveRole = rootState.roles.get(step.roleId);
-      const reminderName = effectiveRole?.reminders?.[action.reminderIndex];
-      const definition = getRoleBehavior(step.roleId).reminders?.[
-        action.reminderIndex
-      ];
+      const global = step.roleId === "lilmonsta";
+      const reminderName =
+        effectiveRole?.[global ? "remindersGlobal" : "reminders"]?.[
+          action.reminderIndex
+        ];
+      const definition = getRoleBehavior(step.roleId)[
+        global ? "remindersGlobal" : "reminders"
+      ]?.[action.reminderIndex];
       const sourceKey =
         step.roleId === "monk" ? getPlayerKey(player, playerIndex) : "";
       if (action.uniqueReminder && reminderName) {
@@ -1951,6 +2031,9 @@ export default {
                 imageAlt: step.roleId,
                 name: reminderName,
                 storytellerKey: step.id,
+                ...(global
+                  ? { storytellerSourceId: getPlayerKey(player, playerIndex) }
+                  : {}),
                 ...(sourceKey ? { storytellerSourceKey: sourceKey } : {}),
                 storytellerNight: state.night,
                 ...(characterId ? { storytellerCharacterId: characterId } : {}),

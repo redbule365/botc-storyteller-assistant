@@ -1,4 +1,4 @@
-import { formatPlayerLabel, getPlayerRealTeam } from "../rules";
+import { formatPlayerLabel, getPlayerRealTeam, isPlayerDemon } from "../rules";
 
 export const BALLOONIST_TEAM_ORDER = [
   "townsfolk",
@@ -23,8 +23,9 @@ export const getBalloonistLastSeen = (players = [], roles = null) => {
       (item) => item.role === "balloonist",
     );
     if (!reminder) continue;
-    const realTeam =
-      getPlayerRealTeam(player, roles) || player?.role?.team || "";
+    const realTeam = isPlayerDemon(player, roles)
+      ? "demon"
+      : getPlayerRealTeam(player, roles) || player?.role?.team || "";
     const team = BALLOONIST_TEAM_ORDER.includes(reminder.team)
       ? reminder.team
       : BALLOONIST_TEAM_ORDER.includes(realTeam)
@@ -48,7 +49,9 @@ export const getBalloonistCandidates = ({ players = [], roles = null }) => {
   const byTeam = {};
 
   players.forEach((player, playerIndex) => {
-    const team = getPlayerRealTeam(player, roles);
+    const team = isPlayerDemon(player, roles)
+      ? "demon"
+      : getPlayerRealTeam(player, roles);
     if (!team || !BALLOONIST_TEAM_ORDER.includes(team)) return;
     inPlayTeams.add(team);
     if (!byTeam[team]) byTeam[team] = [];
@@ -88,7 +91,9 @@ export default {
     if (targetIndex === undefined || targetIndex < 0) return {};
     const target = players[targetIndex];
     if (!target) return {};
-    const team = getPlayerRealTeam(target, roles) || target.role?.team || "";
+    const team = isPlayerDemon(target, roles)
+      ? "demon"
+      : getPlayerRealTeam(target, roles) || target.role?.team || "";
     const balloonistRole =
       roles && typeof roles.get === "function" ? roles.get("balloonist") : null;
     const reminderName = balloonistRole?.reminders?.[0] || "得知";

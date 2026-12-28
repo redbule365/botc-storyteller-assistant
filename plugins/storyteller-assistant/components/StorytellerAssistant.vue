@@ -1073,6 +1073,12 @@ export default {
       );
     },
     canCompleteCurrent() {
+      if (
+        this.currentStep?.type === "typhon-setup" &&
+        !this.currentStep.typhonReady
+      ) {
+        return false;
+      }
       return this.isAbilitySkipSelected || this.isActionComplete;
     },
     actionStep() {

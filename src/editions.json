@@ -431,5 +431,51 @@
     "jinxes": [
       "痢蛭&异端分子：如果痢蛭选择异端分子作为宿主，痢蛭死亡时异端分子仍会中毒。"
     ]
+  },
+  {
+    "id": "xwn",
+    "name": "小涡牛",
+    "author": "田泼茶",
+    "description": "围绕小怪宝、涡流与堤丰之首构筑的高张力进阶剧本。厨师、贵族、共情者、城镇公告员、神谕者与赏金猎人交织出缜密的信息网络，而限的全镇民中毒之夜、提线木偶与理发师、政客带来的阵营变数，让每一晚都暗流涌动。",
+    "playerRange": "支持7 - 15",
+    "level": "进阶",
+    "roles": [
+      "chef",
+      "noble",
+      "empath",
+      "towncrier",
+      "seamstress",
+      "oracle",
+      "gossip",
+      "sage",
+      "fisherman",
+      "balloonist",
+      "cannibal",
+      "bountyhunter",
+      "alsaahir",
+      "politician",
+      "moonchild",
+      "barber",
+      "klutz",
+      "xaan",
+      "godfather",
+      "assassin",
+      "scarletwoman",
+      "marionette",
+      "lilmonsta",
+      "vortox",
+      "lordoftyphon"
+    ],
+    "isOfficial": false,
+    "fabled": [
+      "djinn",
+      "spiritofivory"
+    ],
+    "jinxes": [
+      "小怪宝&红唇女郎：如果大于等于五名玩家存活时照看小怪宝的玩家死亡，红唇女郎会在当晚获得小怪宝标记。",
+      "小怪宝&提线木偶：提线木偶与一名爪牙邻座（而非恶魔），且不会被唤醒参与决定谁照看小怪宝。",
+      "提线木偶&气球驾驶员：如果提线木偶以为自己是气球驾驶员，则局前额外增加一名外来者。",
+      "赏金猎人&圣洁之魂：圣洁之魂在场时，游戏过程中邪恶玩家总数最多比初始设置多一名。"
+    ]
   }
 ]

@@ -10,6 +10,8 @@ export const COMPOSITION_ROLE_IDS = new Set([
   "huntsman",
   "taowu",
   "lilmonsta",
+  "xaan",
+  "lordoftyphon",
 ]);
 
 export const VARIABLE_OUTSIDER_ROLES = {
@@ -170,7 +172,8 @@ export const adjustCompositionForRoles = (
     ),
   );
   const hasAtheist = countRole(roleCounts, "atheist") > 0;
-  const minionDelta = countRole(roleCounts, "lilmonsta");
+  const minionDelta =
+    countRole(roleCounts, "lilmonsta") + countRole(roleCounts, "lordoftyphon");
   const minion = hasAtheist
     ? 0
     : Math.max(

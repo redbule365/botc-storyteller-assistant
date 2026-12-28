@@ -2252,10 +2252,10 @@
 }
 
 #townsquare .player.storyteller-voted .token {
-  outline: 3px solid #7cc7ff;
+  outline: 3px solid var(--vote-theme-outline, #7cc7ff);
   outline-offset: 3px;
-  filter: drop-shadow(0 0 10px rgba(47, 152, 255, 0.88))
-    drop-shadow(0 0 4px rgba(147, 213, 255, 0.65));
+  filter: drop-shadow(0 0 10px var(--vote-theme-glow, rgba(47, 152, 255, 0.88)))
+    drop-shadow(0 0 4px var(--vote-theme-glow-soft, rgba(147, 213, 255, 0.65)));
   animation: none;
 }
 
@@ -2271,23 +2271,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(
-    circle at 32% 28%,
-    #48a9ff 0%,
-    #1b6cd8 62%,
-    #0e3e8a 100%
+  background: var(
+    --vote-theme-badge-bg,
+    radial-gradient(circle at 32% 28%, #48a9ff 0%, #1b6cd8 62%, #0e3e8a 100%)
   );
-  border: 1.5px solid #bae2ff;
-  color: #f4fbff;
+  border: 1.5px solid var(--vote-theme-badge-border, #bae2ff);
+  color: var(--vote-theme-badge-ink, #f4fbff);
   font-size: clamp(11px, 1.15vw, 15px);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(4, 18, 44, 0.85);
+  text-shadow: var(
+    --vote-theme-badge-ink-shadow,
+    0 1px 2px rgba(4, 18, 44, 0.85)
+  );
   box-shadow:
     0 2px 7px rgba(0, 0, 0, 0.72),
     0 0 0 1.5px rgba(8, 22, 46, 0.9),
-    0 0 10px rgba(66, 165, 255, 0.72);
+    0 0 10px var(--vote-theme-glow, rgba(66, 165, 255, 0.72));
   pointer-events: none;
   user-select: none;
   z-index: 12;

@@ -1,5 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {
+  DEFAULT_EDITION_THEME_COLOR,
+  buildVoteThemeVars,
+  normalizeHexColor,
+  pickThemeColorFromImageData,
+  rgbToHsl,
+  hexToRgb,
+} from "@/editionThemeColor";
+import { normalizeEdition } from "@/editionsStorage";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -316,4 +325,41 @@ test("切换到嚣张跋扈加载 18 个角色和哨兵", async () => {
   assert.equal(store.state.roles.size, 18);
   assert.equal(store.state.roles.get("pixie").name, "小精灵");
   assert.deepEqual(store.state.edition.fabled, ["sentinel"]);
+});
+
+test("剧本主题色：支持封面主色提取、归一化、对比度推导与配置规范化", () => {
+  assert.equal(normalizeHexColor("#AbC"), "#aabbcc");
+  assert.equal(normalizeHexColor(" #3F8CFF "), "#3f8cff");
+  assert.equal(normalizeHexColor("not-a-color"), "");
+
+  // Mix transparent, black, gray, and vivid emerald pixels -> picks normalized emerald hue
+  const pixels = new Uint8ClampedArray([
+    0, 0, 0, 0, // transparent
+    12, 12, 12, 255, // near black
+    128, 128, 128, 255, // gray
+    20, 150, 90, 255, // emerald
+    24, 165, 98, 255, // emerald
+  ]);
+  const extracted = pickThemeColorFromImageData(pixels);
+  const { h, s, l } = rgbToHsl(
+    ...Object.values(hexToRgb(extracted)),
+  );
+  assert.ok(h >= 135 && h <= 175, `expected green hue, got ${h} (${extracted})`);
+  assert.ok(s >= 0.57 && l >= 0.53 && l <= 0.69);
+
+  // Pure monochrome pixels fall back to default blue
+  const mono = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]);
+  assert.equal(pickThemeColorFromImageData(mono), DEFAULT_EDITION_THEME_COLOR);
+
+  // Vote theme vars switch ink color based on luminance
+  const darkThemeVars = buildVoteThemeVars("#2b58d8");
+  assert.equal(darkThemeVars["--vote-theme-badge-ink"], "#f6fbff");
+  const brightThemeVars = buildVoteThemeVars("#f5e050");
+  assert.equal(brightThemeVars["--vote-theme-badge-ink"], "#0c1322");
+
+  // normalizeEdition preserves valid themeColor and strips invalid values
+  const edValid = normalizeEdition({ id: "tb", name: "暗流涌动", themeColor: "#C84B31" });
+  assert.equal(edValid.themeColor, "#c84b31");
+  const edInvalid = normalizeEdition({ id: "tb", name: "暗流涌动", themeColor: "red" });
+  assert.equal("themeColor" in edInvalid, false);
 });

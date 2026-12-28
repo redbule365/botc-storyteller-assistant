@@ -317,4 +317,47 @@ export default {
     otherNightReminder:
       "恐惧之灵指向一名玩家。如果与之前选择的不同，则更换恐惧标记并宣布恐惧之灵选中或改变了目标。",
   },
+  bountyhunter: {
+    name: "赏金猎人",
+    reminders: ["得知", "邪恶"],
+    remindersGlobal: [],
+    ability:
+      "在你的首个夜晚，你会得知一名邪恶玩家。每当你得知的玩家死亡，你会在当晚得知另一名邪恶玩家。[会有一名镇民转变为邪恶阵营]",
+    firstNightReminder:
+      "指向一名邪恶玩家。随后唤醒那名因赏金猎人而转变为邪恶的镇民，并告知他变成了邪恶阵营。",
+    otherNightReminder:
+      "如果赏金猎人知晓的邪恶玩家死亡，指向另一名邪恶玩家。",
+  },
+  xaan: {
+    name: "限",
+    reminders: ["第一晚", "第二晚", "第三晚", "大限将至"],
+    remindersGlobal: [],
+    ability:
+      "在等同初始外来者数量的夜晚，所有镇民玩家中毒直到下个黄昏。[任意数量外来者]",
+    firstNightReminder:
+      "如果夜晚天数等于初始外来者数量，所有镇民玩家中毒直到下个黄昏。",
+    otherNightReminder:
+      "如果夜晚天数等于初始外来者数量，所有镇民玩家中毒直到下个黄昏。",
+  },
+  lilmonsta: {
+    name: "小怪宝",
+    reminders: [],
+    remindersGlobal: ["是恶魔", "死亡"],
+    ability:
+      "每个夜晚，所有爪牙要秘密决定由哪名玩家来照看小怪宝并且“是恶魔”。每个夜晚*，可能会有一名玩家死亡。[+1爪牙]",
+    firstNightReminder:
+      "唤醒所有爪牙，允许他们以指向的方式决定谁照看小怪宝，但不能产生其他交流。",
+    otherNightReminder:
+      "唤醒所有爪牙，允许他们以指向的方式决定谁照看小怪宝。说书人可以选择一名玩家，那名玩家死亡。",
+  },
+  lordoftyphon: {
+    name: "堤丰之首",
+    reminders: ["死亡"],
+    remindersGlobal: [],
+    ability:
+      "每个夜晚*，你要选择一名玩家：他死亡。[邪恶角色全部邻座，你靠近正中，+1爪牙，-或+任意数量外来者]",
+    firstNightReminder:
+      "将位于堤丰之首两侧的对应数量的玩家变成邪恶的爪牙，并分别唤醒他们通知他们的角色和阵营变化。",
+    otherNightReminder: "唤醒堤丰之首，让他选择一名玩家：他死亡。",
+  },
 };

@@ -1318,7 +1318,8 @@ export default {
       let players = rootState.players.players || [];
 
       const hasUnassignedRole = players.some((p) => !p?.role?.id);
-      const shouldRollRoles = isReroll || hasUnassignedRole;
+      const shouldRollRoles =
+        isReroll || hasUnassignedRole || Boolean(options.demonId);
 
       if (shouldRollRoles) {
         commit("setEvilTwinPlayer", -1);
@@ -1333,7 +1334,15 @@ export default {
           roles,
           fabled,
           random,
+          demonId: options.demonId,
         });
+        if (!assignments.length) return false;
+        commit(
+          "setLilMonstaInPlay",
+          roles.has("lilmonsta") &&
+            !assignments.some((a) => roles.get(a.roleId)?.team === "demon") &&
+            !assignments.some((a) => a.roleId === "atheist"),
+        );
         const resolvedAssignments = assignments
           .map(({ playerIndex, roleId }) => ({
             playerIndex,
@@ -1350,6 +1359,13 @@ export default {
           },
           { root: true },
         );
+        for (const { playerIndex, disguise } of assignments)
+          if (disguise)
+            commit(
+              "players/setGainedRole",
+              { playerIndex, role: roles.get(disguise) },
+              { root: true },
+            );
       }
 
       commit("players/initializeAlignments", null, { root: true });
@@ -1403,7 +1419,10 @@ export default {
 
       // 3. Demon bluffs
       players = rootState.players.players || [];
-      const showBluffs = shouldShowDemonBluffs(players, edition);
+      const showBluffs =
+        !state.lilMonstaInPlay && shouldShowDemonBluffs(players, edition);
+      if (state.lilMonstaInPlay)
+        commit("players/setBluff", undefined, { root: true });
       if (showBluffs) {
         const existingBluffs = (rootState.players.bluffs || []).filter(
           (role) => role && role.id,
@@ -1731,7 +1750,7 @@ export default {
   },
   startGame(
     { state, rootState, commit, dispatch },
-    { evilTwinPlayerIndex = -1 } = {},
+    { evilTwinPlayerIndex = -1, lilMonstaInPlay = state.lilMonstaInPlay } = {},
   ) {
     const beforeUndo = captureUndoSnapshot(state, rootState, {
       isNight: Boolean(rootState.grimoire?.isNight),
@@ -1740,7 +1759,18 @@ export default {
     try {
       commit("players/initializeAlignments", null, { root: true });
       const players = rootState.players.players;
+      commit(
+        "setLilMonstaInPlay",
+        lilMonstaInPlay &&
+          rootState.roles.has("lilmonsta") &&
+          !players.some((p) => p.role.team === "demon"),
+      );
+      if (state.lilMonstaInPlay)
+        commit("players/setBluff", undefined, { root: true });
       commit("start", {
+        initialOutsiderCount: players.filter(
+          (p) => getPlayerRealTeam(p, rootState.roles) === "outsider",
+        ).length,
         roleIds: players.map((player) =>
           getPlayerRealRoleId(player, rootState.roles),
         ),

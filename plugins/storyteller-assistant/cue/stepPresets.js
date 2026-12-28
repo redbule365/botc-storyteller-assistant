@@ -976,6 +976,56 @@ export const buildStepPresetCards = ({
     ) {
       return [];
     }
+    if (
+      step.type === "bountyhunter-evil" ||
+      step.type === "lilmonsta-kill" ||
+      step.type === "typhon-setup"
+    ) {
+      return [];
+    }
+    if (step.type === "bountyhunter-known") {
+      if (ctx.selectedPlayers.length !== 1) return [];
+      const infoCards = boundCards.filter(
+        (card) => card.id !== "bountyhunter_evil_notify",
+      );
+      if (infoCards.length) {
+        return infoCards.map((card, idx) =>
+          makePresetCard({
+            id: card.id,
+            sourceCardId: card.id,
+            title: card.title,
+            content: interpolateCueContent(card.content, ctx.variables),
+            icon: card.icon || "🎯",
+            fontSize: card.fontSize || 44,
+            roles: resolveCueTokenRoles(card.tokenRoles, roles),
+            storytellerNote: ctx.storytellerNote,
+            badge: "角色绑定",
+            defaultActive: idx === 0,
+          }),
+        );
+      }
+    }
+    if (step.type === "bountyhunter-notify") {
+      const notifyCards = boundCards.filter(
+        (card) => card.id === "bountyhunter_evil_notify",
+      );
+      if (notifyCards.length) {
+        return notifyCards.map((card, idx) =>
+          makePresetCard({
+            id: card.id,
+            sourceCardId: card.id,
+            title: card.title,
+            content: interpolateCueContent(card.content, ctx.variables),
+            icon: card.icon || "👎",
+            fontSize: card.fontSize || 54,
+            roles: resolveCueTokenRoles(card.tokenRoles, roles),
+            storytellerNote: ctx.storytellerNote,
+            badge: "角色绑定",
+            defaultActive: idx === 0,
+          }),
+        );
+      }
+    }
     if (step.roleId === "snakecharmer") {
       return buildSnakeCharmerPresetCards(boundCards);
     }
@@ -1911,6 +1961,55 @@ export const buildStepPresetCards = ({
           defaultActive: true,
         }),
       );
+      break;
+    }
+    case "bountyhunter": {
+      if (step.type === "bountyhunter-notify") {
+        cards.push(
+          makePresetCard({
+            id: "bountyhunter_evil_notify",
+            title: "赏金猎人转邪恶通知",
+            content: '你现在是<span style="color: #d64545">邪恶</span>阵营',
+            icon: "👎",
+            storytellerNote: note,
+            fontSize: 54,
+            defaultActive: true,
+          }),
+        );
+      } else if (
+        step.type === "bountyhunter-known" &&
+        selectedPlayers.length === 1
+      ) {
+        cards.push(
+          makePresetCard({
+            id: "bountyhunter_info",
+            title: "赏金猎人信息",
+            content: `<span style="color: #d64545">${formatSeat(players, selectedPlayers[0])}</span>是<span style="color: #d64545">邪恶</span>玩家`,
+            icon: "🎯",
+            storytellerNote: note,
+            fontSize: 44,
+            defaultActive: true,
+          }),
+        );
+      }
+      break;
+    }
+    case "lilmonsta": {
+      if (step.type === "lilmonsta-hold") {
+        cards.push(
+          makePresetCard({
+            id: "lilmonsta_hold",
+            title: "小怪宝照看投票",
+            content:
+              '请共同指向一名玩家\n由他今晚照看<span style="color: #d64545">小怪宝</span>',
+            icon: "👾",
+            roles: resolveCueTokenRoles(["lilmonsta"], roles),
+            storytellerNote: note,
+            fontSize: 46,
+            defaultActive: true,
+          }),
+        );
+      }
       break;
     }
     case "ravenkeeper": {

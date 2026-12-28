@@ -525,6 +525,7 @@ const store = new Vuex.Store({
         ...state.edition,
         scriptImages: latest.scriptImages ? { ...latest.scriptImages } : undefined,
         coverImage: latest.coverImage,
+        themeColor: latest.themeColor,
       };
     },
   },

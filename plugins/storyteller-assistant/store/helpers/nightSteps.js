@@ -1,3 +1,4 @@
+import { extraSteps, xwnStepData } from "./xwn";
 import { awakeningTarget } from "../../engine/roles/wudaozhe";
 import { getNoDashiiPoisonTargets } from "../../engine/roles/nodashii";
 import { diedByDay } from "../../engine/roles/bingbi";
@@ -15,6 +16,7 @@ import {
 import {
   findMarionetteIndex,
   isPlayerTheMarionette,
+  isPlayerDemon,
   getInformationPolicy,
   getPlayerHealthStatus,
   hasRetainedAbility,
@@ -60,7 +62,7 @@ export const normalizeSageSelectionIndexes = (
     if (!player) return false;
     if (idx === step.sourcePlayerIndex) return false;
     if (player.role?.team === "traveler") return false;
-    if (step.informationPolicy === "false" && player.role?.team === "demon") {
+    if (step.informationPolicy === "false" && isPlayerDemon(player)) {
       return false;
     }
     return true;
@@ -153,7 +155,7 @@ export const buildNightSteps = (state, rootState) => {
   const orderKey = state.phase === "firstNight" ? "firstNight" : "otherNight";
   const reminderKey =
     state.phase === "firstNight" ? "firstNightReminder" : "otherNightReminder";
-  const steps = [];
+  const steps = extraSteps(state, rootState);
 
   const nonTravelerCount = countNonTravelers(rootState.players.players);
   const teensyContext = {
@@ -226,7 +228,7 @@ export const buildNightSteps = (state, rootState) => {
     const demonIndexes = rootState.players.players
       .map((player, index) => (player.role.team === "demon" ? index : -1))
       .filter((index) => index >= 0);
-    if (demonIndexes.length || !poppyBlocking) {
+    if (!state.lilMonstaInPlay && (demonIndexes.length || !poppyBlocking)) {
       steps.push({
         id: "firstNight-demon-info",
         order: 8,
@@ -263,7 +265,7 @@ export const buildNightSteps = (state, rootState) => {
       : getPlayerSourceRoleId(player, rootState.roles);
     const sourceRole = rootState.roles.get(sourceRoleId) || baseRole;
     const playerKey = player.storytellerId || player.id || String(index);
-    if (index === revealIndex) {
+    if (!state.lilMonstaInPlay && index === revealIndex) {
       const demons = rootState.players.players
         .map((p, i) => (p.role?.team === "demon" ? i : -1))
         .filter((i) => i >= 0);
@@ -453,7 +455,7 @@ export const buildNightSteps = (state, rootState) => {
       : role.id === "barber"
       ? rootState.players.players
           .map((candidate, candidateIndex) =>
-            candidate.role.team === "demon" && !candidate.isDead
+            isPlayerDemon(candidate, rootState.roles) && !candidate.isDead
               ? candidateIndex
               : -1,
           )
@@ -494,6 +496,7 @@ export const buildNightSteps = (state, rootState) => {
     if (
       effectiveBehavior.shouldWake &&
       !effectiveBehavior.shouldWake({
+        initialOutsiderCount: state.initialOutsiderCount,
         phase: wakePhase,
         player,
         playerIndex: index,
@@ -551,7 +554,10 @@ export const buildNightSteps = (state, rootState) => {
         : role[wakePhase];
     const extraAttack = role.id === "taowu" && runtime.taowuExtraNight === state.night;
     steps.push({
-      id: `${state.phase}-${state.night}-${sourceRoleId}-${role.id}-${playerKey}${extraAttack ? "-extra" : ""}`,
+      id: `${state.phase}-${state.night}-${sourceRoleId}-${
+        role.id
+      }-${playerKey}${extraAttack ? "-extra" : ""}`,
+      ...xwnStepData(role, wakePhase, seats, rootState.roles, player),
       extraAttack,
       order: extraAttack ? stepOrder + 0.01 : stepOrder,
       roleId: role.id,

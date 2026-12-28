@@ -3,6 +3,8 @@ import {
   getPlayerAlignment,
   isPlayerAbilityActive,
   isPlayerActuallyAlive,
+  isPlayerDemon,
+  isPlayerHoldingLilMonsta,
   isRoleAbilityActive,
 } from "./players";
 import { getEvilTwinPlayerIndex } from "../grimoire";
@@ -43,6 +45,8 @@ const baseVictory = ({
   roles,
   specialCandidates = [],
   mastermindActive = false,
+  lilMonstaInPlay = false,
+  pendingLilMonstaKey = "",
 }) => {
   if (!players.length) return null;
 
@@ -59,7 +63,7 @@ const baseVictory = ({
   );
   const livingDemons = players.filter(
     (player) =>
-      isPlayerActuallyAlive(player, roles) && player.role?.team === "demon",
+      isPlayerActuallyAlive(player, roles) && isPlayerDemon(player, roles),
   );
   const mastermindHold =
     Boolean(mastermindActive) &&
@@ -68,6 +72,9 @@ const baseVictory = ({
   const normalCandidates = [];
   if (
     !livingDemons.length &&
+    !pendingLilMonstaKey &&
+    (!lilMonstaInPlay ||
+      players.some((p) => isPlayerHoldingLilMonsta(p, roles))) &&
     !goodBlocked &&
     !mastermindHold &&
     !atheistInPlay

@@ -1,4 +1,4 @@
-import { getPlayerRealTeam } from "../rules/players";
+import { isPlayerDemon, getPlayerRealTeam } from "../rules/players";
 
 export default {
   id: "alsaahir",
@@ -7,7 +7,7 @@ export default {
     return players.every((player, index) => {
       const team = getPlayerRealTeam(player, roles);
       return (
-        (team === "demon") === (index === demonIndex) &&
+        isPlayerDemon(player, roles) === (index === demonIndex) &&
         (team === "minion") === minionIndexes.includes(index)
       );
     });

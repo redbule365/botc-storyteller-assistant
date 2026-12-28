@@ -714,7 +714,7 @@ export default {
             return;
           if (
             timing === "night" &&
-            reminder.expires === "nextDusk" &&
+            ["dusk", "nextDusk"].includes(reminder.expires) &&
             reminder.storytellerNight < night
           )
             return;
@@ -1415,7 +1415,18 @@ export default {
     state.manualStep = null;
     state.selection = emptySelection();
   },
+  setPendingLilMonsta(state, key) {
+    state.pendingLilMonstaKey = key;
+  },
+  setInitialOutsiders(state, count) {
+    state.initialOutsiderCount = count;
+  },
+  setLilMonstaInPlay(state, value) {
+    state.lilMonstaInPlay = Boolean(value);
+  },
   start(state, initialSetup = []) {
+    state.pendingLilMonstaKey = "";
+    state.initialOutsiderCount = initialSetup.initialOutsiderCount || 0;
     const initialRoleIds = Array.isArray(initialSetup)
       ? initialSetup
       : initialSetup.roleIds || [];

@@ -1231,7 +1231,7 @@
     "firstNightReminder": "Point to 1 evil player. Wake the townsfolk who is evil and show them the 'You are' card and the thumbs down evil sign.",
     "otherNight": 64,
     "otherNightReminder": "If the known evil player has died, point to another evil player. ",
-    "reminders": ["Known"],
+    "reminders": ["Known", "Evil"],
     "setup": true,
     "ability": "You start knowing 1 evil player. If the player you know dies, you learn another evil player tonight. [1 Townsfolk is evil]"
   },
@@ -2050,5 +2050,33 @@
     "remindersGlobal": [],
     "setup": false,
     "ability": "如果你被处决，除三名玩家以外的其他所有玩家均会死亡。倒数十声后，被最多玩家手指指着的玩家死亡。"
+  },
+  {
+    "id": "xaan",
+    "name": "Xaan",
+    "edition": "",
+    "team": "minion",
+    "firstNight": 16,
+    "firstNightReminder": "如果夜晚天数等于初始外来者数量，所有镇民玩家中毒直到下个黄昏。",
+    "otherNight": 8,
+    "otherNightReminder": "如果夜晚天数等于初始外来者数量，所有镇民玩家中毒直到下个黄昏。",
+    "reminders": ["Night 1", "Night 2", "Night 3", "X"],
+    "remindersGlobal": [],
+    "setup": true,
+    "ability": "在等同初始外来者数量的夜晚，所有镇民玩家中毒直到下个黄昏。[任意数量外来者]"
+  },
+  {
+    "id": "lordoftyphon",
+    "name": "Lord of Typhon",
+    "edition": "",
+    "team": "demon",
+    "firstNight": 1,
+    "firstNightReminder": "将位于堤丰之首两侧的对应数量的玩家变成邪恶的爪牙，并分别唤醒他们通知他们的角色和阵营变化。",
+    "otherNight": 31,
+    "otherNightReminder": "唤醒堤丰之首，让他选择一名玩家：他死亡。",
+    "reminders": ["Dead"],
+    "remindersGlobal": [],
+    "setup": true,
+    "ability": "每个夜晚*，你要选择一名玩家：他死亡。[邪恶角色全部邻座，你靠近正中，+1爪牙，-或+任意数量外来者]"
   }
 ]

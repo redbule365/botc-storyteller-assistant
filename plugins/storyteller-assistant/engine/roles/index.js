@@ -1,4 +1,8 @@
 import { COMMON_ROLE_ACTIONS } from "./actions";
+import bountyhunter from "./bountyhunter";
+import xaan from "./xaan";
+import lilmonsta from "./lilmonsta";
+import lordoftyphon from "./lordoftyphon";
 import alhadikhia from "./alhadikhia";
 import amnesiac from "./amnesiac";
 import alchemist from "./alchemist";
@@ -133,6 +137,10 @@ const getSpecialRoleBehaviors = () => ({
   artist,
   assassin: assassinBehavior,
   atheist,
+  bountyhunter,
+  xaan,
+  lilmonsta,
+  lordoftyphon,
   balloonist,
   barber,
   butler,
@@ -249,6 +257,7 @@ const INFORMATION_ROLES = new Set([
   "godfather",
   // Teensyville (No Greater Joy & Laissez un Faire) information roles
   "chambermaid",
+  "bountyhunter",
   "balloonist",
   "amnesiac",
   "fisherman",
