@@ -26,7 +26,7 @@
           'vote-lock': voteLocked,
         },
         pluginPlayerClasses,
-        player.role.team,
+        displayedRole.team,
       ]"
     >
       <div class="shroud" @click="toggleStatus()">
@@ -71,8 +71,8 @@
         :css="isPluginRoleChanging"
       >
         <Token
-          :key="player.role.id"
-          :role="player.role"
+          :key="displayedRole.id"
+          :role="displayedRole"
           :alignment="effectiveAlignment"
           @set-role="handleTokenClick"
         />
@@ -1402,11 +1402,39 @@ export default {
         ? this.player.gainedRole
         : this.player.role;
     },
+    displayedRole() {
+      if (
+        this.isDraggingPerceived &&
+        this.player.gainedRole &&
+        this.player.gainedRole.id
+      ) {
+        return this.player.gainedRole;
+      }
+      return this.player.role;
+    },
     effectiveAlignment() {
       const manualAlignment = [...(this.player.reminders || [])]
         .reverse()
         .find((reminder) => ["good", "evil"].includes(reminder.role));
       if (manualAlignment) return manualAlignment.role;
+      if (
+        this.isDraggingPerceived &&
+        this.player.gainedRole &&
+        this.player.gainedRole.id
+      ) {
+        const roleId = this.player.role && this.player.role.id;
+        if (
+          roleId !== "marionette" &&
+          roleId !== "lunatic" &&
+          ["good", "evil"].includes(this.player.alignment)
+        ) {
+          return this.player.alignment;
+        }
+        const team = this.player.gainedRole.team;
+        if (team === "townsfolk" || team === "outsider") return "good";
+        if (team === "minion" || team === "demon") return "evil";
+        return "";
+      }
       if (isPlayerTheMarionette(this.player, this.$store.state.roles))
         return "evil";
       if (["good", "evil"].includes(this.player.alignment)) {
@@ -1796,17 +1824,17 @@ export default {
       const finishDrag = (shouldApply) => {
         const wasDragging = dragging;
         const targetIndex = shouldApply && dragging ? dropTargetIndex : -1;
-        this.cleanupPerceivedDrag();
-        if (wasDragging) {
-          setTimeout(() => {
-            this.suppressNextBadgeClick = false;
-          }, 0);
-        }
         if (targetIndex >= 0 && targetIndex !== sourceIndex) {
           this.$store.dispatch("applyPerceivedRoleReminder", {
             playerIndex: targetIndex,
             roleId,
           });
+        }
+        this.cleanupPerceivedDrag();
+        if (wasDragging) {
+          setTimeout(() => {
+            this.suppressNextBadgeClick = false;
+          }, 0);
         }
       };
 
@@ -2366,7 +2394,8 @@ export default {
     }
 
     &.is-dragging {
-      opacity: 0.35;
+      opacity: 0;
+      pointer-events: none;
       cursor: grabbing;
 
       .gained-tooltip {
