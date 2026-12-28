@@ -172,7 +172,21 @@ for (const effect of ["", "drunk", "poisoned", "vortox"])
     store.commit("storyteller/setReviewStep", step(store, "dianxiaoer"));
     assert.equal(get(store, "canSelectPlayer")(2), !!effect);
     const i = effect ? 2 : 3;
-    const cards = await act(store, "dianxiaoer", [i, 4]);
+    const x = step(store, "dianxiaoer");
+    await store.dispatch("storyteller/selectPlayer", i);
+    await store.dispatch("storyteller/selectPlayer", 4);
+    assert.equal(get(store, "currentSelection").bmrSecondaryIndex, i);
+    store.commit("storyteller/setSelectionBmrSecondaryIndex", {
+      stepId: x.id,
+      playerIndex: 4,
+    });
+    const cards = buildStepPresetCards({
+      step: x,
+      players,
+      roles,
+      selection: get(store, "currentSelection"),
+    });
+    await store.dispatch("storyteller/completeNightStep", x);
     assert.ok(cards.some((c) => c.content.includes("善良")));
     assert.ok(players[i].reminders.some((m) => m.name === "熟客"));
     assert.ok(players[4].reminders.some((m) => m.name === "醉酒"));
@@ -200,8 +214,17 @@ test("店小二准备阶段配置、切换醉酒与首夜预填", () => {
   assert.ok(players[4].reminders.some((m) => m.name === "醉酒"));
   assert.equal(isPlayerDrunk(players[3], roles), false);
   assert.equal(isPlayerDrunk(players[4], roles), true);
-  store.commit("storyteller/setReviewStep", step(store, "dianxiaoer"));
+  const x = step(store, "dianxiaoer");
+  store.commit("storyteller/setReviewStep", x);
   assert.deepEqual(get(store, "currentSelection").playerIndexes, [3, 4]);
+  assert.equal(get(store, "currentSelection").bmrSecondaryIndex, 4);
+  store.commit("storyteller/setSelectionBmrSecondaryIndex", {
+    stepId: x.id,
+    playerIndex: 3,
+    playerIndexes: get(store, "currentSelection").playerIndexes,
+  });
+  assert.deepEqual(get(store, "currentSelection").playerIndexes, [3, 4]);
+  assert.equal(get(store, "currentSelection").bmrSecondaryIndex, 3);
 });
 test("郎中两夜记录词语", async () => {
   const { store } = scene("langzhong");

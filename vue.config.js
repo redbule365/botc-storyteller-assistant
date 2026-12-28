@@ -86,8 +86,12 @@ class OfflineServiceWorkerPlugin {
               url.startsWith("./js/") ||
               url.startsWith("./css/") ||
               url.startsWith("./fonts/");
+            const isOnDemandOnlyUrl = (url) =>
+              url.startsWith("./static/scripts/");
             const coreUrls = allUrls.filter(isCoreUrl);
-            const optionalUrls = allUrls.filter((url) => !isCoreUrl(url));
+            const optionalUrls = allUrls.filter(
+              (url) => !isCoreUrl(url) && !isOnDemandOnlyUrl(url),
+            );
 
             const swSource = `/* Auto-generated Offline Service Worker */
 const CACHE_PREFIX = "botc-storyteller-";

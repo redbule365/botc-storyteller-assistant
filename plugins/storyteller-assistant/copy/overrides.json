@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-26T18:19:41.781Z",
+  "updatedAt": "2026-12-28T01:53:30.289Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -141,6 +141,10 @@
     },
     "widow": {
       "firstNightReminder": "给寡妇展示魔典，并让她选一名玩家中毒。"
+    },
+    "langzhong": {
+      "firstNightReminder": "让郎中选择一名玩家，告知其能力相关词语。",
+      "otherNightReminder": "让郎中选择一名玩家，告知其能力相关词语。"
     }
   },
   "system": {

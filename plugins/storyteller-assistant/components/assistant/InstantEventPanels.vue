@@ -1504,10 +1504,94 @@
     fallback-icon="theater-masks"
     title="变脸师"
     pill-text="今晚生效"
-    :subtitle="copyText('instantBianlianshiSubMeta')"
   >
+    <template #subtitle>
+      <p v-if="singleBianlianshiActor" class="instant-sub-meta">
+        <SeatText :text="formatPlayerLabel(singleBianlianshiActor.playerIndex)" />
+      </p>
+      <p v-else class="instant-sub-meta">
+        共 {{ bianlianshiWindowInfo.actors.length }} 名变脸师
+      </p>
+    </template>
 
-    <div class="interactive-zone bianlianshi-zone">
+    <template v-if="singleBianlianshiActor">
+      <div
+        v-if="!singleBianlianshiActor.abilityActive"
+        class="alert-pill warning compact"
+      >
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>
+          变脸师当前{{
+            formatBianlianshiHealthStatus(singleBianlianshiActor.healthStatus)
+          }}，今晚可能无法获得能力
+        </span>
+      </div>
+
+      <div class="interactive-zone bianlianshi-zone">
+        <div
+          v-if="singleBianlianshiActor.currentGainedRoleName"
+          class="bianlianshi-meta-row"
+        >
+          <span class="bianlianshi-row-label">当前</span>
+          <span class="bianlianshi-current-chip">
+            {{ singleBianlianshiActor.currentGainedRoleName }}
+          </span>
+        </div>
+
+        <div class="bianlianshi-picker-row">
+          <span class="bianlianshi-row-label">今晚</span>
+          <button
+            type="button"
+            class="hub-btn grow bianlianshi-pick-btn"
+            :class="
+              singleBianlianshiActor.pendingRoleName
+                ? 'is-picked'
+                : 'primary'
+            "
+            :aria-pressed="Boolean(singleBianlianshiActor.pendingRoleName)"
+            @click="
+              $emit(
+                'open-bianlianshi-choice',
+                singleBianlianshiActor.playerIndex,
+              )
+            "
+          >
+            <font-awesome-icon icon="id-badge" />
+            <span>{{
+              singleBianlianshiActor.pendingRoleName || "选择善良角色"
+            }}</span>
+          </button>
+          <button
+            v-if="singleBianlianshiActor.pendingRoleId"
+            type="button"
+            class="hub-btn secondary icon-compact bianlianshi-clear-btn"
+            title="清除"
+            aria-label="清除"
+            @click="clearBianlianshiRole(singleBianlianshiActor.playerIndex)"
+          >
+            <font-awesome-icon icon="times" />
+          </button>
+        </div>
+
+        <div
+          v-if="bianlianshiUsedRoles(singleBianlianshiActor).length"
+          class="bianlianshi-used-row"
+        >
+          <span class="bianlianshi-row-label">已用</span>
+          <div class="bianlianshi-used-list">
+            <span
+              v-for="name in bianlianshiUsedRoles(singleBianlianshiActor)"
+              :key="name"
+              class="bianlianshi-used-chip"
+            >
+              {{ name }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div v-else class="interactive-zone bianlianshi-zone">
       <div
         v-for="actor in bianlianshiWindowInfo.actors"
         :key="actor.playerKey"
@@ -1523,23 +1607,21 @@
           >
             {{ formatBianlianshiHealthStatus(actor.healthStatus) }}
           </span>
-          <span
-            v-else-if="actor.pendingRoleName"
-            class="bianlianshi-status-tag is-pending"
-          >
-            今晚：{{ actor.pendingRoleName }}
+        </div>
+
+        <div v-if="actor.currentGainedRoleName" class="bianlianshi-meta-row">
+          <span class="bianlianshi-row-label">当前</span>
+          <span class="bianlianshi-current-chip">
+            {{ actor.currentGainedRoleName }}
           </span>
         </div>
 
-        <div v-if="actor.currentGainedRoleName" class="bianlianshi-meta-line">
-          当前能力：{{ actor.currentGainedRoleName }}（黄昏失效）
-        </div>
-
         <div class="bianlianshi-picker-row">
+          <span class="bianlianshi-row-label">今晚</span>
           <button
             type="button"
-            class="hub-btn grow"
-            :class="actor.pendingRoleName ? 'primary' : 'secondary'"
+            class="hub-btn grow bianlianshi-pick-btn"
+            :class="actor.pendingRoleName ? 'is-picked' : 'primary'"
             :aria-pressed="Boolean(actor.pendingRoleName)"
             @click="$emit('open-bianlianshi-choice', actor.playerIndex)"
           >
@@ -1549,23 +1631,29 @@
           <button
             v-if="actor.pendingRoleId"
             type="button"
-            class="hub-btn secondary bianlianshi-clear-btn"
+            class="hub-btn secondary icon-compact bianlianshi-clear-btn"
+            title="清除"
+            aria-label="清除"
             @click="clearBianlianshiRole(actor.playerIndex)"
           >
-            <span>清除</span>
+            <font-awesome-icon icon="times" />
           </button>
         </div>
-      </div>
 
-      <div class="hub-actions night-bar">
-        <div class="night-bar-right eviltwin-actions">
-          <button
-            type="button"
-            class="hub-btn primary grow"
-            @click="$emit('close-bianlianshi')"
-          >
-            <span>完成</span>
-          </button>
+        <div
+          v-if="bianlianshiUsedRoles(actor).length"
+          class="bianlianshi-used-row"
+        >
+          <span class="bianlianshi-row-label">已用</span>
+          <div class="bianlianshi-used-list">
+            <span
+              v-for="name in bianlianshiUsedRoles(actor)"
+              :key="name"
+              class="bianlianshi-used-chip"
+            >
+              {{ name }}
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -1743,6 +1831,10 @@ export default {
     },
     bianlianshiRole() {
       return this.roles.get("bianlianshi") || null;
+    },
+    singleBianlianshiActor() {
+      const actors = this.bianlianshiWindowInfo?.actors || [];
+      return actors.length === 1 ? actors[0] : null;
     },
     amnesiacRole() {
       return this.roles.get("amnesiac") || null;
@@ -1969,6 +2061,9 @@ export default {
         roleId: "",
       });
     },
+    bianlianshiUsedRoles(actor) {
+      return (actor?.usedRoleNames || []).filter(Boolean);
+    },
     formatBianlianshiHealthStatus(status) {
       if (status === "drunk") return "醉酒";
       if (status === "poisoned") return "中毒";
@@ -2128,7 +2223,7 @@ export default {
 .bianlianshi-zone {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .bianlianshi-actor-card {
@@ -2155,12 +2250,6 @@ export default {
   padding: 2px 8px;
   border-radius: 99px;
 
-  &.is-pending {
-    background: rgba($gold, 0.24);
-    border: 1px solid rgba($gold-bright, 0.62);
-    color: #fff3cf;
-  }
-
   &.is-inactive {
     background: rgba(180, 126, 48, 0.26);
     border: 1px solid rgba(#f0c36d, 0.52);
@@ -2168,9 +2257,30 @@ export default {
   }
 }
 
-.bianlianshi-meta-line {
+.bianlianshi-row-label {
+  flex: 0 0 auto;
+  min-width: 2.2em;
   font-size: 72%;
+  font-weight: 600;
   color: $ink-muted;
+}
+
+.bianlianshi-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bianlianshi-current-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 72%;
+  font-weight: 600;
+  color: $ink;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba($gold, 0.22);
 }
 
 .bianlianshi-picker-row {
@@ -2179,8 +2289,50 @@ export default {
   gap: 8px;
 }
 
+.bianlianshi-pick-btn.is-picked {
+  color: #fff6df;
+  background: linear-gradient(
+    180deg,
+    rgba($gold, 0.28) 0%,
+    rgba($gold, 0.14) 100%
+  );
+  border: 1px solid rgba($gold-bright, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 214, 0.2);
+
+  &:hover {
+    background: linear-gradient(
+      180deg,
+      rgba($gold, 0.36) 0%,
+      rgba($gold, 0.2) 100%
+    );
+    border-color: rgba($gold-bright, 0.88);
+    color: #fffaf0;
+  }
+}
+
 .bianlianshi-clear-btn {
   flex: 0 0 auto;
-  padding: 0 12px;
+}
+
+.bianlianshi-used-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.bianlianshi-used-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.bianlianshi-used-chip {
+  font-size: 66%;
+  padding: 1px 7px;
+  border-radius: 99px;
+  color: $ink-muted;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba($gold, 0.16);
 }
 </style>

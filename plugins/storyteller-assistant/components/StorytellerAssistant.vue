@@ -70,6 +70,7 @@
         {
           'character-choice-open': showCharacterChoice,
           'is-overview-flipped': isHubFlipped,
+          'is-vote-dial': isVoteDialMode,
           'is-phase-collapsing': phaseTransitionStage === 'collapsing',
           'is-phase-hidden': phaseTransitionStage === 'overlay',
           'is-phase-expanding': phaseTransitionStage === 'expanding',
@@ -85,7 +86,7 @@
           :aria-hidden="isHubFlipped ? 'true' : undefined"
         >
           <!-- Minimal Top Utility Bar -->
-          <header class="hub-top">
+          <header v-if="!isVoteDialMode" class="hub-top">
             <div class="hub-phase">
               <button
                 v-if="canToggleDaySummary"
@@ -192,7 +193,11 @@
             </div>
           </div>
 
-          <div class="hub-ornament top" aria-hidden="true"></div>
+          <div
+            v-if="!isVoteDialMode"
+            class="hub-ornament top"
+            aria-hidden="true"
+          ></div>
 
           <!-- Main Body -->
           <div class="hub-body">
@@ -318,7 +323,11 @@
             </div>
           </div>
 
-          <div class="hub-ornament bottom" aria-hidden="true"></div>
+          <div
+            v-if="!isVoteDialMode"
+            class="hub-ornament bottom"
+            aria-hidden="true"
+          ></div>
         </div>
 
         <div
@@ -567,6 +576,7 @@ export default {
       "isActiveVortox",
       "dayExecutionEntries",
       "dayNominationEntries",
+      "activeVote",
       "isExecutingDay",
       "isExilingDay",
       "isNominatingDay",
@@ -637,6 +647,20 @@ export default {
     },
     isHubFlipped() {
       return this.isNightOverviewOpen || this.isDaySummaryOpen;
+    },
+    isVoteDialMode() {
+      return Boolean(
+        this.storyteller.phase === "day" &&
+          this.activeVote &&
+          !this.isHubFlipped &&
+          !this.isExecutingDay &&
+          !this.isExilingDay &&
+          !this.storyteller.manualStep &&
+          !this.pendingDeathEvent &&
+          !this.isMidgameEvilTwinTask &&
+          !this.isMidgameRedHerringTask &&
+          !this.hasCloseableInstantEventPanel,
+      );
     },
     phaseTitle() {
       if (this.storyteller.phase === "day")
@@ -3272,6 +3296,22 @@ export default {
     min-height: min(44vmin, 340px);
   }
 
+  &.is-vote-dial {
+    width: auto;
+    max-width: min(92vw, 320px);
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+
+    .hub-scrim {
+      inset: -20px;
+    }
+
+    .hub-body {
+      overflow: visible;
+    }
+  }
+
   .hub-flip-stage {
     position: relative;
     display: flex;
@@ -3742,7 +3782,7 @@ export default {
    Responsive Tuning (Landscape & Portrait Tablets + Phones)
    ========================================================= */
 @media (max-width: 560px) {
-  .grimoire-hub {
+  .grimoire-hub:not(.is-vote-dial) {
     width: min(340px, calc(100vw - 26px));
     max-height: 62dvh;
     padding: 10px 12px;
@@ -3750,7 +3790,7 @@ export default {
 }
 
 @media (max-height: 620px) {
-  .grimoire-hub {
+  .grimoire-hub:not(.is-vote-dial) {
     max-height: 68dvh;
     padding: 8px 14px 10px;
   }

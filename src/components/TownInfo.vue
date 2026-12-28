@@ -37,7 +37,18 @@
         @blur="resetCenterInteraction"
       ></button>
     </div>
-    <ul class="info" v-if="players.length">
+    <ul
+      class="info"
+      :class="{ 'is-script-clickable': hasScriptImages }"
+      :role="hasScriptImages ? 'button' : undefined"
+      :tabindex="hasScriptImages ? 0 : undefined"
+      :title="hasScriptImages ? '点击查看剧本图' : undefined"
+      :aria-label="hasScriptImages ? '查看当前剧本图' : undefined"
+      v-if="players.length"
+      @click="openScriptSheet"
+      @keyup.enter="openScriptSheet"
+      @keyup.space.prevent="openScriptSheet"
+    >
       <li
         class="edition"
         :class="['edition-' + edition.id]"
@@ -96,6 +107,7 @@
 <script>
 import gameJSON from "./../game";
 import { mapState } from "vuex";
+import { hasEditionScriptImages } from "../editionsStorage";
 
 export default {
   data() {
@@ -138,6 +150,9 @@ export default {
           this.$store.state.storyteller.editionRevealActive,
       );
     },
+    hasScriptImages() {
+      return hasEditionScriptImages(this.edition);
+    },
   },
   watch: {
     canActivateCenter(active) {
@@ -157,6 +172,10 @@ export default {
       if (this.$plugins) {
         this.$plugins.handleCenterClick(this.$store);
       }
+    },
+    openScriptSheet() {
+      if (!this.hasScriptImages) return;
+      this.$store.commit("toggleModal", "scriptSheet");
     },
   },
 };
@@ -186,6 +205,30 @@ export default {
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 150ms ease;
+
+  &.is-script-clickable {
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(14, 18, 28, 0.46);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+    }
+
+    &:active {
+      transform: scale(0.985);
+    }
+
+    &:focus-visible {
+      outline: none;
+      border-color: rgba(242, 210, 146, 0.82);
+      box-shadow: 0 0 0 2px rgba(242, 210, 146, 0.38);
+    }
+  }
 
   li {
     font-weight: bold;

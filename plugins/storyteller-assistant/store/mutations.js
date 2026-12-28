@@ -1013,9 +1013,13 @@ export default {
       state.selection.playerIndexes = [];
     }
   },
-  setSelectionBmrSecondaryIndex(state, { stepId, playerIndex }) {
+  setSelectionBmrSecondaryIndex(state, { stepId, playerIndex, playerIndexes }) {
     if (state.selection.stepId !== stepId) {
-      state.selection = { ...emptySelection(), stepId };
+      state.selection = {
+        ...emptySelection(),
+        stepId,
+        playerIndexes: Array.isArray(playerIndexes) ? [...playerIndexes] : [],
+      };
     }
     state.selection.bmrSecondaryIndex = Number.isInteger(playerIndex)
       ? playerIndex

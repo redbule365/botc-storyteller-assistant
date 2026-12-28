@@ -48,7 +48,9 @@
               >
                 <span class="sidebar-link-text">角色图鉴</span>
                 <em class="sidebar-count">
-                  {{ encyclopediaStats.developed }}/{{ encyclopediaStats.total }}
+                  {{ encyclopediaStats.developed }}/{{
+                    encyclopediaStats.total
+                  }}
                 </em>
               </button>
             </li>
@@ -114,7 +116,11 @@
               已开发 {{ encyclopediaStats.developed }} /
               {{ encyclopediaStats.total }}
             </span>
-            <span v-else class="sheet-meta-count" :class="{ dirty: hasLocalChanges }">
+            <span
+              v-else
+              class="sheet-meta-count"
+              :class="{ dirty: hasLocalChanges }"
+            >
               共 {{ filteredEditions.length }} 本{{
                 hasLocalChanges ? " · 已修改" : ""
               }}
@@ -259,7 +265,11 @@
                   <span>·</span>
                   <span>{{ edition.level }}</span>
                 </div>
-                <div v-if="isGalleryEditMode" class="tome-actions-row" @click.stop>
+                <div
+                  v-if="isGalleryEditMode"
+                  class="tome-actions-row"
+                  @click.stop
+                >
                   <div class="tome-quick-btns">
                     <button
                       type="button"
@@ -355,7 +365,11 @@
 
         <div class="sidebar-section">
           <div class="sidebar-label"><span>章节目录</span></div>
-          <nav class="sidebar-nav-list" role="tablist" aria-label="剧本配置分区">
+          <nav
+            class="sidebar-nav-list"
+            role="tablist"
+            aria-label="剧本配置分区"
+          >
             <button
               type="button"
               role="tab"
@@ -582,7 +596,9 @@
                     max="20"
                     :value="selectedEdition.minPlayers || ''"
                     placeholder="5"
-                    @input="updateNumberField('minPlayers', $event.target.value)"
+                    @input="
+                      updateNumberField('minPlayers', $event.target.value)
+                    "
                   />
                 </label>
 
@@ -594,7 +610,9 @@
                     max="20"
                     :value="selectedEdition.maxPlayers || ''"
                     placeholder="15"
-                    @input="updateNumberField('maxPlayers', $event.target.value)"
+                    @input="
+                      updateNumberField('maxPlayers', $event.target.value)
+                    "
                   />
                 </label>
               </div>
@@ -673,7 +691,7 @@
                   @click="$refs.coverFileInput.click()"
                 >
                   <font-awesome-icon icon="image" />
-                  <span>上传封面</span>
+                  <span>更新封面</span>
                 </button>
                 <input
                   type="text"
@@ -690,7 +708,9 @@
                       ? '已选择本地图片'
                       : '封面图 URL（https://...）'
                   "
-                  @change="updateField('coverImage', $event.target.value.trim())"
+                  @change="
+                    updateField('coverImage', $event.target.value.trim())
+                  "
                 />
                 <button
                   v-if="selectedEdition.coverImage"
@@ -712,6 +732,83 @@
                   @input="updateField('description', $event.target.value)"
                 ></textarea>
               </label>
+            </section>
+
+            <section class="wiki-section">
+              <h2 class="wiki-h2">剧本图（点击魔典左上角状态栏查看）</h2>
+              <div class="script-images-grid">
+                <div
+                  v-for="sideItem in [
+                    { key: 'back', label: '剧本反面（默认展示）' },
+                    { key: 'front', label: '剧本正面（翻转展示）' },
+                  ]"
+                  :key="sideItem.key"
+                  class="script-image-card"
+                >
+                  <div class="script-image-card-head">
+                    <span class="script-image-label">{{ sideItem.label }}</span>
+                    <button
+                      v-if="getScriptImageValue(sideItem.key)"
+                      type="button"
+                      class="wiki-btn danger compact"
+                      @click="updateScriptImage(sideItem.key, '')"
+                    >
+                      <font-awesome-icon icon="times" />
+                      <span>清除</span>
+                    </button>
+                  </div>
+
+                  <div class="script-image-preview-box">
+                    <img
+                      v-if="getScriptImagePreviewUrl(sideItem.key)"
+                      :src="getScriptImagePreviewUrl(sideItem.key)"
+                      :alt="sideItem.label"
+                      class="script-image-thumb"
+                    />
+                    <span v-else class="script-image-empty">未配置</span>
+                  </div>
+
+                  <div class="cover-input-row">
+                    <input
+                      :ref="`scriptImageInput_${sideItem.key}`"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      class="hidden-input"
+                      @change="onScriptImageFileSelected(sideItem.key, $event)"
+                    />
+                    <button
+                      type="button"
+                      class="wiki-btn"
+                      @click="triggerScriptImageUpload(sideItem.key)"
+                    >
+                      <font-awesome-icon icon="image" />
+                      <span>上传图片</span>
+                    </button>
+                    <input
+                      type="text"
+                      class="wiki-input cover-url-field"
+                      :value="
+                        getScriptImageValue(sideItem.key) &&
+                        !getScriptImageValue(sideItem.key).startsWith('data:')
+                          ? getScriptImageValue(sideItem.key)
+                          : ''
+                      "
+                      :placeholder="
+                        getScriptImageValue(sideItem.key) &&
+                        getScriptImageValue(sideItem.key).startsWith('data:')
+                          ? '已选择本地图片（保存后落盘）'
+                          : '图片路径或 URL（https://...）'
+                      "
+                      @change="
+                        updateScriptImage(
+                          sideItem.key,
+                          $event.target.value.trim(),
+                        )
+                      "
+                    />
+                  </div>
+                </div>
+              </div>
             </section>
           </div>
 
@@ -740,10 +837,7 @@
                     class="role-card readonly"
                     :class="'team-' + team"
                   >
-                    <span
-                      class="role-avatar"
-                      :style="getRoleAvatarStyle(role)"
-                    >
+                    <span class="role-avatar" :style="getRoleAvatarStyle(role)">
                       <span
                         v-if="!getRoleIconUrl(role)"
                         class="avatar-fallback"
@@ -860,10 +954,7 @@
                     ]"
                     @click="toggleRole(role.id)"
                   >
-                    <span
-                      class="role-avatar"
-                      :style="getRoleAvatarStyle(role)"
-                    >
+                    <span class="role-avatar" :style="getRoleAvatarStyle(role)">
                       <span
                         v-if="!getRoleIconUrl(role)"
                         class="avatar-fallback"
@@ -981,11 +1072,7 @@
 
         <div class="wiki-modal-body">
           <ul class="tabs-manage-list">
-            <li
-              v-for="(tab, idx) in tabs"
-              :key="tab.id"
-              class="tab-manage-row"
-            >
+            <li v-for="(tab, idx) in tabs" :key="tab.id" class="tab-manage-row">
               <code class="tab-id-tag">{{ tab.id }}</code>
               <input
                 type="text"
@@ -1021,9 +1108,7 @@
                   :disabled="tab.id === 'all'"
                   @click="toggleTabHidden(tab.id)"
                 >
-                  <font-awesome-icon
-                    :icon="tab.hidden ? 'eye-slash' : 'eye'"
-                  />
+                  <font-awesome-icon :icon="tab.hidden ? 'eye-slash' : 'eye'" />
                 </button>
                 <button
                   type="button"
@@ -1196,6 +1281,7 @@ import {
   normalizeEdition,
   normalizeEditionTabs,
   resetEditionsConfig,
+  resolveScriptImageUrl,
   saveEditionsConfig,
 } from "../../../src/editionsStorage";
 
@@ -1362,9 +1448,7 @@ export default {
       return this.editions.findIndex((e) => e.id === this.selectedId);
     },
     selectedEditionTabIds() {
-      return this.selectedEdition
-        ? getEditionTabIds(this.selectedEdition)
-        : [];
+      return this.selectedEdition ? getEditionTabIds(this.selectedEdition) : [];
     },
     isAutoRoleEdition() {
       return Boolean(
@@ -1379,17 +1463,19 @@ export default {
         grouped[team] = [];
       });
       if (!this.selectedEdition) return grouped;
-      ALL_ROLES.filter((role) => role.edition === this.selectedEdition.id).forEach(
-        (role) => {
-          if (grouped[role.team]) {
-            grouped[role.team].push(role);
-          }
-        },
-      );
+      ALL_ROLES.filter(
+        (role) => role.edition === this.selectedEdition.id,
+      ).forEach((role) => {
+        if (grouped[role.team]) {
+          grouped[role.team].push(role);
+        }
+      });
       return grouped;
     },
     selectedRoleSet() {
-      return new Set((this.selectedEdition && this.selectedEdition.roles) || []);
+      return new Set(
+        (this.selectedEdition && this.selectedEdition.roles) || [],
+      );
     },
     selectedFabledSet() {
       return new Set(
@@ -1630,10 +1716,7 @@ export default {
         const saved = saveEditionsConfig(data.config);
         this.editions = saved.editions;
         this.tabs = saved.tabs;
-        this.projectSnapshot = serializeComparable(
-          saved.editions,
-          saved.tabs,
-        );
+        this.projectSnapshot = serializeComparable(saved.editions, saved.tabs);
         const coverMsg =
           data.savedCovers && data.savedCovers.length
             ? `，落盘 ${data.savedCovers.length} 张封面`
@@ -1747,6 +1830,68 @@ export default {
       };
       reader.readAsDataURL(file);
     },
+    getScriptImageValue(side) {
+      if (
+        !this.selectedEdition ||
+        !this.selectedEdition.scriptImages ||
+        typeof this.selectedEdition.scriptImages[side] !== "string"
+      ) {
+        return "";
+      }
+      return this.selectedEdition.scriptImages[side].trim();
+    },
+    getScriptImagePreviewUrl(side) {
+      return resolveScriptImageUrl(this.getScriptImageValue(side));
+    },
+    triggerScriptImageUpload(side) {
+      const refTarget = this.$refs[`scriptImageInput_${side}`];
+      const inputEl = Array.isArray(refTarget) ? refTarget[0] : refTarget;
+      if (inputEl && typeof inputEl.click === "function") {
+        inputEl.click();
+      }
+    },
+    updateScriptImage(side, value) {
+      const trimmed = typeof value === "string" ? value.trim() : "";
+      this.mutateSelectedEdition((ed) => {
+        const nextImages = {
+          ...(ed.scriptImages && typeof ed.scriptImages === "object"
+            ? ed.scriptImages
+            : {}),
+        };
+        if (trimmed) {
+          nextImages[side] = trimmed;
+        } else {
+          delete nextImages[side];
+        }
+        if (nextImages.back || nextImages.front) {
+          ed.scriptImages = nextImages;
+        } else {
+          delete ed.scriptImages;
+        }
+      });
+    },
+    onScriptImageFileSelected(side, event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        this.$emit("toast", {
+          message: "剧本图不能超过 10MB",
+          type: "error",
+        });
+        event.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        this.updateScriptImage(side, reader.result);
+        this.$emit("toast", {
+          message: side === "back" ? "剧本反面图已更新" : "剧本正面图已更新",
+          type: "success",
+        });
+        event.target.value = "";
+      };
+      reader.readAsDataURL(file);
+    },
     toggleRole(roleId) {
       this.mutateSelectedEdition((ed) => {
         const list = Array.isArray(ed.roles) ? ed.roles.slice() : [];
@@ -1828,9 +1973,7 @@ export default {
       let candidate = cleanBase;
       let counter = 2;
       while (
-        this.editions.some(
-          (e) => e.id !== excludeId && e.id === candidate,
-        )
+        this.editions.some((e) => e.id !== excludeId && e.id === candidate)
       ) {
         candidate = `${cleanBase}_${counter}`;
         counter += 1;
@@ -1949,7 +2092,10 @@ export default {
       ];
       this.newTabLabel = "";
       this.persistChanges();
-      this.$emit("toast", { message: `已新增分类「${label}」`, type: "success" });
+      this.$emit("toast", {
+        message: `已新增分类「${label}」`,
+        type: "success",
+      });
     },
     openImportModal() {
       this.importRawText = "";
@@ -1986,11 +2132,7 @@ export default {
         return;
       }
 
-      if (
-        parsed &&
-        !Array.isArray(parsed) &&
-        Array.isArray(parsed.editions)
-      ) {
+      if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.editions)) {
         this.importPreview = {
           kind: "full-config",
           editions: parsed.editions,
@@ -2078,7 +2220,8 @@ export default {
         const edition = normalizeEdition({
           ...(targetEdition || {}),
           id: nextId,
-          name: meta.name || (targetEdition && targetEdition.name) || "导入剧本",
+          name:
+            meta.name || (targetEdition && targetEdition.name) || "导入剧本",
           author:
             meta.author !== undefined
               ? meta.author
@@ -2097,11 +2240,13 @@ export default {
               : targetEdition
               ? targetEdition.description
               : "",
-          playerRange: (targetEdition && targetEdition.playerRange) || "支持7 - 15",
+          playerRange:
+            (targetEdition && targetEdition.playerRange) || "支持7 - 15",
           level: (targetEdition && targetEdition.level) || "进阶",
           roles: matchedRoles,
           fabled: matchedFabled,
-          coverImage: meta.logo || (targetEdition && targetEdition.coverImage) || "",
+          coverImage:
+            meta.logo || (targetEdition && targetEdition.coverImage) || "",
           isOfficial: false,
           tabs:
             targetEdition &&
@@ -2143,7 +2288,9 @@ export default {
         return;
       }
 
-      const nextEdition = JSON.parse(JSON.stringify(this.importPreview.edition));
+      const nextEdition = JSON.parse(
+        JSON.stringify(this.importPreview.edition),
+      );
       if (this.importKeepUnknown && this.importPreview.unknownIds.length) {
         nextEdition.roles = [
           ...nextEdition.roles,
@@ -2403,7 +2550,9 @@ $team-fabled: #8f6415;
   font-size: 13.5px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
 
   &:hover {
     background: rgba(255, 252, 245, 0.45);
@@ -2640,7 +2789,10 @@ $team-fabled: #8f6415;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
 
   &:hover {
     background: $panel-active;
@@ -2766,12 +2918,15 @@ $team-fabled: #8f6415;
   display: flex;
   flex-direction: column;
   background-color: $panel-bg;
-  background-image:
-    url("./assets/wiki-flower-tr.png"),
+  background-image: url("./assets/wiki-flower-tr.png"),
     url("./assets/wiki-flower-br.png");
   background-repeat: no-repeat, no-repeat;
-  background-position: right top, right bottom;
-  background-size: 185px auto, 195px auto;
+  background-position:
+    right top,
+    right bottom;
+  background-size:
+    185px auto,
+    195px auto;
   border-left: 1px solid $sepia-soft;
   border-right: 1px solid $sepia-soft;
   border-top: 1px solid rgba($sepia-rule, 0.55);
@@ -3326,6 +3481,64 @@ $team-fabled: #8f6415;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.script-images-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.script-image-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 179, 114, 0.24);
+  background: rgba(18, 16, 22, 0.56);
+}
+
+.script-image-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.script-image-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ead7b0;
+}
+
+.script-image-preview-box {
+  width: 100%;
+  height: 180px;
+  border-radius: 8px;
+  border: 1px dashed rgba(214, 179, 114, 0.28);
+  background: rgba(8, 10, 15, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.script-image-thumb {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.script-image-empty {
+  font-size: 12px;
+  color: rgba(234, 215, 176, 0.45);
+}
+
+@media (max-width: 760px) {
+  .script-images-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .hidden-input {

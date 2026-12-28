@@ -340,49 +340,48 @@
     </template>
 
     <template v-else>
-      <div
-        v-if="(activeVote ? !activeVote.isExile : isNominatingDay) && zealotVoteReminder"
-        class="inline-prompt"
-      >
-        <SeatText :text="zealotVoteReminder" />
-      </div>
-      <div v-if="activeVote" class="nomination-card vote-card">
-        <div class="vote-card-head">
-          <span class="vote-card-pair">
-            {{ activeVote.resolvedNominatorIndex + 1 }}号<span
-              class="nomination-arrow-glyph"
-              >→</span
-            >{{ activeVote.resolvedNomineeIndex + 1 }}号
-            <span v-if="activeVote.isExile" class="vote-exile-tag">放逐</span>
-          </span>
-          <button
-            type="button"
-            class="vote-count-ratio"
-            :class="[
-              activeVote.voteCount >= activeVote.threshold
-                ? 'is-valid'
-                : 'is-invalid',
-              { 'is-count-only': activeVote.voteCountOnly },
-            ]"
-            :aria-pressed="String(Boolean(activeVote.voteCountOnly))"
-            :title="
-              activeVote.voteCountOnly
-                ? '切回点圆牌记票型'
-                : '仅计票数（不记录投票人）'
-            "
-            :aria-label="
-              activeVote.voteCountOnly
-                ? '切回点圆牌记票型'
-                : '仅计票数（不记录投票人）'
-            "
-            @click="$store.dispatch('storyteller/toggleActiveVoteCountOnly')"
-          >
-            {{ activeVote.voteCount }} / {{ activeVote.threshold }}
-          </button>
+      <div v-if="activeVote" class="vote-dial-stage">
+        <div
+          v-if="!activeVote.isExile && zealotVoteReminder"
+          class="vote-dial-reminder"
+        >
+          <SeatText :text="zealotVoteReminder" />
         </div>
-        <div class="vote-card-body">
-          <div v-if="activeVote.voteCountOnly" class="vote-count-stepper">
+        <div
+          class="vote-dial"
+          :class="{
+            'is-valid': activeVote.voteCount >= activeVote.threshold,
+            'is-count-only': activeVote.voteCountOnly,
+          }"
+        >
+          <transition-group
+            name="vote-rim-dot"
+            tag="div"
+            class="vote-dial-rim"
+            aria-hidden="true"
+          >
+            <span
+              v-for="marker in voteRimMarkers"
+              :key="marker.index"
+              class="vote-rim-spoke"
+              :style="{ transform: `rotate(${marker.angle}deg)` }"
+            >
+              <span class="vote-rim-spark" />
+            </span>
+          </transition-group>
+
+          <div class="vote-dial-pair">
+            <span>{{ activeVote.resolvedNominatorIndex + 1 }}号</span>
+            <span class="nomination-arrow-glyph">→</span>
+            <span>{{ activeVote.resolvedNomineeIndex + 1 }}号</span>
+            <span v-if="activeVote.isExile" class="vote-exile-tag">放逐</span>
+          </div>
+
+          <div class="vote-dial-rule" aria-hidden="true" />
+
+          <div class="vote-dial-center">
             <button
+              v-if="activeVote.voteCountOnly"
               type="button"
               class="vote-step-btn"
               :disabled="activeVote.voteCount <= 0"
@@ -392,8 +391,38 @@
             >
               <font-awesome-icon icon="minus-circle" />
             </button>
-            <span class="vote-step-value">{{ activeVote.voteCount }}</span>
+
             <button
+              type="button"
+              class="vote-count-ratio"
+              :class="[
+                activeVote.voteCount >= activeVote.threshold
+                  ? 'is-valid'
+                  : 'is-invalid',
+                { 'is-count-only': activeVote.voteCountOnly },
+              ]"
+              :aria-pressed="String(Boolean(activeVote.voteCountOnly))"
+              :title="
+                activeVote.voteCountOnly
+                  ? '切回点圆牌记票型'
+                  : '仅计票数（不记录投票人）'
+              "
+              :aria-label="
+                activeVote.voteCountOnly
+                  ? '切回点圆牌记票型'
+                  : '仅计票数（不记录投票人）'
+              "
+              @click="$store.dispatch('storyteller/toggleActiveVoteCountOnly')"
+            >
+              <span class="vote-count-num">{{ activeVote.voteCount }}</span>
+              <span class="vote-count-sep">/</span>
+              <span class="vote-count-threshold">{{
+                activeVote.threshold
+              }}</span>
+            </button>
+
+            <button
+              v-if="activeVote.voteCountOnly"
               type="button"
               class="vote-step-btn"
               :disabled="activeVote.voteCount >= maxActiveVoteCount"
@@ -404,65 +433,59 @@
               <font-awesome-icon icon="plus-circle" />
             </button>
           </div>
-          <div v-else class="vote-chips">
+
+          <div class="vote-dial-actions">
             <button
-              v-for="i in activeVote.voterIndexes"
-              :key="i"
               type="button"
-              class="vote-chip"
-              @click="
-                $store.dispatch('storyteller/toggleVoteForActiveNomination', i)
-              "
+              class="hub-btn secondary icon-compact vote-dial-btn day-back-btn"
+              :title="undoTooltip"
+              aria-label="返回"
+              :disabled="!canUndo"
+              @click="$emit('previous')"
             >
-              <span class="vote-chip-label">{{ i + 1 }}号</span>
-              <span class="vote-chip-x" aria-hidden="true">×</span>
+              <font-awesome-icon icon="undo" />
             </button>
-            <span v-if="!activeVote.voteCount" class="vote-chips-empty"
-              >点圆牌投票</span
+            <button
+              type="button"
+              class="hub-btn cue icon-compact vote-dial-btn is-confirm"
+              aria-label="完成计票"
+              title="完成计票"
+              @click="$store.dispatch('storyteller/confirmActiveNominationVote')"
             >
+              <font-awesome-icon icon="check" />
+            </button>
+            <button
+              type="button"
+              class="hub-btn secondary icon-compact vote-dial-btn vote-clear-btn"
+              :class="{ 'is-empty': activeVote.voteCount <= 0 }"
+              :disabled="activeVote.voteCount <= 0"
+              :tabindex="activeVote.voteCount > 0 ? 0 : -1"
+              :aria-hidden="activeVote.voteCount <= 0 ? 'true' : undefined"
+              :title="activeVote.voteCountOnly ? '清零票数' : '清除已选投票人'"
+              :aria-label="
+                activeVote.voteCountOnly ? '清零票数' : '清除已选投票人'
+              "
+              @click="$store.dispatch('storyteller/clearActiveNominationVotes')"
+            >
+              <font-awesome-icon icon="trash-alt" />
+            </button>
           </div>
-          <button
-            v-if="activeVote.voteCount > 0"
-            type="button"
-            class="vote-clear-btn"
-            :title="activeVote.voteCountOnly ? '清零票数' : '清除已选投票人'"
-            :aria-label="
-              activeVote.voteCountOnly ? '清零票数' : '清除已选投票人'
-            "
-            @click="$store.dispatch('storyteller/clearActiveNominationVotes')"
-          >
-            <font-awesome-icon icon="trash-alt" />
-          </button>
-        </div>
-        <div class="vote-card-footer">
-          <button
-            type="button"
-            class="hub-btn secondary icon-compact vote-footer-btn day-back-btn"
-            :title="undoTooltip"
-            aria-label="返回"
-            :disabled="!canUndo"
-            @click="$emit('previous')"
-          >
-            <font-awesome-icon icon="undo" />
-          </button>
-          <button
-            type="button"
-            class="hub-btn cue icon-compact vote-footer-btn is-confirm"
-            aria-label="完成计票"
-            title="完成计票"
-            @click="$store.dispatch('storyteller/confirmActiveNominationVote')"
-          >
-            <font-awesome-icon icon="check" />
-          </button>
         </div>
       </div>
 
-      <div v-if="potentialEnd" class="alert-pill warning">
+      <div
+        v-if="!activeVote && isNominatingDay && zealotVoteReminder"
+        class="inline-prompt"
+      >
+        <SeatText :text="zealotVoteReminder" />
+      </div>
+
+      <div v-if="!activeVote && potentialEnd" class="alert-pill warning">
         <font-awesome-icon icon="exclamation-triangle" />
         <SeatText :text="potentialEnd" />
       </div>
 
-      <div v-if="allDayStatusBadges.length" class="tb-day-badges">
+      <div v-if="!activeVote && allDayStatusBadges.length" class="tb-day-badges">
         <span
           v-for="badge in allDayStatusBadges"
           :key="badge.id"
@@ -769,6 +792,22 @@ export default {
     ]),
     maxActiveVoteCount() {
       return (this.players || []).filter(canVote).length;
+    },
+    voteRimMarkers() {
+      if (
+        !this.activeVote ||
+        this.activeVote.voteCountOnly ||
+        !this.players?.length
+      ) {
+        return [];
+      }
+      const total = this.players.length;
+      return (this.activeVote.voterIndexes || [])
+        .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < total)
+        .map((idx) => ({
+          index: idx,
+          angle: (idx / total) * 360,
+        }));
     },
     isPeacefulDayOption() {
       return Boolean(
@@ -1650,104 +1689,259 @@ export default {
   background: rgba(10, 12, 20, 0.42);
 }
 
-.vote-card {
-  gap: 0;
-  padding: 0;
-  border-radius: 10px;
-  border: 1px solid rgba($gold, 0.34);
-  background: linear-gradient(
-    180deg,
-    rgba(20, 18, 28, 0.86),
-    rgba(11, 11, 18, 0.92)
+.vote-dial-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.vote-dial-reminder {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(84vw, 280px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba($gold-bright, 0.42);
+  background: rgba(14, 12, 22, 0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.52);
+  color: $gold-bright;
+  font-size: 62%;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.vote-dial {
+  position: relative;
+  width: clamp(208px, 34vmin, 260px);
+  height: clamp(208px, 34vmin, 260px);
+  padding: 24px 16px 20px;
+  border-radius: 50%;
+  border: 1.5px solid rgba($gold, 0.58);
+  background: radial-gradient(
+    circle at 50% 34%,
+    rgba(28, 24, 38, 0.95) 0%,
+    rgba(12, 11, 18, 0.97) 74%
   );
   box-shadow:
-    inset 0 1px 0 rgba($gold-bright, 0.14),
-    0 8px 22px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(8px);
-  overflow: hidden;
-}
-
-.vote-card-head {
+    inset 0 1px 0 rgba($gold-bright, 0.24),
+    0 14px 34px rgba(0, 0, 0, 0.64),
+    0 0 24px rgba($gold, 0.14);
+  backdrop-filter: blur(10px);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 13px 7px;
-  border-bottom: 1px solid rgba($gold, 0.14);
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    border-color 200ms ease,
+    box-shadow 220ms ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 1px solid rgba($gold-bright, 0.2);
+    pointer-events: none;
+    transition: border-color 200ms ease;
+  }
+
+  &.is-valid {
+    border-color: rgba(#6ee7b7, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(#a7f3d0, 0.28),
+      0 14px 34px rgba(0, 0, 0, 0.66),
+      0 0 26px rgba(#34d399, 0.22);
+
+    &::before {
+      border-color: rgba(#6ee7b7, 0.26);
+    }
+
+    .vote-rim-spark {
+      background: #ecfdf5;
+      box-shadow:
+        0 0 6px #6ee7b7,
+        0 0 14px rgba(#34d399, 0.85);
+
+      &::after {
+        background: radial-gradient(
+          circle,
+          rgba(#6ee7b7, 0.75) 0%,
+          rgba(#34d399, 0) 70%
+        );
+      }
+    }
+  }
 }
 
-.vote-card-pair {
+.vote-dial-rim {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: vote-rim-twinkle 1.7s ease-in-out infinite;
+}
+
+.vote-rim-spoke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.vote-rim-spark {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 1.5px;
+  background: #fff6dc;
+  box-shadow:
+    0 0 6px $gold-bright,
+    0 0 13px rgba($gold, 0.88);
+  transition:
+    background-color 200ms ease,
+    box-shadow 220ms ease;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      rgba($gold-bright, 0.72) 0%,
+      rgba($gold, 0) 70%
+    );
+  }
+}
+
+.vote-rim-dot-enter-active,
+.vote-rim-dot-leave-active {
+  transition: opacity 180ms ease;
+
+  .vote-rim-spark {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.vote-rim-dot-enter,
+.vote-rim-dot-leave-to {
+  opacity: 0;
+
+  .vote-rim-spark {
+    transform: translate(-50%, -50%) rotate(45deg) scale(0.2);
+  }
+}
+
+@keyframes vote-rim-twinkle {
+  0%,
+  100% {
+    opacity: 0.62;
+    filter: brightness(0.92);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.28);
+  }
+}
+
+.vote-dial-pair {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  font-size: 72%;
+  justify-content: center;
+  gap: 3px;
+  font-size: 76%;
   font-weight: 700;
   color: $ink;
   line-height: 1.2;
+  letter-spacing: 0.02em;
 }
 
 .vote-exile-tag {
-  margin-left: 5px;
+  margin-left: 4px;
   color: $gold-bright;
   font-size: 80%;
   font-weight: 600;
 }
 
-.vote-card-body {
-  position: relative;
+.vote-dial-rule {
+  width: 56px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba($gold-bright, 0.48),
+    transparent
+  );
+  flex-shrink: 0;
 }
 
-.vote-clear-btn {
-  position: absolute;
-  right: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: rgba(246, 239, 224, 0.5);
-  font-size: 66%;
-  display: inline-flex;
+.vote-dial-center {
+  display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease;
-
-  &:hover {
-    color: $gold-bright;
-    background: rgba($gold, 0.16);
-  }
+  gap: 10px;
+  min-height: 44px;
 }
 
 .vote-count-ratio {
-  margin: 0 -6px 0 0;
-  padding: 2px 6px;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 4px 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: 999px;
   background: transparent;
   font-family: inherit;
-  font-size: 74%;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.03em;
-  line-height: 1.2;
+  line-height: 1;
   cursor: pointer;
   transition:
     color 180ms ease,
     background-color 140ms ease,
     box-shadow 140ms ease;
 
+  .vote-count-num {
+    font-size: 175%;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .vote-count-sep {
+    font-size: 105%;
+    font-weight: 600;
+    opacity: 0.45;
+    margin: 0 1px;
+  }
+
+  .vote-count-threshold {
+    font-size: 118%;
+    font-weight: 700;
+    opacity: 0.72;
+  }
+
   &.is-invalid {
-    color: #9e988d;
+    color: $ink;
   }
 
   &.is-valid {
     color: #6ee7b7;
+    text-shadow: 0 0 14px rgba(#34d399, 0.34);
   }
 
   &:hover {
@@ -1769,143 +1963,80 @@ export default {
   }
 }
 
-.vote-count-stepper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 36px;
-  padding: 8px 34px;
-}
-
 .vote-step-btn {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: rgba($gold-bright, 0.82);
-  font-size: 86%;
+  color: rgba($gold-bright, 0.86);
+  font-size: 96%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition:
     color 140ms ease,
     transform 110ms ease;
 
   &:hover:not(:disabled) {
     color: #fff8e7;
-    transform: scale(1.08);
+    transform: scale(1.1);
   }
 
   &:active:not(:disabled) {
-    transform: scale(0.95);
+    transform: scale(0.94);
   }
 
   &:disabled {
-    opacity: 0.28;
+    opacity: 0.24;
     cursor: not-allowed;
   }
 }
 
-.vote-step-value {
-  min-width: 26px;
-  text-align: center;
-  font-size: 92%;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: $ink;
-}
-
-.vote-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 2px 6px;
-  min-height: 36px;
-  padding: 8px 34px;
-}
-
-.vote-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  height: 22px;
-  padding: 0 7px;
-  border: none;
-  border-radius: 3px;
-  background: transparent;
-  color: rgba(246, 239, 224, 0.68);
-  font-size: 56%;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-
-  .vote-chip-label {
-    transition: transform 140ms ease;
-  }
-
-  .vote-chip-x {
-    position: absolute;
-    right: 3px;
-    opacity: 0;
-    font-size: 112%;
-    line-height: 1;
-    color: rgba($gold-bright, 0.85);
-    pointer-events: none;
-    transition: opacity 140ms ease;
-  }
-
-  &:hover {
-    background: rgba($gold, 0.14);
-    color: #fff8e7;
-
-    .vote-chip-label {
-      transform: translateX(-4px);
-    }
-
-    .vote-chip-x {
-      opacity: 1;
-    }
-  }
-}
-
-.vote-chips-empty {
-  font-size: 60%;
-  color: rgba(246, 239, 224, 0.45);
-  letter-spacing: 0.04em;
-}
-
-.vote-card-footer {
+.vote-dial-actions {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 8px 12px 10px;
-  border-top: 1px solid rgba($gold, 0.14);
+  margin-top: 2px;
 }
 
-.vote-footer-btn {
-  min-height: 34px;
-  height: 34px;
-  min-width: 34px;
-  width: 34px;
+.vote-dial-btn {
+  min-height: 32px;
+  height: 32px;
+  min-width: 32px;
+  width: 32px;
   padding: 0;
-  font-size: 64%;
+  border-radius: 50%;
+  font-size: 62%;
 
   &.is-confirm {
     width: auto;
-    min-width: 54px;
+    min-width: 48px;
     padding: 0 14px;
+    border-radius: 999px;
+  }
+
+  &.vote-clear-btn {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: rgba($ink-muted, 0.85);
+
+    &:hover:not(:disabled) {
+      border-color: transparent;
+      background: rgba($gold, 0.14);
+      color: $gold-bright;
+    }
+
+    &.is-empty {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
   }
 }
 .nomination-card-head {

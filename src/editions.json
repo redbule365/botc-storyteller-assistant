@@ -266,7 +266,11 @@
       "nodashii",
       "vortox"
     ],
-    "isOfficial": false
+    "isOfficial": false,
+    "scriptImages": {
+      "back": "static/scripts/jcj-back.jpg?v=f732ecec",
+      "front": "static/scripts/jcj-front.jpg?v=7bbe5c16"
+    }
   },
   {
     "id": "swds",

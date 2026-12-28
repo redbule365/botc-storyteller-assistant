@@ -39,6 +39,7 @@
     <FabledModal />
     <RolesModal />
     <ReferenceModal />
+    <ScriptSheetModal />
     <NightOrderModal />
     <VoteHistoryModal />
     <GameStateModal />
@@ -58,6 +59,7 @@ import RolesModal from "./components/modals/RolesModal";
 import EditionModal from "./components/modals/EditionModal";
 import Intro from "./components/Intro";
 import ReferenceModal from "./components/modals/ReferenceModal";
+import ScriptSheetModal from "./components/modals/ScriptSheetModal";
 import Vote from "./components/Vote";
 import Gradients from "./components/Gradients";
 import NightOrderModal from "./components/modals/NightOrderModal";
@@ -74,6 +76,7 @@ export default {
     NightOrderModal,
     Vote,
     ReferenceModal,
+    ScriptSheetModal,
     Intro,
     TownInfo,
     TownSquare,

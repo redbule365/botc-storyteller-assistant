@@ -139,6 +139,7 @@ export default {
         });
         if (resolved && resolved.valid) {
           let prefillIndexes = resolved.playerIndexes;
+          let prefillBmrSecondaryIndex = -1;
           if (
             step.roleId === "dianxiaoer" &&
             resolved.playerIndexes.length === 2
@@ -152,11 +153,13 @@ export default {
               (idx) => idx !== drunkIdx,
             );
             prefillIndexes = [guestIdx, drunkIdx];
+            prefillBmrSecondaryIndex = drunkIdx;
           }
           base = {
             ...emptySelection(),
             stepId: step.id,
             playerIndexes: prefillIndexes,
+            bmrSecondaryIndex: prefillBmrSecondaryIndex,
             characterId: resolved.characterId,
             librarianZeroOutsiders: Boolean(resolved.zeroOutsiders),
           };

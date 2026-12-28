@@ -7,7 +7,11 @@ import session from "./modules/session";
 import pluginHost from "../pluginHost";
 import plugins from "../../plugins";
 import editionJSON from "../editions.json";
-import { getEditions, getEditionById } from "../editionsStorage";
+import {
+  getEditions,
+  getEditionById,
+  subscribeEditionsStorage,
+} from "../editionsStorage";
 import rolesJSON from "../roles.json";
 import fabledJSON from "../fabled.json";
 import jinxesJSON from "../hatred.json";
@@ -127,6 +131,7 @@ const store = new Vuex.Store({
       reminder: false,
       role: false,
       roles: false,
+      scriptSheet: false,
       voteHistory: false,
     },
     edition: getEditionById("tb") || getEditions()[0] || editionJSONbyId.get("tb"),
@@ -510,8 +515,24 @@ const store = new Vuex.Store({
         });
       }
     },
+    syncCurrentEditionFromStorage(state) {
+      if (!state.edition || !state.edition.id || state.edition.id === "custom") {
+        return;
+      }
+      const latest = getEditionById(state.edition.id);
+      if (!latest) return;
+      state.edition = {
+        ...state.edition,
+        scriptImages: latest.scriptImages ? { ...latest.scriptImages } : undefined,
+        coverImage: latest.coverImage,
+      };
+    },
   },
   plugins: [persistence, socket],
+});
+
+subscribeEditionsStorage(() => {
+  store.commit("syncCurrentEditionFromStorage");
 });
 
 pluginHost.registerAll(plugins);

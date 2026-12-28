@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
@@ -22,9 +23,13 @@ const EDITIONS_ASSETS_DIR = path.resolve(
   __dirname,
   "../../../src/assets/editions",
 );
+const SCRIPT_IMAGES_DIR = path.resolve(
+  __dirname,
+  "../../../public/static/scripts",
+);
 const EDITIONS_API_PATH = "/__storyteller_copy_api/editions";
 
-const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_BODY_BYTES = 24 * 1024 * 1024;
 
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -205,7 +210,9 @@ const sanitizeEditionTabsPayload = (rawTabs) => {
   const source = Array.isArray(rawTabs) ? rawTabs : [];
   const seen = new Set();
   const tabs = [];
-  const customAll = source.find((item) => isPlainObject(item) && item.id === "all");
+  const customAll = source.find(
+    (item) => isPlainObject(item) && item.id === "all",
+  );
   tabs.push({
     id: "all",
     label:
@@ -315,6 +322,21 @@ const sanitizeEditionsArrayPayload = (rawEditions) => {
     }
     if (typeof raw.coverImage === "string" && raw.coverImage.trim()) {
       next.coverImage = raw.coverImage.trim();
+    }
+    if (isPlainObject(raw.scriptImages)) {
+      const back =
+        typeof raw.scriptImages.back === "string"
+          ? raw.scriptImages.back.trim()
+          : "";
+      const front =
+        typeof raw.scriptImages.front === "string"
+          ? raw.scriptImages.front.trim()
+          : "";
+      if (back || front) {
+        next.scriptImages = {};
+        if (back) next.scriptImages.back = back;
+        if (front) next.scriptImages.front = front;
+      }
     }
     editions.push(next);
   });
@@ -434,6 +456,144 @@ const persistCoverImages = async (editions) => {
   }
 
   return { savedCovers, failedCovers };
+};
+
+const detectImageExtension = (source, buffer) => {
+  if (typeof source === "string" && source.startsWith("data:image/")) {
+    const mimeMatch = source.match(/^data:image\/([a-z0-9.+-]+);/i);
+    if (mimeMatch) {
+      const subtype = mimeMatch[1].toLowerCase();
+      if (subtype === "jpeg" || subtype === "jpg") return "jpg";
+      if (subtype === "png") return "png";
+      if (subtype === "webp") return "webp";
+      if (subtype === "gif") return "gif";
+    }
+  }
+  if (Buffer.isBuffer(buffer) && buffer.length >= 12) {
+    if (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47
+    ) {
+      return "png";
+    }
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return "jpg";
+    }
+    if (
+      buffer.slice(0, 4).toString("ascii") === "RIFF" &&
+      buffer.slice(8, 12).toString("ascii") === "WEBP"
+    ) {
+      return "webp";
+    }
+    if (buffer.slice(0, 4).toString("ascii") === "GIF8") {
+      return "gif";
+    }
+  }
+  if (typeof source === "string" && /^https?:\/\//i.test(source)) {
+    try {
+      const ext = path.extname(new URL(source).pathname).toLowerCase();
+      if (ext === ".jpeg" || ext === ".jpg") return "jpg";
+      if (ext === ".png") return "png";
+      if (ext === ".webp") return "webp";
+      if (ext === ".gif") return "gif";
+    } catch (e) {
+      // ignore invalid URL
+    }
+  }
+  return "jpg";
+};
+
+const persistScriptImages = async (editions) => {
+  const savedScriptImages = [];
+  const failedScriptImages = [];
+  if (!fs.existsSync(SCRIPT_IMAGES_DIR)) {
+    fs.mkdirSync(SCRIPT_IMAGES_DIR, { recursive: true });
+  }
+
+  const sides = ["back", "front"];
+  for (let i = 0; i < editions.length; i += 1) {
+    const edition = editions[i];
+    if (!isPlainObject(edition.scriptImages)) continue;
+    const safeId = edition.id.replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!safeId) continue;
+
+    for (let s = 0; s < sides.length; s += 1) {
+      const side = sides[s];
+      const value = edition.scriptImages[side];
+      if (typeof value !== "string" || !value.trim()) continue;
+
+      let buffer = null;
+      if (value.startsWith("data:image/")) {
+        const commaIdx = value.indexOf(",");
+        if (commaIdx > -1) {
+          try {
+            buffer = Buffer.from(value.slice(commaIdx + 1), "base64");
+          } catch (err) {
+            failedScriptImages.push({
+              id: edition.id,
+              side,
+              error: err.message,
+            });
+            continue;
+          }
+        }
+      } else if (/^https?:\/\//i.test(value)) {
+        try {
+          buffer = await downloadBinaryBuffer(value);
+        } catch (err) {
+          failedScriptImages.push({
+            id: edition.id,
+            side,
+            error: err.message,
+          });
+          continue;
+        }
+      } else {
+        continue;
+      }
+
+      if (buffer && buffer.length > 0) {
+        try {
+          const ext = detectImageExtension(value, buffer);
+          const fileName = `${safeId}-${side}.${ext}`;
+          const targetFile = path.join(SCRIPT_IMAGES_DIR, fileName);
+          ["jpg", "png", "webp", "gif"].forEach((candidateExt) => {
+            if (candidateExt === ext) return;
+            const stalePath = path.join(
+              SCRIPT_IMAGES_DIR,
+              `${safeId}-${side}.${candidateExt}`,
+            );
+            if (fs.existsSync(stalePath)) {
+              try {
+                fs.unlinkSync(stalePath);
+              } catch (e) {
+                // ignore stale file cleanup error
+              }
+            }
+          });
+          fs.writeFileSync(targetFile, buffer);
+          const versionHash = crypto
+            .createHash("sha256")
+            .update(buffer)
+            .digest("hex")
+            .slice(0, 8);
+          edition.scriptImages[side] =
+            `static/scripts/${fileName}?v=${versionHash}`;
+          savedScriptImages.push(`${edition.id}:${side}`);
+        } catch (err) {
+          failedScriptImages.push({
+            id: edition.id,
+            side,
+            error: err.message,
+          });
+        }
+      }
+    }
+  }
+
+  return { savedScriptImages, failedScriptImages };
 };
 
 const sendJson = (res, statusCode, payload) => {
@@ -584,6 +744,8 @@ const createCopyAdminMiddleware = () => (req, res, next) => {
           const tabs = sanitizeEditionTabsPayload(source.tabs);
           const { savedCovers, failedCovers } =
             await persistCoverImages(editions);
+          const { savedScriptImages, failedScriptImages } =
+            await persistScriptImages(editions);
           fs.writeFileSync(
             EDITIONS_FILE,
             `${JSON.stringify(editions, null, 2)}\n`,
@@ -600,6 +762,8 @@ const createCopyAdminMiddleware = () => (req, res, next) => {
             tabsFilePath: EDITION_TABS_DISPLAY_PATH,
             savedCovers,
             failedCovers,
+            savedScriptImages,
+            failedScriptImages,
             config: {
               version: 1,
               updatedAt: new Date().toISOString(),

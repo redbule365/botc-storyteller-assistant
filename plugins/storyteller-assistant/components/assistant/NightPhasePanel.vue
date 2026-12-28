@@ -555,12 +555,6 @@
               <span>{{ fearmongerAnnounceNotice.text }}</span>
             </div>
             <div
-              v-if="currentStep.roleId === 'dianxiaoer'"
-              class="inline-prompt"
-            >
-              {{ copyText("nightDianxiaoerPrompt") }}
-            </div>
-            <div
               v-for="choice in roleChoices"
               :key="choice.key"
               class="inline-prompt"
@@ -641,7 +635,7 @@
                         ? effectiveInnkeeperDrunkIndex === idx
                         : null
                     "
-                    @click="
+                    @click.stop="
                       innkeeperDrunkChoiceVisible && setBmrSecondaryIndex(idx)
                     "
                     @keydown.enter.prevent="
@@ -2514,7 +2508,8 @@ export default {
     },
     innkeeperDrunkChoiceVisible() {
       return Boolean(
-        this.currentStep?.action?.selectionMode === "innkeeper" &&
+        (this.currentStep?.action?.selectionMode === "innkeeper" ||
+          this.currentStep?.roleId === "dianxiaoer") &&
           (this.currentSelection.playerIndexes || []).length === 2,
       );
     },
@@ -2718,6 +2713,10 @@ export default {
       this.$store.commit("storyteller/setSelectionBmrSecondaryIndex", {
         stepId: this.currentStep.id,
         playerIndex,
+        playerIndexes:
+          this.currentSelection?.stepId === this.currentStep.id
+            ? this.currentSelection.playerIndexes
+            : undefined,
       });
     },
     togglePoCharge() {

@@ -2506,6 +2506,12 @@ export default {
           stepId: step.id,
           playerIndexes: [...prefilledSelection.playerIndexes],
         });
+        if (prefilledSelection.bmrSecondaryIndex >= 0) {
+          commit("setSelectionBmrSecondaryIndex", {
+            stepId: step.id,
+            playerIndex: prefilledSelection.bmrSecondaryIndex,
+          });
+        }
         if (prefilledSelection.characterId) {
           commit("setSelectionCharacter", {
             stepId: step.id,
@@ -2659,7 +2665,10 @@ export default {
       }
     }
 
-    if (action.selectionMode === "innkeeper") {
+    if (
+      action.selectionMode === "innkeeper" ||
+      step.roleId === "dianxiaoer"
+    ) {
       if (selected.length < 2) {
         commit("setSelectionBmrSecondaryIndex", {
           stepId: step.id,

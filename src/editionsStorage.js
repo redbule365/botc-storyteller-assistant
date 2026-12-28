@@ -35,6 +35,47 @@ const dedupeStrings = (list) => {
   return result;
 };
 
+const normalizeScriptImages = (raw) => {
+  if (!isPlainObject(raw)) return null;
+  const back = typeof raw.back === "string" ? raw.back.trim() : "";
+  const front = typeof raw.front === "string" ? raw.front.trim() : "";
+  if (!back && !front) return null;
+  const result = {};
+  if (back) result.back = back;
+  if (front) result.front = front;
+  return result;
+};
+
+export const resolveScriptImageUrl = (url) => {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (/^(https?:|data:|blob:|\/)/i.test(trimmed)) {
+    return trimmed;
+  }
+  const base =
+    typeof process !== "undefined" &&
+    process.env &&
+    typeof process.env.BASE_URL === "string"
+      ? process.env.BASE_URL
+      : "/";
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  return `${normalizedBase}${trimmed.replace(/^\.?\//, "")}`;
+};
+
+export const hasEditionScriptImages = (edition) => {
+  if (!edition || !isPlainObject(edition.scriptImages)) return false;
+  const back =
+    typeof edition.scriptImages.back === "string"
+      ? edition.scriptImages.back.trim()
+      : "";
+  const front =
+    typeof edition.scriptImages.front === "string"
+      ? edition.scriptImages.front.trim()
+      : "";
+  return Boolean(back || front);
+};
+
 export const isMediumEdition = (edition) => {
   if (!edition) return false;
   if (edition.isMedium) return true;
@@ -79,9 +120,8 @@ export const matchesEditionTab = (edition, tabId) => {
 };
 
 export const normalizeEditionTabs = (rawTabs) => {
-  const source = Array.isArray(rawTabs) && rawTabs.length
-    ? rawTabs
-    : defaultEditionTabsJSON;
+  const source =
+    Array.isArray(rawTabs) && rawTabs.length ? rawTabs : defaultEditionTabsJSON;
   const seen = new Set();
   const normalized = [];
 
@@ -200,6 +240,10 @@ export const normalizeEdition = (raw, fallbackIndex = 0) => {
   if (typeof raw.coverImage === "string" && raw.coverImage.trim()) {
     next.coverImage = raw.coverImage.trim();
   }
+  const scriptImages = normalizeScriptImages(raw.scriptImages);
+  if (scriptImages) {
+    next.scriptImages = scriptImages;
+  }
 
   return next;
 };
@@ -242,11 +286,14 @@ export const sanitizeEditionsConfig = (raw) => {
 
 export const mergeMissingDefaultEditions = (editions) => {
   const list = Array.isArray(editions) ? [...editions] : [];
-  const existingIds = new Set(list.map((item) => item.id));
+  const existingById = new Map(list.map((item) => [item.id, item]));
   normalizeEditionsList(cloneDeep(defaultEditionsJSON)).forEach((builtin) => {
-    if (!existingIds.has(builtin.id)) {
+    const existing = existingById.get(builtin.id);
+    if (!existing) {
       list.push(builtin);
-      existingIds.add(builtin.id);
+      existingById.set(builtin.id, builtin);
+    } else if (!hasEditionScriptImages(existing) && builtin.scriptImages) {
+      existing.scriptImages = cloneDeep(builtin.scriptImages);
     }
   });
   return list;
@@ -273,10 +320,14 @@ export const saveEditionsConfig = (config) => {
   const sanitized = sanitizeEditionsConfig(config);
   sanitized.updatedAt = new Date().toISOString();
   if (typeof window !== "undefined" && window.localStorage) {
-    window.localStorage.setItem(
-      EDITIONS_STORAGE_KEY,
-      JSON.stringify(sanitized),
-    );
+    try {
+      window.localStorage.setItem(
+        EDITIONS_STORAGE_KEY,
+        JSON.stringify(sanitized),
+      );
+    } catch (e) {
+      // Ignore localStorage quota errors (e.g. pending large base64 script images before saving to disk)
+    }
   }
   return sanitized;
 };
