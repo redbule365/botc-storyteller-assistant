@@ -652,6 +652,14 @@ export default {
   }
 }
 
+#townsquare.square > .circle > li.lilmonsta-holder {
+  z-index: 22 !important;
+}
+
+#townsquare.square > .circle > li.lilmonsta-holder:hover {
+  z-index: 26 !important;
+}
+
 #townsquare.square > .circle > li.menu-open,
 #townsquare.square > .circle > li.menu-open:hover,
 #townsquare.square > .circle > li.menu-open.status-fx-active,

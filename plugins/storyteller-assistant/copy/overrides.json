@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T01:53:30.289Z",
+  "updatedAt": "2026-12-29T15:48:33.894Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -93,8 +93,8 @@
       "otherNightReminder": "夜晚死亡触发，选择一名玩家得知他的角色。\n"
     },
     "balloonist": {
-      "firstNightReminder": "说书人选择一名玩家，并告知气球驾驶员",
-      "otherNightReminder": "说书人选择一名玩家，并告知气球驾驶员"
+      "firstNightReminder": "选择一名玩家并告知气球驾驶员。",
+      "otherNightReminder": "选择一名角色类型与上一晚不同的玩家"
     },
     "courtier": {
       "firstNightReminder": "侍臣可以选择一个角色，当晚开始醉酒三夜三天。",
@@ -175,6 +175,7 @@
     "helperLunaticPoNormalHeadline": "疯子{{perceived}}：点选 1 名目标或憋刀",
     "helperLunaticSelectHeadline": "疯子{{perceived}}：点选 {{count}} 名目标",
     "helperPrevNightNoRepeatDetail": "上夜目标：{{player}}",
-    "nightFollowUpSnakeCharmerOldDemonReminder": "唤醒 {{target}}，告知其现在是{{alignment}}的{{roleName}}"
+    "nightFollowUpSnakeCharmerOldDemonReminder": "唤醒 {{target}}，告知其现在是{{alignment}}的{{roleName}}",
+    "helperBalloonistOtherHeadline": "上一晚选择的角色类型：{{lastTeam}}"
   }
 }

@@ -2,18 +2,18 @@
   <div class="night-overview-back">
     <header class="hub-top overview-back-top">
       <div class="hub-phase">
-        <span class="phase-dot" aria-hidden="true">
-          <font-awesome-icon :icon="phaseIcon" />
-        </span>
-        <strong class="phase-label">{{ phaseTitle }}</strong>
         <button
           type="button"
-          class="phase-count is-interactive"
+          class="phase-toggle-btn is-open"
+          aria-expanded="true"
           title="翻回当前步骤"
           aria-label="翻回当前步骤"
           @click="$emit('close')"
         >
-          {{ progress.current }}/{{ progress.total }}
+          <span class="phase-dot" aria-hidden="true">
+            <font-awesome-icon :icon="phaseIcon" />
+          </span>
+          <strong class="phase-label">{{ phaseTitle }}</strong>
         </button>
       </div>
       <button
@@ -173,6 +173,25 @@ export default {
   min-width: 0;
 }
 
+.phase-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: opacity 160ms ease;
+
+  &:hover {
+    .phase-label {
+      color: $gold-bright;
+    }
+  }
+}
+
 .phase-dot {
   font-size: 72%;
   color: $gold-bright;
@@ -185,30 +204,6 @@ export default {
   letter-spacing: 0.05em;
   color: #fff8e8;
   white-space: nowrap;
-}
-
-.phase-count {
-  font-size: 68%;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  color: rgba($gold-bright, 0.9);
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 0;
-
-  &.is-interactive {
-    cursor: pointer;
-    transition:
-      color 160ms ease,
-      text-shadow 160ms ease;
-
-    &:hover {
-      color: #fff4d6;
-      text-shadow: 0 0 8px rgba($gold, 0.55);
-    }
-  }
 }
 
 .hub-ornament {

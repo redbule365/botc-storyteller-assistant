@@ -60,25 +60,21 @@
       <ul>
         <li v-for="(jinx, index) in jinxed" :key="index">
           <span
+            v-if="jinx.firstIcon"
             class="icon"
             :style="{
-              backgroundImage: `url(${require(
-                '../../assets/icons/' + jinx.first.id + '.png',
-              )})`,
+              backgroundImage: `url(${jinx.firstIcon})`,
             }"
           ></span>
           <span
+            v-if="jinx.secondIcon"
             class="icon"
             :style="{
-              backgroundImage: `url(${require(
-                '../../assets/icons/' + jinx.second.id + '.png',
-              )})`,
+              backgroundImage: `url(${jinx.secondIcon})`,
             }"
           ></span>
           <div class="role">
-            <span class="name"
-              >{{ jinx.first.name }} 与 {{ jinx.second.name }}</span
-            >
+            <span class="name" v-if="jinx.title">{{ jinx.title }}</span>
             <span class="ability">{{ jinx.reason }}</span>
           </div>
         </li>
@@ -99,18 +95,31 @@ export default {
   },
   computed: {
     /**
-     * Return a list of jinxes in the form of role IDs and a reason
-     * @returns {*[]} [{first, second, reason}]
+     * Return a list of jinxes for display.
+     * Prefer edition-level configured jinxes (from EditionsAdmin / editions.json),
+     * falling back to the global hatred.json map when none are configured.
+     * @returns {*[]} [{firstIcon, secondIcon, title, reason}]
      */
     jinxed: function () {
+      const editionJinxes = Array.isArray(this.edition && this.edition.jinxes)
+        ? this.edition.jinxes
+            .filter((item) => typeof item === "string" && item.trim())
+            .map((item) => item.trim())
+        : [];
+      if (editionJinxes.length) {
+        return editionJinxes.map((entry) => this.parseEditionJinx(entry));
+      }
+
       const jinxed = [];
       this.roles.forEach((role) => {
         if (this.jinxes.get(role.id)) {
           this.jinxes.get(role.id).forEach((reason, second) => {
-            if (this.roles.get(second)) {
+            const secondRole = this.roles.get(second);
+            if (secondRole) {
               jinxed.push({
-                first: role,
-                second: this.roles.get(second),
+                firstIcon: this.getRoleIcon(role),
+                secondIcon: this.getRoleIcon(secondRole),
+                title: `${role.name} 与 ${secondRole.name}`,
                 reason,
               });
             }
@@ -142,10 +151,77 @@ export default {
       });
       return players;
     },
-    ...mapState(["roles", "modals", "edition", "grimoire", "jinxes"]),
+    ...mapState(["roles", "fabled", "modals", "edition", "grimoire", "jinxes"]),
     ...mapState("players", ["players"]),
   },
   methods: {
+    getRoleIcon(role) {
+      if (!role) return "";
+      if (role.id) {
+        try {
+          return require("../../assets/icons/" + role.id + ".png");
+        } catch (e) {
+          // fallback to role.image below
+        }
+      }
+      return role.image || "";
+    },
+    findRoleByLabel(label) {
+      const key = String(label || "").trim();
+      if (!key) return null;
+      const lowerKey = key.toLowerCase();
+      const pools = [this.roles, this.fabled];
+      for (const pool of pools) {
+        if (!pool || typeof pool.forEach !== "function") continue;
+        let matched = null;
+        pool.forEach((role) => {
+          if (matched || !role) return;
+          if (
+            role.name === key ||
+            (role.id && role.id.toLowerCase() === lowerKey)
+          ) {
+            matched = role;
+          }
+        });
+        if (matched) return matched;
+      }
+      return null;
+    },
+    parseEditionJinx(entry) {
+      const match = entry.match(/^([^：:]+)[：:]\s*(.*)$/);
+      if (!match) {
+        return {
+          firstIcon: "",
+          secondIcon: "",
+          title: "",
+          reason: entry,
+        };
+      }
+      const rawTitle = match[1].trim();
+      const reason = match[2].trim();
+      const parts = rawTitle
+        .split(/\s*(?:[&＆+＋]|与|和)\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (parts.length === 2) {
+        const first = this.findRoleByLabel(parts[0]);
+        const second = this.findRoleByLabel(parts[1]);
+        return {
+          firstIcon: this.getRoleIcon(first),
+          secondIcon: this.getRoleIcon(second),
+          title: `${first ? first.name : parts[0]} 与 ${
+            second ? second.name : parts[1]
+          }`,
+          reason,
+        };
+      }
+      return {
+        firstIcon: "",
+        secondIcon: "",
+        title: rawTitle,
+        reason,
+      };
+    },
     teamName(team) {
       return (
         {

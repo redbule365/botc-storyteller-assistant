@@ -154,7 +154,8 @@
     .shroud,
     .life,
     .gained-ability,
-    .status-corner-badge {
+    .status-corner-badge,
+    .lilmonsta-perch {
       opacity: 0.42;
       filter: saturate(0.45);
       transition:
@@ -180,7 +181,8 @@
       .shroud,
       .life,
       .gained-ability,
-      .status-corner-badge {
+      .status-corner-badge,
+      .lilmonsta-perch {
         opacity: 1;
         filter: none;
       }
@@ -811,7 +813,11 @@
 /* Demon night-kill gothic claw slash effect & delayed shroud reveal */
 .player .demon-kill-fx {
   position: absolute;
-  inset: -14%;
+  top: 0;
+  left: -14%;
+  width: 128%;
+  aspect-ratio: 1 / 1;
+  margin-top: -14%;
   pointer-events: none;
   z-index: 28;
   overflow: visible;
@@ -920,6 +926,8 @@
 
   /* Slayer shot kill — Quick Lock + Silver Bullet Impact */
   &.is-shot .shot-impact {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     overflow: visible;

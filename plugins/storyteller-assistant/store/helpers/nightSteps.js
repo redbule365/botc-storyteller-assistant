@@ -194,7 +194,11 @@ export const buildNightSteps = (state, rootState) => {
         ),
       });
   }
-  if (state.phase === "firstNight" && hasEvilRecognition(teensyContext)) {
+  if (
+    state.phase === "firstNight" &&
+    hasEvilRecognition(teensyContext) &&
+    !state.lilMonstaInPlay
+  ) {
     const poppyBlocking = isPoppyGrowerBlockingRecognition(
       rootState.players.players,
       rootState.roles,
@@ -228,7 +232,7 @@ export const buildNightSteps = (state, rootState) => {
     const demonIndexes = rootState.players.players
       .map((player, index) => (player.role.team === "demon" ? index : -1))
       .filter((index) => index >= 0);
-    if (!state.lilMonstaInPlay && (demonIndexes.length || !poppyBlocking)) {
+    if (demonIndexes.length || !poppyBlocking) {
       steps.push({
         id: "firstNight-demon-info",
         order: 8,

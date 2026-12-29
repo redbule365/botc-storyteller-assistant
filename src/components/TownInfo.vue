@@ -313,7 +313,7 @@ export default {
   pointer-events: none;
   z-index: 1;
   opacity: 0.92;
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+  filter: brightness(1) drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
   transition:
     opacity 320ms ease,
     filter 320ms ease,
@@ -336,10 +336,9 @@ export default {
   }
 
   &.is-edition-reveal {
-    opacity: 1;
-    filter: brightness(1.06) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
-    transform: translate(-50%, -50%) scale(1.04);
-    animation: edition-center-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition: none;
+    will-change: transform, opacity;
+    animation: edition-center-pop 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .edition-center-hitbox {
@@ -371,18 +370,15 @@ export default {
 @keyframes edition-center-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.76);
-    filter: blur(2px) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+    transform: translate(-50%, -50%) scale(0.8);
   }
-  68% {
+  62% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.07);
-    filter: brightness(1.08) drop-shadow(0 10px 26px rgba(0, 0, 0, 0.88));
+    transform: translate(-50%, -50%) scale(1.05);
   }
   100% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.04);
-    filter: brightness(1.06) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.85));
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1);
   }
 }
 

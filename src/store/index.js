@@ -343,6 +343,52 @@ const store = new Vuex.Store({
       }
       return true;
     },
+    transferLilMonstaHolder({ state, commit }, { targetIndex }) {
+      const players = state.players.players || [];
+      const target = players[targetIndex];
+      const lilMonstaRole = state.roles.get("lilmonsta");
+      if (!target) return false;
+      const globalName = lilMonstaRole?.remindersGlobal?.[0] || "是恶魔";
+      const isHolderReminder = (item) =>
+        item &&
+        item.role === "lilmonsta" &&
+        (item.effect === "isLilMonsta" ||
+          item.storytellerKey === "lilmonsta-0" ||
+          item.name === globalName ||
+          ["Is the Demon", "是恶魔"].includes(item.name));
+      let existingReminder = null;
+      players.forEach((p) => {
+        const current = p.reminders || [];
+        const match = current.find(isHolderReminder);
+        if (match && !existingReminder) {
+          existingReminder = match;
+        }
+        const next = current.filter((item) => !isHolderReminder(item));
+        if (next.length !== current.length) {
+          commit("players/update", {
+            player: p,
+            property: "reminders",
+            value: next,
+          });
+        }
+      });
+      const reminder = existingReminder
+        ? { ...existingReminder }
+        : {
+            role: "lilmonsta",
+            imageAlt: "lilmonsta",
+            name: globalName,
+            lifecycle: "identity",
+            effect: "isLilMonsta",
+            storytellerKey: "lilmonsta-0",
+          };
+      commit("players/update", {
+        player: target,
+        property: "reminders",
+        value: [...(target.reminders || []), reminder],
+      });
+      return true;
+    },
     async setNight(
       { state, commit, dispatch },
       { isNight, deadPlayerIndexes = [] },
@@ -530,6 +576,7 @@ const store = new Vuex.Store({
         scriptImages: latest.scriptImages ? { ...latest.scriptImages } : undefined,
         coverImage: latest.coverImage,
         themeColor: latest.themeColor,
+        jinxes: Array.isArray(latest.jinxes) ? [...latest.jinxes] : undefined,
       };
     },
   },

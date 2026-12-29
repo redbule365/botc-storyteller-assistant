@@ -179,7 +179,7 @@ test("赏金猎人准备阶段指定/更换邪恶镇民与自动配置", async (
   await s.dispatch("storyteller/beginBountyEvilConfiguration");
   assert.equal(s.state.storyteller.selectingBountyEvil, true);
   const canSelect = s.getters["storyteller/canSelectPlayer"];
-  assert.equal(canSelect(0), true);
+  assert.equal(canSelect(0), false);
   assert.equal(canSelect(1), true);
   assert.equal(canSelect(3), false);
   assert.equal(canSelect(4), false);
@@ -257,7 +257,7 @@ test("赏金猎人准备阶段指定/更换邪恶镇民与自动配置", async (
   assert.ok(knownIdx >= 0);
   assert.equal(getPlayerAlignment(p2[knownIdx], roles2), "evil");
 
-  // 验证一键配置时，转化为邪恶的镇民也可被选为赏金猎人得知的邪恶玩家
+  // 验证一键配置时，邪恶镇民不会选到赏金猎人自己，且转化后的邪恶镇民可被选为得知的邪恶玩家
   const s2b = createTestStore("xwn", 7);
   const roles2b = s2b.state.roles;
   const p2b = s2b.state.players.players;
@@ -287,8 +287,8 @@ test("赏金猎人准备阶段指定/更换邪恶镇民与自动配置", async (
   const knownIdx2b = p2b.findIndex((x) =>
     x.reminders.some((r) => r.effect === "bountyKnown"),
   );
-  assert.equal(evilIdx2b, 0);
-  assert.equal(knownIdx2b, 0);
+  assert.equal(evilIdx2b, 1);
+  assert.equal(knownIdx2b, 1);
 
   // 酒鬼伪装赏金猎人：可配置与清除得知邪恶，不触发邪恶镇民转化
   const s3 = createTestStore("xwn", 7);
@@ -377,12 +377,12 @@ test("限首夜与涡流、僧侣互动及零外来者", async () => {
     assert.equal(info(), outsider ? "arbitrary" : "true");
   }
 });
-test("小怪宝互认、照看转移、保护、贤者与胜负", async () => {
+test("小怪宝首夜无爪牙/恶魔信息、照看转移、保护、贤者与胜负", async () => {
   const { s, p, roles, find, use, run, state } = await game(
     ["assassin", "marionette", "sage", "chef", "empath", "noble", "oracle"],
     true,
   );
-  assert.ok(find("minion-info"));
+  assert.ok(!find("minion-info"));
   assert.ok(!find("demon-info"));
   assert.deepEqual(find("lilmonsta-hold").actorIndexes, [0]);
   await run("reconcileGameState");

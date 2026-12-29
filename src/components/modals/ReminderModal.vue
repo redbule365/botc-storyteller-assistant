@@ -164,12 +164,30 @@ export default {
         fallbackNames.includes(reminder.name)
       );
     },
+    isLilMonstaHolderReminder(reminder) {
+      if (!reminder || reminder.role !== "lilmonsta") return false;
+      const lilMonstaRole = this.$store.state.roles.get("lilmonsta");
+      const globalName = lilMonstaRole?.remindersGlobal?.[0];
+      return (
+        reminder.effect === "isLilMonsta" ||
+        reminder.storytellerKey === "lilmonsta-0" ||
+        (Boolean(globalName) && reminder.name === globalName) ||
+        ["Is the Demon", "是恶魔"].includes(reminder.name)
+      );
+    },
     addReminder(reminder) {
       const player = this.$store.state.players.players[this.playerIndex];
       if (this.isPerceivedGlobalReminder(reminder)) {
         this.$store.dispatch("applyPerceivedRoleReminder", {
           playerIndex: this.playerIndex,
           roleId: reminder.role,
+        });
+        this.$store.commit("toggleModal", "reminder");
+        return;
+      }
+      if (this.isLilMonstaHolderReminder(reminder)) {
+        this.$store.dispatch("transferLilMonstaHolder", {
+          targetIndex: this.playerIndex,
         });
         this.$store.commit("toggleModal", "reminder");
         return;

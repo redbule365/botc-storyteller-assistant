@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T03:23:08.652Z",
+  "updatedAt": "2026-12-29T15:49:19.888Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -556,8 +556,8 @@
     },
     {
       "id": "balloonist_point",
-      "title": "气球驾驶员得知玩家",
-      "content": "得知一名玩家\n<span style=\"color: #d8b26e\">{{targetPlayers}}</span>",
+      "title": "气球驾驶员信息",
+      "content": "<span style=\"color: #d89454\">{{targetPlayers}}</span>",
       "icon": "🎈",
       "fontSize": 48,
       "boundRoles": [
@@ -717,7 +717,7 @@
     {
       "id": "noble_info",
       "title": "贵族信息",
-      "content": "{{targetPlayers}}\n恰有一人是邪恶的",
+      "content": "<span style=\"color: #d89454\">{{targetPlayers}}</span>\n恰有一人是邪恶的",
       "icon": "👑",
       "fontSize": 48,
       "boundRoles": [

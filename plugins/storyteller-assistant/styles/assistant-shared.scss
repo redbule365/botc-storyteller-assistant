@@ -294,6 +294,12 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     background: rgba(#7c0d0d, 0.42);
     color: #ffd0d0;
   }
+
+  &.info {
+    border: 1px solid rgba($gold, 0.42);
+    background: rgba(14, 17, 28, 0.56);
+    color: #f3dfba;
+  }
 }
 
 .target-row {
@@ -629,6 +635,10 @@ $ink-muted: rgba(246, 239, 224, 0.72);
 .tb-info-headline {
   color: #f3dfba;
   font-weight: 600;
+
+  svg {
+    margin-right: 5px;
+  }
 }
 
 .tb-info-detail {

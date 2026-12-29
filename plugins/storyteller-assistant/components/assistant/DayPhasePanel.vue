@@ -1727,14 +1727,14 @@ export default {
   border: 1.5px solid rgba($gold, 0.58);
   background: radial-gradient(
     circle at 50% 34%,
-    rgba(28, 24, 38, 0.95) 0%,
-    rgba(12, 11, 18, 0.97) 74%
+    rgba(24, 20, 34, 0.56) 0%,
+    rgba(12, 11, 18, 0.66) 74%
   );
   box-shadow:
     inset 0 1px 0 rgba($gold-bright, 0.24),
-    0 14px 34px rgba(0, 0, 0, 0.64),
+    0 14px 34px rgba(0, 0, 0, 0.54),
     0 0 24px rgba($gold, 0.14);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(3px);
   display: flex;
   flex-direction: column;
   align-items: center;

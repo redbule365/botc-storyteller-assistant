@@ -265,30 +265,27 @@
       <!-- Xaan Status Info -->
       <div
         v-if="currentStep.roleId === 'xaan'"
-        class="tb-info-card"
+        class="alert-pill compact"
         :class="xaanTonightTriggered ? 'danger' : 'info'"
       >
-        <div class="tb-info-head">
-          <font-awesome-icon
-            :icon="xaanTonightTriggered ? 'skull-crossbones' : 'info-circle'"
-          />
-          <span>
-            {{
-              xaanTonightTriggered
-                ? `第 ${storyteller.night} 晚 · 大限将至（全镇民中毒至下个黄昏）`
-                : `第 ${storyteller.night} 晚 · 初始外来者 ${storyteller.initialOutsiderCount} 名`
-            }}
-          </span>
-        </div>
+        <font-awesome-icon
+          :icon="xaanTonightTriggered ? 'skull-crossbones' : 'info-circle'"
+        />
+        <span>
+          {{
+            xaanTonightTriggered
+              ? `第 ${storyteller.night} 晚 · 大限将至（全镇民中毒至下个黄昏）`
+              : `第 ${storyteller.night} 晚 · 初始外来者 ${storyteller.initialOutsiderCount} 名`
+          }}
+        </span>
       </div>
 
       <!-- Lord of Typhon First-Night Conversion -->
       <div
         v-if="currentStep.type === 'typhon-setup'"
-        class="tb-info-card"
-        :class="currentStep.typhonReady ? 'info' : 'warning'"
+        class="tb-info-helper"
       >
-        <div class="tb-info-head">
+        <div class="tb-info-headline">
           <font-awesome-icon
             :icon="currentStep.typhonReady ? 'check-circle' : 'exclamation-triangle'"
           />
@@ -354,9 +351,9 @@
           Array.isArray(currentStep.candidateIndexes) &&
           currentStep.candidateIndexes.length
         "
-        class="tb-info-card info"
+        class="tb-info-helper"
       >
-        <div class="tb-info-head">
+        <div class="tb-info-headline">
           <font-awesome-icon icon="crosshairs" />
           <span>可选邪恶目标</span>
         </div>

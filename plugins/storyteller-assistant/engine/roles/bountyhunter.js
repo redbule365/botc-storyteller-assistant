@@ -56,7 +56,8 @@ export function getBountyEvilCandidateIndexes({
   roles,
   fabled = [],
 } = {}) {
-  if (findBountyHunterSeat(players, roles) < 0) return [];
+  const bountyHunterIdx = findBountyHunterSeat(players, roles);
+  if (bountyHunterIdx < 0) return [];
   const currentIdx = findBountyEvilIndex(players, roles);
   if (currentIdx < 0) {
     const initialEvilCount = players.filter((p) =>
@@ -67,6 +68,7 @@ export function getBountyEvilCandidateIndexes({
     }
   }
   return players.flatMap((p, i) =>
+    i !== bountyHunterIdx &&
     getPlayerRealTeam(p, roles) === "townsfolk" &&
     (getPlayerAlignment(p, roles) === "good" || i === currentIdx)
       ? [i]

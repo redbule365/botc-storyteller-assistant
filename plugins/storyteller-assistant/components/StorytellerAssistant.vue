@@ -102,27 +102,27 @@
                 </span>
                 <strong class="phase-label">{{ phaseTitle }}</strong>
               </button>
+              <button
+                v-else-if="canToggleNightOverview"
+                type="button"
+                class="phase-toggle-btn"
+                :class="{ 'is-open': isNightOverviewOpen }"
+                :aria-expanded="String(isNightOverviewOpen)"
+                :title="
+                  isNightOverviewOpen ? '翻回当前步骤' : '查看夜晚流程总览'
+                "
+                @click="toggleNightOverview"
+              >
+                <span class="phase-dot" aria-hidden="true">
+                  <font-awesome-icon :icon="phaseIcon" />
+                </span>
+                <strong class="phase-label">{{ phaseTitle }}</strong>
+              </button>
               <template v-else>
                 <span class="phase-dot" aria-hidden="true">
                   <font-awesome-icon :icon="phaseIcon" />
                 </span>
                 <strong class="phase-label">{{ phaseTitle }}</strong>
-                <button
-                  v-if="canToggleNightOverview"
-                  type="button"
-                  class="phase-count is-interactive"
-                  :class="{ 'is-open': isNightOverviewOpen }"
-                  :aria-expanded="String(isNightOverviewOpen)"
-                  :title="
-                    isNightOverviewOpen ? '翻回当前步骤' : '查看夜晚流程总览'
-                  "
-                  @click="toggleNightOverview"
-                >
-                  {{ progress.current }}/{{ progress.total }}
-                </button>
-                <span v-else-if="isNight && progress.total" class="phase-count">
-                  {{ progress.current }}/{{ progress.total }}
-                </span>
               </template>
               <span
                 v-if="storyteller.phase === 'day' && isActiveVortox"
@@ -424,7 +424,7 @@ const TEENSY_BEAT1_MS = 1350;
 const TEENSY_BEAT2_MS = 2200;
 const TEENSY_BEAT_LEAVE_MS = 200;
 const STANDARD_TRANSITION_MS = 850;
-const EDITION_REVEAL_HOLD_MS = 650;
+const EDITION_REVEAL_HOLD_MS = 500;
 const REDUCED_MOTION_TRANSITION_MS = 520;
 const DEFAULT_TEENSYVILLE_RULES = ["邪恶阵营不互认", "恶魔无伪装"];
 
@@ -3309,8 +3309,14 @@ export default {
     padding: 0;
     overflow: visible;
 
-    .hub-scrim {
+    > .hub-scrim {
       inset: -20px;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(9, 7, 13, 0.14) 0%,
+        rgba(9, 7, 13, 0.08) 58%,
+        rgba(9, 7, 13, 0) 100%
+      );
     }
 
     .hub-body {
@@ -3515,34 +3521,6 @@ export default {
     letter-spacing: 0.05em;
     color: #fff8e8;
     white-space: nowrap;
-  }
-
-  .phase-count {
-    font-size: 68%;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.04em;
-    color: rgba($gold-bright, 0.9);
-    padding: 0;
-    background: none;
-    border: none;
-    border-radius: 0;
-
-    &.is-interactive {
-      cursor: pointer;
-      transition:
-        color 160ms ease,
-        text-shadow 160ms ease;
-
-      &:hover {
-        color: #fff4d6;
-        text-shadow: 0 0 8px rgba($gold, 0.55);
-      }
-
-      &.is-open {
-        color: #fff4d6;
-      }
-    }
   }
 
   .phase-vortox-tag {

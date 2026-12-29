@@ -3,6 +3,8 @@
     :style="zoom"
     :class="{
       'menu-open': isMenuOpen,
+      'lilmonsta-holder': isHoldingLilMonsta,
+      'lilmonsta-catching': isCatchingLilMonsta,
       'status-fx-active': Boolean(
         (pluginStatusEffect && pluginStatusEffect.transient) ||
           pluginKillEffect ||
@@ -76,6 +78,55 @@
           :alignment="effectiveAlignment"
           @set-role="handleTokenClick"
         />
+      </transition>
+
+      <transition :name="lilMonstaTransitionName">
+        <div
+          v-if="isHoldingLilMonsta"
+          class="lilmonsta-perch"
+          :class="{
+            'is-draggable': canDragLilMonsta,
+            'is-hovered': isHoveringLilMonsta && !isDraggingLilMonsta,
+            'is-pinched': isPinchingLilMonsta && !isDraggingLilMonsta,
+            'is-dragging': isDraggingLilMonsta,
+          }"
+        >
+          <img
+            class="lilmonsta-perch-icon"
+            :src="lilMonstaIconUrl"
+            :alt="lilMonstaRoleInfo.name"
+            draggable="false"
+          />
+          <span
+            v-if="canDragLilMonsta"
+            class="lilmonsta-drag-handle"
+            @pointerenter="isHoveringLilMonsta = true"
+            @pointerleave="isHoveringLilMonsta = false"
+            @pointerdown.stop="onLilMonstaPointerDown"
+            @click.stop
+          ></span>
+          <div
+            v-if="lilMonstaRoleInfo.ability"
+            class="lilmonsta-tooltip"
+            aria-hidden="true"
+          >
+            <div class="lilmonsta-tooltip-header">
+              <img
+                class="lilmonsta-tooltip-icon"
+                :src="lilMonstaIconUrl"
+                alt=""
+                draggable="false"
+              />
+              <div class="lilmonsta-tooltip-title">
+                <strong>{{ lilMonstaRoleInfo.name }}</strong>
+                <span class="lilmonsta-tooltip-hint">拖动可更换照看者</span>
+              </div>
+            </div>
+            <p class="lilmonsta-tooltip-body">
+              {{ lilMonstaRoleInfo.ability }}
+            </p>
+          </div>
+        </div>
       </transition>
 
       <transition name="status-badge">
@@ -1261,11 +1312,11 @@
       </transition>
     </div>
 
-    <template v-if="player.reminders">
+    <template v-if="visibleReminders.length">
       <div
         class="reminder"
         :key="reminder.role + ' ' + reminder.name"
-        v-for="(reminder, rIndex) in player.reminders"
+        v-for="(reminder, rIndex) in visibleReminders"
         :class="[reminder.role]"
         @click="removeReminder(reminder)"
       >
@@ -1317,9 +1368,17 @@
 
 <script>
 import { canDropPerceivedRoleTarget } from "@/bluffs";
+import {
+  consumeLilMonstaDroppedOn,
+  createLilMonstaDragGhost,
+  markLilMonstaDroppedOn,
+} from "@/lilMonstaDrag";
 import { resolveCannibalDerivedRole } from "../../plugins/storyteller-assistant/engine/roles/cannibal";
 import { isPlayerAbilityActive } from "../../plugins/storyteller-assistant/engine/rules";
-import { isPlayerTheMarionette } from "../../plugins/storyteller-assistant/engine/rules/players";
+import {
+  isPlayerHoldingLilMonsta,
+  isPlayerTheMarionette,
+} from "../../plugins/storyteller-assistant/engine/rules/players";
 import Token from "./Token";
 import { mapGetters, mapState } from "vuex";
 
@@ -1401,6 +1460,42 @@ export default {
       return this.player.gainedRole && this.player.gainedRole.id
         ? this.player.gainedRole
         : this.player.role;
+    },
+    isHoldingLilMonsta() {
+      return isPlayerHoldingLilMonsta(this.player, this.$store.state.roles);
+    },
+    canDragLilMonsta() {
+      return (
+        this.isHoldingLilMonsta &&
+        !this.session.isSpectator &&
+        !this.grimoire.isPublic
+      );
+    },
+    lilMonstaRoleInfo() {
+      const role = this.$store.state.roles?.get?.("lilmonsta");
+      return {
+        name: role?.name || "小怪宝",
+        ability: role?.ability || "",
+      };
+    },
+    lilMonstaIconUrl() {
+      const role = this.$store.state.roles?.get?.("lilmonsta");
+      if (role?.image && this.grimoire.isImageOptIn) {
+        return role.image;
+      }
+      return require("../assets/icons/lilmonsta.png");
+    },
+    visibleReminders() {
+      return (this.player.reminders || []).filter(
+        (reminder) =>
+          !(
+            reminder &&
+            reminder.role === "lilmonsta" &&
+            (reminder.effect === "isLilMonsta" ||
+              reminder.storytellerKey === "lilmonsta-0" ||
+              ["Is the Demon", "是恶魔"].includes(reminder.name))
+          ),
+      );
     },
     displayedRole() {
       if (
@@ -1552,6 +1647,12 @@ export default {
     return {
       isSwap: false,
       isDraggingPerceived: false,
+      isDraggingLilMonsta: false,
+      isHoveringLilMonsta: false,
+      isPinchingLilMonsta: false,
+      isCatchingLilMonsta: false,
+      lilMonstaCatchTimer: null,
+      lilMonstaTransitionName: "lilmonsta-perch",
       suppressNextBadgeClick: false,
       isGainedAnimating: false,
       gainedFxSeq: 0,
@@ -1561,6 +1662,25 @@ export default {
     };
   },
   watch: {
+    isHoldingLilMonsta(next) {
+      if (next) {
+        const fromDrop = consumeLilMonstaDroppedOn(this.index);
+        this.lilMonstaTransitionName = fromDrop
+          ? "lilmonsta-perch-settle"
+          : "lilmonsta-perch";
+        if (fromDrop) {
+          this.isCatchingLilMonsta = true;
+          clearTimeout(this.lilMonstaCatchTimer);
+          this.lilMonstaCatchTimer = setTimeout(() => {
+            this.isCatchingLilMonsta = false;
+            this.lilMonstaCatchTimer = null;
+          }, 280);
+        }
+      } else {
+        this.isHoveringLilMonsta = false;
+        this.isPinchingLilMonsta = false;
+      }
+    },
     gainedRoleWatchSnapshot(next, prev) {
       if (!prev) return;
       if (
@@ -1581,6 +1701,11 @@ export default {
   },
   beforeDestroy() {
     this.cleanupPerceivedDrag();
+    this.cleanupLilMonstaDrag();
+    if (this.lilMonstaCatchTimer) {
+      clearTimeout(this.lilMonstaCatchTimer);
+      this.lilMonstaCatchTimer = null;
+    }
     if (this.gainedFxTimer) {
       clearTimeout(this.gainedFxTimer);
       this.gainedFxTimer = null;
@@ -1880,6 +2005,205 @@ export default {
         fn();
       }
     },
+    onLilMonstaPointerDown(event) {
+      if (!this.canDragLilMonsta) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      this.cleanupLilMonstaDrag();
+      this.isPinchingLilMonsta = true;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const sourceIndex = this.index;
+      const iconUrl = this.lilMonstaIconUrl;
+
+      let ghost = null;
+      let activeDropEl = null;
+      let dropTargetIndex = -1;
+      let dragging = false;
+
+      const setDropHighlight = (el, targetIndex) => {
+        if (activeDropEl === el) return;
+        if (activeDropEl) {
+          activeDropEl.classList.remove("lilmonsta-drop-target");
+        }
+        activeDropEl = el;
+        dropTargetIndex = targetIndex;
+        if (activeDropEl) {
+          activeDropEl.classList.add("lilmonsta-drop-target");
+        }
+      };
+
+      const getPerchIconRect = () => {
+        const iconEl = this.$el?.querySelector?.(".lilmonsta-perch-icon");
+        return iconEl ? iconEl.getBoundingClientRect() : null;
+      };
+
+      const getTargetPerchRect = (targetPlayerEl) => {
+        if (!targetPlayerEl) return null;
+        const playerRect = targetPlayerEl.getBoundingClientRect();
+        if (!playerRect || playerRect.width <= 0 || playerRect.height <= 0) {
+          return null;
+        }
+        const isDead = targetPlayerEl.classList.contains("dead");
+        const size = playerRect.width * 0.5;
+        return {
+          left: playerRect.left + playerRect.width * 0.25,
+          top: playerRect.top + playerRect.height * (isDead ? -0.32 : -0.26),
+          width: size,
+          height: size,
+        };
+      };
+
+      const createGhost = (x, y) => {
+        const perchRect = getPerchIconRect();
+        const defaultIconUrl = require("../assets/icons/lilmonsta.png");
+        const useSpriteSheet = iconUrl === defaultIconUrl;
+        // Sprite sheet content occupies ~87.5% of frame vs ~62.2% in lilmonsta.png;
+        // size dragged sprite to ~1.12x the resting visual size for a natural pickup feel.
+        const spriteSize =
+          perchRect && perchRect.width > 0
+            ? Math.max(
+                44,
+                Math.min(
+                  78,
+                  Math.round(
+                    perchRect.width * (useSpriteSheet ? 0.79 : 1.12),
+                  ),
+                ),
+              )
+            : 58;
+        return createLilMonstaDragGhost({
+          iconUrl,
+          useSpriteSheet,
+          x,
+          y,
+          spriteSize,
+        });
+      };
+
+      const onPointerMove = (moveEvent) => {
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        if (!dragging) {
+          if (dx * dx + dy * dy < 36) return;
+          dragging = true;
+          this.isPinchingLilMonsta = false;
+          this.isDraggingLilMonsta = true;
+          this.closeMenu();
+          ghost = createGhost(moveEvent.clientX, moveEvent.clientY);
+        }
+        moveEvent.preventDefault();
+        if (ghost) {
+          ghost.updatePointer(moveEvent.clientX, moveEvent.clientY);
+        }
+        const hitEls = document.elementsFromPoint(
+          moveEvent.clientX,
+          moveEvent.clientY,
+        );
+        const playerEl = hitEls.find(
+          (node) =>
+            node &&
+            node.classList &&
+            node.classList.contains("player") &&
+            node.dataset &&
+            node.dataset.playerIndex !== undefined,
+        );
+        const parsedIndex = playerEl
+          ? Number(playerEl.dataset.playerIndex)
+          : -1;
+        if (
+          playerEl &&
+          Number.isInteger(parsedIndex) &&
+          parsedIndex >= 0 &&
+          parsedIndex !== sourceIndex &&
+          parsedIndex < this.players.length
+        ) {
+          setDropHighlight(playerEl, parsedIndex);
+        } else {
+          setDropHighlight(null, -1);
+        }
+      };
+
+      const detachListenersAndHighlight = () => {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerCancel);
+        if (activeDropEl) {
+          activeDropEl.classList.remove("lilmonsta-drop-target");
+          activeDropEl = null;
+        }
+      };
+
+      const cleanup = () => {
+        detachListenersAndHighlight();
+        if (ghost) {
+          ghost.destroy();
+          ghost = null;
+        }
+        this.isPinchingLilMonsta = false;
+        this.isDraggingLilMonsta = false;
+      };
+
+      const finishDrag = (shouldApply) => {
+        const targetIndex = shouldApply && dragging ? dropTargetIndex : -1;
+        const targetPlayerEl = activeDropEl;
+        if (targetIndex >= 0 && targetIndex !== sourceIndex) {
+          const targetRect = getTargetPerchRect(targetPlayerEl);
+          if (ghost && targetRect) {
+            detachListenersAndHighlight();
+            const activeGhost = ghost;
+            activeGhost.dropTo(targetRect, () => {
+              if (ghost === activeGhost) {
+                ghost = null;
+              }
+              this.isPinchingLilMonsta = false;
+              this.isDraggingLilMonsta = false;
+              if (this._lilMonstaDragCleanup === cleanup) {
+                this._lilMonstaDragCleanup = null;
+              }
+              markLilMonstaDroppedOn(targetIndex);
+              this.$store.dispatch("transferLilMonstaHolder", { targetIndex });
+            });
+            return;
+          }
+          this.cleanupLilMonstaDrag();
+          this.$store.dispatch("transferLilMonstaHolder", { targetIndex });
+          return;
+        }
+        if (dragging && ghost) {
+          detachListenersAndHighlight();
+          const activeGhost = ghost;
+          activeGhost.returnTo(getPerchIconRect(), () => {
+            if (ghost === activeGhost) {
+              ghost = null;
+            }
+            this.isPinchingLilMonsta = false;
+            this.isDraggingLilMonsta = false;
+            if (this._lilMonstaDragCleanup === cleanup) {
+              this._lilMonstaDragCleanup = null;
+            }
+          });
+          return;
+        }
+        this.cleanupLilMonstaDrag();
+      };
+
+      const onPointerUp = () => finishDrag(true);
+      const onPointerCancel = () => finishDrag(false);
+
+      this._lilMonstaDragCleanup = cleanup;
+
+      window.addEventListener("pointermove", onPointerMove, { passive: false });
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerCancel);
+    },
+    cleanupLilMonstaDrag() {
+      if (this._lilMonstaDragCleanup) {
+        const fn = this._lilMonstaDragCleanup;
+        this._lilMonstaDragCleanup = null;
+        fn();
+      }
+    },
     openGainedRoleModal() {
       if (this.session.isSpectator) return;
       this.closeMenu();
@@ -1930,10 +2254,10 @@ export default {
 
   .shroud {
     top: 0;
-    left: 33%;
+    left: 40%;
     position: absolute;
-    width: 34%;
-    height: 25%;
+    width: 20%;
+    height: 15%;
     cursor: pointer;
     transform: rotateX(0deg);
     transform-origin: top center;
@@ -1946,11 +2270,11 @@ export default {
       background: url("../assets/shroud.png") center -10px no-repeat;
       background-size: auto 110%;
       position: absolute;
-      margin-left: -150%;
-      width: 300%;
-      height: 180%;
+      margin-left: -250%;
+      width: 500%;
+      height: 300%;
       left: 50%;
-      top: -54%;
+      top: -90%;
       opacity: 0;
       transform: perspective(400px) scale(1.5);
       transform-origin: top center;
@@ -1963,9 +2287,9 @@ export default {
       background: url("../assets/shroud.png") center -10px no-repeat;
       background-size: auto 110%;
       position: absolute;
-      margin-left: -150%;
-      width: 300%;
-      height: 180%;
+      margin-left: -250%;
+      width: 500%;
+      height: 300%;
       left: 50%;
       top: 0;
       transform-origin: top center;
@@ -3202,5 +3526,316 @@ li.move:not(.from) .player .overlay svg.move {
 #townsquare.reminders-hidden .reminderHoverTarget {
   opacity: 0 !important;
   pointer-events: none !important;
+}
+
+/***** Lil' Monsta perched on babysitter token *****/
+.player .lilmonsta-perch {
+  position: absolute;
+  left: 50%;
+  top: -26%;
+  width: 50%;
+  height: 50%;
+  transform: translateX(-50%);
+  transform-origin: center 78%;
+  pointer-events: none;
+  user-select: none;
+  z-index: 12;
+  transition: top 220ms ease;
+
+  .lilmonsta-perch-icon {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    transform-origin: 50% 74%;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+    animation: lilmonsta-idle-breathe 3.8s ease-in-out infinite;
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 160ms ease;
+  }
+
+  &.is-hovered .lilmonsta-perch-icon {
+    animation: lilmonsta-hover-alert 460ms ease-in-out infinite;
+    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+  }
+
+  &.is-pinched .lilmonsta-perch-icon {
+    animation: none;
+    transform: translateY(-4px) scale(0.95, 1.07);
+    filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.62));
+  }
+
+  #townsquare.public &,
+  #townsquare.spectator & {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  &.is-dragging {
+    opacity: 0;
+    pointer-events: none;
+
+    .lilmonsta-tooltip {
+      opacity: 0 !important;
+    }
+  }
+
+  .lilmonsta-drag-handle {
+    position: absolute;
+    top: 4%;
+    left: 12%;
+    right: 12%;
+    bottom: 48%;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    border-radius: 999px;
+
+    &:active {
+      cursor: grabbing;
+    }
+
+    &:hover ~ .lilmonsta-tooltip {
+      opacity: 1;
+    }
+  }
+
+  .lilmonsta-tooltip {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: absolute;
+    left: 50%;
+    top: 96%;
+    transform: translateX(-50%);
+    width: 244px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(212, 175, 106, 0.72);
+    background: linear-gradient(
+      180deg,
+      rgba(34, 23, 20, 0.97) 0%,
+      rgba(16, 11, 10, 0.97) 100%
+    );
+    color: #f4ece0;
+    font-size: 72%;
+    line-height: 1.45;
+    text-align: left;
+    box-shadow:
+      0 8px 20px rgba(0, 0, 0, 0.78),
+      0 0 0 1px rgba(0, 0, 0, 0.75),
+      inset 0 1px 0 rgba(255, 236, 194, 0.2);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease-in-out;
+    z-index: 35;
+
+    .lilmonsta-tooltip-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid rgba(243, 214, 150, 0.2);
+    }
+
+    .lilmonsta-tooltip-icon {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
+    }
+
+    .lilmonsta-tooltip-title {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+
+      strong {
+        color: #f7e4bc;
+        font-size: 1.06em;
+        line-height: 1.2;
+      }
+
+      .lilmonsta-tooltip-hint {
+        color: rgba(235, 214, 176, 0.68);
+        font-size: 0.85em;
+        line-height: 1.2;
+        margin-top: 2px;
+      }
+    }
+
+    .lilmonsta-tooltip-body {
+      margin: 0;
+      color: #f4ece0;
+      white-space: normal;
+      word-break: break-word;
+    }
+  }
+
+  &:hover {
+    z-index: 32;
+  }
+}
+
+.player.lilmonsta-drop-target > .token {
+  box-shadow:
+    0 0 0 3px rgba(240, 212, 138, 0.94),
+    0 0 24px rgba(212, 175, 55, 0.78);
+  transform: scale(1.06);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.player.lilmonsta-catching > .token {
+  animation: lilmonsta-token-catch 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lilmonsta-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  width: 74px;
+  height: 74px;
+  pointer-events: none;
+  will-change: left, top;
+
+  .lilmonsta-drag-body {
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+  }
+
+  .lilmonsta-drag-sprite {
+    width: 100%;
+    height: 100%;
+    background-repeat: no-repeat;
+    background-size: 400% 100%;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.72));
+  }
+
+  .lilmonsta-drag-ghost-icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.8));
+  }
+}
+
+.player.dead .lilmonsta-perch {
+  top: -32%;
+}
+
+.lilmonsta-perch-enter-active {
+  animation: lilmonsta-hop-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lilmonsta-perch-settle-enter-active {
+  animation: lilmonsta-drop-settle 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lilmonsta-perch-leave-active,
+.lilmonsta-perch-settle-leave-active {
+  transition:
+    opacity 220ms ease-in,
+    transform 220ms ease-in;
+}
+
+.lilmonsta-perch-leave-to,
+.lilmonsta-perch-settle-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -18%) scale(0.72);
+}
+
+@keyframes lilmonsta-idle-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-1.2px) scale(0.988, 1.024) rotate(-1.1deg);
+  }
+  65% {
+    transform: translateY(0.6px) scale(1.022, 0.982) rotate(1deg);
+  }
+}
+
+@keyframes lilmonsta-hover-alert {
+  0%,
+  100% {
+    transform: translateY(-2.5px) scale(1.03, 0.99) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-3.5px) scale(1.01, 1.03) rotate(-3.2deg);
+  }
+  75% {
+    transform: translateY(-3.5px) scale(1.01, 1.03) rotate(3.2deg);
+  }
+}
+
+@keyframes lilmonsta-drop-settle {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 1.5%) scale(1.07, 0.93);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1, 1);
+  }
+}
+
+@keyframes lilmonsta-token-catch {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes lilmonsta-hop-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.54) rotate(-8deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translate(-50%, 3%) scale(1.1, 0.92) rotate(3deg);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -3%) scale(0.97, 1.04) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player .lilmonsta-perch .lilmonsta-perch-icon,
+  .player .lilmonsta-perch.is-hovered .lilmonsta-perch-icon,
+  .player.lilmonsta-catching > .token {
+    animation: none;
+  }
+
+  .lilmonsta-perch-enter-active,
+  .lilmonsta-perch-settle-enter-active {
+    animation: none;
+    transition: opacity 200ms ease;
+  }
+
+  .lilmonsta-perch-enter,
+  .lilmonsta-perch-settle-enter {
+    opacity: 0;
+  }
+
+  .lilmonsta-perch-leave-to,
+  .lilmonsta-perch-settle-leave-to {
+    transform: translateX(-50%);
+  }
 }
 </style>

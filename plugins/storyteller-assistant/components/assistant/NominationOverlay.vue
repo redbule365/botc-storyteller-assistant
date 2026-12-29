@@ -325,16 +325,23 @@
               </g>
             </g>
             <!-- 分针：指向被提名者（哥特尖顶长针） -->
-            <g :transform="activeVoteArrow.minuteTransform">
-              <g :transform="activeVoteArrow.minuteScale">
-                <path
-                  class="vote-clock-minute-body"
-                  d="M 0 18 C -4 18 -6 14 -3.2 8 L -3.5 0 C -5 -12 -5.5 -26 -3.5 -44 C -6.5 -52 -9.5 -62 -6.5 -74 C -3.8 -82 -1.6 -88 -0.9 -100 L 0.9 -100 C 1.6 -88 3.8 -82 6.5 -74 C 9.5 -62 6.5 -52 3.5 -44 C 5.5 -26 5 -12 3.5 0 L 3.2 8 C 6 14 4 18 0 18 Z M 0 -53 C -3.2 -58 -4.4 -66 -2.6 -74 C -1.4 -78 -0.6 -80 0 -82 C 0.6 -80 1.4 -78 2.6 -74 C 4.4 -66 3.2 -58 0 -53 Z M 0 -14 C -2 -22 -2.2 -32 0 -41 C 2.2 -32 2 -22 0 -14 Z"
-                />
-                <path
-                  class="vote-clock-minute-barbs"
-                  d="M -4.2 -51 Q -9 -48 -10.5 -44 Q -6.5 -46 -3.8 -46 Z M 4.2 -51 Q 9 -48 10.5 -44 Q 6.5 -46 3.8 -46 Z"
-                />
+            <g :transform="activeVoteArrow.hubTransform">
+              <g
+                :key="activeVoteArrow.sweepKey"
+                class="vote-clock-minute-rotor"
+                :class="{ 'is-sweeping': activeVoteArrow.shouldSweep }"
+                :style="activeVoteArrow.minuteRotorStyle"
+              >
+                <g :transform="activeVoteArrow.minuteScale">
+                  <path
+                    class="vote-clock-minute-body"
+                    d="M 0 18 C -4 18 -6 14 -3.2 8 L -3.5 0 C -5 -12 -5.5 -26 -3.5 -44 C -6.5 -52 -9.5 -62 -6.5 -74 C -3.8 -82 -1.6 -88 -0.9 -100 L 0.9 -100 C 1.6 -88 3.8 -82 6.5 -74 C 9.5 -62 6.5 -52 3.5 -44 C 5.5 -26 5 -12 3.5 0 L 3.2 8 C 6 14 4 18 0 18 Z M 0 -53 C -3.2 -58 -4.4 -66 -2.6 -74 C -1.4 -78 -0.6 -80 0 -82 C 0.6 -80 1.4 -78 2.6 -74 C 4.4 -66 3.2 -58 0 -53 Z M 0 -14 C -2 -22 -2.2 -32 0 -41 C 2.2 -32 2 -22 0 -14 Z"
+                  />
+                  <path
+                    class="vote-clock-minute-barbs"
+                    d="M -4.2 -51 Q -9 -48 -10.5 -44 Q -6.5 -46 -3.8 -46 Z M 4.2 -51 Q 9 -48 10.5 -44 Q 6.5 -46 3.8 -46 Z"
+                  />
+                </g>
               </g>
             </g>
             <!-- 中心表轴 -->
@@ -384,6 +391,7 @@ export default {
       ghostGuide: null,
       activeVoteArrow: null,
       voteArrowRaf: null,
+      voteArrowSweepSeq: 0,
     };
   },
   computed: {
@@ -493,8 +501,20 @@ export default {
           this.activeVoteArrow = null;
           return;
         }
-        this.scheduleActiveVoteArrowUpdate();
+        if (this.nominationDragSession?.active) {
+          this.cancelActiveVoteArrowRaf();
+          this.activeVoteArrow = null;
+          return;
+        }
+        this.voteArrowSweepSeq += 1;
+        this.scheduleActiveVoteArrowUpdate(true);
       },
+    },
+    "nominationDragSession.active"(active, prevActive) {
+      if (!active && prevActive && this.activeVoteTargetKey) {
+        this.voteArrowSweepSeq += 1;
+        this.scheduleActiveVoteArrowUpdate(true);
+      }
     },
     showNominationGuide(active) {
       if (!active) {
@@ -512,18 +532,21 @@ export default {
   },
   mounted() {
     if (typeof window !== "undefined") {
-      window.addEventListener("resize", this.scheduleActiveVoteArrowUpdate);
+      window.addEventListener("resize", this.handleWindowResize);
     }
   },
   beforeDestroy() {
     this.cancelActiveVoteArrowRaf();
     if (typeof window !== "undefined") {
-      window.removeEventListener("resize", this.scheduleActiveVoteArrowUpdate);
+      window.removeEventListener("resize", this.handleWindowResize);
     }
   },
   methods: {
     copyText(key, vars) {
       return resolveUiCopy(this.storyteller?.copyOverrides, key, vars);
+    },
+    handleWindowResize() {
+      this.scheduleActiveVoteArrowUpdate(false);
     },
     cancelActiveVoteArrowRaf() {
       if (this.voteArrowRaf !== null && typeof window !== "undefined") {
@@ -531,7 +554,7 @@ export default {
         this.voteArrowRaf = null;
       }
     },
-    scheduleActiveVoteArrowUpdate() {
+    scheduleActiveVoteArrowUpdate(shouldSweep = false) {
       if (!this.activeVoteTargetKey) {
         this.activeVoteArrow = null;
         return;
@@ -541,7 +564,7 @@ export default {
       this.$nextTick(() => {
         this.voteArrowRaf = window.requestAnimationFrame(() => {
           this.voteArrowRaf = null;
-          this.activeVoteArrow = this.computeActiveVoteArrow();
+          this.activeVoteArrow = this.computeActiveVoteArrow(shouldSweep);
         });
       });
     },
@@ -597,17 +620,18 @@ export default {
       }
       return null;
     },
-    computeActiveVoteArrow() {
+    computeActiveVoteArrow(shouldSweep = false) {
       const vote = this.storyteller?.enabled ? this.activeVote : null;
       if (!vote) return null;
       const center = this.getClockCenter();
       if (!center) return null;
 
       const from = this.getPlayerTokenGeometry(vote.resolvedNominatorIndex);
-      const to =
-        vote.resolvedNominatorIndex === vote.resolvedNomineeIndex
-          ? from
-          : this.getPlayerTokenGeometry(vote.resolvedNomineeIndex);
+      const isSelfNomination =
+        vote.resolvedNominatorIndex === vote.resolvedNomineeIndex;
+      const to = isSelfNomination
+        ? from
+        : this.getPlayerTokenGeometry(vote.resolvedNomineeIndex);
       if (!from || !to) return null;
 
       const buildHandVector = (target) => {
@@ -622,6 +646,14 @@ export default {
       const hourVec = buildHandVector(from);
       const minVec = buildHandVector(to);
 
+      const clockwiseDelta = isSelfNomination
+        ? 0
+        : (((minVec.angle - hourVec.angle) % 360) + 360) % 360;
+      const startAngle = hourVec.angle;
+      const endAngle = startAngle + clockwiseDelta;
+      const sweepDuration = Math.round(420 + (clockwiseDelta / 360) * 460);
+      const canSweep = Boolean(shouldSweep && clockwiseDelta > 0.5);
+
       const hourSy = (hourVec.edgeLen * 0.85) / 100;
       const hourSx = Math.min(1.22, Math.max(0.76, hourSy * 0.72));
       const minSy = minVec.edgeLen / 100;
@@ -631,11 +663,17 @@ export default {
       const cy = center.cy.toFixed(1);
 
       return {
+        sweepKey: `${this.activeVoteTargetKey}:${this.voteArrowSweepSeq}`,
+        shouldSweep: canSweep,
         hubTransform: `translate(${cx}, ${cy})`,
         hourTransform: `translate(${cx}, ${cy}) rotate(${hourVec.angle.toFixed(2)})`,
         hourScale: `scale(${hourSx.toFixed(3)}, ${hourSy.toFixed(3)})`,
-        minuteTransform: `translate(${cx}, ${cy}) rotate(${minVec.angle.toFixed(2)})`,
         minuteScale: `scale(${minSx.toFixed(3)}, ${minSy.toFixed(3)})`,
+        minuteRotorStyle: {
+          "--vote-hand-start-angle": `${startAngle.toFixed(2)}deg`,
+          "--vote-hand-end-angle": `${endAngle.toFixed(2)}deg`,
+          "--vote-hand-sweep-duration": `${sweepDuration}ms`,
+        },
       };
     },
     computeGhostGuide() {
@@ -1108,6 +1146,25 @@ $gold-bright: #f5dfb0;
   stroke-linejoin: round;
 }
 
+.vote-clock-minute-rotor {
+  transform: rotate(var(--vote-hand-end-angle, 0deg));
+  will-change: transform;
+
+  &.is-sweeping {
+    animation: vote-clock-minute-sweep var(--vote-hand-sweep-duration, 620ms)
+      cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+  }
+}
+
+@keyframes vote-clock-minute-sweep {
+  0% {
+    transform: rotate(var(--vote-hand-start-angle, 0deg));
+  }
+  100% {
+    transform: rotate(var(--vote-hand-end-angle, 0deg));
+  }
+}
+
 .vote-clock-minute-body {
   fill: url(#vote-clock-gold-bright);
   fill-rule: evenodd;
@@ -1366,7 +1423,8 @@ $gold-bright: #f5dfb0;
   .nomination-arrow-glow.is-settled,
   .nomination-arrow-line.is-settled,
   .nomination-arrow-origin.is-settled,
-  .nomination-drag-badge.is-settled {
+  .nomination-drag-badge.is-settled,
+  .vote-clock-minute-rotor.is-sweeping {
     animation: none;
   }
 }
