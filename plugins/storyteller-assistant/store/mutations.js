@@ -278,6 +278,12 @@ export default {
   setSelectingGrandchild(state, value) {
     state.selectingGrandchild = Boolean(value);
   },
+  setSelectingBountyEvil(state, value) {
+    state.selectingBountyEvil = Boolean(value);
+  },
+  setSelectingBountyKnown(state, value) {
+    state.selectingBountyKnown = Boolean(value);
+  },
   setSelectingLunaticMinions(state, value) {
     state.selectingLunaticMinions = Boolean(value);
   },
@@ -1449,6 +1455,8 @@ export default {
     state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingBountyEvil = false;
+    state.selectingBountyKnown = false;
     state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = [];
@@ -1518,6 +1526,8 @@ export default {
     state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingBountyEvil = false;
+    state.selectingBountyKnown = false;
     state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
@@ -1571,6 +1581,8 @@ export default {
     state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingBountyEvil = false;
+    state.selectingBountyKnown = false;
     state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.dayExecutions = [];
@@ -1621,6 +1633,8 @@ export default {
     state.pendingRedHerringTask = null;
     state.selectingRedHerring = false;
     state.selectingGrandchild = false;
+    state.selectingBountyEvil = false;
+    state.selectingBountyKnown = false;
     state.selectingLunaticMinions = false;
     state.tbIntroDraft = null;
     state.nightDeadPlayerIndexes = deadPlayerIndexes;

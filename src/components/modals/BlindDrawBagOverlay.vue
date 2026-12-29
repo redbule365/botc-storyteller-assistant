@@ -779,6 +779,8 @@ export default {
         this.draws,
         this.players.length,
         this.roles,
+        Math.random,
+        { lilMonstaInPlay: this.selectedRoleIds.includes("lilmonsta") },
       );
       this.$emit("complete", {
         assignments,
@@ -1088,7 +1090,7 @@ export default {
   height: 100%;
   padding: 0;
   border-radius: 50%;
-  border: 2px solid #26180d;
+  border: 1px solid rgba(77, 52, 27, 0.72);
   background: #23150b;
   cursor: pointer;
   /* 多层实体侧边厚度 + 柔和桌面长投影 */
@@ -1331,9 +1333,9 @@ export default {
 
 .coin-back {
   background: url("../../assets/life.png") center center / 100% 100% no-repeat;
-  border: 3px solid #24160c;
-  box-shadow: inset 0 3px 6px rgba(255, 245, 214, 0.45),
-    inset 0 -4px 8px rgba(24, 14, 6, 0.62),
+  border: 1px solid rgba(77, 52, 27, 0.72);
+  box-shadow: inset 0 2px 5px rgba(255, 245, 214, 0.38),
+    inset 0 -3px 6px rgba(24, 14, 6, 0.45),
     0 20px 44px rgba(0, 0, 0, 0.72);
   transform: translateZ(1px);
   overflow: hidden;
@@ -1375,7 +1377,7 @@ export default {
 
 .coin-front {
   transform: rotateY(180deg) translateZ(8px);
-  border: 3px solid #2c1b0e;
+  border: 1px solid rgba(77, 52, 27, 0.72);
   box-shadow: inset 0 2px 5px rgba(255, 245, 214, 0.35),
     0 22px 48px rgba(0, 0, 0, 0.75);
   overflow: hidden;

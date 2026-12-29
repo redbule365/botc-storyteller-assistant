@@ -5,10 +5,13 @@ import {
   getPlayerAlignment,
   isPlayerHoldingLilMonsta,
   isPlayerAbilityActive,
-  canConvertToEvil,
-  playerHasEffect,
 } from "../../engine/rules";
-import { bountyCandidates } from "../../engine/roles/bountyhunter";
+import {
+  bountyCandidates,
+  findBountyEvilIndex,
+  findBountyHunterSeat,
+  getBountyEvilCandidateIndexes,
+} from "../../engine/roles/bountyhunter";
 import { typhonSeats } from "../../engine/roles/lordoftyphon";
 import { getRoleBehavior } from "../../engine/roles";
 import { getPlayerKey, clearRoleReminder } from "./reminders";
@@ -135,19 +138,10 @@ export function extraSteps(state, { roles, players: { players, fabled } }) {
       );
   }
   const hunter = roles.has("bountyhunter")
-    ? players.findIndex((p) => getPlayerRealRoleId(p, roles) === "bountyhunter")
+    ? findBountyHunterSeat(players, roles)
     : -1;
   if (first && hunter >= 0) {
-    const evil = players.findIndex(
-      (p) =>
-        getPlayerRealTeam(p, roles) === "townsfolk" &&
-        (playerHasEffect(p, "bountyEvil", roles) ||
-          p.reminders?.some(
-            (r) =>
-              r.role === "evil" ||
-              (r.role === "bountyhunter" && ["Evil", "邪恶"].includes(r.name)),
-          )),
-    );
+    const evil = findBountyEvilIndex(players, roles);
     const order = roles.get("bountyhunter").firstNight;
     if (evil >= 0)
       add(
@@ -158,21 +152,12 @@ export function extraSteps(state, { roles, players: { players, fabled } }) {
         "告知你是邪恶阵营",
         null,
       );
-    else if (
-      canConvertToEvil({
+    else {
+      const candidates = getBountyEvilCandidateIndexes({
         players,
+        roles,
         fabled,
-        initialEvilCount: players.filter((p) =>
-          ["minion", "demon"].includes(getPlayerRealTeam(p, roles)),
-        ).length,
-      }).allowed
-    ) {
-      const candidates = players.flatMap((p, i) =>
-        getPlayerRealTeam(p, roles) === "townsfolk" &&
-        getPlayerAlignment(p, roles) === "good"
-          ? [i]
-          : [],
-      );
+      });
       if (candidates.length)
         add(
           "bountyhunter",

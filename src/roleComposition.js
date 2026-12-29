@@ -1,5 +1,9 @@
 const countRole = (roleCounts, roleId) => roleCounts[roleId] || 0;
 
+export const OFF_SEAT_ROLE_IDS = new Set(["lilmonsta"]);
+
+export const isOffSeatRole = (roleId) => OFF_SEAT_ROLE_IDS.has(roleId);
+
 export const COMPOSITION_ROLE_IDS = new Set([
   "atheist",
   "baron",
@@ -172,8 +176,8 @@ export const adjustCompositionForRoles = (
     ),
   );
   const hasAtheist = countRole(roleCounts, "atheist") > 0;
-  const minionDelta =
-    countRole(roleCounts, "lilmonsta") + countRole(roleCounts, "lordoftyphon");
+  const lilmonstaCount = countRole(roleCounts, "lilmonsta");
+  const minionDelta = lilmonstaCount + countRole(roleCounts, "lordoftyphon");
   const minion = hasAtheist
     ? 0
     : Math.max(
@@ -187,7 +191,10 @@ export const adjustCompositionForRoles = (
     ? 0
     : Math.max(
         0,
-        Math.min(totalPlayers - outsider - minion, baseComposition.demon || 0),
+        Math.min(
+          totalPlayers - outsider - minion,
+          (baseComposition.demon || 0) - lilmonstaCount,
+        ),
       );
 
   return {

@@ -37,6 +37,7 @@ const iconNames = [
   "Search",
   "Skull",
   "SlidersH",
+  "Sort",
   "Sun",
   "Tags",
   "TheaterMasks",

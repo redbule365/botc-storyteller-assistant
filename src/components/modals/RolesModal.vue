@@ -309,6 +309,7 @@ import {
   COMPOSITION_ROLE_IDS,
   getLegalRoleOffsets,
   getRoleOffsetOptions,
+  isOffSeatRole,
   resolveRoleOffset,
   VARIABLE_OUTSIDER_ROLE_IDS,
 } from "../../roleComposition";
@@ -356,10 +357,14 @@ export default {
       return this.targetCount;
     },
     selectedRoleTotal() {
-      return Object.values(this.selectedRoleCounts).reduce(
-        (total, count) => total + count,
+      return Object.entries(this.selectedRoleCounts).reduce(
+        (total, [roleId, count]) =>
+          total + (isOffSeatRole(roleId) ? 0 : count),
         0,
       );
+    },
+    hasLilMonstaSelected() {
+      return this.selectedRoleCount("lilmonsta") > 0;
     },
     selectedRoleIdList() {
       return this.roleGroups.flatMap(({ roles }) =>
@@ -518,6 +523,16 @@ export default {
           initialCounts[roleId] = (initialCounts[roleId] || 0) + 1;
         }
       });
+      const hasSeatedDemon = Object.keys(initialCounts).some(
+        (roleId) => this.roles.get(roleId)?.team === "demon",
+      );
+      if (
+        !hasSeatedDemon &&
+        this.$store.state.storyteller?.lilMonstaInPlay &&
+        this.roles.has("lilmonsta")
+      ) {
+        initialCounts.lilmonsta = 1;
+      }
       this.selectedRoleCounts = initialCounts;
       this.roleOffsets = this.inferInitialRoleOffsets(initialCounts);
       this.allowMultiple = Object.values(initialCounts).some(
@@ -540,7 +555,7 @@ export default {
     reconcileDraftWithSelection() {
       const remaining = {};
       Object.entries(this.selectedRoleCounts).forEach(([roleId, count]) => {
-        if (count > 0) remaining[roleId] = count;
+        if (count > 0 && !isOffSeatRole(roleId)) remaining[roleId] = count;
       });
       this.targetPlayerIndexes.forEach((index) => {
         const roleId = this.draftRoleIds[index];
@@ -564,7 +579,9 @@ export default {
       );
       return group
         ? group.roles.reduce(
-            (total, role) => total + this.selectedRoleCount(role.id),
+            (total, role) =>
+              total +
+              (isOffSeatRole(role.id) ? 0 : this.selectedRoleCount(role.id)),
             0,
           )
         : 0;
@@ -590,6 +607,7 @@ export default {
       return target > 0 && this.activeTeamCount(team) === target;
     },
     remainingRoleQuota(roleId) {
+      if (isOffSeatRole(roleId)) return 0;
       const assigned = this.assignedSeatNumbers(roleId).length;
       return Math.max(0, this.selectedRoleCount(roleId) - assigned);
     },
@@ -647,7 +665,7 @@ export default {
       this.reconcileDraftWithSelection();
       const remaining = {};
       Object.entries(this.selectedRoleCounts).forEach(([roleId, count]) => {
-        if (count > 0) remaining[roleId] = count;
+        if (count > 0 && !isOffSeatRole(roleId)) remaining[roleId] = count;
       });
       this.targetPlayerIndexes.forEach((index) => {
         const roleId = this.draftRoleIds[index];
@@ -712,7 +730,9 @@ export default {
         return;
       }
       this.$set(this.selectedRoleCounts, role.id, 1);
-      this.assignRoleToNextEmptySeat(role, event);
+      if (!isOffSeatRole(role.id)) {
+        this.assignRoleToNextEmptySeat(role, event);
+      }
       if (role.id === "huntsman") {
         this.syncHuntsmanDamsel(true);
       }
@@ -724,7 +744,9 @@ export default {
       this.$set(this.selectedRoleCounts, roleId, nextCount);
       if (amount > 0) {
         const role = this.roles.get(roleId);
-        this.assignRoleToNextEmptySeat(role, event);
+        if (!isOffSeatRole(roleId)) {
+          this.assignRoleToNextEmptySeat(role, event);
+        }
         if (previousCount === 0 && roleId === "huntsman") {
           this.syncHuntsmanDamsel(true);
         }
@@ -895,7 +917,8 @@ export default {
           const target = this.composition[team] || 0;
           while (this.selectedTeamCount(team) > target) {
             const selected = group.roles.filter(
-              (role) => this.selectedRoleCount(role.id) > 0,
+              (role) =>
+                !isOffSeatRole(role.id) && this.selectedRoleCount(role.id) > 0,
             );
             const nonComposition = selected.filter(
               (role) =>
@@ -1053,7 +1076,9 @@ export default {
       const shuffledRoleIds = this.roleGroups
         .flatMap(({ roles }) =>
           roles.flatMap((role) =>
-            Array(this.selectedRoleCount(role.id)).fill(role.id),
+            isOffSeatRole(role.id)
+              ? []
+              : Array(this.selectedRoleCount(role.id)).fill(role.id),
           ),
         )
         .map((roleId) => [Math.random(), roleId])
@@ -1065,6 +1090,8 @@ export default {
         this.targetPlayerIndexes,
         this.players.length,
         this.roles,
+        Math.random,
+        { lilMonstaInPlay: this.hasLilMonstaSelected },
       );
       this.targetPlayerIndexes.forEach((playerIndex, index) => {
         this.$set(this.draftRoleIds, playerIndex, shuffledRoleIds[index] || "");
@@ -1153,7 +1180,10 @@ export default {
         playerIndex,
         roleId: this.draftRoleIds[playerIndex],
       }));
-      await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
+      await this.$store.dispatch("bulkAssignPlayerRoles", {
+        assignments,
+        lilMonstaInPlay: this.hasLilMonstaSelected,
+      });
       this.clearFlights();
       this.toggleModal("roles");
     },
@@ -1177,7 +1207,10 @@ export default {
           });
         }
       });
-      await this.$store.dispatch("bulkAssignPlayerRoles", { assignments });
+      await this.$store.dispatch("bulkAssignPlayerRoles", {
+        assignments,
+        lilMonstaInPlay: this.hasLilMonstaSelected,
+      });
       this.blindDrawOpen = false;
       this.clearFlights();
       this.toggleModal("roles");

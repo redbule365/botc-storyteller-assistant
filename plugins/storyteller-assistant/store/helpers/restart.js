@@ -41,7 +41,12 @@ export const handleAfterRestartGame = ({ state, commit }) => {
   try {
     if (Array.isArray(preStartSnapshot.players)) {
       commit("players/restoreSnapshot", {
-        snapshot: preStartSnapshot.players,
+        snapshot: preStartSnapshot.players.map((player) => ({
+          ...player,
+          isDead: false,
+          isVoteless: false,
+          isMarked: false,
+        })),
         roles: state.roles,
         preserveNames: true,
       });

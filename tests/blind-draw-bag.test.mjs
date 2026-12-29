@@ -8,6 +8,7 @@ import {
   resolveBlindDrawAssignments,
 } from "../src/blindDrawBag.js";
 import playersModule from "../src/store/modules/players.js";
+import { seatMarionetteNextToDemon } from "../src/marionette.js";
 
 const makeRoles = () =>
   new Map([
@@ -225,4 +226,65 @@ test("players/bulkChangeRoles persists gainedRole even when base role id is unch
   assert.equal(state.players[1].role.id, "marionette");
   assert.equal(state.players[1].gainedRole.id, "washerwoman");
   assert.equal(state.players[1].alignment, "evil");
+});
+
+test("lilmonsta is excluded from blind draw deck and marionette sits next to a minion", () => {
+  const roles = makeRoles();
+  roles.set("lilmonsta", { id: "lilmonsta", name: "小怪宝", team: "demon" });
+  roles.set("scarletwoman", {
+    id: "scarletwoman",
+    name: "红唇女郎",
+    team: "minion",
+  });
+
+  // 5 seated players + lilmonsta = 6 selected roles
+  const selected = [
+    "washerwoman",
+    "librarian",
+    "investigator",
+    "poisoner",
+    "marionette",
+    "lilmonsta",
+  ];
+  const deck = buildBlindDrawDeck(selected, { "marionette#0": "chef" }, () => 0.9999);
+  assert.equal(deck.length, 5);
+  assert.equal(
+    deck.some((c) => c.actualRoleId === "lilmonsta" || c.displayRoleId === "lilmonsta"),
+    false,
+  );
+
+  const byActual = Object.fromEntries(deck.map((c) => [c.actualRoleId, c]));
+  // Seat 0: poisoner (minion), Seat 1: washerwoman (good), Seat 2: chef (placeholder), Seat 3: librarian, Seat 4: investigator
+  const draws = [
+    { playerIndex: 0, card: byActual.poisoner },
+    { playerIndex: 1, card: byActual.washerwoman },
+    { playerIndex: 2, card: byActual.chef },
+    { playerIndex: 3, card: byActual.librarian },
+    { playerIndex: 4, card: byActual.investigator },
+  ];
+  const { assignments, marionetteSeats } = resolveBlindDrawAssignments(
+    draws,
+    5,
+    roles,
+    () => 0,
+    { lilMonstaInPlay: true },
+  );
+  // Minion is at seat 0; good neighbors are seat 4 and seat 1 -> seat 4 picked first with random=0
+  assert.deepEqual(marionetteSeats, [4]);
+  const seat4 = assignments.find((a) => a.playerIndex === 4);
+  assert.deepEqual(seat4, {
+    playerIndex: 4,
+    roleId: "marionette",
+    gainedRoleId: "investigator",
+  });
+
+  // seatMarionetteNextToDemon with lilMonstaInPlay seats marionette adjacent to a minion
+  const shuffled = ["poisoner", "washerwoman", "librarian", "marionette", "investigator"];
+  seatMarionetteNextToDemon(shuffled, [0, 1, 2, 3, 4], 5, roles, () => 0, {
+    lilMonstaInPlay: true,
+  });
+  const minionIdx = shuffled.indexOf("poisoner");
+  const puppetIdx = shuffled.indexOf("marionette");
+  const diff = Math.abs(minionIdx - puppetIdx);
+  assert.equal(diff === 1 || diff === 4, true);
 });

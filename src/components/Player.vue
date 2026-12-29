@@ -1415,8 +1415,18 @@ export default {
     effectiveAlignment() {
       const manualAlignment = [...(this.player.reminders || [])]
         .reverse()
-        .find((reminder) => ["good", "evil"].includes(reminder.role));
-      if (manualAlignment) return manualAlignment.role;
+        .find(
+          (reminder) =>
+            ["good", "evil"].includes(reminder.role) ||
+            (reminder.role === "bountyhunter" &&
+              (reminder.effect === "bountyEvil" ||
+                ["邪恶", "Evil"].includes(reminder.name))),
+        );
+      if (manualAlignment) {
+        return manualAlignment.role === "bountyhunter"
+          ? "evil"
+          : manualAlignment.role;
+      }
       if (
         this.isDraggingPerceived &&
         this.player.gainedRole &&
@@ -1637,6 +1647,9 @@ export default {
           this.updatePlayer("isDead", true);
           if (this.player.isMarked) {
             this.updatePlayer("isMarked", false);
+          }
+          if (this.player.isVoteless) {
+            this.updatePlayer("isVoteless", false);
           }
         } else if (this.player.isVoteless) {
           this.updatePlayer("isVoteless", false);
@@ -1989,8 +2002,10 @@ export default {
     width: 100%;
     background: url("../assets/life.png") center center;
     background-size: 100%;
-    border: 3px solid black;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(77, 52, 27, 0.65);
+    box-shadow:
+      0 2px 8px rgba(20, 13, 7, 0.52),
+      inset 0 0 3px rgba(255, 244, 210, 0.42);
     cursor: pointer;
     transition: transform 200ms ease-in-out;
     transform: perspective(400px) rotateY(180deg);
@@ -2017,12 +2032,19 @@ export default {
       &:after {
         content: " ";
         position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        background: url("../assets/vote.png") center center no-repeat;
-        background-size: 50%;
-        height: 100%;
+        left: 50%;
+        top: 50%;
+        width: 50%;
+        height: 50%;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        box-sizing: content-box;
+        background: url("../assets/life.png") center center no-repeat;
+        background-size: 200%;
+        border: 2px solid rgba(92, 65, 36, 0.88);
+        box-shadow:
+          0 2px 8px rgba(0, 0, 0, 0.78),
+          inset 0 0 5px rgba(36, 22, 10, 0.55);
         pointer-events: none;
       }
     }

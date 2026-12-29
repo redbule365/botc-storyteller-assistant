@@ -155,6 +155,181 @@ test("圣洁之魂限制、涡流必错、醉酒任意", async () => {
   p[0].reminders.push({ effect: "drunk" });
   assert.equal(find("bountyhunter-known").candidateIndexes.length, 7);
 });
+test("赏金猎人准备阶段指定/更换邪恶镇民与自动配置", async () => {
+  const s = createTestStore("xwn", 7);
+  const roles = s.state.roles;
+  const p = s.state.players.players;
+  [
+    "bountyhunter",
+    "chef",
+    "empath",
+    "lordoftyphon",
+    "assassin",
+    "sage",
+    "oracle",
+  ].forEach((id, playerIndex) =>
+    s.commit("players/changeRole", {
+      playerIndex,
+      role: roles.get(id),
+      preserveAlignment: false,
+    }),
+  );
+  s.commit("players/initializeAlignments");
+
+  await s.dispatch("storyteller/beginBountyEvilConfiguration");
+  assert.equal(s.state.storyteller.selectingBountyEvil, true);
+  const canSelect = s.getters["storyteller/canSelectPlayer"];
+  assert.equal(canSelect(0), true);
+  assert.equal(canSelect(1), true);
+  assert.equal(canSelect(3), false);
+  assert.equal(canSelect(4), false);
+
+  await s.dispatch("storyteller/selectPlayer", 3);
+  assert.equal(s.state.storyteller.selectingBountyEvil, true);
+  await s.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(s.state.storyteller.selectingBountyEvil, false);
+  assert.equal(getPlayerAlignment(p[1], roles), "evil");
+
+  await s.dispatch("storyteller/beginBountyEvilConfiguration");
+  assert.deepEqual(s.getters["storyteller/selectedTargetPlayerIndexes"], [1]);
+  await s.dispatch("storyteller/selectPlayer", 2);
+  assert.equal(getPlayerAlignment(p[1], roles), "good");
+  assert.equal(getPlayerAlignment(p[2], roles), "evil");
+
+  await s.dispatch("storyteller/beginBountyKnownConfiguration");
+  assert.equal(s.state.storyteller.selectingBountyKnown, true);
+  const canSelectKnown = s.getters["storyteller/canSelectPlayer"];
+  assert.equal(canSelectKnown(1), false);
+  assert.equal(canSelectKnown(2), true);
+  assert.equal(canSelectKnown(3), true);
+  assert.equal(canSelectKnown(4), true);
+  await s.dispatch("storyteller/selectPlayer", 4);
+  assert.equal(s.state.storyteller.selectingBountyKnown, false);
+  assert.equal(
+    p.findIndex((x) => x.reminders.some((r) => r.effect === "bountyKnown")),
+    4,
+  );
+
+  await s.dispatch("storyteller/startGame");
+  const steps = s.getters["storyteller/nightSteps"];
+  assert.ok(!steps.some((st) => st.type === "bountyhunter-evil"));
+  const notify = steps.find((st) => st.type === "bountyhunter-notify");
+  const known = steps.find((st) => st.type === "bountyhunter-known");
+  assert.deepEqual(notify?.actorIndexes, [2]);
+  assert.deepEqual(known?.candidateIndexes, [2, 3, 4]);
+  s.state.storyteller.completedStepIds = steps
+    .slice(0, steps.indexOf(known))
+    .map((st) => st.id);
+  assert.equal(s.getters["storyteller/currentStep"]?.id, known.id);
+  assert.deepEqual(s.getters["storyteller/currentSelection"].playerIndexes, [4]);
+
+  const s2 = createTestStore("xwn", 7);
+  const roles2 = s2.state.roles;
+  const p2 = s2.state.players.players;
+  [
+    "bountyhunter",
+    "chef",
+    "empath",
+    "lordoftyphon",
+    "assassin",
+    "sage",
+    "oracle",
+  ].forEach((id, playerIndex) =>
+    s2.commit("players/changeRole", {
+      playerIndex,
+      role: roles2.get(id),
+      preserveAlignment: false,
+    }),
+  );
+  s2.commit("players/initializeAlignments");
+  await s2.dispatch("storyteller/autoConfigureSetup", {
+    reroll: false,
+    random: () => 0.5,
+  });
+  const evilIdx = p2.findIndex((x) =>
+    x.reminders.some((r) => r.effect === "bountyEvil"),
+  );
+  const knownIdx = p2.findIndex((x) =>
+    x.reminders.some((r) => r.effect === "bountyKnown"),
+  );
+  assert.ok(evilIdx >= 0);
+  assert.equal(getPlayerAlignment(p2[evilIdx], roles2), "evil");
+  assert.ok(knownIdx >= 0);
+  assert.equal(getPlayerAlignment(p2[knownIdx], roles2), "evil");
+
+  // 验证一键配置时，转化为邪恶的镇民也可被选为赏金猎人得知的邪恶玩家
+  const s2b = createTestStore("xwn", 7);
+  const roles2b = s2b.state.roles;
+  const p2b = s2b.state.players.players;
+  [
+    "bountyhunter",
+    "chef",
+    "empath",
+    "lordoftyphon",
+    "assassin",
+    "sage",
+    "oracle",
+  ].forEach((id, playerIndex) =>
+    s2b.commit("players/changeRole", {
+      playerIndex,
+      role: roles2b.get(id),
+      preserveAlignment: false,
+    }),
+  );
+  s2b.commit("players/initializeAlignments");
+  await s2b.dispatch("storyteller/autoConfigureSetup", {
+    reroll: false,
+    random: () => 0,
+  });
+  const evilIdx2b = p2b.findIndex((x) =>
+    x.reminders.some((r) => r.effect === "bountyEvil"),
+  );
+  const knownIdx2b = p2b.findIndex((x) =>
+    x.reminders.some((r) => r.effect === "bountyKnown"),
+  );
+  assert.equal(evilIdx2b, 0);
+  assert.equal(knownIdx2b, 0);
+
+  // 酒鬼伪装赏金猎人：可配置与清除得知邪恶，不触发邪恶镇民转化
+  const s3 = createTestStore("xwn", 7);
+  const roles3 = s3.state.roles;
+  const p3 = s3.state.players.players;
+  if (!roles3.has("drunk"))
+    roles3.set("drunk", localizeRole(rolesJSON.find((r) => r.id === "drunk")));
+  [
+    "drunk",
+    "chef",
+    "empath",
+    "lordoftyphon",
+    "assassin",
+    "sage",
+    "oracle",
+  ].forEach((id, playerIndex) =>
+    s3.commit("players/changeRole", {
+      playerIndex,
+      role: roles3.get(id),
+      preserveAlignment: false,
+    }),
+  );
+  s3.commit("players/setGainedRole", {
+    playerIndex: 0,
+    role: roles3.get("bountyhunter"),
+  });
+  s3.commit("players/initializeAlignments");
+  await s3.dispatch("storyteller/beginBountyKnownConfiguration");
+  assert.equal(s3.getters["storyteller/canSelectPlayer"](1), true);
+  await s3.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(
+    p3.findIndex((x) => x.reminders.some((r) => r.effect === "bountyKnown")),
+    1,
+  );
+  await s3.dispatch("storyteller/beginBountyKnownConfiguration");
+  await s3.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(
+    p3.findIndex((x) => x.reminders.some((r) => r.effect === "bountyKnown")),
+    -1,
+  );
+});
 test("限按真实初始外来者数发动、失效及黄昏清除", async () => {
   const { p, state, run, roles } = await game([
     "xaan",

@@ -221,7 +221,10 @@ const store = new Vuex.Store({
       });
       return true;
     },
-    bulkAssignPlayerRoles({ state, commit }, { assignments = [] }) {
+    bulkAssignPlayerRoles(
+      { state, commit },
+      { assignments = [], lilMonstaInPlay },
+    ) {
       const resolvedAssignments = assignments
         .map(({ playerIndex, roleId, gainedRoleId = "" }) => ({
           playerIndex,
@@ -240,6 +243,7 @@ const store = new Vuex.Store({
         state,
         commit,
         assignments: resolvedAssignments,
+        lilMonstaInPlay,
       });
 
       commit("players/bulkChangeRoles", {

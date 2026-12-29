@@ -156,6 +156,8 @@ export default (store) => {
       delete persisted.nominationDrag;
       delete persisted.tbIntroDraft;
       delete persisted.selectingGrandchild;
+      delete persisted.selectingBountyEvil;
+      delete persisted.selectingBountyKnown;
       delete persisted.selectingLunaticMinions;
       persistStorytellerState(persisted);
     }

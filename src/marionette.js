@@ -5,12 +5,14 @@ export function seatMarionetteNextToDemon(
   seatCount,
   roles,
   random = Math.random,
+  { lilMonstaInPlay = false } = {},
 ) {
   const puppet = shuffledRoleIds.indexOf("marionette");
-  const demon = shuffledRoleIds.findIndex(
-    (id) => roles.get(id)?.team === "demon",
+  const anchorTeam = lilMonstaInPlay ? "minion" : "demon";
+  const anchor = shuffledRoleIds.findIndex(
+    (id) => id !== "marionette" && roles.get(id)?.team === anchorTeam,
   );
-  if (puppet >= 0 && demon >= 0) {
+  if (puppet >= 0 && anchor >= 0) {
     // Swap roles only, preserving every traveler seat.
     const pairs = targetPlayerIndexes.flatMap((seat, i) => {
       const j = targetPlayerIndexes.indexOf((seat + 1) % seatCount);
@@ -21,13 +23,13 @@ export function seatMarionetteNextToDemon(
             [j, i],
           ];
     });
-    const adjacent = pairs.filter(([i]) => i === demon);
+    const adjacent = pairs.filter(([i]) => i === anchor);
     const options = adjacent.length ? adjacent : pairs;
     const pair = options[Math.floor(random() * options.length)];
     if (pair) {
       const [a, b] = pair;
-      [shuffledRoleIds[a], shuffledRoleIds[demon]] = [
-        shuffledRoleIds[demon],
+      [shuffledRoleIds[a], shuffledRoleIds[anchor]] = [
+        shuffledRoleIds[anchor],
         shuffledRoleIds[a],
       ];
       const current = shuffledRoleIds.indexOf("marionette");

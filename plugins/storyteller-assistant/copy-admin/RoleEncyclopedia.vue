@@ -1,15 +1,20 @@
 <template>
   <div class="role-encyclopedia">
-    <div class="encyclopedia-filter-bar" role="tablist" aria-label="角色合集筛选">
+    <div
+      v-if="!hideFilterBar"
+      class="encyclopedia-filter-bar"
+      role="tablist"
+      aria-label="角色合集筛选"
+    >
       <button
         v-for="tab in tabs"
         :key="tab.id"
         type="button"
         role="tab"
         class="team-chip"
-        :class="{ active: activeTab === tab.id }"
-        :aria-selected="activeTab === tab.id"
-        @click="activeTab = tab.id"
+        :class="{ active: currentTab === tab.id }"
+        :aria-selected="currentTab === tab.id"
+        @click="localActiveTab = tab.id"
       >
         <span>{{ tab.label }}</span>
         <em class="chip-count">{{ tabCounts[tab.id] || 0 }}</em>
@@ -112,11 +117,19 @@ export default {
       type: Boolean,
       default: false,
     },
+    activeTab: {
+      type: String,
+      default: "all",
+    },
+    hideFilterBar: {
+      type: Boolean,
+      default: false,
+    },
   },
   data() {
     return {
       tabs: ENCYCLOPEDIA_TABS,
-      activeTab: "all",
+      localActiveTab: "all",
       tooltip: {
         visible: false,
         text: "",
@@ -127,6 +140,9 @@ export default {
     };
   },
   computed: {
+    currentTab() {
+      return this.hideFilterBar ? this.activeTab : this.localActiveTab;
+    },
     allSections() {
       return getRoleEncyclopediaSections(this.editions);
     },
@@ -152,7 +168,7 @@ export default {
         .toLowerCase();
 
       const targetSections = this.allSections.filter(
-        (section) => this.activeTab === "all" || section.id === this.activeTab,
+        (section) => this.currentTab === "all" || section.id === this.currentTab,
       );
 
       const bucketMap = new Map(

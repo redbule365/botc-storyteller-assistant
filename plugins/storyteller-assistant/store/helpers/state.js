@@ -133,6 +133,8 @@ export const initialState = () => ({
   preStartSnapshot: null,
   selectingRedHerring: false,
   selectingGrandchild: false,
+  selectingBountyEvil: false,
+  selectingBountyKnown: false,
   selectingLunaticMinions: false,
   tbIntroDraft: null,
   amnesiacNote: "",

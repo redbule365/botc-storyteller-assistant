@@ -28,6 +28,12 @@ import {
 } from "../engine/grimoire";
 import { isBianlianshiChoice } from "../engine/roles/bianlianshi";
 import { findGrandchildIndex } from "../engine/roles/bmrTownsfolk";
+import {
+  findBountyEvilIndex,
+  getBountyEvilCandidateIndexes,
+  getBountyKnownCandidateIndexes,
+  knownIndex as findBountyKnownIndex,
+} from "../engine/roles/bountyhunter";
 import { evaluateNightKillProtection } from "../engine/roles/bmrProtection";
 import { getVigormortisPoisonCandidates } from "../engine/roles/vigormortis";
 import {
@@ -206,6 +212,28 @@ export default {
           stepId: step.id,
           playerIndexes: [grandchildIdx],
           characterId,
+        };
+      }
+    }
+    if (
+      step &&
+      state.phase === "firstNight" &&
+      step.type === "bountyhunter-known" &&
+      state.selection.stepId !== step.id
+    ) {
+      const knownIdx = findBountyKnownIndex(
+        rootState.players.players,
+        rootState.roles,
+      );
+      if (
+        knownIdx >= 0 &&
+        Array.isArray(step.candidateIndexes) &&
+        step.candidateIndexes.includes(knownIdx)
+      ) {
+        base = {
+          ...emptySelection(),
+          stepId: step.id,
+          playerIndexes: [knownIdx],
         };
       }
     }
@@ -550,6 +578,20 @@ export default {
       );
       return idx >= 0 ? [idx] : [];
     }
+    if (state.phase === "setup" && state.selectingBountyEvil) {
+      const idx = findBountyEvilIndex(
+        rootState.players.players,
+        rootState.roles,
+      );
+      return idx >= 0 ? [idx] : [];
+    }
+    if (state.phase === "setup" && state.selectingBountyKnown) {
+      const idx = findBountyKnownIndex(
+        rootState.players.players,
+        rootState.roles,
+      );
+      return idx >= 0 ? [idx] : [];
+    }
     if (
       state.selectingLunaticMinions &&
       (state.phase === "setup" ||
@@ -723,6 +765,19 @@ export default {
           candidate.role?.team !== "traveler" &&
           (isDrunkGm || getPlayerAlignment(candidate, roles) === "good"),
       );
+    }
+    if (state.phase === "setup" && state.selectingBountyEvil) {
+      return getBountyEvilCandidateIndexes({
+        players: rootState.players.players || [],
+        roles: rootState.roles,
+        fabled: rootState.players.fabled || [],
+      }).includes(playerIndex);
+    }
+    if (state.phase === "setup" && state.selectingBountyKnown) {
+      return getBountyKnownCandidateIndexes({
+        players: rootState.players.players || [],
+        roles: rootState.roles,
+      }).includes(playerIndex);
     }
     if (
       state.selectingLunaticMinions &&

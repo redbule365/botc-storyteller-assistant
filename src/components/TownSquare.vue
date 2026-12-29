@@ -814,6 +814,20 @@ export default {
   &.fabled {
     right: clamp(6px, 1vw, 12px);
     transform-origin: bottom right;
+
+    .token .ability {
+      right: 120%;
+      left: auto;
+
+      &:before {
+        border-right-color: transparent;
+        border-left-color: black;
+        right: auto;
+        left: 100%;
+        margin-right: 0;
+        margin-left: 2px;
+      }
+    }
   }
   padding: clamp(2px, 0.45vmin, 6px);
   background: rgba(0, 0, 0, 0.5);

@@ -231,6 +231,8 @@ export default {
           isNominatingDay ||
           Boolean(store.state.storyteller?.selectingRedHerring) ||
           Boolean(store.state.storyteller?.selectingGrandchild) ||
+          Boolean(store.state.storyteller?.selectingBountyEvil) ||
+          Boolean(store.state.storyteller?.selectingBountyKnown) ||
           Boolean(store.state.storyteller?.selectingLunaticMinions) ||
           store.getters["storyteller/activeEvilTwinTask"]?.stage ===
             "reconfigure" ||
@@ -612,6 +614,8 @@ export default {
         isRoleEditLocked ||
         Boolean(storyteller?.selectingRedHerring) ||
         Boolean(storyteller?.selectingGrandchild) ||
+        Boolean(storyteller?.selectingBountyEvil) ||
+        Boolean(storyteller?.selectingBountyKnown) ||
         Boolean(storyteller?.selectingLunaticMinions) ||
         activeEvilTwinTask?.stage === "reconfigure" ||
         Boolean(activeRedHerringTask) ||
@@ -710,7 +714,7 @@ export default {
       commit("storyteller/notifyEditionSwitched", edition);
     },
 
-    onBeforeBulkRoleChange({ state, commit, assignments }) {
+    onBeforeBulkRoleChange({ state, commit, assignments, lilMonstaInPlay }) {
       assignments.forEach(({ playerIndex }) => {
         const player = state.players.players[playerIndex];
         if (!player) return;
@@ -720,6 +724,9 @@ export default {
           getPlayerKey(player, playerIndex),
         );
       });
+      if (typeof lilMonstaInPlay === "boolean") {
+        commit("storyteller/setLilMonstaInPlay", lilMonstaInPlay);
+      }
     },
 
     onAfterRoleChange({ state, commit, player, playerIndex }) {

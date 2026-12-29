@@ -27,6 +27,13 @@ import {
 import { TB_INTRO_META } from "../../engine/roles/tbInfo";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import {
+  findBountyEvilIndex,
+  findBountyHunterSeat,
+  getBountyEvilCandidateIndexes,
+  getBountyKnownCandidateIndexes,
+  knownIndex as findBountyKnownIndex,
+} from "../../engine/roles/bountyhunter";
+import {
   getEvilTwinCandidateIndexes,
   resolveEvilTwinSourceIndex,
 } from "./evilTwin";
@@ -184,6 +191,7 @@ export const hasFixableLunaticBluffOverlap = ({
 export const getSetupAutoStatus = ({ state, getters, rootState }) => {
   const players = rootState.players?.players || [];
   const bluffs = rootState.players?.bluffs || [];
+  const fabled = rootState.players?.fabled || [];
   const roles = rootState.roles;
   const edition = rootState.edition;
   const minPlayers = getEditionMinPlayers(edition);
@@ -330,6 +338,22 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
       (gmInfo.isDrunkDisguise ||
         getPlayerAlignment(players[gcIdx], roles) === "good");
     if (!validGc) {
+      return { canAutoSetup: true, isFullyConfigured: false };
+    }
+  }
+
+  // Bounty Hunter Evil Townsfolk & Known Evil (real only for required check)
+  if (findBountyHunterSeat(players, roles) >= 0) {
+    const evilIdx = findBountyEvilIndex(players, roles);
+    if (
+      evilIdx < 0 &&
+      getBountyEvilCandidateIndexes({ players, roles, fabled }).length > 0
+    ) {
+      return { canAutoSetup: true, isFullyConfigured: false };
+    }
+    const knownIdx = findBountyKnownIndex(players, roles);
+    const knownCandidates = getBountyKnownCandidateIndexes({ players, roles });
+    if (knownCandidates.length > 0 && !knownCandidates.includes(knownIdx)) {
       return { canAutoSetup: true, isFullyConfigured: false };
     }
   }
@@ -988,6 +1012,27 @@ export const pickGrandchildIndex = ({
         (isDrunkDisguise || getPlayerAlignment(p, roles) === "good"),
     )
     .map(({ idx }) => idx);
+  if (!candidates.length) return -1;
+  return pickRandom(candidates, random);
+};
+
+export const pickBountyEvilIndex = ({
+  players = [],
+  roles,
+  fabled = [],
+  random = Math.random,
+} = {}) => {
+  const candidates = getBountyEvilCandidateIndexes({ players, roles, fabled });
+  if (!candidates.length) return -1;
+  return pickRandom(candidates, random);
+};
+
+export const pickBountyKnownIndex = ({
+  players = [],
+  roles,
+  random = Math.random,
+} = {}) => {
+  const candidates = getBountyKnownCandidateIndexes({ players, roles });
   if (!candidates.length) return -1;
   return pickRandom(candidates, random);
 };

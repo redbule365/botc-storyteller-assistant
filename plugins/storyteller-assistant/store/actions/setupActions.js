@@ -17,6 +17,14 @@ import {
 } from "../../engine/grimoire";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
 import {
+  findBountyEvilIndex,
+  findBountyHunterSeat,
+  findBountyHunterSetupSeat,
+  getBountyEvilCandidateIndexes,
+  getBountyKnownCandidateIndexes,
+  knownIndex as findBountyKnownIndex,
+} from "../../engine/roles/bountyhunter";
+import {
   clearRoleReminder,
   clearRemindersByKeyPrefix,
   getPlayerKey,
@@ -56,6 +64,8 @@ import {
   pickDrunkDisguiseRole,
   pickEvilTwinIndex,
   pickGrandchildIndex,
+  pickBountyEvilIndex,
+  pickBountyKnownIndex,
   pickLunaticDemonRole,
   pickLunaticMinionIndexes,
   pickRedHerringIndex,
@@ -290,6 +300,8 @@ export default {
       commit("players/initializeAlignments", null, { root: true });
       commit("setSelectingRedHerring", false);
       commit("setSelectingGrandchild", false);
+      commit("setSelectingBountyEvil", false);
+      commit("setSelectingBountyKnown", false);
       commit("setSelectingLunaticMinions", false);
     }
     const players = rootState.players.players;
@@ -566,6 +578,17 @@ export default {
             commit("setSelectingGrandchild", false);
           }
         }
+        if (previousDisguiseId === "bountyhunter") {
+          if (findBountyHunterSeat(players, rootState.roles) < 0) {
+            const bhRole = rootState.roles.get("bountyhunter");
+            const reminderName = bhRole?.reminders?.[0] || "得知";
+            clearRoleReminder(commit, {
+              role: "bountyhunter",
+              name: reminderName,
+            });
+            commit("setSelectingBountyKnown", false);
+          }
+        }
       }
       commit("addEvent", {
         type: "setup",
@@ -629,6 +652,8 @@ export default {
     commit("setTbIntroDraft", null);
     commit("setSelectingRedHerring", false);
     commit("setSelectingGrandchild", false);
+    commit("setSelectingBountyEvil", false);
+    commit("setSelectingBountyKnown", false);
     commit("setSelectingLunaticMinions", true);
   },
   cancelLunaticMinionsConfiguration({ commit }) {
@@ -753,6 +778,8 @@ export default {
     });
     commit("setSelectingRedHerring", false);
     commit("setSelectingGrandchild", false);
+    commit("setSelectingBountyEvil", false);
+    commit("setSelectingBountyKnown", false);
     commit("setSelectingLunaticMinions", false);
     commit("setTbIntroDraft", {
       playerIndex,
@@ -995,6 +1022,8 @@ export default {
   beginRedHerringConfiguration({ state, commit }) {
     commit("setTbIntroDraft", null);
     commit("setSelectingGrandchild", false);
+    commit("setSelectingBountyEvil", false);
+    commit("setSelectingBountyKnown", false);
     commit("setSelectingLunaticMinions", false);
     if (state.phase === "setup") {
       commit("players/initializeAlignments", null, { root: true });
@@ -1187,6 +1216,8 @@ export default {
   beginGrandchildConfiguration({ commit }) {
     commit("setTbIntroDraft", null);
     commit("setSelectingRedHerring", false);
+    commit("setSelectingBountyEvil", false);
+    commit("setSelectingBountyKnown", false);
     commit("setSelectingLunaticMinions", false);
     commit("players/initializeAlignments", null, { root: true });
     commit("setSelectingGrandchild", true);
@@ -1289,6 +1320,161 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
+  beginBountyEvilConfiguration({ commit }) {
+    commit("setTbIntroDraft", null);
+    commit("setSelectingRedHerring", false);
+    commit("setSelectingGrandchild", false);
+    commit("setSelectingBountyKnown", false);
+    commit("setSelectingLunaticMinions", false);
+    commit("players/initializeAlignments", null, { root: true });
+    commit("setSelectingBountyEvil", true);
+  },
+  cancelBountyEvilConfiguration({ commit }) {
+    commit("setSelectingBountyEvil", false);
+  },
+  configureBountyEvilPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const fabled = rootState.players.fabled || [];
+    const candidates = getBountyEvilCandidateIndexes({
+      players,
+      roles,
+      fabled,
+    });
+    if (!candidates.includes(playerIndex)) return;
+    const target = players[playerIndex];
+    const bountyRole = roles.get("bountyhunter");
+    const reminderName = bountyRole?.reminders?.[1] || "邪恶";
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRoleReminder(commit, {
+        role: "bountyhunter",
+        name: reminderName,
+      });
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "bountyhunter",
+            imageAlt: "bountyhunter",
+            name: reminderName,
+            lifecycle: "identity",
+            effect: "bountyEvil",
+            storytellerNight: state.night,
+            storytellerKey: "bountyhunter-1",
+          },
+        },
+        { root: true },
+      );
+      commit("setSelectingBountyEvil", false);
+      commit("addEvent", {
+        type: "setup",
+        text: `赏金猎人邪恶镇民：${formatPlayerLabel(target, playerIndex)}（${
+          target.role?.name || "未知角色"
+        }）`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-bounty-evil",
+          label: `指定邪恶镇民：${formatPlayerLabel(target, playerIndex)}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
+  beginBountyKnownConfiguration({ commit }) {
+    commit("setTbIntroDraft", null);
+    commit("setSelectingRedHerring", false);
+    commit("setSelectingGrandchild", false);
+    commit("setSelectingBountyEvil", false);
+    commit("setSelectingLunaticMinions", false);
+    commit("players/initializeAlignments", null, { root: true });
+    commit("setSelectingBountyKnown", true);
+  },
+  cancelBountyKnownConfiguration({ commit }) {
+    commit("setSelectingBountyKnown", false);
+  },
+  configureBountyKnownPlayer({ state, rootState, commit }, playerIndex) {
+    const players = rootState.players.players || [];
+    const roles = rootState.roles;
+    const { seatIndex, isDrunkDisguise } = findBountyHunterSetupSeat(
+      players,
+      roles,
+    );
+    if (seatIndex < 0) return;
+    const candidates = getBountyKnownCandidateIndexes({ players, roles });
+    if (!candidates.includes(playerIndex)) return;
+    const target = players[playerIndex];
+    const bountyRole = roles.get("bountyhunter");
+    const reminderName = bountyRole?.reminders?.[0] || "得知";
+    const currentIdx = findBountyKnownIndex(players, roles);
+    const beforeUndo = captureUndoSnapshot(state, rootState);
+    const wasApplying = state.isApplyingTransaction;
+    commit("setApplyingTransaction", true);
+    try {
+      clearRoleReminder(commit, {
+        role: "bountyhunter",
+        name: reminderName,
+      });
+      if (isDrunkDisguise && currentIdx === playerIndex) {
+        commit("setSelectingBountyKnown", false);
+        commit("addEvent", {
+          type: "setup",
+          text: "清除赏金猎人（认知覆盖）得知标记",
+        });
+        commit(
+          "pushUndoEntry",
+          createUndoEntry({
+            kind: "setup-bounty-known-clear",
+            label: "清除赏金猎人得知标记",
+            before: beforeUndo,
+          }),
+        );
+        return;
+      }
+      commit(
+        "players/setManagedReminder",
+        {
+          playerIndex,
+          reminder: {
+            role: "bountyhunter",
+            imageAlt: "bountyhunter",
+            name: reminderName,
+            lifecycle: "continuous",
+            effect: "bountyKnown",
+            storytellerNight: state.night,
+            storytellerKey: "bountyhunter-0",
+          },
+        },
+        { root: true },
+      );
+      commit("setSelectingBountyKnown", false);
+      commit("addEvent", {
+        type: "setup",
+        text: `${
+          isDrunkDisguise ? "赏金猎人（认知覆盖）得知" : "赏金猎人得知"
+        }：${formatPlayerLabel(target, playerIndex)}（${
+          target.role?.name || "未知角色"
+        }）`,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "setup-bounty-known",
+          label: `指定得知邪恶：${formatPlayerLabel(target, playerIndex)}`,
+          before: beforeUndo,
+        }),
+      );
+    } finally {
+      commit("setApplyingTransaction", wasApplying);
+    }
+  },
   autoConfigureSetup({ state, rootState, getters, commit, dispatch }, options = {}) {
     const random =
       typeof options?.random === "function" ? options.random : Math.random;
@@ -1307,6 +1493,8 @@ export default {
       commit("setTbIntroDraft", null);
       commit("setSelectingRedHerring", false);
       commit("setSelectingGrandchild", false);
+      commit("setSelectingBountyEvil", false);
+      commit("setSelectingBountyKnown", false);
       commit("setSelectingLunaticMinions", false);
       if (state.pendingEvilTwinTask) {
         commit("finishEvilTwinTask");
@@ -1443,6 +1631,43 @@ export default {
           nextBluffs.forEach((role, index) => {
             commit("players/setBluff", { index, role }, { root: true });
           });
+        }
+      }
+
+      // 3.5 Bounty Hunter Evil Townsfolk (convert before alignment-dependent setup)
+      if (findBountyHunterSeat(players, roles) >= 0) {
+        const currentEvilIdx = findBountyEvilIndex(players, roles);
+        if (currentEvilIdx < 0) {
+          const evilIdx = pickBountyEvilIndex({
+            players,
+            roles,
+            fabled,
+            random,
+          });
+          if (evilIdx >= 0) {
+            const bountyRole = roles.get("bountyhunter");
+            const reminderName = bountyRole?.reminders?.[1] || "邪恶";
+            clearRoleReminder(commit, {
+              role: "bountyhunter",
+              name: reminderName,
+            });
+            commit(
+              "players/setManagedReminder",
+              {
+                playerIndex: evilIdx,
+                reminder: {
+                  role: "bountyhunter",
+                  imageAlt: "bountyhunter",
+                  name: reminderName,
+                  lifecycle: "identity",
+                  effect: "bountyEvil",
+                  storytellerNight: state.night,
+                  storytellerKey: "bountyhunter-1",
+                },
+              },
+              { root: true },
+            );
+          }
         }
       }
 
@@ -1655,6 +1880,50 @@ export default {
                   sourceBound: false,
                   storytellerSourceKey: sourceKey,
                   storytellerKey: `grandmother-grandchild-${sourceKey}`,
+                },
+              },
+              { root: true },
+            );
+          }
+        }
+      }
+
+      // 7.5 Bounty Hunter Known Evil (includes converted evil townsfolk)
+      const bhSetupInfo = findBountyHunterSetupSeat(players, roles);
+      if (bhSetupInfo.seatIndex >= 0) {
+        const currentKnownIdx = findBountyKnownIndex(players, roles);
+        const knownCandidates = getBountyKnownCandidateIndexes({
+          players,
+          roles,
+        });
+        if (
+          knownCandidates.length > 0 &&
+          !knownCandidates.includes(currentKnownIdx)
+        ) {
+          const knownIdx = pickBountyKnownIndex({
+            players,
+            roles,
+            random,
+          });
+          if (knownIdx >= 0) {
+            const bountyRole = roles.get("bountyhunter");
+            const reminderName = bountyRole?.reminders?.[0] || "得知";
+            clearRoleReminder(commit, {
+              role: "bountyhunter",
+              name: reminderName,
+            });
+            commit(
+              "players/setManagedReminder",
+              {
+                playerIndex: knownIdx,
+                reminder: {
+                  role: "bountyhunter",
+                  imageAlt: "bountyhunter",
+                  name: reminderName,
+                  lifecycle: "continuous",
+                  effect: "bountyKnown",
+                  storytellerNight: state.night,
+                  storytellerKey: "bountyhunter-0",
                 },
               },
               { root: true },

@@ -429,6 +429,40 @@
             <span>{{ storyteller.selectingGrandchild ? "取消" : "孙子" }}</span>
           </button>
         </li>
+
+        <SetupExpandableItem
+          v-if="hasBountyHunter"
+          title="赏金猎人"
+          :meta="bountyMainMeta"
+          :done="isBountyHunterConfigured"
+          :active="
+            storyteller.selectingBountyEvil || storyteller.selectingBountyKnown
+          "
+          :subrows="bountySubrows"
+          :expanded="isBountyExtrasVisible"
+          :toggle-title="
+            isBountyExtrasVisible
+              ? '收起赏金猎人得知配置'
+              : '展开赏金猎人得知配置'
+          "
+          @toggle-expand="toggleBountyExtrasExpanded"
+          @subrow-action="handleBountySubrowAction"
+        >
+          <template #main-action>
+            <button
+              v-if="hasValidBountyEvil || bountyEvilCandidates.length"
+              type="button"
+              class="mini-action"
+              :class="{ active: storyteller.selectingBountyEvil }"
+              @click="toggleBountyEvilConfiguration"
+            >
+              <font-awesome-icon icon="crosshairs" />
+              <span>{{
+                storyteller.selectingBountyEvil ? "取消" : "邪恶镇民"
+              }}</span>
+            </button>
+          </template>
+        </SetupExpandableItem>
       </ul>
 
       <div v-if="activeTbIntroDraft" class="setup-intro-drawer">
@@ -632,6 +666,14 @@ import {
 import { canShowNobleInfo } from "../../engine/roles/noble";
 import { TB_INTRO_META } from "../../engine/roles/tbInfo";
 import { findGrandchildIndex } from "../../engine/roles/bmrTownsfolk";
+import {
+  findBountyEvilIndex,
+  findBountyHunterSeat,
+  findBountyHunterSetupSeat,
+  getBountyEvilCandidateIndexes,
+  getBountyKnownCandidateIndexes,
+  knownIndex as findBountyKnownIndex,
+} from "../../engine/roles/bountyhunter";
 import { resolveUiCopy } from "../../copy/storage";
 import { SUPPORTED_EDITIONS, isSupportedEdition } from "../../editions";
 import {
@@ -653,6 +695,7 @@ export default {
       marionetteExpanded: false,
       drunkExtrasExpanded: false,
       lunaticExtrasExpanded: false,
+      bountyExtrasExpanded: false,
     };
   },
   computed: {
@@ -867,6 +910,27 @@ export default {
           icon: "hand-point-right",
           active: Boolean(this.storyteller.selectingGrandchild),
           configured: Boolean(this.hasValidGrandchild),
+        });
+      }
+      if (this.hasBountyHunterSetupSeat && this.isBountyHunterDrunkDisguise) {
+        rows.push({
+          seat: this.bountyHunterSetupInfo.seatIndex,
+          key: "drunk-bounty-known",
+          kind: "bounty-known",
+          label: "得知邪恶",
+          meta: this.storyteller.selectingBountyKnown
+            ? this.hasValidBountyKnown
+              ? "点圆桌改选，再点清除"
+              : "点圆桌玩家"
+            : this.hasValidBountyKnown
+            ? this.formatPlayerLabel(this.bountyKnownPlayerIndex)
+            : "",
+          buttonText: this.storyteller.selectingBountyKnown
+            ? "取消"
+            : "得知邪恶",
+          icon: "eye",
+          active: Boolean(this.storyteller.selectingBountyKnown),
+          configured: Boolean(this.hasValidBountyKnown),
         });
       }
       return rows;
@@ -1212,6 +1276,104 @@ export default {
       }
       return this.hasValidGrandchild;
     },
+    bountyHunterSeatIndex() {
+      return findBountyHunterSeat(this.players, this.roles);
+    },
+    hasBountyHunter() {
+      return this.bountyHunterSeatIndex >= 0;
+    },
+    bountyHunterSetupInfo() {
+      return findBountyHunterSetupSeat(this.players, this.roles);
+    },
+    hasBountyHunterSetupSeat() {
+      return this.bountyHunterSetupInfo.seatIndex >= 0;
+    },
+    isBountyHunterDrunkDisguise() {
+      return (
+        this.hasBountyHunterSetupSeat &&
+        this.bountyHunterSetupInfo.isDrunkDisguise
+      );
+    },
+    bountyEvilPlayerIndex() {
+      return findBountyEvilIndex(this.players, this.roles);
+    },
+    bountyEvilCandidates() {
+      return getBountyEvilCandidateIndexes({
+        players: this.players,
+        roles: this.roles,
+        fabled: this.$store.state.players.fabled || [],
+      });
+    },
+    hasValidBountyEvil() {
+      return this.bountyEvilPlayerIndex >= 0;
+    },
+    bountyKnownPlayerIndex() {
+      return findBountyKnownIndex(this.players, this.roles);
+    },
+    bountyKnownCandidates() {
+      return getBountyKnownCandidateIndexes({
+        players: this.players,
+        roles: this.roles,
+      });
+    },
+    hasValidBountyKnown() {
+      return (
+        this.bountyKnownPlayerIndex >= 0 &&
+        this.bountyKnownCandidates.includes(this.bountyKnownPlayerIndex)
+      );
+    },
+    isBountyEvilConfigured() {
+      if (!this.hasBountyHunter) return true;
+      if (this.hasValidBountyEvil) return true;
+      return this.bountyEvilCandidates.length === 0;
+    },
+    isBountyKnownConfigured() {
+      if (!this.hasBountyHunter) return true;
+      if (this.hasValidBountyKnown) return true;
+      return this.bountyKnownCandidates.length === 0;
+    },
+    isBountyHunterConfigured() {
+      return this.isBountyEvilConfigured && this.isBountyKnownConfigured;
+    },
+    bountyMainMeta() {
+      if (this.storyteller.selectingBountyEvil) {
+        return this.copyText("setupRedHerringPickPrompt");
+      }
+      if (this.hasValidBountyEvil) {
+        return this.formatPlayerLabel(this.bountyEvilPlayerIndex);
+      }
+      return "";
+    },
+    bountySubrows() {
+      if (!this.hasBountyHunter || !this.bountyKnownCandidates.length) {
+        return [];
+      }
+      return [
+        {
+          key: "bounty-known",
+          kind: "bounty-known",
+          label: "得知邪恶",
+          meta: this.storyteller.selectingBountyKnown
+            ? this.copyText("setupRedHerringPickPrompt")
+            : this.hasValidBountyKnown
+            ? this.formatPlayerLabel(this.bountyKnownPlayerIndex)
+            : "",
+          buttonText: this.storyteller.selectingBountyKnown
+            ? "取消"
+            : "得知邪恶",
+          icon: "eye",
+          active: Boolean(this.storyteller.selectingBountyKnown),
+          configured: Boolean(this.hasValidBountyKnown),
+        },
+      ];
+    },
+    isBountyExtrasVisible() {
+      return Boolean(
+        this.bountyExtrasExpanded ||
+          this.storyteller.selectingBountyKnown ||
+          !this.hasValidBountyKnown,
+      );
+    },
     hasEvilTwin() {
       return this.players.some((player) => player.role.id === "eviltwin");
     },
@@ -1279,6 +1441,8 @@ export default {
       }
       if (!this.isRedHerringConfigured) return "请指定占卜师的宿敌";
       if (!this.isGrandmotherConfigured) return "请指定祖母的孙子";
+      if (!this.isBountyEvilConfigured) return "请指定赏金猎人的邪恶镇民";
+      if (!this.isBountyKnownConfigured) return "请指定赏金猎人得知的邪恶玩家";
       return "";
     },
   },
@@ -1338,6 +1502,12 @@ export default {
         ) {
           this.$store.dispatch("storyteller/cancelGrandchildConfiguration");
         }
+        if (
+          this.isBountyHunterDrunkDisguise &&
+          this.storyteller.selectingBountyKnown
+        ) {
+          this.$store.dispatch("storyteller/cancelBountyKnownConfiguration");
+        }
       } else {
         this.drunkExtrasExpanded = true;
       }
@@ -1357,6 +1527,8 @@ export default {
         this.toggleRedHerringConfiguration();
       } else if (row.kind === "grandchild") {
         this.toggleGrandchildConfiguration();
+      } else if (row.kind === "bounty-known") {
+        this.toggleBountyKnownConfiguration();
       }
     },
     toggleLunaticExtrasExpanded() {
@@ -1451,6 +1623,37 @@ export default {
         this.$store.dispatch("storyteller/cancelGrandchildConfiguration");
       } else {
         this.$store.dispatch("storyteller/beginGrandchildConfiguration");
+      }
+    },
+    toggleBountyEvilConfiguration() {
+      if (this.storyteller.selectingBountyEvil) {
+        this.$store.dispatch("storyteller/cancelBountyEvilConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginBountyEvilConfiguration");
+      }
+    },
+    toggleBountyKnownConfiguration() {
+      if (this.storyteller.selectingBountyKnown) {
+        this.$store.dispatch("storyteller/cancelBountyKnownConfiguration");
+      } else {
+        this.$store.dispatch("storyteller/beginBountyKnownConfiguration");
+      }
+    },
+    toggleBountyExtrasExpanded() {
+      if (this.isBountyExtrasVisible) {
+        this.bountyExtrasExpanded = false;
+        if (this.storyteller.selectingBountyKnown) {
+          this.$store.dispatch("storyteller/cancelBountyKnownConfiguration");
+        }
+      } else {
+        this.bountyExtrasExpanded = true;
+      }
+    },
+    handleBountySubrowAction(row) {
+      if (!row) return;
+      this.bountyExtrasExpanded = true;
+      if (row.kind === "bounty-known") {
+        this.toggleBountyKnownConfiguration();
       }
     },
     startGame() {

@@ -1,3 +1,5 @@
+import { isOffSeatRole } from "./roleComposition.js";
+
 const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
 
 export const BLIND_DISGUISE_CONFIG = Object.freeze({
@@ -137,7 +139,9 @@ export function buildBlindDrawDeck(
   random = Math.random,
 ) {
   const counts = {};
-  const cards = selectedRoleIds.map((roleId, index) => {
+  const cards = selectedRoleIds
+    .filter((roleId) => !isOffSeatRole(roleId))
+    .map((roleId, index) => {
     if (isBlindDisguiseRole(roleId)) {
       const ordinal = counts[roleId] || 0;
       counts[roleId] = ordinal + 1;
@@ -174,6 +178,7 @@ export function resolveBlindDrawAssignments(
   seatCount = 0,
   roles = new Map(),
   random = Math.random,
+  { lilMonstaInPlay = false } = {},
 ) {
   const assignmentBySeat = new Map();
   const marionettePlaceholderSeats = [];
@@ -195,16 +200,21 @@ export function resolveBlindDrawAssignments(
 
   const marionetteSeats = [];
   if (marionettePlaceholderSeats.length && seatCount > 0) {
-    const demonSeats = Array.from(assignmentBySeat.values())
-      .filter((entry) => roles.get(entry.roleId)?.team === "demon")
+    const anchorTeam = lilMonstaInPlay ? "minion" : "demon";
+    const anchorSeats = Array.from(assignmentBySeat.values())
+      .filter(
+        (entry) =>
+          entry.roleId !== "marionette" &&
+          roles.get(entry.roleId)?.team === anchorTeam,
+      )
       .map((entry) => entry.playerIndex);
 
     marionettePlaceholderSeats.forEach((fallbackSeat) => {
       const candidateSeats = [];
       const seen = new Set();
-      demonSeats.forEach((demonSeat) => {
-        const left = (demonSeat - 1 + seatCount) % seatCount;
-        const right = (demonSeat + 1) % seatCount;
+      anchorSeats.forEach((anchorSeat) => {
+        const left = (anchorSeat - 1 + seatCount) % seatCount;
+        const right = (anchorSeat + 1) % seatCount;
         [left, right].forEach((neighbor) => {
           if (seen.has(neighbor)) return;
           seen.add(neighbor);

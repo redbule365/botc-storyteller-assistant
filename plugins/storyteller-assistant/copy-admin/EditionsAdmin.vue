@@ -3,8 +3,51 @@
     <!-- ==================== GALLERY VIEW ==================== -->
     <div v-if="viewMode === 'gallery'" class="wiki-layout">
       <!-- LEFT SIDEBAR (#sidebar) -->
-      <aside class="wiki-sidebar">
-        <div class="sidebar-section">
+      <aside class="wiki-sidebar gallery-sidebar">
+        <div class="sidebar-mobile-bar">
+          <div
+            class="sidebar-mobile-tabs"
+            role="tablist"
+            aria-label="导航模块切换"
+          >
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="!isEncyclopediaTab"
+              class="sidebar-mobile-tab"
+              :class="{ active: !isEncyclopediaTab }"
+              @click="switchSidebarModule('editions')"
+            >
+              <span>剧本分类</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="isEncyclopediaTab"
+              class="sidebar-mobile-tab"
+              :class="{ active: isEncyclopediaTab }"
+              @click="switchSidebarModule('encyclopedia')"
+            >
+              <span>角色图鉴</span>
+              <em class="sidebar-mobile-meta">
+                {{ encyclopediaStats.developed }}/{{ encyclopediaStats.total }}
+              </em>
+            </button>
+          </div>
+          <button
+            v-if="!isEncyclopediaTab"
+            type="button"
+            class="sidebar-inline-link"
+            @click="openTabsModal"
+          >
+            管理
+          </button>
+        </div>
+
+        <div
+          class="sidebar-section"
+          :class="{ 'mobile-inactive': isEncyclopediaTab }"
+        >
           <div class="sidebar-label">
             <span>剧本分类</span>
             <button
@@ -26,7 +69,7 @@
                   active: filterTabId === tab.id,
                   'is-hidden': tab.hidden,
                 }"
-                @click="filterTabId = tab.id"
+                @click="selectScriptTab(tab.id)"
               >
                 <span class="sidebar-link-text">{{ tab.label }}</span>
                 <font-awesome-icon
@@ -37,73 +80,40 @@
                 <em class="sidebar-count">{{ getTabCount(tab.id) }}</em>
               </button>
             </li>
-            <li class="sidebar-nav-divider">
+          </ul>
+        </div>
+
+        <div
+          class="sidebar-section"
+          :class="{ 'mobile-inactive': !isEncyclopediaTab }"
+        >
+          <div class="sidebar-label">
+            <span>角色图鉴</span>
+            <span class="sidebar-label-meta">
+              {{ encyclopediaStats.developed }}/{{ encyclopediaStats.total }}
+            </span>
+          </div>
+          <ul class="sidebar-nav-list" role="tablist" aria-label="角色图鉴合集">
+            <li v-for="tab in encyclopediaTabs" :key="tab.id">
               <button
                 type="button"
                 role="tab"
-                :aria-selected="isEncyclopediaTab"
+                :aria-selected="
+                  isEncyclopediaTab && encyclopediaTabId === tab.id
+                "
                 class="sidebar-link"
-                :class="{ active: isEncyclopediaTab }"
-                @click="filterTabId = 'encyclopedia'"
+                :class="{
+                  active: isEncyclopediaTab && encyclopediaTabId === tab.id,
+                }"
+                @click="selectEncyclopediaTab(tab.id)"
               >
-                <span class="sidebar-link-text">角色图鉴</span>
+                <span class="sidebar-link-text">{{ tab.label }}</span>
                 <em class="sidebar-count">
-                  {{ encyclopediaStats.developed }}/{{
-                    encyclopediaStats.total
-                  }}
+                  {{ encyclopediaTabCounts[tab.id] || 0 }}
                 </em>
               </button>
             </li>
           </ul>
-        </div>
-
-        <div class="sidebar-section">
-          <div class="sidebar-label"><span>卷宗操作</span></div>
-          <div class="sidebar-actions">
-            <button
-              type="button"
-              class="wiki-btn primary block"
-              @click="createNewEdition"
-            >
-              <font-awesome-icon icon="plus" />
-              <span>新建剧本</span>
-            </button>
-            <button
-              type="button"
-              class="wiki-btn block"
-              @click="exportConfigJson"
-            >
-              <font-awesome-icon icon="download" />
-              <span>导出配置</span>
-            </button>
-            <button
-              v-if="fileSyncAvailable"
-              type="button"
-              class="wiki-btn block"
-              :class="{ highlight: hasUnsavedProjectChanges }"
-              :disabled="isSavingToProject || !hasUnsavedProjectChanges"
-              :title="projectSaveTooltip"
-              @click="saveToProjectFile"
-            >
-              <font-awesome-icon icon="save" />
-              <span>{{
-                isSavingToProject
-                  ? "写入中…"
-                  : hasUnsavedProjectChanges
-                  ? "保存到项目"
-                  : "已同步项目"
-              }}</span>
-            </button>
-            <button
-              type="button"
-              class="wiki-btn danger block"
-              :disabled="!hasLocalChanges"
-              @click="confirmResetAll"
-            >
-              <font-awesome-icon icon="redo-alt" />
-              <span>恢复默认</span>
-            </button>
-          </div>
         </div>
       </aside>
 
@@ -113,17 +123,8 @@
           <div class="sheet-title-group">
             <h1>{{ activeTabLabel }}</h1>
             <span v-if="isEncyclopediaTab" class="sheet-meta-count">
-              已开发 {{ encyclopediaStats.developed }} /
-              {{ encyclopediaStats.total }}
-            </span>
-            <span
-              v-else
-              class="sheet-meta-count"
-              :class="{ dirty: hasLocalChanges }"
-            >
-              共 {{ filteredEditions.length }} 本{{
-                hasLocalChanges ? " · 已修改" : ""
-              }}
+              已开发 {{ activeEncyclopediaStats.developed }} /
+              {{ activeEncyclopediaStats.total }}
             </span>
           </div>
 
@@ -161,21 +162,7 @@
             </label>
           </div>
 
-          <div v-else class="sheet-header-tools">
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="isGalleryEditMode"
-              class="wiki-edit-switch"
-              :class="{ active: isGalleryEditMode }"
-              @click="toggleGalleryEditMode"
-            >
-              <span class="switch-track" aria-hidden="true">
-                <span class="switch-thumb"></span>
-              </span>
-              <span>编辑</span>
-            </button>
-
+          <div v-else class="sheet-gallery-controls">
             <label class="wiki-search-pill">
               <font-awesome-icon icon="search" />
               <input
@@ -193,6 +180,67 @@
                 <font-awesome-icon icon="times" />
               </button>
             </label>
+
+            <div class="sheet-header-tools">
+              <button
+                type="button"
+                class="wiki-btn icon-only"
+                :class="{ primary: isGalleryEditMode }"
+                :aria-pressed="isGalleryEditMode"
+                :title="isGalleryEditMode ? '完成排序' : '排序'"
+                :aria-label="isGalleryEditMode ? '完成排序' : '排序'"
+                @click="toggleGalleryEditMode"
+              >
+                <font-awesome-icon
+                  :icon="isGalleryEditMode ? 'check' : 'sort'"
+                />
+              </button>
+
+              <button
+                type="button"
+                class="wiki-btn icon-only primary"
+                title="新建剧本"
+                aria-label="新建剧本"
+                @click="createNewEdition"
+              >
+                <font-awesome-icon icon="plus" />
+              </button>
+
+              <button
+                type="button"
+                class="wiki-btn icon-only"
+                title="导出配置"
+                aria-label="导出配置"
+                @click="exportConfigJson"
+              >
+                <font-awesome-icon icon="download" />
+              </button>
+
+              <button
+                v-if="fileSyncAvailable"
+                type="button"
+                class="wiki-btn icon-only"
+                :class="{ highlight: hasUnsavedProjectChanges }"
+                :disabled="isSavingToProject || !hasUnsavedProjectChanges"
+                :title="
+                  isSavingToProject
+                    ? '写入中…'
+                    : hasUnsavedProjectChanges
+                    ? projectSaveTooltip || '保存到项目'
+                    : '已同步项目'
+                "
+                :aria-label="
+                  isSavingToProject
+                    ? '写入中…'
+                    : hasUnsavedProjectChanges
+                    ? '保存到项目'
+                    : '已同步项目'
+                "
+                @click="saveToProjectFile"
+              >
+                <font-awesome-icon icon="save" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -202,6 +250,8 @@
             :editions="editions"
             :search-query="encyclopediaSearchQuery"
             :only-developed="encyclopediaOnlyDeveloped"
+            :active-tab="encyclopediaTabId"
+            hide-filter-bar
           />
 
           <div v-else-if="!filteredEditions.length" class="wiki-empty">
@@ -1310,7 +1360,10 @@
 import rolesJSON from "../../../src/roles.json";
 import fabledJSON from "../../../src/fabled.json";
 import { localizeRole } from "../../../src/locales";
-import { getRoleEncyclopediaSections } from "../../../src/roleEncyclopedia";
+import {
+  ENCYCLOPEDIA_TABS,
+  getRoleEncyclopediaSections,
+} from "../../../src/roleEncyclopedia";
 import RoleEncyclopedia from "./RoleEncyclopedia";
 import {
   BUILTIN_AUTO_ROLE_EDITION_IDS,
@@ -1321,7 +1374,6 @@ import {
   matchesEditionTab,
   normalizeEdition,
   normalizeEditionTabs,
-  resetEditionsConfig,
   resolveScriptImageUrl,
   saveEditionsConfig,
 } from "../../../src/editionsStorage";
@@ -1403,6 +1455,9 @@ export default {
       hasLocalChanges: hasLocalEditionsOverride(),
       searchQuery: "",
       filterTabId: "all",
+      lastScriptTabId: "all",
+      encyclopediaTabs: ENCYCLOPEDIA_TABS,
+      encyclopediaTabId: "all",
       encyclopediaSearchQuery: "",
       encyclopediaOnlyDeveloped: false,
       roleSearchQuery: "",
@@ -1434,11 +1489,13 @@ export default {
     isEncyclopediaTab() {
       return this.filterTabId === "encyclopedia";
     },
+    encyclopediaSections() {
+      return getRoleEncyclopediaSections(this.editions);
+    },
     encyclopediaStats() {
-      const sections = getRoleEncyclopediaSections(this.editions);
       let total = 0;
       let developed = 0;
-      sections.forEach((section) => {
+      this.encyclopediaSections.forEach((section) => {
         section.groups.forEach((group) => {
           group.roles.forEach((entry) => {
             total += 1;
@@ -1448,11 +1505,49 @@ export default {
       });
       return { total, developed };
     },
+    activeEncyclopediaStats() {
+      if (this.encyclopediaTabId === "all") return this.encyclopediaStats;
+      let total = 0;
+      let developed = 0;
+      this.encyclopediaSections
+        .filter((section) => section.id === this.encyclopediaTabId)
+        .forEach((section) => {
+          section.groups.forEach((group) => {
+            group.roles.forEach((entry) => {
+              total += 1;
+              if (entry.isDeveloped) developed += 1;
+            });
+          });
+        });
+      return { total, developed };
+    },
+    encyclopediaTabCounts() {
+      const counts = { all: 0 };
+      this.encyclopediaSections.forEach((section) => {
+        let count = 0;
+        section.groups.forEach((group) => {
+          group.roles.forEach((entry) => {
+            if (!this.encyclopediaOnlyDeveloped || entry.isDeveloped) {
+              count += 1;
+            }
+          });
+        });
+        counts[section.id] = count;
+        counts.all += count;
+      });
+      return counts;
+    },
     visibleTabsCount() {
       return this.tabs.filter((tab) => !tab.hidden).length;
     },
     activeTabLabel() {
-      if (this.isEncyclopediaTab) return "角色图鉴";
+      if (this.isEncyclopediaTab) {
+        if (this.encyclopediaTabId === "all") return "角色图鉴";
+        const sub = this.encyclopediaTabs.find(
+          (tab) => tab.id === this.encyclopediaTabId,
+        );
+        return sub ? `角色图鉴 · ${sub.label}` : "角色图鉴";
+      }
       const hit = this.tabs.find((tab) => tab.id === this.filterTabId);
       if (!hit || hit.id === "all") return "全部剧本";
       return hit.label;
@@ -1670,6 +1765,24 @@ export default {
       const nextIdx = this.currentEditionIndex + delta;
       if (nextIdx < 0 || nextIdx >= this.editions.length) return;
       this.selectedId = this.editions[nextIdx].id;
+    },
+    selectScriptTab(tabId) {
+      this.filterTabId = tabId;
+      this.lastScriptTabId = tabId;
+    },
+    selectEncyclopediaTab(tabId) {
+      this.filterTabId = "encyclopedia";
+      this.encyclopediaTabId = tabId;
+    },
+    switchSidebarModule(moduleName) {
+      if (moduleName === "encyclopedia") {
+        this.filterTabId = "encyclopedia";
+        return;
+      }
+      const fallback = this.tabs.some((tab) => tab.id === this.lastScriptTabId)
+        ? this.lastScriptTabId
+        : "all";
+      this.filterTabId = fallback;
     },
     resetGalleryFilters() {
       this.searchQuery = "";
@@ -2439,22 +2552,6 @@ export default {
       a.click();
       URL.revokeObjectURL(url);
     },
-    confirmResetAll() {
-      if (!window.confirm("确定清空本地修改并恢复默认配置吗？")) {
-        return;
-      }
-      const defaults = resetEditionsConfig();
-      this.editions = defaults.editions;
-      this.tabs = defaults.tabs;
-      this.hasLocalChanges = false;
-      this.filterTabId = "all";
-      this.selectedId = defaults.editions[0] ? defaults.editions[0].id : "";
-      this.viewMode = "gallery";
-      this.$emit("toast", {
-        message: "已恢复默认配置",
-        type: "success",
-      });
-    },
   },
 };
 </script>
@@ -2587,6 +2684,10 @@ $team-fabled: #8f6415;
   @include wiki-scrollbar;
 }
 
+.sidebar-mobile-bar {
+  display: none;
+}
+
 .sidebar-section {
   position: relative;
   z-index: 1;
@@ -2623,6 +2724,13 @@ $team-fabled: #8f6415;
   }
 }
 
+.sidebar-label-meta {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: $ink-muted;
+  font-variant-numeric: tabular-nums;
+}
+
 .sidebar-nav-list {
   list-style: none;
   margin: 0;
@@ -2630,12 +2738,6 @@ $team-fabled: #8f6415;
   display: flex;
   flex-direction: column;
   gap: 2px;
-}
-
-.sidebar-nav-divider {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed rgba($sepia-rule, 0.72);
 }
 
 .sidebar-link {
@@ -2728,6 +2830,14 @@ $team-fabled: #8f6415;
     width: 100%;
     justify-content: flex-start;
     padding: 6px 11px;
+  }
+
+  &.icon-only {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    font-size: 13px;
   }
 
   &:hover:not(:disabled) {
@@ -2869,20 +2979,29 @@ $team-fabled: #8f6415;
   }
 }
 
+.sheet-gallery-controls {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .sheet-header-tools {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .wiki-edit-switch {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 12px 0 8px;
-  border-radius: 16px;
+  height: 28px;
+  padding: 0 11px 0 7px;
+  border-radius: 14px;
   border: 1px solid $sepia-rule;
   background: rgba(255, 250, 240, 0.35);
   color: $brown-accent;
@@ -2943,14 +3062,14 @@ $team-fabled: #8f6415;
 .wiki-search-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 13px;
-  border-radius: 16px;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
   border: 1px solid $brown-accent;
   background: rgba(255, 250, 240, 0.25);
   color: $brown-accent;
-  min-width: 220px;
+  min-width: 210px;
 
   &:focus-within {
     background: rgba(255, 252, 246, 0.72);
@@ -2964,7 +3083,7 @@ $team-fabled: #8f6415;
     background: transparent;
     color: $brown-dark;
     font: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     outline: none;
 
     &::placeholder {
@@ -3040,7 +3159,7 @@ $team-fabled: #8f6415;
   position: relative;
   z-index: 1;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
@@ -3051,17 +3170,17 @@ $team-fabled: #8f6415;
 
 .sheet-title-group {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 
   h1 {
     margin: 0;
     font-family: $serif;
-    font-size: 24px;
-    font-weight: 500;
+    font-size: 28px;
+    font-weight: 600;
     color: $brown-dark;
-    line-height: 1.3;
+    line-height: 1.2;
   }
 }
 
@@ -4198,8 +4317,72 @@ $team-fabled: #8f6415;
     min-height: auto;
     overflow: visible;
     padding: 12px 14px;
-    gap: 12px;
+    gap: 10px;
     background-size: 96px auto;
+  }
+
+  .gallery-sidebar {
+    .sidebar-mobile-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid $sepia-rule;
+    }
+
+    .sidebar-mobile-tabs {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .sidebar-mobile-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 2px 4px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -7px;
+      background: transparent;
+      color: $ink-muted;
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.14s ease, border-color 0.14s ease;
+
+      &:hover {
+        color: $brown-dark;
+      }
+
+      &.active {
+        color: $brown-dark;
+        border-bottom-color: $gold-rule;
+
+        .sidebar-mobile-meta {
+          color: $brown-accent;
+        }
+      }
+    }
+
+    .sidebar-mobile-meta {
+      font-style: normal;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: $ink-muted;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-label {
+      display: none;
+    }
+
+    .sidebar-section.mobile-inactive {
+      display: none;
+    }
   }
 
   .detail-cover-box {
@@ -4211,6 +4394,7 @@ $team-fabled: #8f6415;
   .sidebar-nav-list {
     flex-direction: row;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
   }
 
@@ -4253,16 +4437,31 @@ $team-fabled: #8f6415;
 
   .wiki-sheet-header {
     padding: 14px 16px 10px;
+    gap: 10px;
   }
 
-  .sheet-header-tools {
+  .sheet-gallery-controls {
     width: 100%;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: 8px;
+
+    .sheet-header-tools {
+      width: auto;
+      flex-shrink: 0;
+    }
+  }
+
+  .wiki-sheet-header > .sheet-header-tools {
+    width: 100%;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
   }
 
   .wiki-search-pill {
     min-width: 0;
     max-width: 100%;
-    flex: 1 1 200px;
+    flex: 1 1 0;
   }
 
   .wiki-gallery-grid {

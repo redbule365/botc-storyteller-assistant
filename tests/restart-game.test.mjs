@@ -207,7 +207,7 @@ test("restartGame restores pre-game character, disguise, reminder, bluff, and se
   );
 });
 
-test("restartGame while still in setup phase preserves pre-game configs", async () => {
+test("restartGame while still in setup phase preserves pre-game configs and clears shrouds", async () => {
   const store = createTestStore("tb");
   const roles = store.state.roles;
 
@@ -220,10 +220,44 @@ test("restartGame while still in setup phase preserves pre-game configs", async 
     disguiseRoleId: "investigator",
   });
   store.commit("players/setBluff", { index: 0, role: roles.get("monk") });
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "isDead",
+    value: true,
+  });
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "isVoteless",
+    value: true,
+  });
 
   await store.dispatch("restartGame");
 
   assert.equal(store.state.storyteller.phase, "setup");
   assert.equal(store.state.players.players[0].gainedRole.id, "investigator");
   assert.equal(store.state.players.bluffs[0].id, "monk");
+  assert.equal(store.state.players.players[0].isDead, false);
+  assert.equal(store.state.players.players[0].isVoteless, false);
+});
+
+test("restartGame clears shrouds placed before starting the game", async () => {
+  const store = createTestStore("tb");
+  const roles = store.state.roles;
+
+  store.commit("players/set", [
+    { name: "Alice", role: roles.get("washerwoman") },
+    { name: "Bob", role: roles.get("imp") },
+  ]);
+  store.commit("players/update", {
+    player: store.state.players.players[0],
+    property: "isDead",
+    value: true,
+  });
+
+  await store.dispatch("storyteller/startGame");
+  await store.dispatch("restartGame");
+
+  assert.equal(store.state.storyteller.phase, "setup");
+  assert.equal(store.state.players.players[0].isDead, false);
+  assert.equal(store.state.players.players[1].isDead, false);
 });

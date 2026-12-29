@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   adjustCompositionForRoles,
   getLegalRoleOffsets,
+  isOffSeatRole,
   resolveRoleOffset,
   VARIABLE_OUTSIDER_ROLE_IDS,
 } from "../src/roleComposition.js";
@@ -185,4 +186,39 @@ test("sentinel supports -1, 0, +1 offsets with 0 default and clamps negative out
       demon: 1,
     },
   );
+});
+
+test("lilmonsta is off-seat, reduces demon target to 0, and keeps N seated roles", () => {
+  const BASE_12 = { townsfolk: 7, outsider: 2, minion: 2, demon: 1 };
+  assert.equal(isOffSeatRole("lilmonsta"), true);
+  assert.equal(isOffSeatRole("imp"), false);
+
+  const comp12 = adjustCompositionForRoles(BASE_12, { lilmonsta: 1 });
+  assert.deepEqual(comp12, {
+    townsfolk: 7,
+    outsider: 2,
+    minion: 3,
+    demon: 0,
+  });
+  assert.equal(
+    comp12.townsfolk + comp12.outsider + comp12.minion + comp12.demon,
+    12,
+  );
+
+  // Lord of Typhon stays on a seat (total remains 12)
+  const typhon12 = adjustCompositionForRoles(BASE_12, { lordoftyphon: 1 });
+  assert.deepEqual(typhon12, {
+    townsfolk: 6,
+    outsider: 2,
+    minion: 3,
+    demon: 1,
+  });
+
+  // 7p with Lil' Monsta: 5T + 0O + 2M + 0D = 7 seated
+  assert.deepEqual(adjustCompositionForRoles(BASE_7, { lilmonsta: 1 }), {
+    townsfolk: 5,
+    outsider: 0,
+    minion: 2,
+    demon: 0,
+  });
 });

@@ -2472,6 +2472,12 @@ export default {
     if (state.phase === "setup" && state.selectingGrandchild) {
       return dispatch("configureGrandchildPlayer", playerIndex);
     }
+    if (state.phase === "setup" && state.selectingBountyEvil) {
+      return dispatch("configureBountyEvilPlayer", playerIndex);
+    }
+    if (state.phase === "setup" && state.selectingBountyKnown) {
+      return dispatch("configureBountyKnownPlayer", playerIndex);
+    }
     if (
       state.selectingLunaticMinions &&
       (state.phase === "setup" ||
