@@ -7,7 +7,7 @@
       'has-subrows': hasSubrows,
     }"
   >
-    <div class="checklist-main-row">
+    <div class="checklist-main-row" :class="{ 'has-meta': Boolean(meta) }">
       <span class="check-icon">
         <font-awesome-icon
           :icon="done ? 'check-square' : 'exclamation-triangle'"
@@ -196,6 +196,12 @@ export default {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  &:not(.has-meta) {
+    ::v-deep .mini-action {
+      margin-left: auto;
+    }
   }
 }
 
