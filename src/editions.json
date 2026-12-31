@@ -304,7 +304,10 @@
       "nodashii",
       "pukka"
     ],
-    "isOfficial": false
+    "isOfficial": false,
+    "scriptImages": {
+      "front": "static/scripts/swds-front.webp?v=863fad1f"
+    }
   },
   {
     "id": "ccml",

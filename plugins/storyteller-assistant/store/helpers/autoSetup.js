@@ -1,3 +1,4 @@
+import { getLunaticExpectedMinionCount } from "../../engine/roles/lunatic";
 import { seatMarionetteNextToDemon } from "@/marionette";
 import { canChooseMarionetteRole } from "@/bluffs";
 import gameJSON from "@/game.json";
@@ -74,18 +75,7 @@ export const shouldShowDemonBluffs = (players = [], edition = null) => {
   return hasDemonBluffs({ players, edition });
 };
 
-export const getLunaticExpectedMinionCount = (players = []) => {
-  const nonTravelers = players.filter(
-    (p) => p?.role?.team !== "traveler",
-  ).length;
-  const realMinionCount = players.filter(
-    (p) => getPlayerRealTeam(p) === "minion",
-  ).length;
-  if (realMinionCount > 0) return realMinionCount;
-  if (nonTravelers >= 13) return 3;
-  if (nonTravelers >= 10) return 2;
-  return 1;
-};
+export { getLunaticExpectedMinionCount };
 
 export const findFortuneTellerSetupSeat = (players = [], roles) => {
   const realIdx = players.findIndex(
@@ -254,16 +244,8 @@ export const getSetupAutoStatus = ({ state, getters, rootState }) => {
       return { canAutoSetup: true, isFullyConfigured: false };
     }
     if (showBluffs) {
-      const expectedMinions = getLunaticExpectedMinionCount(players);
-      const validMinions = (state.setup?.lunaticMinionIndexes || []).filter(
-        (idx) =>
-          Number.isInteger(idx) &&
-          idx >= 0 &&
-          idx < players.length &&
-          idx !== lunaticIndex &&
-          players[idx]?.role?.team !== "traveler",
-      );
-      if (validMinions.length < expectedMinions) {
+      const { minions, limit } = getters.lunaticTeam;
+      if (minions.length < limit) {
         return { canAutoSetup: true, isFullyConfigured: false };
       }
       const validLunaticBluffs = (state.setup?.lunaticBluffIds || []).filter(
@@ -809,18 +791,14 @@ export const pickLunaticMinionIndexes = ({
   players = [],
   roles,
   lunaticIndex = -1,
+  eligible = players
+    .map((_, i) => i)
+    .filter((i) => i !== lunaticIndex && players[i]?.role?.team !== "traveler"),
+  expected = getLunaticExpectedMinionCount(players, roles),
   existingIndexes = [],
   random = Math.random,
 }) => {
   if (lunaticIndex < 0) return [];
-  const expected = getLunaticExpectedMinionCount(players);
-  const eligible = players
-    .map((p, idx) => ({ p, idx }))
-    .filter(
-      ({ p, idx }) => idx !== lunaticIndex && p?.role?.team !== "traveler",
-    )
-    .map(({ idx }) => idx);
-
   const result = [];
   (existingIndexes || []).forEach((idx) => {
     if (eligible.includes(idx) && !result.includes(idx)) {

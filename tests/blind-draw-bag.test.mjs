@@ -3,12 +3,21 @@ import assert from "node:assert/strict";
 import {
   buildBlindDrawDeck,
   buildDefaultDisguiseMap,
+  getBlindDrawOrder,
   getDisguiseCandidates,
   getDisguiseRequirements,
   resolveBlindDrawAssignments,
 } from "../src/blindDrawBag.js";
 import playersModule from "../src/store/modules/players.js";
 import { seatMarionetteNextToDemon } from "../src/marionette.js";
+
+test("blind draw wraps from the chosen seat and keeps excluded seats out", () => {
+  const eligible = [1, 2, 4, 5, 6, 7];
+  assert.deepEqual(getBlindDrawOrder(eligible, 4), [4, 5, 6, 7, 1, 2]);
+  assert.deepEqual(getBlindDrawOrder(eligible, 7), [7, 1, 2, 4, 5, 6]);
+  assert.deepEqual(getBlindDrawOrder(eligible, 0), [1, 2, 4, 5, 6, 7]);
+  assert.deepEqual(getBlindDrawOrder(eligible, 1), eligible);
+});
 
 const makeRoles = () =>
   new Map([

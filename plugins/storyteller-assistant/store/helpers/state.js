@@ -61,6 +61,7 @@ export const initialState = () => ({
     initialAlignments: [],
     tbIntroConfigs: {},
     lunaticMinionIndexes: [],
+    lunaticMarionetteIndex: -1,
     lunaticBluffIds: [],
   },
   selection: emptySelection(),

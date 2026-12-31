@@ -1318,6 +1318,8 @@
         :key="reminder.role + ' ' + reminder.name"
         v-for="(reminder, rIndex) in visibleReminders"
         :class="[reminder.role]"
+        @pointerdown.stop="onReminderPointerDown($event, reminder)"
+        @dragstart.prevent
         @click="removeReminder(reminder)"
       >
         <span
@@ -1654,6 +1656,7 @@ export default {
       lilMonstaCatchTimer: null,
       lilMonstaTransitionName: "lilmonsta-perch",
       suppressNextBadgeClick: false,
+      suppressReminderClick: false,
       isGainedAnimating: false,
       gainedFxSeq: 0,
       gainedFxTimer: null,
@@ -1700,6 +1703,7 @@ export default {
     },
   },
   beforeDestroy() {
+    this.cleanupReminderDrag();
     this.cleanupPerceivedDrag();
     this.cleanupLilMonstaDrag();
     if (this.lilMonstaCatchTimer) {
@@ -1799,9 +1803,149 @@ export default {
       this.updatePlayer("name", name, true);
     },
     removeReminder(reminder) {
+      if (this.suppressReminderClick) return;
       const reminders = [...this.player.reminders];
       reminders.splice(this.player.reminders.indexOf(reminder), 1);
       this.updatePlayer("reminders", reminders, true);
+    },
+    onReminderPointerDown(event, reminder) {
+      if (this.grimoire.isPublic || event.isPrimary === false) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      this.cleanupReminderDrag();
+      this.suppressReminderClick = false;
+      const sourcePlayer = this.player;
+      const sourceEl = event.currentTarget;
+      const rect = sourceEl.getBoundingClientRect();
+      const pointerId = event.pointerId;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      let ghost = null;
+      let targetEl = null;
+      let targetPlayer = null;
+      let dragging = false;
+
+      const clearTarget = () => {
+        targetEl?.classList.remove("reminder-drop-target");
+        targetEl = null;
+        targetPlayer = null;
+      };
+      const locateTarget = (e) => {
+        clearTarget();
+        const el = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest(".player[data-player-index]");
+        if (!el || el.closest(".circle") !== this.$el.closest(".circle"))
+          return;
+        const player = this.players[Number(el.dataset.playerIndex)];
+        if (!player || player === sourcePlayer) return;
+        targetEl = el;
+        targetPlayer = player;
+        targetEl.classList.add("reminder-drop-target");
+      };
+      const onMove = (e) => {
+        if (e.pointerId !== pointerId) return;
+        if (!dragging) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return;
+          dragging = true;
+          this.suppressReminderClick = true;
+          this.closeMenu();
+          ghost = document.createElement("div");
+          ghost.className = "circle";
+          Object.assign(ghost.style, {
+            position: "fixed",
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            margin: "0",
+            padding: "0",
+            transform: "none",
+            zIndex: "10000",
+            pointerEvents: "none",
+            fontSize: getComputedStyle(sourceEl).fontSize,
+          });
+          const token = sourceEl.cloneNode(true);
+          Object.assign(token.style, {
+            position: "absolute",
+            width: "100%",
+            height: "100%",
+            padding: "0",
+            margin: "0",
+            top: "0",
+            left: "0",
+            transform: "none",
+            transition: "none",
+            pointerEvents: "none",
+          });
+          // Give cloned SVG curves unique IDs while the original remains mounted.
+          token.querySelectorAll("[id]").forEach((node) => {
+            const oldId = node.id;
+            node.id = `${oldId}-drag`;
+            token.querySelectorAll("textPath").forEach((path) => {
+              if (path.getAttribute("xlink:href") === `#${oldId}`) {
+                path.setAttributeNS(
+                  "http://www.w3.org/1999/xlink",
+                  "xlink:href",
+                  `#${node.id}`,
+                );
+              }
+            });
+          });
+          ghost.appendChild(token);
+          document.body.appendChild(ghost);
+          sourceEl.classList.add("reminder-dragging");
+        }
+        e.preventDefault();
+        ghost.style.left = `${rect.left + e.clientX - startX}px`;
+        ghost.style.top = `${rect.top + e.clientY - startY}px`;
+        locateTarget(e);
+      };
+      const finish = (e, apply) => {
+        if (e.pointerId !== pointerId) return;
+        if (apply && dragging) {
+          locateTarget(e);
+          const reminderIndex = sourcePlayer.reminders.indexOf(reminder);
+          if (
+            targetPlayer &&
+            this.players.includes(sourcePlayer) &&
+            reminderIndex >= 0 &&
+            !this.grimoire.isPublic
+          ) {
+            const remaining = [...sourcePlayer.reminders];
+            remaining.splice(reminderIndex, 1);
+            this.$store.commit("players/update", {
+              player: targetPlayer,
+              property: "reminders",
+              value: [...(targetPlayer.reminders || []), reminder],
+            });
+            this.$store.commit("players/update", {
+              player: sourcePlayer,
+              property: "reminders",
+              value: remaining,
+            });
+          }
+        }
+        this.cleanupReminderDrag();
+      };
+      const onUp = (e) => finish(e, true);
+      const onCancel = (e) => finish(e, false);
+      this._reminderDragCleanup = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        window.removeEventListener("blur", onBlur);
+        clearTarget();
+        ghost?.remove();
+        sourceEl.classList.remove("reminder-dragging");
+      };
+      const onBlur = () => this.cleanupReminderDrag();
+      window.addEventListener("pointermove", onMove, { passive: false });
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+      window.addEventListener("blur", onBlur);
+    },
+    cleanupReminderDrag() {
+      if (!this._reminderDragCleanup) return;
+      this._reminderDragCleanup();
+      this._reminderDragCleanup = null;
     },
     reminderFontSize(name) {
       const len = (name || "").length;
@@ -3388,6 +3532,8 @@ li.move:not(.from) .player .overlay svg.move {
 
 /***** Reminder token *****/
 .circle .reminder {
+  touch-action: none;
+  user-select: none;
   background: url("../assets/reminder-purple.svg") center center;
   background-size: 100%;
   width: 50%;
@@ -3403,6 +3549,10 @@ li.move:not(.from) .player .overlay svg.move {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
   transition: all 200ms;
   cursor: pointer;
+
+  &.reminder-dragging {
+    opacity: 0.3;
+  }
 
   .reminder-text {
     position: absolute;
@@ -3495,6 +3645,12 @@ li.move:not(.from) .player .overlay svg.move {
   &:hover:after {
     opacity: 1;
   }
+}
+
+.circle .player.reminder-drop-target > .token {
+  box-shadow:
+    0 0 0 1px rgba(230, 199, 132, 0.7),
+    0 0 16px rgba(212, 175, 85, 0.45);
 }
 
 .circle .reminderHoverTarget {

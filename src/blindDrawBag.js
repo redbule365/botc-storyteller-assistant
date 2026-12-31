@@ -2,6 +2,12 @@ import { isOffSeatRole } from "./roleComposition.js";
 
 const GOOD_TEAMS = new Set(["townsfolk", "outsider"]);
 
+export function getBlindDrawOrder(playerIndexes, firstPlayerIndex) {
+  const start = playerIndexes.indexOf(firstPlayerIndex);
+  if (start <= 0) return playerIndexes;
+  return playerIndexes.slice(start).concat(playerIndexes.slice(0, start));
+}
+
 export const BLIND_DISGUISE_CONFIG = Object.freeze({
   drunk: {
     teams: ["townsfolk"],

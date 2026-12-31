@@ -1,3 +1,4 @@
+import { getLunaticTeam } from "../engine/roles/lunatic";
 import { pixieHasAbility } from "../engine/roles/pixie";
 import { absentMinions } from "../engine/roles/alchemist";
 import { validYinyangshi } from "../engine/roles/ccml";
@@ -98,6 +99,14 @@ import { xwnComposition, getSetupAutoStatus } from "./helpers/autoSetup";
 import { buildNightOverviewSteps } from "./helpers/nightOverview";
 
 export default {
+  lunaticTeam(state, getters, rootState) {
+    return getLunaticTeam({
+      players: rootState.players.players,
+      roles: rootState.roles,
+      edition: rootState.edition,
+      setup: state.setup,
+    });
+  },
   xwnComposition: (state, getters, rootState) =>
     xwnComposition(
       rootState.players.players,
@@ -598,18 +607,10 @@ export default {
         (state.phase === "firstNight" &&
           getters.activeActionStep?.roleId === "lunatic"))
     ) {
-      const players = rootState.players.players || [];
-      const lunaticIdx = players.findIndex(
-        (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
-      );
-      return (state.setup?.lunaticMinionIndexes || []).filter(
-        (idx) =>
-          Number.isInteger(idx) &&
-          idx >= 0 &&
-          idx < players.length &&
-          idx !== lunaticIdx &&
-          players[idx]?.role?.team !== "traveler",
-      );
+      const { puppet, minions } = getters.lunaticTeam;
+      return state.selectingLunaticMinions === "marionette"
+        ? (puppet >= 0 ? [puppet] : [])
+        : minions;
     }
     const task = getters.activeEvilTwinTask;
     if (task) {
@@ -785,17 +786,9 @@ export default {
         (state.phase === "firstNight" &&
           getters.activeActionStep?.roleId === "lunatic"))
     ) {
-      const players = rootState.players.players || [];
-      const lunaticIdx = players.findIndex(
-        (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
-      );
-      const candidate = players[playerIndex];
-      return Boolean(
-        lunaticIdx >= 0 &&
-          candidate &&
-          playerIndex !== lunaticIdx &&
-          candidate.role?.team !== "traveler",
-      );
+      const { neighbors, candidates } = getters.lunaticTeam;
+      return (state.selectingLunaticMinions === "marionette" ? neighbors : candidates)
+        .includes(playerIndex);
     }
     const task = getters.activeEvilTwinTask;
     if (task) {
@@ -2363,17 +2356,8 @@ export default {
           edition: rootState.edition,
         })
       ) {
-        const actorIndexes = step.playerIndexes || [];
-        const fakeMinionIndexes = (
-          state.setup?.lunaticMinionIndexes || []
-        ).filter(
-          (idx) =>
-            Number.isInteger(idx) &&
-            idx >= 0 &&
-            idx < players.length &&
-            !actorIndexes.includes(idx) &&
-            players[idx]?.role?.team !== "traveler",
-        );
+        const { minions, puppet } = getters.lunaticTeam;
+        const fakeMinionIndexes = puppet >= 0 ? [...minions, puppet] : minions;
         if (fakeMinionIndexes.length) {
           return {
             team: "minion",

@@ -1847,3 +1847,81 @@ test("Grandmother drunk/poisoned on First Night keeps grandchild reminder and al
   );
   assert.equal(afterLegacyReconcile.sourceBound, false);
 });
+
+test("Lunatic puppet uses a neighbor and one fake minion slot without changing roles", () => {
+  const store = createBmrStore([
+    "lunatic", "chambermaid", "gossip", "gambler", "pacifist", "godfather", "po",
+  ]);
+  const { roles, players, storyteller, edition } = store.state;
+  const pick = (i) => store.dispatch("storyteller/selectPlayer", i);
+  const begin = () => store.dispatch("storyteller/beginLunaticMinionsConfiguration", "marionette");
+  begin();
+  assert.equal(storyteller.selectingLunaticMinions, false);
+  roles.set("marionette", { id: "marionette", name: "提线木偶", team: "minion" });
+  store.commit("storyteller/setLunaticMinionIndexes", [3]);
+  begin();
+  const canPick = store.getters["storyteller/canSelectPlayer"];
+  assert.equal(canPick(1), true);
+  assert.equal(canPick(6), true);
+  assert.equal(canPick(3), false);
+  pick(3);
+  assert.equal(storyteller.setup.lunaticMarionetteIndex, -1);
+  pick(6);
+  assert.deepEqual(storyteller.setup.lunaticMinionIndexes, []);
+  assert.equal(storyteller.setup.lunaticMarionetteIndex, 6);
+  assert.equal(players.players[6].role.id, "po");
+  assert.deepEqual(players.players[6].reminders, []);
+  store.dispatch("storyteller/undoLastAction");
+  assert.equal(storyteller.setup.lunaticMarionetteIndex, -1);
+  assert.deepEqual(storyteller.setup.lunaticMinionIndexes, [3]);
+  begin();
+  pick(1);
+  pick(1);
+  assert.equal(storyteller.setup.lunaticMarionetteIndex, -1);
+  pick(1);
+  store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+  store.dispatch("storyteller/autoConfigureSetup");
+  assert.deepEqual(storyteller.setup.lunaticMinionIndexes, []);
+  assert.equal(storyteller.setup.lunaticMarionetteIndex, 1);
+  const library = getProjectCueConfig().cards;
+  const puppetCard = library.find((c) => c.id === "lunatic_marionette");
+  assert.equal(puppetCard.isDefault, true);
+  const cards = (phase = "firstNight") => buildStepPresetCards({
+    step: { id: phase + "-lunatic", roleId: "lunatic", playerIndexes: [0] },
+    players: players.players, roles, edition, setup: storyteller.setup,
+    libraryCards: [...library.filter((c) => c !== puppetCard), puppetCard],
+  });
+  assert.deepEqual(cards().map((c) => c.sourceCardId), ["lunatic_marionette", "lunatic_fake_bluffs"]);
+  assert.match(cards()[0].content, /玩家2/);
+  assert.deepEqual(cards()[0].roles.map((r) => r.id), ["marionette"]);
+  assert.equal(cards("otherNight").length, 0);
+  players.players[4].role = roles.get("godfather");
+  players.players[5].role = roles.get("marionette");
+  players.players[5].gainedRole = roles.get("pacifist");
+  store.dispatch("storyteller/beginLunaticMinionsConfiguration");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](1), false);
+  pick(2);
+  assert.deepEqual(cards().map((c) => c.sourceCardId),
+    ["lunatic_to_demon", "lunatic_marionette", "lunatic_fake_bluffs"]);
+  assert.match(cards()[0].content, /玩家3/);
+  store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
+  store.dispatch("storyteller/startGame");
+  const reveal = store.getters["storyteller/nightSteps"].find((step) => step.roleId === "marionette");
+  assert.equal(reveal.marionetteIndex, 5);
+  assert.deepEqual(reveal.playerIndexes, [6]);
+  const realCards = buildStepPresetCards({
+    step: reveal, players: players.players, roles, edition, setup: storyteller.setup,
+    libraryCards: library,
+  });
+  assert.match(realCards[0].content, /玩家6/);
+  assert.doesNotMatch(realCards[0].content, /玩家2/);
+  assert.ok(advanceUntilRole(store, "lunatic"));
+  begin();
+  pick(6);
+  assert.match(cards()[1].content, /玩家7/);
+  players.players.pop();
+  assert.equal(cards().length, 0);
+  assert.deepEqual(store.getters["storyteller/lunaticTeam"].neighbors, []);
+  store.commit("storyteller/restart");
+  assert.equal(storyteller.setup.lunaticMarionetteIndex, -1);
+});

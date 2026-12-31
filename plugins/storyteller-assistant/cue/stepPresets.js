@@ -13,6 +13,7 @@ import {
 import {
   didLunaticChooseNoTargetTonight,
   evaluateLunaticNight,
+  getLunaticTeam,
   getLunaticAttackIndexes,
 } from "../engine/roles/lunatic";
 import { getInPlayOutsiders } from "../engine/roles/bmrOutsidersMinions";
@@ -202,6 +203,7 @@ const resolveStepNight = (step, night) => {
 };
 
 const buildStepRuntimeContext = ({
+  edition,
   step,
   players = [],
   bluffs = [],
@@ -253,16 +255,10 @@ const buildStepRuntimeContext = ({
   );
   const lunaticSeat =
     lunaticIndex >= 0 ? formatSeat(players, lunaticIndex) : "（未找到疯子）";
-  const configuredLunaticMinionIndexes = (
-    setup?.lunaticMinionIndexes || []
-  ).filter(
-    (idx) =>
-      Number.isInteger(idx) &&
-      idx >= 0 &&
-      idx < players.length &&
-      idx !== lunaticIndex &&
-      players[idx]?.role?.team !== "traveler",
-  );
+  const { puppet, minions: configuredLunaticMinionIndexes } = getLunaticTeam({
+    players, roles, edition, setup,
+  });
+  const lunaticMarionetteSeat = puppet >= 0 ? formatSeat(players, puppet) : "";
   const lunaticMinionSeatsList = configuredLunaticMinionIndexes.map((idx) =>
     formatSeat(players, idx),
   );
@@ -453,6 +449,7 @@ const buildStepRuntimeContext = ({
     evilTwinSeat,
     lunaticSeat,
     lunaticMinionSeats,
+    lunaticMarionetteSeat,
     lunaticAttackSeats: (() => {
       const seats = getLunaticAttackIndexes(players, roles).map((idx) =>
         formatSeat(players, idx),
@@ -491,6 +488,9 @@ const buildStepRuntimeContext = ({
   if (step?.roleId === "lunatic") {
     if (lunaticMinionSeatsList.length) {
       noteParts.push(`疯子假爪牙：${lunaticMinionSeatsList.join("、")}`);
+    }
+    if (lunaticMarionetteSeat) {
+      noteParts.push(`疯子假提线木偶：${lunaticMarionetteSeat}`);
     }
     if (configuredLunaticBluffs.length) {
       noteParts.push(
@@ -634,6 +634,7 @@ export const buildStepPresetCards = ({
 
   const resolvedNight = resolveStepNight(step, night);
   const ctx = buildStepRuntimeContext({
+    edition,
     step,
     players,
     bluffs,
@@ -812,6 +813,10 @@ export const buildStepPresetCards = ({
       Array.isArray(card.boundRoles) &&
       card.boundRoles.some((roleId) => matchRoleIds.has(roleId)),
   );
+
+  if (step.roleId === "lunatic" && ctx.variables.lunaticMarionetteSeat && !boundCards.length) {
+    boundCards.push(...projectCards.cards.filter((card) => card.boundRoles?.includes("lunatic")));
+  }
 
   // Older saved cue libraries may predate these steps.
   if (
@@ -1219,7 +1224,14 @@ export const buildStepPresetCards = ({
         edition,
         roles,
       });
+      const hasPuppet = Boolean(ctx.variables.lunaticMarionetteSeat);
       const filteredCards = orderedCards.filter((card) => {
+        if (card.id === "lunatic_marionette") {
+          return hasPuppet && evalInfo.showFakeMinionsAndBluffs;
+        }
+        if (card.id === "lunatic_to_demon" && hasPuppet && !ctx.lunaticMinionSeatsList.length) {
+          return false;
+        }
         if (
           card.id === "lunatic_reveal_to_demon" ||
           card.id === "lunatic_attack_to_demon"
@@ -1235,9 +1247,16 @@ export const buildStepPresetCards = ({
         }
         return true;
       });
+      // Old libraries append newly merged defaults after the bluff card.
+      const puppetPos = filteredCards.findIndex((c) => c.id === "lunatic_marionette");
+      const bluffPos = filteredCards.findIndex((c) => c.id === "lunatic_fake_bluffs");
+      if (bluffPos >= 0 && puppetPos > bluffPos) {
+        filteredCards.splice(bluffPos, 0, filteredCards.splice(puppetPos, 1)[0]);
+      }
       const result = [];
       filteredCards.forEach((card) => {
-        const dynamicRoles = card.showTokens ? ctx.contextRoles : [];
+        const dynamicRoles = card.showTokens && card.id !== "lunatic_marionette"
+          ? ctx.contextRoles : [];
         const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
         const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
         let rawContent = card.content;

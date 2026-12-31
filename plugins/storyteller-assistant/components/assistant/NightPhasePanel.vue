@@ -170,8 +170,10 @@
           </span>
         </div>
         <div class="step-identity">
-          <div class="step-title-row">
-            <h2 class="role-title">{{ displayStepTitle }}</h2>
+          <div class="step-title-row fitted-title-row">
+            <h2 v-fit-role-title class="role-title fitted-role-title">
+              <span>{{ displayStepTitle }}</span>
+            </h2>
             <span :class="['team-pill', displayStepTeam]">
               {{ teamLabel(displayStepTeam) }}
             </span>
@@ -414,20 +416,20 @@
           "
           class="teensy-inline-box lunatic-fn-adjust"
         >
-          <div class="lunatic-adjust-row">
+          <div v-if="teensyNightHelper.maxMinions" class="lunatic-adjust-row">
             <span class="lunatic-adjust-label">爪牙</span>
             <span
               class="lunatic-adjust-value"
               :class="{
-                'is-picking': storyteller.selectingLunaticMinions,
+                'is-picking': storyteller.selectingLunaticMinions === true,
                 'is-empty':
-                  !storyteller.selectingLunaticMinions &&
+                  storyteller.selectingLunaticMinions !== true &&
                   !teensyNightHelper.fakeMinionLabels.length,
               }"
             >
               <SeatText
                 :text="
-                  storyteller.selectingLunaticMinions
+                  storyteller.selectingLunaticMinions === true
                     ? `点圆桌 ${teensyNightHelper.fakeMinionLabels.length}/${teensyNightHelper.maxMinions}`
                     : teensyNightHelper.fakeMinionLabels.length
                     ? teensyNightHelper.fakeMinionLabels.join('、')
@@ -438,19 +440,34 @@
             <button
               type="button"
               class="lunatic-adjust-btn"
-              :class="{ active: storyteller.selectingLunaticMinions }"
-              @click="toggleLunaticMinionsConfiguration"
+              :class="{ active: storyteller.selectingLunaticMinions === true }"
+              @click="toggleLunaticMinionsConfiguration(true)"
             >
               <font-awesome-icon
                 :icon="
-                  storyteller.selectingLunaticMinions
+                  storyteller.selectingLunaticMinions === true
                     ? 'check'
                     : 'hand-point-right'
                 "
               />
               <span>{{
-                storyteller.selectingLunaticMinions ? "完成" : "调整"
+                storyteller.selectingLunaticMinions === true ? "完成" : "调整"
               }}</span>
+            </button>
+          </div>
+          <div v-if="teensyNightHelper.showPuppet" class="lunatic-adjust-row">
+            <span class="lunatic-adjust-label">提线木偶</span>
+            <span class="lunatic-adjust-value" :class="{ 'is-picking': teensyNightHelper.pickingPuppet }">
+              <SeatText :text="teensyNightHelper.puppetLabel || (teensyNightHelper.pickingPuppet ? '点邻座' : '未选')" />
+            </span>
+            <button
+              type="button"
+              class="lunatic-adjust-btn"
+              :class="{ active: teensyNightHelper.pickingPuppet }"
+              @click="toggleLunaticMinionsConfiguration('marionette')"
+            >
+              <font-awesome-icon :icon="teensyNightHelper.pickingPuppet ? 'check' : 'hand-point-right'" />
+              <span>{{ teensyNightHelper.pickingPuppet ? "完成" : "调整" }}</span>
             </button>
           </div>
           <div class="lunatic-adjust-row">
@@ -528,6 +545,18 @@
               <span>本夜不用</span>
             </button>
             <button
+              v-if="currentStep.roleId === 'philosopher'"
+              type="button"
+              class="hub-btn secondary grow char-slot-btn slot-good"
+              :class="{ 'is-selected': Boolean(selectedActionCharacterName) }"
+              :aria-pressed="Boolean(selectedActionCharacterName)"
+              @click="$emit('open-philosopher-choice')"
+            >
+              <font-awesome-icon icon="id-badge" />
+              <span>{{ selectedActionCharacterName || "选择角色" }}</span>
+            </button>
+            <button
+              v-else
               type="button"
               class="hub-btn grow"
               :class="selectedActionCharacterName ? 'primary' : 'secondary'"
@@ -539,8 +568,6 @@
                 {{
                   selectedActionCharacterName
                     ? `角色：${selectedActionCharacterName}`
-                    : currentStep.roleId === "philosopher"
-                    ? "选择善良角色"
                     : "选择角色"
                 }}
               </span>
@@ -1381,6 +1408,8 @@
                   {{
                     selectedActionCharacterName
                       ? `角色：${selectedActionCharacterName}`
+                      : currentStep.roleId === "cerenovus"
+                      ? "选择角色"
                       : "选择目标角色"
                   }}
                 </span>
@@ -1540,6 +1569,47 @@ export default {
   components: {
     SeatText,
     Token,
+  },
+  directives: {
+    fitRoleTitle: {
+      inserted(el) {
+        const text = el.firstElementChild;
+        const fit = () => {
+          text.style.fontSize = "1em";
+          text.style.whiteSpace = "nowrap";
+          text.style.display = "inline-block";
+          const availableWidth = el.clientWidth;
+          if (!availableWidth) return;
+          const naturalWidth = text.getBoundingClientRect().width;
+          const scale = Math.max(
+            0.8,
+            Math.min(1, availableWidth / (naturalWidth || 1)),
+          );
+          text.style.fontSize = `${scale}em`;
+          text.style.whiteSpace =
+            scale * naturalWidth > availableWidth ? "normal" : "nowrap";
+          text.style.display = "inline";
+        };
+        const schedule = () => {
+          cancelAnimationFrame(el._roleTitleFrame);
+          el._roleTitleFrame = requestAnimationFrame(fit);
+        };
+        el._fitRoleTitle = schedule;
+        el._roleTitleObserver = new ResizeObserver(schedule);
+        el._roleTitleObserver.observe(el);
+        el._roleTitleObserver.observe(el.parentElement);
+        document.fonts.addEventListener("loadingdone", schedule);
+        schedule();
+      },
+      componentUpdated(el) {
+        el._fitRoleTitle?.();
+      },
+      unbind(el) {
+        el._roleTitleObserver?.disconnect();
+        cancelAnimationFrame(el._roleTitleFrame);
+        document.fonts.removeEventListener("loadingdone", el._fitRoleTitle);
+      },
+    },
   },
   props: {
     currentStepMedallionTone: {
@@ -2278,34 +2348,14 @@ export default {
         const perceivedText = evalInfo.perceivedDemonName
           ? `（${evalInfo.perceivedDemonName}）`
           : "";
-        const fakeMinionLabels = (
-          this.storyteller.setup?.lunaticMinionIndexes || []
-        )
-          .filter(
-            (idx) =>
-              Number.isInteger(idx) &&
-              idx >= 0 &&
-              idx < this.players.length &&
-              idx !== evalInfo.lunaticIndex &&
-              this.players[idx]?.role?.team !== "traveler",
-          )
-          .map((idx) => this.formatPlayerLabel(idx));
+        const { minions, limit, puppet, neighbors } =
+          this.$store.getters["storyteller/lunaticTeam"];
+        const fakeMinionLabels = minions.map((i) => this.formatPlayerLabel(i));
         const fakeBluffNames = (this.storyteller.setup?.lunaticBluffIds || [])
           .map((id) => this.roles.get(id)?.name)
           .filter(Boolean);
         const canAdjustFakeInfo =
           this.storyteller.phase === "firstNight" && !evalInfo.isTeensyville;
-        const realMinionCount = this.players.filter(
-          (p) => getPlayerRealTeam(p, this.roles) === "minion",
-        ).length;
-        const maxMinions =
-          realMinionCount > 0
-            ? realMinionCount
-            : nonTravelers >= 13
-            ? 3
-            : nonTravelers >= 10
-            ? 2
-            : 1;
         const detailParts = [
           evalInfo.demonLabel
             ? this.copyText("helperLunaticInformDemon", {
@@ -2338,7 +2388,10 @@ export default {
           canAdjustFakeInfo,
           fakeMinionLabels,
           fakeBluffNames,
-          maxMinions,
+          maxMinions: limit,
+          showPuppet: neighbors.length > 0,
+          puppetLabel: puppet >= 0 ? this.formatPlayerLabel(puppet) : "",
+          pickingPuppet: this.storyteller.selectingLunaticMinions === "marionette",
           headline,
           detail,
           warnings,
@@ -2961,11 +3014,11 @@ export default {
     setWidowKnowsPlayer(playerIndex) {
       this.$store.dispatch("storyteller/setWidowKnowsPlayer", playerIndex);
     },
-    toggleLunaticMinionsConfiguration() {
-      if (this.storyteller.selectingLunaticMinions) {
+    toggleLunaticMinionsConfiguration(mode) {
+      if (this.storyteller.selectingLunaticMinions === mode) {
         this.$store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
       } else {
-        this.$store.dispatch("storyteller/beginLunaticMinionsConfiguration");
+        this.$store.dispatch("storyteller/beginLunaticMinionsConfiguration", mode);
       }
     },
     onAmnesiacNoteInput(value) {
@@ -3018,6 +3071,21 @@ export default {
 
 <style scoped lang="scss">
 @import "../../styles/assistant-shared.scss";
+
+.fitted-title-row {
+  flex-wrap: nowrap;
+
+  .team-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+.fitted-role-title {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+}
 
 /* =========================================================
    NIGHT: Hero + Badges + Reminder + Target Picker

@@ -278,7 +278,7 @@
           v-if="hasLunaticSetupItem"
           :done="!hasUnconfiguredLunatic"
           :active="
-            hasUnconfiguredLunatic || storyteller.selectingLunaticMinions
+            hasUnconfiguredLunatic || !!storyteller.selectingLunaticMinions
           "
           title="疯子"
           :meta="lunaticSeatLabel"
@@ -657,7 +657,6 @@ import {
   canRegisterAsGood,
   formatPlayerLabel,
   getPlayerAlignment,
-  getPlayerRealTeam,
   getPlayerRealRoleId,
   hasFalseGoodRole,
   findMarionetteIndex,
@@ -982,33 +981,8 @@ export default {
         (player) => getPlayerRealRoleId(player, this.roles) === "lunatic",
       );
     },
-    lunaticMaxMinions() {
-      const nonTravelers = this.players.filter(
-        (p) => p.role?.team !== "traveler",
-      ).length;
-      const realMinionCount = this.players.filter(
-        (p) => getPlayerRealTeam(p, this.roles) === "minion",
-      ).length;
-      if (realMinionCount > 0) return realMinionCount;
-      if (nonTravelers >= 13) return 3;
-      if (nonTravelers >= 10) return 2;
-      return 1;
-    },
-    lunaticMinionIndexes() {
-      const lunaticIdx = this.lunaticSeatIndex;
-      return (this.storyteller.setup?.lunaticMinionIndexes || []).filter(
-        (idx) =>
-          Number.isInteger(idx) &&
-          idx >= 0 &&
-          idx < this.players.length &&
-          idx !== lunaticIdx &&
-          this.players[idx]?.role?.team !== "traveler",
-      );
-    },
-    lunaticMinionSummary() {
-      return this.lunaticMinionIndexes
-        .map((idx) => this.formatPlayerLabel(idx))
-        .join("、");
+    lunaticTeam() {
+      return this.$store.getters["storyteller/lunaticTeam"];
     },
     lunaticBluffRoles() {
       return (this.storyteller.setup?.lunaticBluffIds || [])
@@ -1027,23 +1001,38 @@ export default {
     },
     lunaticSubrows() {
       if (!this.showDemonBluffs) return [];
-      return [
-        {
+      const { limit, minions, neighbors, puppet } = this.lunaticTeam;
+      const mode = this.storyteller.selectingLunaticMinions;
+      const rows = [];
+      if (limit) {
+        rows.push({
           key: "lunatic-minions",
           kind: "lunatic-minions",
           label: "爪牙",
-          meta: this.storyteller.selectingLunaticMinions
-            ? `点圆桌 ${this.lunaticMinionIndexes.length}/${this.lunaticMaxMinions}`
-            : this.lunaticMinionIndexes.length > 0
-            ? this.lunaticMinionSummary
-            : "",
-          buttonText: this.storyteller.selectingLunaticMinions
-            ? "完成"
-            : "队友",
+          meta: mode === true
+            ? `点圆桌 ${minions.length}/${limit}`
+            : minions.map((i) => this.formatPlayerLabel(i)).join("、"),
+          buttonText: mode === true ? "完成" : "队友",
           icon: "hand-point-right",
-          active: Boolean(this.storyteller.selectingLunaticMinions),
-          configured: this.lunaticMinionIndexes.length > 0,
-        },
+          active: mode === true,
+          configured: minions.length > 0,
+        });
+      }
+      if (neighbors.length) {
+        const active = mode === "marionette";
+        rows.push({
+          key: "lunatic-marionette",
+          kind: "lunatic-marionette",
+          label: "提线木偶",
+          meta: puppet >= 0 ? this.formatPlayerLabel(puppet) : active ? "点邻座" : "",
+          buttonText: active ? "完成" : "选择",
+          icon: "hand-point-right",
+          active,
+          configured: puppet >= 0,
+        });
+      }
+      return [
+        ...rows,
         {
           key: "lunatic-bluffs",
           kind: "lunatic-bluffs",
@@ -1544,17 +1533,19 @@ export default {
     handleLunaticSubrowAction(row) {
       if (!row) return;
       if (row.kind === "lunatic-minions") {
-        this.toggleLunaticMinionsConfiguration();
+        this.toggleLunaticMinionsConfiguration(true);
+      } else if (row.kind === "lunatic-marionette") {
+        this.toggleLunaticMinionsConfiguration("marionette");
       } else if (row.kind === "lunatic-bluffs") {
         this.$emit("open-lunatic-bluffs");
       }
     },
-    toggleLunaticMinionsConfiguration() {
-      if (this.storyteller.selectingLunaticMinions) {
+    toggleLunaticMinionsConfiguration(mode) {
+      if (this.storyteller.selectingLunaticMinions === mode) {
         this.$store.dispatch("storyteller/cancelLunaticMinionsConfiguration");
       } else {
         this.lunaticExtrasExpanded = true;
-        this.$store.dispatch("storyteller/beginLunaticMinionsConfiguration");
+        this.$store.dispatch("storyteller/beginLunaticMinionsConfiguration", mode);
       }
     },
     toggleTbIntroConfiguration(item) {

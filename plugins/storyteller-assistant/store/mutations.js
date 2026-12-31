@@ -285,7 +285,10 @@ export default {
     state.selectingBountyKnown = Boolean(value);
   },
   setSelectingLunaticMinions(state, value) {
-    state.selectingLunaticMinions = Boolean(value);
+    state.selectingLunaticMinions = value === "marionette" ? value : Boolean(value);
+  },
+  setLunaticMarionetteIndex(state, index) {
+    state.setup.lunaticMarionetteIndex = Number.isInteger(index) ? index : -1;
   },
   setLunaticMinionIndexes(state, indexes) {
     state.setup.lunaticMinionIndexes = Array.isArray(indexes)

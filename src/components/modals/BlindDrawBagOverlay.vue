@@ -93,13 +93,40 @@
     >
       <header class="stage-header">
         <div class="turn-banner">
-          <span class="turn-progress">
-            {{ currentTurnIndex + 1 }} / {{ targetPlayerIndexes.length }}
-          </span>
           <h2 class="turn-prompt gothic-title">
             请将盲抽袋交给
-            <span class="turn-player-highlight">{{ currentPlayerLabel }}</span>
+            <button
+              v-if="!activeCard && !draws.length && targetPlayerIndexes.length > 1"
+              type="button"
+              class="start-seat turn-player-highlight"
+              aria-haspopup="dialog"
+              :aria-label="'选择起始位，当前为' + playerLabel(currentPlayerIndex)"
+              @click="$refs.seatPicker.showModal()"
+            >
+              {{ playerLabel(currentPlayerIndex) }}
+            </button>
+            <span v-else class="turn-player-highlight">{{ playerLabel(currentPlayerIndex) }}</span>
           </h2>
+          <dialog
+            ref="seatPicker"
+            class="seat-picker"
+            aria-label="选择起始位"
+            @click.self="$refs.seatPicker.close()"
+          >
+            <div class="seat-options">
+              <button
+                v-for="index in targetPlayerIndexes"
+                :key="index"
+                type="button"
+                :aria-label="playerLabel(index)"
+                :aria-pressed="index === firstPlayerIndex"
+                :title="playerLabel(index)"
+                @click="firstPlayerIndex = index; $refs.seatPicker.close()"
+              >
+                {{ index + 1 }}
+              </button>
+            </div>
+          </dialog>
         </div>
         <button
           type="button"
@@ -303,6 +330,7 @@ import Token from "../Token";
 import {
   buildBlindDrawDeck,
   buildDefaultDisguiseMap,
+  getBlindDrawOrder,
   getDisguiseCandidates,
   getDisguiseRequirements,
   resolveBlindDrawAssignments,
@@ -351,6 +379,7 @@ export default {
       drawnCardIds: [],
       draws: [],
       playerNames: {},
+      firstPlayerIndex: null,
       currentTurnIndex: 0,
       activeCard: null,
       draftName: "",
@@ -374,19 +403,17 @@ export default {
         Boolean(this.disguiseMap[req.slotKey]),
       );
     },
+    drawOrder() {
+      return getBlindDrawOrder(this.targetPlayerIndexes, this.firstPlayerIndex);
+    },
     currentPlayerIndex() {
-      return this.targetPlayerIndexes[this.currentTurnIndex] ?? -1;
+      return this.drawOrder[this.currentTurnIndex] ?? -1;
     },
     currentSeatNumber() {
       return this.currentPlayerIndex + 1;
     },
     currentPlayer() {
       return this.players[this.currentPlayerIndex] || {};
-    },
-    currentPlayerLabel() {
-      const seat = `${this.currentSeatNumber} 号玩家`;
-      const name = (this.currentPlayer.name || "").trim();
-      return name ? `${seat}（${name}）` : seat;
     },
     editableSeatName() {
       return (this.draftName || "").trim() || "空座位";
@@ -589,8 +616,14 @@ export default {
       }, delay);
       this._timers.push(id);
     },
+    playerLabel(index) {
+      const seat = `${index + 1} 号玩家`;
+      const name = (this.players[index]?.name || "").trim();
+      return name ? `${seat}（${name}）` : seat;
+    },
     initSession() {
       this.clearTimers();
+      this.firstPlayerIndex = this.targetPlayerIndexes[0] ?? null;
       this.deck = [];
       this.drawnCardIds = [];
       this.draws = [];
@@ -866,6 +899,7 @@ export default {
 .stage-title-wrap,
 .turn-banner {
   flex: 1;
+  min-width: 0;
   text-align: center;
   padding: 0 72px;
 }
@@ -879,16 +913,65 @@ export default {
   letter-spacing: 0.05em;
 }
 
-.turn-progress {
-  display: inline-block;
-  margin-bottom: 6px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #f0d08a;
-  background: rgba(212, 169, 92, 0.14);
-  border: 1px solid rgba(212, 169, 92, 0.35);
+.start-seat {
+  max-width: 100%;
+  padding: 3px 2px;
+  border: 0;
+  background: linear-gradient(90deg, transparent, #d9ad64, transparent)
+    center bottom / 100% 1px no-repeat;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+
+  &:hover, &:focus-visible {
+    color: #ffe8ad;
+  }
+}
+
+.seat-picker {
+  margin: auto;
+  padding: 0;
+  border: 1px solid #84623b;
+  border-radius: 16px;
+  background: #1c151b;
+  box-shadow: 0 16px 56px #000a;
+
+  &::backdrop {
+    background: rgba(9, 7, 12, 0.72);
+  }
+}
+
+.seat-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: min(314px, 76vw);
+  padding: clamp(12px, 4vw, 22px);
+  box-sizing: content-box;
+
+  button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #84623b;
+    border-radius: 50%;
+    background: transparent;
+    color: #f8eed9;
+    font: bold 20px Georgia, serif;
+    cursor: pointer;
+  }
+
+  button:hover, button:focus-visible {
+    border-color: #f4cf7e;
+    background: #3b2c1c;
+  }
+
+  button[aria-pressed="true"] {
+    background: #f4cf7e;
+    border-color: #ffe8ad;
+    color: #24171a;
+  }
 }
 
 .turn-player-highlight {
@@ -1053,6 +1136,11 @@ export default {
 /* 桌面实体 Token 牌池 */
 .draw-stage {
   justify-content: space-between;
+
+  .turn-banner {
+    position: relative;
+    top: clamp(0px, 10dvh - 54px, 48px);
+  }
 }
 
 .bag-grid-wrap {

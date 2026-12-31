@@ -6,7 +6,7 @@
       'workspace-editions': activeWorkspace === 'editions',
     }"
   >
-    <header class="topbar">
+    <header ref="topbar" class="topbar">
       <div class="topbar-brand">
         <span class="brand-seal" aria-hidden="true">
           <font-awesome-icon icon="book-open" />
@@ -321,7 +321,7 @@
                       </span>
                     </div>
                     <div class="item-sub-row">
-                      <span>{{ item.subtitle }}</span>
+                      <span v-if="item.kind !== 'role'">{{ item.subtitle }}</span>
                       <span class="item-badges">
                         <em
                           v-for="badge in item.badges"
@@ -347,7 +347,7 @@
             <p>支持编辑全部角色夜间唤醒指引、系统夜晚步骤与面板提示语。</p>
           </div>
 
-          <div v-else class="stage-grid">
+          <div v-else class="stage-grid" :class="{ 'ability-only': !hasPreview }">
             <!-- EDITOR COLUMN -->
             <section class="editor-panel">
               <div class="editor-head">
@@ -414,7 +414,7 @@
                     @click="resetSelectedItem"
                   >
                     <font-awesome-icon icon="undo" />
-                    <span>恢复本条默认</span>
+                    <span>{{ selectedItem.kind === "role" ? "恢复整个角色默认" : "恢复本条默认" }}</span>
                   </button>
                 </div>
               </div>
@@ -426,84 +426,66 @@
 
               <!-- ROLE FIELDS -->
               <template v-if="selectedItem.kind === 'role'">
-                <div
-                  class="field-card"
-                  :class="{
-                    modified: isRoleFieldModified(
-                      selectedItem.raw.id,
-                      'ability',
-                    ),
-                    cleared: isRoleFieldCleared(
-                      selectedItem.raw.id,
-                      'ability',
-                    ),
-                  }"
-                >
-                  <div class="field-head">
-                    <div>
-                      <label for="editor-role-ability">角色能力描述</label>
-                      <small>
-                        同步显示在圆桌角色牌、悬停提示、角色表与盲抽袋
-                        <template v-if="selectedItem.raw.hasFirstNight">
-                          · 首夜 #{{ selectedItem.raw.firstNight }}
-                        </template>
-                        <template v-if="selectedItem.raw.hasOtherNight">
-                          · 他夜 #{{ selectedItem.raw.otherNight }}
-                        </template>
-                      </small>
+                <div class="role-reference">
+                  <details :key="selectedItem.uid" class="ability-card">
+                    <summary>
+                      <span class="ability-text">{{ roleDraft.ability || "已清空（不显示）" }}</span>
+                      <span class="ability-action"></span>
+                    </summary>
+                    <div class="field-card">
+                      <div class="field-head">
+                        <label for="editor-role-ability">角色能力描述</label>
+                        <div class="field-head-actions">
+                          <button
+                            v-if="!isRoleFieldCleared(selectedItem.raw.id, 'ability')"
+                            type="button"
+                            class="link-btn danger"
+                            @click="clearRoleField(selectedItem.raw.id, 'ability')"
+                          >
+                            删除
+                          </button>
+                          <button
+                            v-if="isRoleFieldModified(selectedItem.raw.id, 'ability')"
+                            type="button"
+                            class="link-btn"
+                            @click="resetRoleField(selectedItem.raw.id, 'ability')"
+                          >
+                            恢复默认
+                          </button>
+                        </div>
+                      </div>
+                      <textarea
+                        id="editor-role-ability"
+                        rows="3"
+                        :value="roleDraft.ability"
+                        @input="updateRoleField(selectedItem.raw.id, 'ability', $event.target.value)"
+                        placeholder="已清空（不显示）"
+                      ></textarea>
+                      <div class="default-compare">
+                        <span>默认描述</span>
+                        <p>{{ selectedItem.raw.defaultAbility }}</p>
+                      </div>
                     </div>
-                    <div class="field-head-actions">
-                      <span class="char-count">
-                        {{
-                          isRoleFieldCleared(selectedItem.raw.id, "ability")
-                            ? "已清空（不显示）"
-                            : `${roleDraft.ability.length} 字`
-                        }}
-                      </span>
-                      <button
-                        v-if="
-                          !isRoleFieldCleared(selectedItem.raw.id, 'ability')
-                        "
-                        type="button"
-                        class="link-btn danger"
-                        @click="clearRoleField(selectedItem.raw.id, 'ability')"
-                      >
-                        删除
-                      </button>
-                      <button
-                        v-if="
-                          isRoleFieldModified(selectedItem.raw.id, 'ability')
-                        "
-                        type="button"
-                        class="link-btn"
-                        @click="resetRoleField(selectedItem.raw.id, 'ability')"
-                      >
-                        恢复默认
-                      </button>
-                    </div>
-                  </div>
-                  <textarea
-                    id="editor-role-ability"
-                    rows="3"
-                    :value="roleDraft.ability"
-                    @input="
-                      updateRoleField(
-                        selectedItem.raw.id,
-                        'ability',
-                        $event.target.value,
-                      )
-                    "
-                    placeholder="已清空：魔典中不再显示该文案（点击恢复默认可还原）"
-                  ></textarea>
-                  <div class="default-compare">
-                    <span>默认描述</span>
-                    <p>{{ selectedItem.raw.defaultAbility }}</p>
+                  </details>
+                  <div v-if="roleModules.length" class="role-modules" role="group" aria-label="角色文案">
+                    <button
+                      v-for="tab in roleModules"
+                      :key="tab.id"
+                      type="button"
+                      :aria-pressed="roleModule === tab.id"
+                      @click="selectModule(tab.id)"
+                    >
+                      {{ tab.label }}
+                    </button>
                   </div>
                 </div>
                 <div
-                  v-if="selectedItem.raw.hasFirstNight"
+                  v-if="roleModule === 'guide' && selectedItem.raw.hasFirstNight"
                   class="field-card"
+                  @focusin="selectPhase('firstNight')"
+                  @click="selectPhase('firstNight')"
                   :class="{
+                    previewing: !previewKey && previewPhase === 'firstNight',
                     modified: isRoleFieldModified(
                       selectedItem.raw.id,
                       'firstNightReminder',
@@ -588,9 +570,12 @@
                 </div>
 
                 <div
-                  v-if="selectedItem.raw.hasOtherNight"
+                  v-if="roleModule === 'guide' && selectedItem.raw.hasOtherNight"
                   class="field-card"
+                  @focusin="selectPhase('otherNight')"
+                  @click="selectPhase('otherNight')"
                   :class="{
+                    previewing: !previewKey && previewPhase === 'otherNight',
                     modified: isRoleFieldModified(
                       selectedItem.raw.id,
                       'otherNightReminder',
@@ -674,20 +659,15 @@
                   </div>
                 </div>
 
-                <!-- MERGED ROLE HELPER ITEMS -->
-                <div
-                  v-if="selectedHelperUiItems.length"
-                  class="merged-helper-section"
-                >
-                  <div class="merged-helper-head">
-                    <h3>夜间辅助文案（{{ selectedHelperUiItems.length }}）</h3>
-                    <small>与该角色绑定的夜间交互/判定提示，同步在手札中展示</small>
-                  </div>
+                <div v-if="moduleItems.length" class="merged-helper-section">
                   <div
-                    v-for="helper in selectedHelperUiItems"
+                    v-for="helper in moduleItems"
                     :key="helper.key"
                     class="field-card"
+                    @focusin="previewKey = helper.key"
+                    @click="previewKey = helper.key"
                     :class="{
+                      previewing: previewHelper === helper,
                       modified: isUiModified(helper.key),
                       cleared: isUiCleared(helper.key),
                     }"
@@ -1076,32 +1056,32 @@
             </section>
 
             <!-- LIVE PREVIEW COLUMN -->
-            <aside class="preview-column">
+            <aside v-if="hasPreview" class="preview-column">
               <div class="preview-head">
                 <div>
                   <span class="preview-eyebrow">
                     <font-awesome-icon icon="eye" />
-                    实时手札效果预览
+                    实时预览
                   </span>
-                  <small>与魔典右下角“说书人手札”样式一致</small>
                 </div>
                 <div
                   v-if="
                     selectedItem.kind === 'role' &&
+                    roleModule === 'guide' &&
                     selectedItem.raw.hasFirstNight &&
                     selectedItem.raw.hasOtherNight
                   "
                   class="phase-switch"
                 >
                   <button
-                    :class="{ active: previewPhase === 'firstNight' }"
-                    @click="previewPhase = 'firstNight'"
+                    :class="{ active: !previewKey && previewPhase === 'firstNight' }"
+                    @click="selectPhase('firstNight')"
                   >
                     首夜
                   </button>
                   <button
-                    :class="{ active: previewPhase === 'otherNight' }"
-                    @click="previewPhase = 'otherNight'"
+                    :class="{ active: !previewKey && previewPhase === 'otherNight' }"
+                    @click="selectPhase('otherNight')"
                   >
                     其他夜晚
                   </button>
@@ -1158,17 +1138,18 @@
                       </div>
                     </div>
 
-                    <div class="mock-parchment">
+                    <div
+                      class="mock-parchment"
+                      :class="selectedItem.kind === 'role' ? 'preview-' + roleModule : ''"
+                    >
                       <span class="mock-guide-label">
-                        {{
-                          selectedItem.kind === "role" &&
-                          !selectedItem.raw.hasFirstNight &&
-                          !selectedItem.raw.hasOtherNight
-                            ? "能力"
-                            : previewCopy("guideLabel")
-                        }}
+                        {{ previewLabel }}
+                        <span
+                          v-if="previewHelper && previewHelper.variables && previewHelper.variables.length"
+                          class="preview-sample-tag"
+                        >示例预览</span>
                       </span>
-                      <p>{{ previewStepReminder }}</p>
+                      <p>{{ previewStepReminder || "已清空（不显示）" }}</p>
                     </div>
                   </template>
 
@@ -1251,32 +1232,6 @@
                 </div>
               </div>
 
-              <div class="sync-tip-card">
-                <div class="sync-tip-head">
-                  <strong>如何跨设备 / Git 同步？</strong>
-                  <span class="saved-stamp">{{ lastSavedLabel }}</span>
-                </div>
-                <p v-if="fileSyncAvailable">
-                  当前运行在本地开发服务下，支持一键写入
-                  <code>{{ projectFilePath || "copy/overrides.json" }}</code
-                  >。
-                  <strong
-                    v-if="hasUnsavedProjectChanges"
-                    class="unsaved-callout"
-                  >
-                    当前有尚未写入项目文件的本地修改，点击顶部“保存到项目文件”落盘后提交 Git，其他设备 pull 即可生效。
-                  </strong>
-                  <span v-else class="synced-callout">
-                    当前内容已与项目文件一致，可直接提交 Git 或继续编辑。
-                  </span>
-                </p>
-                <p v-else>
-                  当前为静态预览/生产模式，修改实时保存在当前浏览器本地。如需写入项目文件并提交
-                  Git，请使用本地
-                  <code>npm run serve</code> 打开后台，或点击顶部“导出 JSON”覆盖
-                  <code>copy/overrides.json</code>。
-                </p>
-              </div>
             </aside>
           </div>
         </main>
@@ -1361,7 +1316,6 @@
 
 <script>
 import {
-  DEFAULT_ROLE_COPY_ITEMS,
   DEFAULT_ROLE_COPY_MAP,
   DEFAULT_SYSTEM_STEPS,
   DEFAULT_SYSTEM_STEP_MAP,
@@ -1397,6 +1351,14 @@ import { CUE_CARDS_STORAGE_KEY, loadCueConfig } from "../cue/storage";
 import CueCardsAdmin from "./CueCardsAdmin";
 import EditionsAdmin from "./EditionsAdmin";
 
+const catalogRoles = Object.values(DEFAULT_ROLE_COPY_MAP);
+
+function moduleForCopy(item) {
+  if (item.group === "instant") return "instant";
+  if (/^nightFollowUp|Reminder$|Guide$/.test(item.key)) return "guide";
+  return "hint";
+}
+
 export default {
   name: "CopyAdminApp",
   components: { CueCardsAdmin, EditionsAdmin },
@@ -1422,6 +1384,8 @@ export default {
       redoStack: [],
       lastUndoKey: "",
       lastUndoAt: 0,
+      roleModule: "",
+      previewKey: "",
       previewPhase: "firstNight",
       showImportModal: false,
       importText: "",
@@ -1433,7 +1397,11 @@ export default {
       teamLabels: TEAM_LABELS,
       teamList: TEAM_ORDER,
       uiGroupLabels: UI_GROUP_LABELS,
-      uiGroupOrder: Object.keys(UI_GROUP_LABELS),
+      uiGroupOrder: Object.keys(UI_GROUP_LABELS).filter((group) =>
+        DEFAULT_UI_ITEMS.some(
+          (item) => item.group === group && !HELPER_UI_OWNER_MAP[item.key],
+        ),
+      ),
       cueCards: loadCueConfig().cards,
       cueTargetRequest: null,
       hasAppliedDeepLink: false,
@@ -1477,13 +1445,13 @@ export default {
       }
     },
     allItems() {
-      const roleItems = DEFAULT_ROLE_COPY_ITEMS.map((role) => {
+      const roleItems = catalogRoles.map((role) => {
         const badges = [];
         if (role.hasFirstNight) badges.push(`首夜 #${role.firstNight}`);
         if (role.hasOtherNight) badges.push(`他夜 #${role.otherNight}`);
         if (!role.hasFirstNight && !role.hasOtherNight) badges.push("无夜间");
         const helperCount = (ROLE_HELPER_UI_ITEMS_MAP[role.id] || []).length;
-        if (helperCount > 0) badges.push(`辅助 ${helperCount}`);
+        if (helperCount > 0) badges.push(`文案 ${helperCount}`);
         return {
           uid: `role:${role.id}`,
           kind: "role",
@@ -1494,9 +1462,7 @@ export default {
           team: role.team,
           title: role.name,
           englishName: role.nameEnglish,
-          subtitle: `${role.editionName ? `${role.editionName} · ` : ""}${
-            TEAM_LABELS[role.team] || role.team
-          }`,
+          subtitle: TEAM_LABELS[role.team] || role.team,
           categoryLabel: `${role.editionName ? `${role.editionName} · ` : ""}${
             TEAM_LABELS[role.team] || "角色"
           } · ${
@@ -1548,7 +1514,7 @@ export default {
       return [...roleItems, ...systemItems, ...uiItems];
     },
     categories() {
-      const roleModified = DEFAULT_ROLE_COPY_ITEMS.filter(
+      const roleModified = catalogRoles.filter(
         (role) =>
           Boolean(this.overrides.roles[role.id]) ||
           (ROLE_HELPER_UI_ITEMS_MAP[role.id] || []).some((h) =>
@@ -1577,8 +1543,8 @@ export default {
         },
         {
           id: "roles",
-          label: "角色指引",
-          total: DEFAULT_ROLE_COPY_ITEMS.length,
+          label: "角色",
+          total: catalogRoles.length,
           modified: roleModified,
         },
         {
@@ -1589,7 +1555,7 @@ export default {
         },
         {
           id: "ui",
-          label: "面板提示",
+          label: "通用提示",
           total: standaloneUiItems.length,
           modified: uiModified,
         },
@@ -1685,6 +1651,33 @@ export default {
         ? this.getHelperItemsForItem(this.selectedItem)
         : [];
     },
+    hasPreview() {
+      return this.selectedItem?.kind !== "role" || this.roleModules.length > 0;
+    },
+    roleModules() {
+      if (this.selectedItem?.kind !== "role") return [];
+      const role = this.selectedItem.raw;
+      const modules = [];
+      const has = (id) => this.selectedHelperUiItems.some((h) => moduleForCopy(h) === id);
+      if (role.hasFirstNight || role.hasOtherNight || has("guide")) {
+        modules.push({ id: "guide", label: "指引" });
+      }
+      if (has("hint")) modules.push({ id: "hint", label: "提示" });
+      if (has("instant")) modules.push({ id: "instant", label: "即时事件" });
+      return modules;
+    },
+    moduleItems() {
+      if (this.selectedItem?.kind !== "role") return [];
+      return this.selectedHelperUiItems.filter((h) => moduleForCopy(h) === this.roleModule);
+    },
+    previewHelper() {
+      if (this.previewKey) return this.moduleItems.find((h) => h.key === this.previewKey);
+      const role = this.selectedItem?.raw;
+      if (this.roleModule === "guide" && (role?.hasFirstNight || role?.hasOtherNight)) {
+        return null;
+      }
+      return this.moduleItems[0];
+    },
     roleDraft() {
       if (!this.selectedItem || this.selectedItem.kind !== "role") {
         return { ability: "", firstNightReminder: "", otherNightReminder: "" };
@@ -1728,10 +1721,11 @@ export default {
       return this.getUiValue(this.selectedItem.raw.key);
     },
     uiPreviewText() {
-      if (!this.selectedItem || this.selectedItem.kind !== "ui") return "";
-      const template = this.uiDraft;
+      const item = this.previewHelper || (this.selectedItem?.kind === "ui" && this.selectedItem.raw);
+      if (!item) return "";
+      const template = this.getUiValue(item.key);
       if (!template) return "";
-      const vars = this.selectedItem.raw.variables;
+      const vars = item.variables;
       if (!vars || !vars.length) return template;
       const sampleMap = vars.reduce((acc, item) => {
         acc[item.key] = item.sample ?? "";
@@ -1762,11 +1756,17 @@ export default {
         : "phase-firstNight";
     },
     previewHeaderIcon() {
+      if (this.selectedItem?.kind === "role" && this.roleModule !== "guide") {
+        return this.roleModule === "instant" ? "hand-point-right" : "book-open";
+      }
       if (this.previewPhaseClass === "phase-setup") return "book-open";
       if (this.previewPhaseClass === "phase-day") return "sun";
       return "cloud-moon";
     },
     previewHeaderTitle() {
+      if (this.selectedItem?.kind === "role") {
+        if (this.previewHelper) return this.roleModules.find((tab) => tab.id === this.roleModule)?.label;
+      }
       if (this.previewPhaseClass === "phase-setup") return "对局准备";
       if (this.previewPhaseClass === "phase-day") return "第 1 天 · 白天";
       if (this.previewPhaseClass === "phase-otherNight") return "第 2 夜";
@@ -1779,15 +1779,18 @@ export default {
       }
       return this.selectedItem.title;
     },
+    previewLabel() {
+      if (this.previewHelper) return this.previewHelper.label;
+      return this.previewCopy("guideLabel");
+    },
     previewStepReminder() {
+      if (this.previewHelper) return this.uiPreviewText;
       if (!this.selectedItem) return "";
       if (this.selectedItem.kind === "system") {
         return this.systemDraft.reminder;
       }
       const role = this.selectedItem.raw;
-      if (!role.hasFirstNight && !role.hasOtherNight) {
-        return this.roleDraft.ability;
-      }
+      if (!this.roleModule) return "";
       const phase =
         this.previewPhase === "otherNight" && role.hasOtherNight
           ? "otherNight"
@@ -1843,12 +1846,13 @@ export default {
     },
     selectedItem: {
       immediate: true,
-      handler(item) {
-        if (!item) return;
+      handler(item, previous) {
+        if (!item || previous?.uid === item.uid) return;
         if (this.selectedUid !== item.uid) {
           this.selectedUid = item.uid;
         }
         if (item.kind === "role") {
+          this.selectModule(this.roleModules[0]?.id || "");
           this.previewPhase = item.raw.hasFirstNight
             ? "firstNight"
             : "otherNight";
@@ -1860,6 +1864,10 @@ export default {
     },
   },
   mounted() {
+    this.topbarObserver = new ResizeObserver(() => {
+      this.$el.style.setProperty("--topbar-height", `${this.$refs.topbar.offsetHeight}px`);
+    });
+    this.topbarObserver.observe(this.$refs.topbar);
     this.applyDeepLink();
     this.detectProjectFileSync();
     this.$nextTick(() => {
@@ -1873,6 +1881,7 @@ export default {
     window.addEventListener("resize", this.updateTabIndicator);
   },
   beforeDestroy() {
+    this.topbarObserver.disconnect();
     window.removeEventListener("storage", this.handleStorageSync);
     window.removeEventListener("keydown", this.handleCopyKeydown);
     window.removeEventListener("resize", this.updateTabIndicator);
@@ -2067,6 +2076,14 @@ export default {
         );
       }
       return this.isUiCleared(item.raw.key);
+    },
+    selectModule(id) {
+      this.roleModule = id;
+      this.previewKey = "";
+    },
+    selectPhase(phase) {
+      this.previewPhase = phase;
+      this.previewKey = "";
     },
     selectItem(uid) {
       this.selectedUid = uid;
@@ -2465,8 +2482,9 @@ export default {
         this.activeCategory = "system";
         targetUid = `system:${systemId}`;
       } else if (uiKey && DEFAULT_UI_ITEM_MAP[uiKey]) {
-        this.activeCategory = "ui";
-        targetUid = `ui:${uiKey}`;
+        const owner = HELPER_UI_OWNER_MAP[uiKey];
+        this.activeCategory = owner ? (owner.kind === "role" ? "roles" : "system") : "ui";
+        targetUid = owner ? `${owner.kind}:${owner.id}` : `ui:${uiKey}`;
       }
       if (targetUid) {
         this.selectedUid = targetUid;
@@ -2475,6 +2493,13 @@ export default {
           const el = list && list.querySelector(`[data-uid="${targetUid}"]`);
           if (el && typeof el.scrollIntoView === "function") {
             el.scrollIntoView({ block: "center" });
+          }
+          if (!roleId && !systemId && HELPER_UI_OWNER_MAP[uiKey]?.kind === "role") {
+            this.selectModule(moduleForCopy(DEFAULT_UI_ITEM_MAP[uiKey]));
+            this.previewKey = uiKey;
+            this.$nextTick(() => {
+              document.getElementById(`editor-helper-${uiKey}`)?.scrollIntoView({ block: "nearest" });
+            });
           }
         });
       } else if (this.allItems.length) {
@@ -3617,6 +3642,106 @@ body {
   }
 }
 
+.stage-grid.ability-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.role-reference {
+  position: sticky;
+  top: var(--topbar-height, 73px);
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+  padding: 8px 0;
+  background: $bg-base;
+}
+
+.ability-card {
+  min-width: 0;
+  background: $bg-surface;
+
+  summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 15px;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  .ability-action {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.6;
+  }
+
+  &[open] summary {
+    justify-content: flex-end;
+  }
+
+  .ability-action::after {
+    content: "编辑";
+    color: $gold;
+  }
+
+  .ability-text {
+    display: block;
+    font-size: 14px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &[open] .ability-action::after {
+    content: "收起";
+  }
+
+  &[open] .ability-text {
+    display: none;
+  }
+
+  .field-card {
+    max-height: 42vh;
+    overflow-y: auto;
+    @include copy-admin-scrollbar;
+  }
+}
+
+.role-modules {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: clamp(16px, 3vw, 36px);
+  border-bottom: 1px solid $border-subtle;
+
+  button {
+    padding: 10px 4px;
+    margin-bottom: -1px;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: $ink;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-pressed="true"] {
+      color: $gold-bright;
+    }
+
+    &[aria-pressed="true"] {
+      border-bottom-color: $gold;
+    }
+  }
+}
+
 .field-card {
   padding: 16px;
   border-radius: 12px;
@@ -3625,6 +3750,11 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+
+  &.previewing {
+    outline: 1px solid $gold;
+    outline-offset: 2px;
+  }
 
   &.modified {
     border-color: rgba($gold, 0.52);
@@ -3763,7 +3893,7 @@ body {
 /* LIVE PREVIEW COLUMN */
 .preview-column {
   position: sticky;
-  top: 95px;
+  top: calc(var(--topbar-height, 73px) + 22px);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -3980,7 +4110,23 @@ body {
   );
   border: 1px solid rgba($gold, 0.28);
 
+  &.preview-hint {
+    background: rgba($gold, 0.08);
+    border-left: 3px solid $gold;
+  }
+
+  &.preview-instant {
+    text-align: center;
+    border-color: rgba($gold, 0.5);
+    background: rgba(8, 7, 11, 0.65);
+
+    .mock-guide-label {
+      font-size: 13px;
+    }
+  }
+
   p {
+    overflow-wrap: anywhere;
     margin: 6px 0 0;
     font-size: 13.5px;
     line-height: 1.65;
@@ -4078,59 +4224,6 @@ body {
     font-size: 12.5px;
     color: $gold-bright;
   }
-}
-
-.sync-tip-card {
-  padding: 13px 14px;
-  border-radius: 12px;
-  background: $bg-surface;
-  border: 1px solid $border-subtle;
-
-  p {
-    margin: 7px 0 0;
-    font-size: 12px;
-    line-height: 1.6;
-    color: $ink-muted;
-  }
-
-  code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.06);
-    color: $gold-bright;
-  }
-}
-
-.unsaved-callout {
-  display: block;
-  margin-top: 6px;
-  color: #8ee8b5;
-  font-weight: 600;
-}
-
-.synced-callout {
-  display: block;
-  margin-top: 6px;
-  color: $gold-bright;
-}
-
-.sync-tip-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-
-  strong {
-    font-size: 12.5px;
-    color: $gold-bright;
-  }
-}
-
-.saved-stamp {
-  font-size: 11px;
-  color: $ink-soft;
 }
 
 /* MODAL */

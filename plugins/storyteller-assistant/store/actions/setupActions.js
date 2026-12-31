@@ -55,7 +55,6 @@ import {
   findFortuneTellerSetupSeat,
   findGrandmotherSetupSeat,
   EXCLUDED_AUTO_BLUFF_ROLE_IDS,
-  getLunaticExpectedMinionCount,
   getSetupAutoStatus,
   pickBluffRoles,
   hasFixableLunaticBluffOverlap,
@@ -648,75 +647,50 @@ export default {
       commit("setApplyingTransaction", wasApplying);
     }
   },
-  beginLunaticMinionsConfiguration({ commit }) {
+  beginLunaticMinionsConfiguration({ commit, getters }, mode) {
+    const pickingPuppet = mode === "marionette";
+    const { neighbors, limit } = getters.lunaticTeam;
+    if (pickingPuppet ? !neighbors.length : !limit) return;
     commit("setTbIntroDraft", null);
     commit("setSelectingRedHerring", false);
     commit("setSelectingGrandchild", false);
     commit("setSelectingBountyEvil", false);
     commit("setSelectingBountyKnown", false);
-    commit("setSelectingLunaticMinions", true);
+    commit("setSelectingLunaticMinions", pickingPuppet ? mode : true);
   },
   cancelLunaticMinionsConfiguration({ commit }) {
     commit("setSelectingLunaticMinions", false);
   },
-  toggleLunaticMinionPlayer({ state, rootState, commit }, playerIndex) {
-    const players = rootState.players.players || [];
-    const lunaticIdx = players.findIndex(
-      (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
-    );
-    const target = players[playerIndex];
-    if (
-      lunaticIdx < 0 ||
-      !target ||
-      playerIndex === lunaticIdx ||
-      target.role?.team === "traveler"
-    ) {
-      return;
-    }
-    const nonTravelers = players.filter(
-      (p) => p.role?.team !== "traveler",
-    ).length;
-    const realMinionCount = players.filter(
-      (p) => getPlayerRealTeam(p, rootState.roles) === "minion",
-    ).length;
-    const maxMinions =
-      realMinionCount > 0
-        ? realMinionCount
-        : nonTravelers >= 13
-        ? 3
-        : nonTravelers >= 10
-        ? 2
-        : 1;
-    const current = (state.setup?.lunaticMinionIndexes || []).filter(
-      (idx) =>
-        Number.isInteger(idx) &&
-        idx >= 0 &&
-        idx < players.length &&
-        idx !== lunaticIdx &&
-        players[idx]?.role?.team !== "traveler",
-    );
-    const next = [...current];
-    const existing = next.indexOf(playerIndex);
-    if (existing >= 0) {
-      next.splice(existing, 1);
-    } else if (next.length < maxMinions) {
-      next.push(playerIndex);
-    } else if (maxMinions === 1) {
-      next.splice(0, 1, playerIndex);
-    } else {
-      next.shift();
+  toggleLunaticMinionPlayer({ state, rootState, getters, commit }, playerIndex) {
+    const players = rootState.players.players;
+    const { neighbors, puppet, limit, candidates, minions } = getters.lunaticTeam;
+    const pickingPuppet = state.selectingLunaticMinions === "marionette";
+    if (!(pickingPuppet ? neighbors : candidates).includes(playerIndex)) return;
+
+    let nextPuppet = puppet;
+    const next = minions.filter((i) => i !== playerIndex);
+    if (pickingPuppet) {
+      nextPuppet = puppet === playerIndex ? -1 : playerIndex;
+      if (puppet < 0 && next.length === limit) next.shift();
+    } else if (!minions.includes(playerIndex)) {
+      if (next.length === limit) next.shift();
       next.push(playerIndex);
     }
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const wasApplying = state.isApplyingTransaction;
     commit("setApplyingTransaction", true);
     try {
+      commit("setLunaticMarionetteIndex", nextPuppet);
       commit("setLunaticMinionIndexes", next);
       commit(
         "pushUndoEntry",
         createUndoEntry({
           kind: "setup-lunatic-minions",
-          label: next.length
+          label: pickingPuppet
+            ? nextPuppet >= 0
+              ? `疯子假提线木偶：${formatPlayerLabel(players[nextPuppet], nextPuppet)}`
+              : "清除疯子假提线木偶"
+            : next.length
             ? `疯子假爪牙：${next
                 .map((idx) => formatPlayerLabel(players[idx], idx))
                 .join("、")}`
@@ -1512,6 +1486,7 @@ export default {
       if (shouldRollRoles) {
         commit("setEvilTwinPlayer", -1);
         commit("clearTbIntroConfigs");
+        commit("setLunaticMarionetteIndex", -1);
         commit("setLunaticMinionIndexes", []);
         commit("setLunaticBluffIds", []);
         commit("players/setBluff", undefined, { root: true });
@@ -1937,21 +1912,15 @@ export default {
         (p) => getPlayerRealRoleId(p, rootState.roles) === "lunatic",
       );
       if (lunaticIdx >= 0 && showBluffs) {
-        const expectedMinions = getLunaticExpectedMinionCount(players);
-        const currentMinions = (state.setup?.lunaticMinionIndexes || []).filter(
-          (idx) =>
-            Number.isInteger(idx) &&
-            idx >= 0 &&
-            idx < players.length &&
-            idx !== lunaticIdx &&
-            players[idx]?.role?.team !== "traveler",
-        );
-        if (currentMinions.length < expectedMinions) {
+        const { minions, candidates, limit } = getters.lunaticTeam;
+        if (minions.length < limit) {
           const nextMinions = pickLunaticMinionIndexes({
             players,
             roles,
             lunaticIndex: lunaticIdx,
-            existingIndexes: currentMinions,
+            eligible: candidates,
+            expected: limit,
+            existingIndexes: minions,
             random,
           });
           commit("setLunaticMinionIndexes", nextMinions);

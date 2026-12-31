@@ -127,6 +127,11 @@ export const CUE_DYNAMIC_VARIABLES = [
     desc: "准备阶段为疯子配置的假爪牙座位号与昵称",
   },
   {
+    token: "{{lunaticMarionetteSeat}}",
+    label: "疯子假提线木偶座位",
+    desc: "为疯子配置的假提线木偶座位号与昵称",
+  },
+  {
     token: "{{lunaticAttackSeats}}",
     label: "疯子选择目标",
     desc: "疯子当晚选择攻击的玩家座位号与昵称（若疯子未选目标如疯子珀憋刀，则显示“没有选择目标”）",
@@ -157,6 +162,17 @@ const COLOR_BY_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {
 }, {});
 
 export const DEFAULT_CUE_CARDS = [
+  {
+    id: "lunatic_marionette",
+    title: "向疯子展示假提线木偶",
+    content: "<span style=\"color: #d89454\">{{lunaticMarionetteSeat}}</span>是你的<span style=\"color: #d64545\">提线木偶</span>",
+    icon: "😵",
+    fontSize: 50,
+    boundRoles: ["lunatic"],
+    showTokens: false,
+    tokenRoles: ["marionette"],
+    isDefault: true,
+  },
   {
     id: "minions",
     title: "爪牙信息",

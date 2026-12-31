@@ -1,9 +1,44 @@
 import {
   formatPlayerLabel,
   getPlayerRealRoleId,
+  getPlayerRealTeam,
   isPlayerActuallyAlive,
 } from "../rules";
-import { isTeensyvilleEdition } from "@/teensyville";
+import { hasEvilRecognition, isTeensyvilleEdition } from "@/teensyville";
+
+export const getLunaticExpectedMinionCount = (players = [], roles) => {
+  const count = players.filter((p) => p.role?.team !== "traveler").length;
+  const actual = players.filter(
+    (p) => getPlayerRealTeam(p, roles) === "minion",
+  ).length;
+  return actual || (count >= 13 ? 3 : count >= 10 ? 2 : 1);
+};
+
+export const getLunaticTeam = ({ players, roles, edition, setup }) => {
+  const actor = players.findIndex(
+    (p) => getPlayerRealRoleId(p, roles) === "lunatic",
+  );
+  const enabled = actor >= 0 && hasEvilRecognition({ players, edition });
+  const neighbors =
+    enabled && roles?.has?.("marionette")
+      ? [(actor + players.length - 1) % players.length, (actor + 1) % players.length]
+      : [];
+  const puppet = neighbors.includes(setup?.lunaticMarionetteIndex)
+    ? setup.lunaticMarionetteIndex
+    : -1;
+  const total = getLunaticExpectedMinionCount(players, roles);
+  const limit = enabled ? total - Number(puppet >= 0) : 0;
+  const candidates = players
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        limit > 0 && i !== actor && i !== puppet && players[i].role?.team !== "traveler",
+    );
+  const minions = (setup?.lunaticMinionIndexes || [])
+    .filter((i) => candidates.includes(i))
+    .slice(-limit);
+  return { neighbors, puppet, limit, candidates, minions };
+};
 
 const getPlayerKey = (player, index) =>
   player?.storytellerId || player?.id || String(index);

@@ -633,6 +633,21 @@
       "isDefault": false
     },
     {
+      "id": "lunatic_marionette",
+      "title": "向疯子展示假提线木偶",
+      "content": "<span style=\"color: #d89454\">{{lunaticMarionetteSeat}}</span>是你的<span style=\"color: #d64545\">提线木偶</span>",
+      "icon": "😵",
+      "fontSize": 50,
+      "boundRoles": [
+        "lunatic"
+      ],
+      "showTokens": false,
+      "tokenRoles": [
+        "marionette"
+      ],
+      "isDefault": true
+    },
+    {
       "id": "lunatic_fake_bluffs",
       "title": "向疯子展示伪装（7人+）",
       "content": "以下<span style=\"color: #4b7db4\">三名角色</span>不在场",
