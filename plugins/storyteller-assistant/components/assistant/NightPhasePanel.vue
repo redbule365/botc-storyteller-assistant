@@ -104,6 +104,13 @@
       >
         <div class="night-bar-right eviltwin-actions arbitrary-death-actions">
           <button
+            type="button"
+            class="hub-btn secondary grow"
+            @click="closeArbitraryDeathPanel"
+          >
+            <span>暂不处理</span>
+          </button>
+          <button
             v-if="!arbitraryDeathWindowInfo.pendingIndexes.length"
             type="button"
             class="hub-btn secondary grow"
@@ -120,18 +127,14 @@
             </span>
           </button>
           <button
+            v-else
             type="button"
             class="hub-btn danger grow"
-            :disabled="!arbitraryDeathWindowInfo.pendingIndexes.length"
             @click="confirmArbitraryDeathPanel"
           >
             <font-awesome-icon icon="bolt" />
             <span>
-              {{
-                arbitraryDeathWindowInfo.pendingIndexes.length
-                  ? `确认判死（${arbitraryDeathWindowInfo.pendingIndexes.length}人）`
-                  : "请先点选座位"
-              }}
+              确认判死（{{ arbitraryDeathWindowInfo.pendingIndexes.length }}人）
             </span>
           </button>
         </div>
@@ -2999,6 +3002,9 @@ export default {
         decision,
       });
     },
+    closeArbitraryDeathPanel() {
+      this.$store.dispatch("storyteller/closeArbitraryDeathPanel");
+    },
     clearArbitraryDeathSelection() {
       this.$store.dispatch("storyteller/clearArbitraryDeathSelection");
     },
@@ -3719,13 +3725,6 @@ export default {
       color: #1a1004;
     }
   }
-}
-
-.arbitrary-death-zone {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
 }
 
 .typhon-convert-list {

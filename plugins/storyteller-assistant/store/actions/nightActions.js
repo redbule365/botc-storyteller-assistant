@@ -2422,6 +2422,7 @@ export default {
         scenario: effects.arbitraryDeathScenario || "",
         recommendation: effects.arbitraryDeathRecommendation || "",
       });
+      commit("setArbitraryDeathPanelOpen", true);
     }
     if (step.deathTrigger) {
       commit("markDeathHandled", {
