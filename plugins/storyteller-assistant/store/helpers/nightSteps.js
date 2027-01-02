@@ -84,6 +84,18 @@ export const isNightKillingDemonRole = (role) =>
       !NON_NIGHT_KILLING_DEMONS.has(role.id),
   );
 
+export const getScriptMaxKillingDemonOrder = (roles) => {
+  if (!roles || typeof roles.values !== "function") return 0;
+  let maxOrder = 0;
+  for (const role of roles.values()) {
+    if (isNightKillingDemonRole(role)) {
+      const order = Number(role.otherNight) || 0;
+      if (order > maxOrder) maxOrder = order;
+    }
+  }
+  return maxOrder;
+};
+
 export const isKillingDemonStep = (step, roles) =>
   Boolean(
     step &&

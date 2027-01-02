@@ -98,6 +98,7 @@ export const initialState = () => ({
   arbitraryDeathSelection: [],
   arbitraryDeathPanelKilledKeys: [],
   arbitraryDeathNoDeathConfirmed: false,
+  arbitraryDeathClosingPrompted: false,
   sweetheartPanelOpen: false,
   sweetheartSelection: -1,
   sweetheartHandledRecords: {},

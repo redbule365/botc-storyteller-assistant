@@ -333,6 +333,22 @@ export const DEFAULT_UI_ITEMS = [
     defaultText: "点选圆桌存活玩家加入待判死名单（不限人数与身份）",
   },
   {
+    key: "arbitraryDeathsWindowClosing",
+    group: "night",
+    label: "生死无常窗口尾声提醒",
+    description:
+      "夜序越过最后一名夜杀恶魔且本夜尚未处理生死无常时，自动重弹面板中的提醒文案。",
+    defaultText: "已至恶魔行动窗口尾声，请完成本夜死亡裁定",
+  },
+  {
+    key: "arbitraryDeathsWindowExpired",
+    group: "night",
+    label: "生死无常窗口期已过提示",
+    description:
+      "本夜已过恶魔行动窗口且已完成裁定后，再次打开生死无常面板时的只读提示文案。",
+    defaultText: "已过恶魔行动窗口，不可再新增死亡裁定",
+  },
+  {
     key: "philosopherPrompt",
     group: "night",
     label: "哲学家技能确认标题",

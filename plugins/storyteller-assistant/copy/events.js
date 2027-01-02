@@ -94,7 +94,16 @@ export const events = [
         [deathPreview.titleKey, ...Object.keys(deathPreview.conditions)],
         deathPreview,
       ),
-      view("deaths", "死亡裁定面板", ["arbitraryDeathsPanelPrompt"], deathPreview),
+      view(
+        "deaths",
+        "死亡裁定面板",
+        [
+          "arbitraryDeathsPanelPrompt",
+          "arbitraryDeathsWindowClosing",
+          "arbitraryDeathsWindowExpired",
+        ],
+        deathPreview,
+      ),
     ],
   ),
   event(

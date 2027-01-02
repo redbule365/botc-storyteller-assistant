@@ -123,9 +123,10 @@ export default {
           show: Boolean(v.arbitraryDeath),
           active: Boolean(this.isArbitraryDeathPanelActive),
           handled: Boolean(this.arbitraryDeathWindowInfo.handled),
+          expired: Boolean(this.arbitraryDeathWindowInfo.windowExpired),
           collapseHideIfHandled: true,
           tone: "",
-          mode: "attention",
+          mode: "arbitrary",
           alertDot: true,
           dockIcon: "bolt",
           topIcon: "skull",
@@ -145,7 +146,10 @@ export default {
             : hasStep
             ? "返回步骤"
             : "返回复核",
-          handledText: "生死无常（本夜已处理）",
+          handledText: "生死无常（本夜已处理，窗口期内可继续调整）",
+          expiredText: this.arbitraryDeathWindowInfo.handled
+            ? "生死无常（窗口期已过 · 本夜已处理）"
+            : "生死无常（窗口期已过）",
           idleText: "生死无常（本夜尚未处理）",
         },
         {
@@ -489,8 +493,10 @@ export default {
         .filter((cfg) => {
           if (!cfg.show) return false;
           if (!isDock && cfg.dockOnly) return false;
-          if (isDock && collapsed && cfg.collapseHideIfHandled && cfg.handled) {
-            return false;
+          if (isDock && collapsed && cfg.collapseHideIfHandled) {
+            if (cfg.mode === "arbitrary" ? cfg.expired : cfg.handled) {
+              return false;
+            }
           }
           return true;
         })
@@ -525,6 +531,13 @@ export default {
               "is-standby": !isOwnActive && !cfg.handled,
               "is-handled": cfg.handled,
             };
+          } else if (cfg.mode === "arbitrary") {
+            stateClass = {
+              active: isEffectiveActive,
+              "needs-attention":
+                !isEffectiveActive && !cfg.handled && !cfg.expired,
+              "is-handled": !collapsed && !isOwnActive && cfg.expired,
+            };
           } else if (cfg.mode === "attention") {
             stateClass = {
               active: isEffectiveActive,
@@ -543,6 +556,8 @@ export default {
             ? cfg.fixedTitle
             : isEffectiveActive
             ? cfg.activeTitle
+            : cfg.expired && cfg.expiredText
+            ? cfg.expiredText
             : cfg.handled
             ? cfg.handledText
             : cfg.idleText;
@@ -550,6 +565,8 @@ export default {
           const ariaLabel = cfg.activeAria
             ? isEffectiveActive
               ? cfg.activeAria
+              : cfg.expired && cfg.expiredText
+              ? cfg.expiredText
               : cfg.handled
               ? cfg.handledText
               : cfg.idleText
@@ -561,7 +578,8 @@ export default {
           const showDot = Boolean(
             (cfg.alertDot || (cfg.alertDotDockOnly && isDock)) &&
               !isEffectiveActive &&
-              !cfg.handled,
+              !cfg.handled &&
+              !cfg.expired,
           );
 
           return {

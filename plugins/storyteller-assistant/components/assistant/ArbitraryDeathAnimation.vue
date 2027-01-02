@@ -167,8 +167,13 @@ export default {
   mounted() {
     this.cloud = new Image();
     this.cloud.src = clouds;
+    const hasPithagTransform = (storyteller) =>
+      Object.values(storyteller?.tokenEffectAnimations || {}).some(
+        (entry) => entry?.type === "pithag-transform",
+      );
     // Only a live ruling should play the effect. Undo and hydration also restore the flag.
     let active = this.$store.state.storyteller.arbitraryDeathsTonight;
+    let pendingPlay = false;
     this.unsubscribe = this.$store.subscribe(({ type }, { storyteller }) => {
       const wasActive = active;
       active = storyteller.arbitraryDeathsTonight;
@@ -177,11 +182,22 @@ export default {
         storyteller.phase !== "otherNight" ||
         !storyteller.enabled
       ) {
+        pendingPlay = false;
         if (this.playing) this.stop();
         return;
       }
-      if (!wasActive && type === "storyteller/setArbitraryDeathsTonight")
+      if (!wasActive && type === "storyteller/setArbitraryDeathsTonight") {
+        if (hasPithagTransform(storyteller)) {
+          pendingPlay = true;
+        } else {
+          this.play();
+        }
+        return;
+      }
+      if (pendingPlay && !hasPithagTransform(storyteller)) {
+        pendingPlay = false;
         this.play();
+      }
     });
   },
   beforeDestroy() {

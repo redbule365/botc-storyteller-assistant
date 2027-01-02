@@ -1388,3 +1388,123 @@ test("14. Philosopher gaining Artist/Savant/Fisherman exposes dedicated philosop
   assert.equal(store.getters["storyteller/fishermanWindowInfo"].handled, false);
   assert.equal(store.state.storyteller.roleStates[philoKey].used, true);
 });
+
+test("生死无常窗口期支持多次追加判死，且恶魔步骤裁定不消红点；已处理后过窗锁定只读但可撤销", async () => {
+  // snv 剧本夜杀恶魔：fanggu(29), nodashii(30), vortox(31), vigormortis(32)；pithag(17)，flowergirl(58)
+  const store = createTestStore("snv", [
+    "fanggu",
+    "pithag",
+    "flowergirl",
+    "artist",
+    "mutant",
+  ]);
+  await store.dispatch("storyteller/startGame");
+  store.commit("storyteller/beginDay");
+  store.commit("storyteller/beginNight");
+
+  // 触发麻脸巫婆将 0 号方古变为涡流（原恶魔换型 → 触发 arbitraryDeathsTonight）
+  const pitStep = store.getters["storyteller/currentStep"];
+  assert.equal(pitStep.roleId, "pithag");
+  await store.dispatch("storyteller/selectPlayer", 0);
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: pitStep.id,
+    characterId: "vortox",
+  });
+  await store.dispatch("storyteller/completeNightStep", pitStep);
+
+  const info = () => store.getters["storyteller/arbitraryDeathWindowInfo"];
+  assert.equal(info().active, true);
+  assert.equal(info().panelOpen, true);
+  assert.equal(info().handled, false);
+  assert.equal(info().windowExpired, false);
+  assert.equal(info().closingReminder, false);
+
+  // 关闭面板（稍后处理），继续执行恶魔步骤并选择阻止死亡：不计为“已处理”
+  await store.dispatch("storyteller/closeArbitraryDeathPanel");
+  assert.equal(info().panelOpen, false);
+  const demonStep = store.getters["storyteller/currentStep"];
+  assert.equal(demonStep.roleId, "vortox");
+
+  // 恶魔步骤前打开面板，第一次判死 3 号
+  await store.dispatch("storyteller/openArbitraryDeathPanel");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](3), true);
+  await store.dispatch("storyteller/selectPlayer", 3);
+  await store.dispatch("storyteller/confirmArbitraryDeathPanel");
+  assert.equal(store.state.players.players[3].isDead, true);
+  assert.equal(info().handled, true);
+  assert.equal(info().windowExpired, false);
+
+  // 窗口期内仍允许再次追加判死 4 号
+  assert.equal(store.getters["storyteller/canSelectPlayer"](4), true);
+  await store.dispatch("storyteller/selectPlayer", 4);
+  await store.dispatch("storyteller/confirmArbitraryDeathPanel");
+  assert.equal(store.state.players.players[4].isDead, true);
+  assert.equal(info().killedPlayers.length, 2);
+
+  // 关闭面板并完成恶魔步骤，夜序推进至 flowergirl（> 32，越过剧本最后一个夜杀恶魔）
+  await store.dispatch("storyteller/closeArbitraryDeathPanel");
+  await store.dispatch("storyteller/selectPlayer", 2);
+  await store.dispatch("storyteller/completeNightStep", demonStep);
+
+  // 已处理过，过窗后不重新弹窗，按钮进入窗口期已过（windowExpired = true），禁止新增但仍可单人撤销
+  assert.equal(info().panelOpen, false);
+  assert.equal(info().pastDemonWindow, true);
+  assert.equal(info().windowExpired, true);
+  assert.equal(info().closingReminder, false);
+
+  await store.dispatch("storyteller/openArbitraryDeathPanel");
+  assert.equal(store.getters["storyteller/canSelectPlayer"](2), false);
+  await store.dispatch("storyteller/selectPlayer", 2);
+  await store.dispatch("storyteller/confirmArbitraryDeathPanel");
+  assert.equal(store.state.players.players[2].isDead, false);
+
+  // 单人撤销 4 号仍然有效
+  const key4 = info().killedPlayers.find((k) => k.playerIndex === 4).playerKey;
+  await store.dispatch("storyteller/undoArbitraryDeathPlayer", key4);
+  assert.equal(store.state.players.players[4].isDead, false);
+  assert.equal(info().killedPlayers.length, 1);
+});
+
+test("生死无常窗口期结束仍未处理时自动重新弹窗提醒，处理完成后锁定变暗", async () => {
+  const store = createTestStore("snv", [
+    "fanggu",
+    "pithag",
+    "flowergirl",
+    "artist",
+    "mutant",
+  ]);
+  await store.dispatch("storyteller/startGame");
+  store.commit("storyteller/beginDay");
+  store.commit("storyteller/beginNight");
+
+  const pitStep = store.getters["storyteller/currentStep"];
+  await store.dispatch("storyteller/selectPlayer", 0);
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: pitStep.id,
+    characterId: "vortox",
+  });
+  await store.dispatch("storyteller/completeNightStep", pitStep);
+
+  const info = () => store.getters["storyteller/arbitraryDeathWindowInfo"];
+  await store.dispatch("storyteller/closeArbitraryDeathPanel");
+  assert.equal(info().handled, false);
+
+  // 在恶魔步骤阻止死亡，不算生死无常已处理；完成后夜序越过最后夜杀恶魔，自动重弹面板
+  const demonStep = store.getters["storyteller/currentStep"];
+  assert.equal(demonStep.roleId, "vortox");
+  await store.dispatch("storyteller/selectPlayer", 2);
+  await store.dispatch("storyteller/completeNightStep", demonStep);
+
+  assert.equal(info().handled, false);
+  assert.equal(info().pastDemonWindow, true);
+  assert.equal(info().closingReminder, true);
+  assert.equal(info().windowExpired, false);
+  assert.equal(info().panelOpen, true);
+
+  // 提醒弹窗中仍可点平安夜完成处理，处理后立即进入 windowExpired（变暗锁定）
+  await store.dispatch("storyteller/confirmArbitraryNoDeath");
+  assert.equal(info().handled, true);
+  assert.equal(info().closingReminder, false);
+  assert.equal(info().windowExpired, true);
+  assert.equal(info().panelOpen, false);
+});

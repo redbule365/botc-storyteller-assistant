@@ -26,7 +26,65 @@
       </div>
 
       <div
-        v-if="!arbitraryDeathWindowInfo.killedPlayers.length"
+        v-if="arbitraryDeathWindowInfo.windowExpired"
+        class="alert-pill warning compact"
+      >
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>{{ copyText("arbitraryDeathsWindowExpired") }}</span>
+      </div>
+      <div
+        v-else-if="arbitraryDeathWindowInfo.closingReminder"
+        class="alert-pill warning compact"
+      >
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>{{ copyText("arbitraryDeathsWindowClosing") }}</span>
+      </div>
+
+      <div
+        v-if="arbitraryDeathWindowInfo.killedPlayers.length"
+        class="arbitrary-killed-section"
+      >
+        <div class="arbitrary-killed-head">
+          <span
+            >本夜已判死（{{
+              arbitraryDeathWindowInfo.killedPlayers.length
+            }}人）</span
+          >
+          <button
+            type="button"
+            class="arbitrary-undo-btn"
+            title="撤销本夜全部判死并重选"
+            aria-label="撤销本夜全部判死并重选"
+            @click="undoAllArbitraryDeaths"
+          >
+            <font-awesome-icon icon="undo" />
+            <span>全部撤销</span>
+          </button>
+        </div>
+        <div class="arbitrary-killed-list">
+          <span
+            v-for="item in arbitraryDeathWindowInfo.killedPlayers"
+            :key="item.playerKey"
+            class="arbitrary-killed-chip"
+          >
+            <span class="arbitrary-killed-name">
+              <SeatText :text="formatPlayerLabel(item.playerIndex)" />
+            </span>
+            <button
+              type="button"
+              class="arbitrary-chip-undo"
+              :title="`撤销 ${formatPlayerLabel(item.playerIndex)} 死亡`"
+              :aria-label="`撤销 ${formatPlayerLabel(item.playerIndex)} 死亡`"
+              @click="undoArbitraryDeathPlayer(item.playerKey)"
+            >
+              <font-awesome-icon icon="times" />
+            </button>
+          </span>
+        </div>
+      </div>
+
+      <div
+        v-if="!arbitraryDeathWindowInfo.windowExpired"
         class="interactive-zone arbitrary-death-zone"
       >
         <div class="inline-prompt arbitrary-prompt">
@@ -65,41 +123,7 @@
       </div>
 
       <div
-        v-if="arbitraryDeathWindowInfo.killedPlayers.length"
-        class="arbitrary-killed-section"
-      >
-        <div class="arbitrary-killed-head">
-          <span
-            >本夜已判死（{{
-              arbitraryDeathWindowInfo.killedPlayers.length
-            }}人）</span
-          >
-          <button
-            type="button"
-            class="arbitrary-undo-btn"
-            title="撤销本夜全部判死并重选"
-            aria-label="撤销本夜全部判死并重选"
-            @click="undoAllArbitraryDeaths"
-          >
-            <font-awesome-icon icon="undo" />
-            <span>撤销</span>
-          </button>
-        </div>
-        <div class="arbitrary-killed-list">
-          <span
-            v-for="item in arbitraryDeathWindowInfo.killedPlayers"
-            :key="item.playerKey"
-            class="arbitrary-killed-chip"
-          >
-            <span class="arbitrary-killed-name">
-              <SeatText :text="formatPlayerLabel(item.playerIndex)" />
-            </span>
-          </span>
-        </div>
-      </div>
-
-      <div
-        v-if="!arbitraryDeathWindowInfo.killedPlayers.length"
+        v-if="!arbitraryDeathWindowInfo.windowExpired"
         class="hub-actions night-bar"
       >
         <div class="night-bar-right eviltwin-actions arbitrary-death-actions">
@@ -108,10 +132,21 @@
             class="hub-btn secondary grow"
             @click="closeArbitraryDeathPanel"
           >
-            <span>暂不处理</span>
+            <span>{{ arbitraryDeathWindowInfo.handled ? "返回" : "稍后处理" }}</span>
           </button>
           <button
-            v-if="!arbitraryDeathWindowInfo.pendingIndexes.length"
+            v-if="arbitraryDeathWindowInfo.pendingIndexes.length"
+            type="button"
+            class="hub-btn danger grow"
+            @click="confirmArbitraryDeathPanel"
+          >
+            <font-awesome-icon icon="bolt" />
+            <span>
+              确认判死（{{ arbitraryDeathWindowInfo.pendingIndexes.length }}人）
+            </span>
+          </button>
+          <button
+            v-else-if="!arbitraryDeathWindowInfo.killedPlayers.length"
             type="button"
             class="hub-btn safe grow"
             :disabled="arbitraryDeathWindowInfo.noDeathConfirmed"
@@ -125,16 +160,17 @@
               }}
             </span>
           </button>
+        </div>
+      </div>
+
+      <div v-else class="hub-actions night-bar">
+        <div class="night-bar-right eviltwin-actions arbitrary-death-actions">
           <button
-            v-else
             type="button"
-            class="hub-btn danger grow"
-            @click="confirmArbitraryDeathPanel"
+            class="hub-btn secondary grow"
+            @click="closeArbitraryDeathPanel"
           >
-            <font-awesome-icon icon="bolt" />
-            <span>
-              确认判死（{{ arbitraryDeathWindowInfo.pendingIndexes.length }}人）
-            </span>
+            <span>返回</span>
           </button>
         </div>
       </div>
@@ -3034,6 +3070,9 @@ export default {
     },
     undoAllArbitraryDeaths() {
       this.$store.dispatch("storyteller/undoAllArbitraryDeaths");
+    },
+    undoArbitraryDeathPlayer(playerKey) {
+      this.$store.dispatch("storyteller/undoArbitraryDeathPlayer", playerKey);
     },
     setWidowKnowsPlayer(playerIndex) {
       this.$store.dispatch("storyteller/setWidowKnowsPlayer", playerIndex);

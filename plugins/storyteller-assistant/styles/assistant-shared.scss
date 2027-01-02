@@ -609,6 +609,29 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   text-decoration-color: rgba(#ff8a8a, 0.75);
 }
 
+.arbitrary-chip-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(246, 231, 200, 0.78);
+  font-size: 85%;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+
+  &:hover {
+    background: rgba($gold, 0.35);
+    color: #fff6e0;
+  }
+}
+
 .arbitrary-undo-btn {
   display: inline-flex;
   align-items: center;

@@ -88,6 +88,7 @@ import {
 import {
   getSageLockedKillerIndex,
   normalizeSageSelectionIndexes,
+  getScriptMaxKillingDemonOrder,
   isKillingDemonStep,
   isArbitraryDemonKillStep,
   needsVigormortisPoisonSelection,
@@ -723,6 +724,7 @@ export default {
     }
     if (getters.pendingDeathEvent) return getters.pendingDeathEvent.selected;
     if (getters.isArbitraryDeathPanelActive) {
+      if (getters.arbitraryDeathWindowInfo.windowExpired) return [];
       const players = rootState.players.players;
       return (state.arbitraryDeathSelection || []).filter((idx) => {
         const player = players[idx];
@@ -948,7 +950,7 @@ export default {
     if (getters.pendingDeathEvent)
       return Boolean(state.boomStage && player && !player.isDead);
     if (getters.isArbitraryDeathPanelActive) {
-      if (getters.arbitraryDeathWindowInfo.killedPlayers.length > 0) {
+      if (getters.arbitraryDeathWindowInfo.windowExpired) {
         return false;
       }
       return Boolean(player && !player.isDead);
@@ -1155,6 +1157,9 @@ export default {
         killedPlayers: [],
         noDeathConfirmed: false,
         handled: false,
+        pastDemonWindow: false,
+        windowExpired: false,
+        closingReminder: false,
       };
     }
     const players = rootState.players.players;
@@ -1187,6 +1192,15 @@ export default {
       })
       .filter(Boolean);
     const noDeathConfirmed = Boolean(state.arbitraryDeathNoDeathConfirmed);
+    const handled = killedPlayers.length > 0 || noDeathConfirmed;
+    const maxKillingDemonOrder = getScriptMaxKillingDemonOrder(rootState.roles);
+    const nextStep = getters.remainingNightSteps[0] || null;
+    const pastDemonWindow =
+      remainingDemons.length === 0 &&
+      (!nextStep ||
+        (maxKillingDemonOrder > 0 && nextStep.order > maxKillingDemonOrder));
+    const windowExpired = pastDemonWindow && handled;
+    const closingReminder = pastDemonWindow && !handled;
     return {
       active: true,
       panelOpen: Boolean(
@@ -1198,7 +1212,10 @@ export default {
       pendingIndexes,
       killedPlayers,
       noDeathConfirmed,
-      handled: killedPlayers.length > 0 || noDeathConfirmed,
+      handled,
+      pastDemonWindow,
+      windowExpired,
+      closingReminder,
     };
   },
   sweetheartDeathWindowInfo: (_state, getters) =>

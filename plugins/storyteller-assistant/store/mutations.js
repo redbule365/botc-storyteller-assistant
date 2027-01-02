@@ -149,6 +149,9 @@ export default {
       arbitraryDeathNoDeathConfirmed: Boolean(
         saved.arbitraryDeathNoDeathConfirmed,
       ),
+      arbitraryDeathClosingPrompted: Boolean(
+        saved.arbitraryDeathClosingPrompted,
+      ),
       sweetheartPanelOpen: false,
       sweetheartSelection: -1,
       sweetheartHandledRecords:
@@ -828,6 +831,7 @@ export default {
       state.arbitraryDeathSelection = [];
       state.arbitraryDeathPanelKilledKeys = [];
       state.arbitraryDeathNoDeathConfirmed = false;
+      state.arbitraryDeathClosingPrompted = false;
     }
   },
   setArbitraryDeathPanelOpen(state, open) {
@@ -1016,6 +1020,9 @@ export default {
   },
   setArbitraryDeathNoDeathConfirmed(state, confirmed) {
     state.arbitraryDeathNoDeathConfirmed = Boolean(confirmed);
+  },
+  setArbitraryDeathClosingPrompted(state, prompted) {
+    state.arbitraryDeathClosingPrompted = Boolean(prompted);
   },
   resumeFromEnd(state, { phase }) {
     if (state.phase !== "ended") return;
@@ -1587,6 +1594,7 @@ export default {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.arbitraryDeathClosingPrompted = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
     state.sweetheartHandledRecords = {};
@@ -1653,6 +1661,7 @@ export default {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.arbitraryDeathClosingPrompted = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
     state.klutzPanelOpen = false;
@@ -1713,6 +1722,7 @@ export default {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.arbitraryDeathClosingPrompted = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
     state.klutzPanelOpen = false;
@@ -1769,6 +1779,7 @@ export default {
     state.arbitraryDeathSelection = [];
     state.arbitraryDeathPanelKilledKeys = [];
     state.arbitraryDeathNoDeathConfirmed = false;
+    state.arbitraryDeathClosingPrompted = false;
     state.sweetheartPanelOpen = false;
     state.sweetheartSelection = -1;
     state.klutzPanelOpen = false;

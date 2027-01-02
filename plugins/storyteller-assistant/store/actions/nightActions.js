@@ -1053,6 +1053,18 @@ export default {
       previousRoleStates,
       triggerStepId: step.id,
     });
+    if (
+      state.phase === "otherNight" &&
+      state.arbitraryDeathsTonight &&
+      !state.arbitraryDeathClosingPrompted &&
+      getters.arbitraryDeathWindowInfo.closingReminder &&
+      !getters.activeEvilTwinTask &&
+      !getters.activeRedHerringTask &&
+      !getters.pendingDeathEvent
+    ) {
+      commit("setArbitraryDeathClosingPrompted", true);
+      commit("setArbitraryDeathPanelOpen", true);
+    }
     commit("saveStepTransaction", {
       step,
       before: beforePlayers,
@@ -1139,6 +1151,18 @@ export default {
       previousPlayers: beforePlayers,
       previousRoleStates,
     });
+    if (
+      state.phase === "otherNight" &&
+      state.arbitraryDeathsTonight &&
+      !state.arbitraryDeathClosingPrompted &&
+      getters.arbitraryDeathWindowInfo.closingReminder &&
+      !getters.activeEvilTwinTask &&
+      !getters.activeRedHerringTask &&
+      !getters.pendingDeathEvent
+    ) {
+      commit("setArbitraryDeathClosingPrompted", true);
+      commit("setArbitraryDeathPanelOpen", true);
+    }
     commit("saveStepTransaction", {
       step,
       before: beforePlayers,

@@ -843,8 +843,9 @@ export default {
   clearArbitraryDeathSelection({ commit }) {
     commit("setArbitraryDeathSelection", []);
   },
-  confirmArbitraryNoDeath({ state, rootState, commit }) {
+  confirmArbitraryNoDeath({ state, rootState, getters, commit }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
+    if (getters.arbitraryDeathWindowInfo.windowExpired) return;
     if (
       (state.arbitraryDeathPanelKilledKeys || []).length > 0 ||
       state.arbitraryDeathNoDeathConfirmed
@@ -870,8 +871,9 @@ export default {
     );
     commit("setArbitraryDeathPanelOpen", false);
   },
-  confirmArbitraryDeathPanel({ state, rootState, commit, dispatch }) {
+  confirmArbitraryDeathPanel({ state, rootState, getters, commit, dispatch }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
+    if (getters.arbitraryDeathWindowInfo.windowExpired) return;
     const players = rootState.players.players;
     if (daoshiProtects(state.roleStates, state.night)) return;
     const targetIndexes = (state.arbitraryDeathSelection || []).filter(
