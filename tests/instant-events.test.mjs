@@ -6,10 +6,14 @@ const require = createRequire(import.meta.url);
 const Vue = require("vue");
 const Vuex = require("vuex");
 
+import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import { normalizeCueCard } from "../plugins/storyteller-assistant/cue/storage";
+import { snapshotPlayers } from "../plugins/storyteller-assistant/engine/rules";
 import rolesJSON from "@/roles.json";
 import { localizeRole } from "@/locales";
 import playersModule from "@/store/modules/players";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import storytellerRuntime from "../plugins/storyteller-assistant/store/runtime";
 
 Vue.use(Vuex);
 
@@ -83,6 +87,32 @@ const createTestStore = (editionId = "snv", roleIds = []) => {
 
   return store;
 };
+
+test("Sweetheart death expands the assistant once per death", async () => {
+  const store = createTestStore("snv", ["clockmaker", "sweetheart", "dreamer", "cerenovus", "vortox"]);
+  store.dispatch("storyteller/startGame");
+  storytellerRuntime(store);
+  store.commit("storyteller/setCollapsed", true);
+  const setDead = (index, value) => store.commit("players/update", {
+    player: store.state.players.players[index],
+    property: "isDead",
+    value,
+  });
+  setDead(1, true);
+  await Vue.nextTick();
+  assert.equal(store.state.storyteller.collapsed, false);
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], true);
+
+  store.dispatch("storyteller/closeSweetheartPanel");
+  setDead(0, true);
+  await Vue.nextTick();
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], false);
+
+  setDead(1, false);
+  setDead(1, true);
+  await Vue.nextTick();
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], true);
+});
 
 test("1. Sweetheart death triggers instant event (not night step), persists across phases if unhandled, assigns permanent drunk, supports undo & hides next phase", () => {
   const store = createTestStore("snv", [
@@ -180,7 +210,7 @@ test("1. Sweetheart death triggers instant event (not night step), persists acro
   assert.equal(info.active, false);
 });
 
-test("2. Madness instant event unifies Cerenovus & Mutant, records mad character, executes via day pipeline, cascades Sweetheart death, and supports undo", () => {
+test("2. Madness instant event unifies Cerenovus & Mutant, records mad character, executes via day pipeline, cascades Sweetheart death, and supports undo", async () => {
   const store = createTestStore("snv", [
     "clockmaker",
     "sweetheart",
@@ -237,7 +267,10 @@ test("2. Madness instant event unifies Cerenovus & Mutant, records mad character
   store.dispatch("storyteller/openMadnessPanel");
   assert.equal(store.getters["storyteller/isMadnessPanelActive"], true);
   store.dispatch("storyteller/selectMadnessCandidate", cerenovusCand.key);
+  storytellerRuntime(store);
   store.dispatch("storyteller/confirmMadnessExecution");
+  await Vue.nextTick();
+  assert.equal(store.getters["storyteller/isSweetheartPanelActive"], true);
 
   // Panel auto-closes and returns to day view
   assert.equal(store.getters["storyteller/isMadnessPanelActive"], false);
@@ -302,6 +335,135 @@ test("3. Madness instant event is active and executable at night with undo suppo
   store.dispatch("storyteller/undoLastDayExecution");
   assert.equal(store.state.players.players[1].isDead, false);
   assert.equal(store.getters["storyteller/madnessWindowInfo"].handled, false);
+});
+
+test("Juggler records distinct guesses and shows only the count that night", async () => {
+  const store = createTestStore("snv", ["vortox", "juggler", "savant", "artist", "sage"]);
+  const state = store.state.storyteller;
+  const info = () => store.getters["storyteller/jugglerWindowInfo"];
+  store.dispatch("storyteller/startGame");
+  assert.equal(info().active, false);
+  store.dispatch("storyteller/beginDay");
+  store.dispatch("storyteller/openArtistPanel");
+  store.dispatch("storyteller/openDayInfoPanel", "juggler");
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], false);
+  const save = (guesses, undo = false) => store.dispatch("storyteller/saveDayInfo", {
+    roleId: "juggler", playerKey: info().playerKey, guesses, undo,
+  });
+  const guesses = [
+    { index: 1, roleId: "juggler" }, { index: 1, roleId: "artist" },
+    { index: 2, roleId: "savant" },
+  ];
+  assert.equal(await save([]), false);
+  assert.equal(await save([...guesses, ...guesses]), false);
+  assert.equal(await save([guesses[0], guesses[0]]), false);
+  assert.equal(await save(guesses), true);
+  assert.equal(info().record.count, 2);
+  store.dispatch("storyteller/openDayInfoPanel", "juggler");
+  assert.equal(await save(guesses), false);
+  assert.equal(await save([], true), true);
+  assert.equal(info().handled, false);
+  assert.equal(await save(guesses), true);
+  store.commit("storyteller/beginNight", []);
+  const step = store.getters["storyteller/nightSteps"].find((s) => s.roleId === "juggler");
+  assert.ok(step);
+  const old = normalizeCueCard({ id: "juggler_num", boundRoles: ["juggler"],
+    content: '<span style="color: #d8b26e">0</span>' });
+  for (const libraryCards of [[], [old]]) {
+    const [card] = buildStepPresetCards({
+      step, players: store.state.players.players, roles: store.state.roles,
+      night: state.night, roleStates: state.roleStates, libraryCards,
+    });
+    assert.equal(card.content, '<span style="color: #d8b26e">2</span>');
+  }
+  store.commit("storyteller/beginDay");
+  assert.equal(info().active, false);
+});
+
+const createTwinFromLastDemon = async () => {
+  const { default: pithag } = await import("../plugins/storyteller-assistant/engine/roles/pithag");
+  const store = createTestStore("snv", ["vortox", "artist", "pithag", "mutant", "sage"]);
+  await store.dispatch("storyteller/startGame");
+  store.commit("storyteller/beginDay");
+  store.commit("storyteller/beginNight");
+  const { players: { players }, roles, storyteller } = store.state;
+  const previousPlayers = snapshotPlayers(players);
+  const result = pithag.onUse({
+    players, roles, selectedPlayerIndexes: [0], characterId: "eviltwin",
+  });
+  store.commit("players/changeRole", result.roleChanges[0]);
+  await store.dispatch("storyteller/reconcileGameState", { previousPlayers });
+  assert.equal(storyteller.phase, "otherNight");
+  assert.equal(storyteller.pendingEvilTwinTask.stage, "reconfigure");
+  return store;
+};
+
+test("麻脸巫婆将最后的恶魔变为镜像双子时，两名双子存活则继续游戏", async () => {
+  const store = await createTwinFromLastDemon();
+  const { players: { players }, storyteller } = store.state;
+  await store.dispatch("storyteller/configureEvilTwinPlayer", 1);
+  assert.equal(storyteller.pendingEvilTwinTask.stage, "introduce");
+  await store.dispatch("storyteller/reconcileGameState");
+  assert.equal(storyteller.phase, "otherNight");
+
+  const beforeDeath = snapshotPlayers(players);
+  store.commit("players/update", { player: players[1], property: "isDead", value: true });
+  await store.dispatch("storyteller/reconcileGameState", { previousPlayers: beforeDeath });
+  assert.equal(storyteller.winner, "善良");
+});
+
+test("最后的恶魔变成镜像双子后指定已死亡的对立双子，立即结算", async () => {
+  const store = await createTwinFromLastDemon();
+  const player = store.state.players.players[1];
+  store.commit("players/update", { player, property: "isDead", value: true });
+  await store.dispatch("storyteller/configureEvilTwinPlayer", 1);
+  assert.equal(store.state.storyteller.winner, "善良");
+});
+
+test("A newly created Juggler waits for their own first day", () => {
+  const store = createTestStore("snv", ["vortox", "artist", "pithag", "mutant", "sage"]);
+  store.dispatch("storyteller/startGame");
+  store.commit("storyteller/beginDay");
+  store.commit("storyteller/beginNight");
+  const previousPlayers = snapshotPlayers(store.state.players.players);
+  store.commit("players/changeRole", { playerIndex: 1, role: store.state.roles.get("juggler") });
+  store.dispatch("storyteller/reconcileGameState", { previousPlayers });
+  const wakes = () => store.getters["storyteller/nightSteps"].some((s) => s.roleId === "juggler");
+  assert.equal(wakes(), false);
+  store.dispatch("storyteller/beginDay");
+  assert.equal(store.getters["storyteller/jugglerWindowInfo"].active, true);
+  store.commit("storyteller/beginNight");
+  assert.equal(wakes(), true);
+});
+
+test("Savant keeps prior days private and only undoes today's pair", async () => {
+  const store = createTestStore("snv", ["vortox", "savant", "artist", "mutant", "sage"]);
+  const info = () => store.getters["storyteller/savantWindowInfo"];
+  store.dispatch("storyteller/startGame");
+  store.commit("storyteller/beginDay");
+  const open = () => store.dispatch("storyteller/openDayInfoPanel", "savant");
+  const save = (statements, undo = false) => store.dispatch("storyteller/saveDayInfo", {
+    roleId: "savant", playerKey: info().playerKey, statements, trueIndex: 1, undo,
+  });
+  open();
+  assert.equal(await save(["第一条", "  "]), false);
+  assert.equal(await save(["第一条", "第二条"]), true);
+  assert.equal(info().record.trueIndex, 1);
+  assert.ok(!JSON.stringify(store.state.storyteller.events).includes("第一条"));
+  store.commit("storyteller/beginNight");
+  assert.equal(info().active, false);
+  store.commit("storyteller/beginDay");
+  assert.equal(info().handled, false);
+  open();
+  assert.equal(await save(["第三条", "第四条"]), true);
+  open();
+  assert.equal(await save([], true), true);
+  assert.equal(info().history.length, 1);
+  assert.equal(info().history[0].statements[0], "第一条");
+  store.commit("players/update", { player: store.state.players.players[1],
+    property: "isDead", value: true });
+  assert.equal(info().active, false);
+  assert.equal(store.getters["storyteller/activeDayInfo"], null);
 });
 
 test("4. Artist instant event activates in day, confirms once-per-game question, supports undo, and hides next day", async () => {

@@ -62,10 +62,16 @@ $ink-muted: rgba(246, 239, 224, 0.72);
     .hub-btn {
       min-height: 34px;
       height: 34px;
+      width: auto;
+      min-width: 52px;
+      padding: 0 12px;
+      font-size: 64%;
+    }
+
+    .hub-btn.icon-compact {
       min-width: 34px;
       width: 34px;
       padding: 0;
-      font-size: 64%;
     }
 
     .hub-btn.primary {

@@ -32,6 +32,8 @@ const closeAllInstantPanels = (state) => {
   state.madnessSelectionKey = "";
   state.alsaahirPanelOpen = false;
   state.artistPanelOpen = false;
+  state.dayInfoPanel = "";
+  state.jugglerPickRequest = null;
   state.amnesiacPanelOpen = false;
   state.damselPanelOpen = false;
   state.damselSelection = -1;
@@ -163,6 +165,9 @@ export default {
       madnessSelectionKey: "",
       alsaahirPanelOpen: false,
       artistPanelOpen: false,
+      dayInfoPanel: "",
+      jugglerDraftGuesses: [],
+      jugglerPickRequest: null,
       amnesiacPanelOpen: false,
       amnesiacGuessRecords:
         saved.amnesiacGuessRecords &&
@@ -559,6 +564,9 @@ export default {
       madnessSelectionKey: "",
       alsaahirPanelOpen: false,
       artistPanelOpen: false,
+      dayInfoPanel: "",
+      jugglerDraftGuesses: [],
+      jugglerPickRequest: null,
       amnesiacPanelOpen: false,
       damselPanelOpen: false,
       damselSelection: -1,
@@ -627,6 +635,9 @@ export default {
       madnessSelectionKey: "",
       alsaahirPanelOpen: false,
       artistPanelOpen: false,
+      dayInfoPanel: "",
+      jugglerDraftGuesses: [],
+      jugglerPickRequest: null,
       amnesiacPanelOpen: false,
       damselPanelOpen: false,
       damselSelection: -1,
@@ -868,6 +879,44 @@ export default {
       state.alsaahirPanelOpen = true;
     } else {
       state.alsaahirPanelOpen = false;
+    }
+  },
+  setDayInfoPanel(state, roleId) {
+    if (roleId && state.phase === "day") {
+      closeAllInstantPanels(state);
+      state.dayInfoPanel = roleId;
+    } else {
+      state.dayInfoPanel = "";
+      state.jugglerPickRequest = null;
+    }
+  },
+  setJugglerDraftGuesses(state, guesses) {
+    state.jugglerDraftGuesses = Array.isArray(guesses)
+      ? guesses
+          .filter(
+            (g) =>
+              g &&
+              Number.isInteger(g.index) &&
+              g.index >= 0 &&
+              typeof g.roleId === "string" &&
+              g.roleId,
+          )
+          .slice(0, 5)
+          .map((g) => ({ index: g.index, roleId: g.roleId }))
+      : [];
+  },
+  setJugglerPickRequest(state, req) {
+    if (
+      req &&
+      Number.isInteger(req.playerIndex) &&
+      req.playerIndex >= 0
+    ) {
+      state.jugglerPickRequest = {
+        playerIndex: req.playerIndex,
+        editIndex: Number.isInteger(req.editIndex) ? req.editIndex : -1,
+      };
+    } else {
+      state.jugglerPickRequest = null;
     }
   },
   setArtistPanelOpen(state, open) {
@@ -1499,6 +1548,9 @@ export default {
     resetSlayer(state);
     state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
+    state.dayInfoPanel = "";
+    state.jugglerDraftGuesses = [];
+    state.jugglerPickRequest = null;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
     closeAllInstantPanels(state);
@@ -1559,6 +1611,9 @@ export default {
     resetSlayer(state);
     state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
+    state.dayInfoPanel = "";
+    state.jugglerDraftGuesses = [];
+    state.jugglerPickRequest = null;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
     closeAllInstantPanels(state);
@@ -1616,6 +1671,9 @@ export default {
     resetSlayer(state);
     state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
+    state.dayInfoPanel = "";
+    state.jugglerDraftGuesses = [];
+    state.jugglerPickRequest = null;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
     closeAllInstantPanels(state);
@@ -1669,6 +1727,9 @@ export default {
     resetSlayer(state);
     state.alsaahirPanelOpen = false;
     state.artistPanelOpen = false;
+    state.dayInfoPanel = "";
+    state.jugglerDraftGuesses = [];
+    state.jugglerPickRequest = null;
     state.amnesiacPanelOpen = false;
     state.tinkerPanelOpen = false;
     closeAllInstantPanels(state);

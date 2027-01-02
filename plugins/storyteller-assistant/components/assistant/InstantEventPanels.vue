@@ -471,10 +471,10 @@
       <span>
         {{
           klutzDeathWindowInfo.healthStatus === "both"
-            ? "呆瓜当前同时中毒且醉酒，能力失效，选择邪恶玩家不会落败"
+            ? copyText("instantKlutzBoth")
             : klutzDeathWindowInfo.healthStatus === "poisoned"
-            ? "呆瓜当前处于中毒状态，能力失效，选择邪恶玩家不会落败"
-            : "呆瓜当前处于醉酒状态，能力失效，选择邪恶玩家不会落败"
+            ? copyText("instantKlutzPoisoned")
+            : copyText("instantKlutzDrunk")
         }}
       </span>
     </div>
@@ -482,7 +482,7 @@
     <div v-if="!klutzDeathWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
-        <span>点选圆桌中一名存活玩家作为呆瓜公开选择的目标</span>
+        <span>{{ copyText("instantKlutzPrompt") }}</span>
       </div>
       <div class="target-row has-action">
         <div class="target-row-main">
@@ -594,7 +594,7 @@
     >
       <div class="inline-prompt">
         <font-awesome-icon icon="brain" />
-        <span>选择打破疯狂的玩家执行即时处决</span>
+        <span>{{ copyText("instantMadnessPrompt") }}</span>
       </div>
       <div class="madness-candidate-list">
         <button
@@ -697,6 +697,7 @@
     :role="alsaahirRole"
     fallback-icon="question"
     title="戏法师"
+    pill-text="公开声明"
   >
     <template #subtitle>
       <p class="instant-sub-meta">
@@ -707,7 +708,7 @@
     </template>
     <div class="interactive-zone">
       <div class="inline-prompt">
-        {{ guessedDemon < 0 ? "选择恶魔" : "选择爪牙 · 再点恶魔可重选" }}
+        {{ guessedDemon < 0 ? copyText("instantGuessDemon") : copyText("instantGuessMinion") }}
       </div>
       <div class="target-chips">
         <button
@@ -733,6 +734,11 @@
     </div>
   </InstantEventPanelShell>
 
+  <DayInfoPanel
+    v-else-if="activeDayInfo"
+    :key="activeDayInfo.roleId + activeDayInfo.playerKey"
+    :info="activeDayInfo"
+  />
   <!-- INSTANT EVENT: ARTIST -->
   <InstantEventPanelShell
     v-else-if="isArtistPanelActive"
@@ -740,7 +746,7 @@
     :role="artistRole"
     fallback-icon="palette"
     title="艺术家"
-    :pill-text="artistWindowInfo.isMarionette ? '提线木偶假能力' : '即时裁定'"
+    :pill-text="artistWindowInfo.isMarionette ? '提线木偶假能力' : '拜访说书人'"
   >
     <template #subtitle>
       <p class="instant-sub-meta">
@@ -759,10 +765,10 @@
       <span>
         {{
           artistWindowInfo.healthStatus === "both"
-            ? "艺术家当前同时中毒且醉酒，说书人可给出任意是非回答"
+            ? copyText("instantArtistBoth")
             : artistWindowInfo.healthStatus === "poisoned"
-            ? "艺术家当前处于中毒状态，说书人可给出任意是非回答"
-            : "艺术家当前处于醉酒状态，说书人可给出任意是非回答"
+            ? copyText("instantArtistPoisoned")
+            : copyText("instantArtistDrunk")
         }}
       </span>
     </div>
@@ -773,7 +779,7 @@
         <span v-if="artistWindowInfo.isMarionette"
           >可任意回答「是」或「否」</span
         >
-        <span v-else>私下回答「是」或「否」后，点击确认标记能力已使用</span>
+        <span v-else>{{ copyText("instantArtistPrompt") }}</span>
       </div>
     </div>
 
@@ -830,10 +836,10 @@
       <span>
         {{
           amnesiacWindowInfo.healthStatus === "both"
-            ? "失忆者当前同时中毒且醉酒，说书人可给出任意准确度反馈"
+            ? copyText("instantAmnesiacBoth")
             : amnesiacWindowInfo.healthStatus === "poisoned"
-            ? "失忆者当前处于中毒状态，说书人可给出任意准确度反馈"
-            : "失忆者当前处于醉酒状态，说书人可给出任意准确度反馈"
+            ? copyText("instantAmnesiacPoisoned")
+            : copyText("instantAmnesiacDrunk")
         }}
       </span>
     </div>
@@ -851,7 +857,7 @@
     <div v-if="!amnesiacWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="question" />
-        <span>选择给予失忆者的猜测准确度反馈</span>
+        <span>{{ copyText("instantAmnesiacPrompt") }}</span>
       </div>
       <div class="teensy-chip-row amnesiac-rating-row">
         <button
@@ -897,7 +903,7 @@
     <div v-if="!damselGuessWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
-        <span>点选爪牙公开猜测的目标玩家</span>
+        <span>{{ copyText("instantDamselPrompt") }}</span>
       </div>
       <div class="target-row">
         <div
@@ -1017,7 +1023,7 @@
     <div class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
-        <span>点选圆桌中一名存活玩家</span>
+        <span>{{ copyText("instantPsychopathPrompt") }}</span>
       </div>
       <div class="target-row">
         <div
@@ -1069,10 +1075,10 @@
       <span>
         {{
           tinkerWindowInfo.healthStatus === "both"
-            ? "修补匠当前同时中毒且醉酒，能力通常失效"
+            ? copyText("instantTinkerBoth")
             : tinkerWindowInfo.healthStatus === "poisoned"
-            ? "修补匠当前处于中毒状态，能力通常失效"
-            : "修补匠当前处于醉酒状态，能力通常失效"
+            ? copyText("instantTinkerPoisoned")
+            : copyText("instantTinkerDrunk")
         }}
       </span>
     </div>
@@ -1100,7 +1106,7 @@
             @click="confirmTinkerDeath"
           >
             <font-awesome-icon icon="skull" />
-            <span>令修补匠死亡</span>
+            <span>{{ copyText("instantTinkerPrompt") }}</span>
           </button>
         </div>
       </div>
@@ -1147,10 +1153,10 @@
       <span>
         {{
           moonchildWindowInfo.healthStatus === "both"
-            ? "月之子当前同时中毒且醉酒，能力可能失效"
+            ? copyText("instantMoonchildBoth")
             : moonchildWindowInfo.healthStatus === "poisoned"
-            ? "月之子当前处于中毒状态，能力可能失效"
-            : "月之子当前处于醉酒状态，能力可能失效"
+            ? copyText("instantMoonchildPoisoned")
+            : copyText("instantMoonchildDrunk")
         }}
       </span>
     </div>
@@ -1158,7 +1164,7 @@
     <div v-if="!moonchildWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
-        <span>点选圆桌中一名存活玩家</span>
+        <span>{{ copyText("instantMoonchildPrompt") }}</span>
       </div>
       <div class="target-row">
         <div
@@ -1224,7 +1230,7 @@
     :role="fishermanRole"
     fallback-icon="book-open"
     title="渔夫"
-    pill-text="每局一次"
+    pill-text="拜访说书人"
     :subtitle="fishermanWindowInfo.fishermanLabel"
   >
 
@@ -1239,10 +1245,10 @@
       <span>
         {{
           fishermanWindowInfo.healthStatus === "both"
-            ? "渔夫当前同时中毒且醉酒，可给出任意建议"
+            ? copyText("instantFishermanBoth")
             : fishermanWindowInfo.healthStatus === "poisoned"
-            ? "渔夫当前处于中毒状态，可给出任意建议"
-            : "渔夫当前处于醉酒状态，可给出任意建议"
+            ? copyText("instantFishermanPoisoned")
+            : copyText("instantFishermanDrunk")
         }}
       </span>
     </div>
@@ -1256,7 +1262,7 @@
             @click="confirmFishermanAdvice"
           >
             <font-awesome-icon icon="check" />
-            <span>确认已给建议</span>
+            <span>{{ copyText("instantFishermanPrompt") }}</span>
           </button>
         </div>
       </div>
@@ -1264,7 +1270,7 @@
 
     <div v-else class="arbitrary-killed-section">
       <div class="arbitrary-killed-head">
-        <span>本局建议能力已使用</span>
+        <span>{{ copyText("instantFishermanUsedPrompt") }}</span>
         <button
           type="button"
           class="arbitrary-undo-btn"
@@ -1298,10 +1304,10 @@
       <span>
         {{
           gossipWindowInfo.healthStatus === "both"
-            ? "造谣者当前同时中毒且醉酒，今晚可能不触发死亡"
+            ? copyText("instantGossipBoth")
             : gossipWindowInfo.healthStatus === "poisoned"
-            ? "造谣者当前处于中毒状态，今晚可能不触发死亡"
-            : "造谣者当前处于醉酒状态，今晚可能不触发死亡"
+            ? copyText("instantGossipPoisoned")
+            : copyText("instantGossipDrunk")
         }}
       </span>
     </div>
@@ -1311,7 +1317,7 @@
         :value="storyteller.gossipNote"
         type="text"
         class="teensy-note-input"
-        placeholder="记录今日公开声明（可选）…"
+        :placeholder="copyText('instantGossipPrompt')"
         @input="onGossipNoteInput($event.target.value)"
       />
     </div>
@@ -1356,17 +1362,17 @@
       <span>
         {{
           goblinWindowInfo.healthStatus === "both"
-            ? "哥布林当前同时中毒且醉酒，被处决不会获胜"
+            ? copyText("instantGoblinBoth")
             : goblinWindowInfo.healthStatus === "poisoned"
-            ? "哥布林当前处于中毒状态，被处决不会获胜"
-            : "哥布林当前处于醉酒状态，被处决不会获胜"
+            ? copyText("instantGoblinPoisoned")
+            : copyText("instantGoblinDrunk")
         }}
       </span>
     </div>
 
     <div v-if="goblinWindowInfo.claimed" class="alert-pill danger compact">
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>已公开宣称，今日被处决将使邪恶获胜</span>
+      <span>{{ copyText("instantGoblinPrompt") }}</span>
     </div>
 
     <div class="interactive-zone">
@@ -1420,10 +1426,10 @@
       <span>
         {{
           mezephelesWindowInfo.healthStatus === "both"
-            ? "灵言师当前同时中毒且醉酒，能力可能失效"
+            ? copyText("instantMezephelesBoth")
             : mezephelesWindowInfo.healthStatus === "poisoned"
-            ? "灵言师当前处于中毒状态，能力可能失效"
-            : "灵言师当前处于醉酒状态，能力可能失效"
+            ? copyText("instantMezephelesPoisoned")
+            : copyText("instantMezephelesDrunk")
         }}
       </span>
     </div>
@@ -1431,7 +1437,7 @@
     <div v-if="!mezephelesWindowInfo.handled" class="interactive-zone">
       <div class="inline-prompt">
         <font-awesome-icon icon="hand-point-right" />
-        <span>点选说出秘密词的善良玩家</span>
+        <span>{{ copyText("instantMezephelesPrompt") }}</span>
       </div>
       <div class="target-row">
         <div
@@ -1514,6 +1520,7 @@
       </p>
     </template>
 
+    <div class="inline-prompt">{{ copyText("instantBianlianshiSubMeta") }}</div>
     <template v-if="singleBianlianshiActor">
       <div
         v-if="!singleBianlianshiActor.abilityActive"
@@ -1663,6 +1670,7 @@
 <script>
 import { mapGetters, mapState } from "vuex";
 import SeatText from "../SeatText";
+import DayInfoPanel from "./DayInfoPanel";
 import InstantEventPanelShell from "./InstantEventPanelShell";
 import { formatPlayerLabel } from "../../engine/rules";
 import { AMNESIAC_GUESS_RATINGS } from "../../engine/roles/amnesiac";
@@ -1671,6 +1679,7 @@ import { resolveUiCopy } from "../../copy/storage";
 export default {
   name: "InstantEventPanels",
   components: {
+    DayInfoPanel,
     InstantEventPanelShell,
     SeatText,
   },
@@ -1743,6 +1752,7 @@ export default {
       "isMadnessPanelActive",
       "madnessWindowInfo",
       "isAlsaahirPanelActive",
+      "activeDayInfo",
       "isArtistPanelActive",
       "alsaahirWindowInfo",
       "artistWindowInfo",

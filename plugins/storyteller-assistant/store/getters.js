@@ -98,6 +98,27 @@ import { getPhaseInstanceKey } from "./helpers/state";
 import { xwnComposition, getSetupAutoStatus } from "./helpers/autoSetup";
 import { buildNightOverviewSteps } from "./helpers/nightOverview";
 
+const dayInfoWindow = (roleId) => (state, getters, rootState) => {
+  if (state.phase !== "day") return { active: false };
+  const { players } = rootState.players;
+  const index = players.findIndex((p) => !p.isDead && p.role?.id === roleId);
+  if (index < 0) return { active: false };
+  const player = players[index];
+  const playerKey = getPlayerKey(player, index);
+  const runtime = state.roleStates[playerKey] || {};
+  if (roleId === "juggler" && state.night !== (runtime.jugglerFirstDay || 1))
+    return { active: false };
+  const history = runtime[roleId + "Records"] || [];
+  const record = history.find((item) => item.day === state.night);
+  return {
+    active: true, roleId, index, playerKey, history, record,
+    handled: Boolean(record),
+    label: formatPlayerLabel(player, index),
+    healthStatus: getPlayerHealthStatus(player, rootState.roles),
+    isMarionette: isPlayerTheMarionette(player, rootState.roles),
+  };
+};
+
 export default {
   lunaticTeam(state, getters, rootState) {
     return getLunaticTeam({
@@ -133,6 +154,7 @@ export default {
       players,
       roles: rootState.roles,
       previousDayNominations: state.previousDayNominations,
+      copyOverrides: state.copyOverrides,
     });
   },
   activeActionStep: (state, getters) => getters.currentStep || state.manualStep,
@@ -443,6 +465,14 @@ export default {
         state.alsaahirPanelOpen &&
         !getters.activeEvilTwinTask && !getters.activeRedHerringTask,
     ),
+  savantWindowInfo: dayInfoWindow("savant"),
+  jugglerWindowInfo: dayInfoWindow("juggler"),
+  activeDayInfo: (state, getters) => {
+    if (!state.dayInfoPanel) return null;
+    const info = getters[state.dayInfoPanel + "WindowInfo"];
+    return info?.active && !getters.activeEvilTwinTask && !getters.activeRedHerringTask
+      ? info : null;
+  },
   isArtistPanelActive: (state, getters) =>
     Boolean(
       getters.artistWindowInfo.active &&
@@ -656,6 +686,25 @@ export default {
         ? [selected.playerIndex]
         : [];
     }
+    if (getters.activeDayInfo) {
+      if (getters.activeDayInfo.roleId === "juggler") {
+        const list = getters.activeDayInfo.handled
+          ? getters.activeDayInfo.record?.guesses || []
+          : state.jugglerDraftGuesses || [];
+        const indexes = list
+          .map((g) => g.index)
+          .filter((idx) => Number.isInteger(idx) && idx >= 0);
+        if (
+          !getters.activeDayInfo.handled &&
+          state.jugglerPickRequest &&
+          Number.isInteger(state.jugglerPickRequest.playerIndex)
+        ) {
+          indexes.push(state.jugglerPickRequest.playerIndex);
+        }
+        return Array.from(new Set(indexes));
+      }
+      return [];
+    }
     if (getters.isAlsaahirPanelActive || getters.isArtistPanelActive) {
       return [];
     }
@@ -702,7 +751,8 @@ export default {
     }
     if (
       getters.currentSelection?.followUpNotify?.kind === "snakecharmer" ||
-      getters.currentSelection?.followUpNotify?.kind === "fanggu"
+      getters.currentSelection?.followUpNotify?.kind === "fanggu" ||
+      getters.currentSelection?.followUpNotify?.kind === "cerenovus"
     ) {
       return [];
     }
@@ -821,6 +871,16 @@ export default {
       return Boolean(player && !player.isDead);
     }
     if (getters.isMadnessPanelActive) {
+      return false;
+    }
+    if (getters.activeDayInfo) {
+      if (
+        getters.activeDayInfo.roleId === "juggler" &&
+        !getters.activeDayInfo.handled &&
+        (state.jugglerDraftGuesses || []).length < 5
+      ) {
+        return Boolean(player);
+      }
       return false;
     }
     if (getters.isAlsaahirPanelActive || getters.isArtistPanelActive) {
@@ -2217,6 +2277,7 @@ export default {
     if (getters.isAlsaahirPanelActive) {
       return [getters.alsaahirWindowInfo.index];
     }
+    if (getters.activeDayInfo) return [getters.activeDayInfo.index];
     if (getters.isArtistPanelActive) {
       const idx = getters.artistWindowInfo.artistIndex;
       return idx >= 0 ? [idx] : [];
@@ -2289,6 +2350,7 @@ export default {
       getters.isKlutzPanelActive ||
       getters.isMadnessPanelActive ||
       getters.isAlsaahirPanelActive ||
+      getters.activeDayInfo ||
       getters.isArtistPanelActive ||
       getters.isAmnesiacPanelActive ||
       getters.isDamselPanelActive ||
@@ -2310,6 +2372,16 @@ export default {
     }
     const followUp = getters.currentSelection?.followUpNotify;
     if (followUp) {
+      if (
+        followUp.kind === "cerenovus" &&
+        Number.isInteger(followUp.actorIndex) &&
+        followUp.actorIndex >= 0
+      ) {
+        return {
+          team: "minion",
+          playerIndexes: [followUp.actorIndex],
+        };
+      }
       if (
         (followUp.kind === "exorcist" || followUp.kind === "nightwatchman") &&
         Number.isInteger(followUp.actorIndex) &&
@@ -2339,6 +2411,7 @@ export default {
     if (step.roleId === "demon-info") {
       return {
         team: "minion",
+        spotlightOnly: true,
         playerIndexes: rootState.players.players
           .map((player, index) =>
             player.role?.team === "minion" && player.role.id !== "marionette"

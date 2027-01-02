@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T07:58:14.808Z",
+  "updatedAt": "2027-01-02T03:48:42.410Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -14,16 +14,12 @@
       "otherNightReminder": "展示数字，多少玩家因其他角色的能力而未正常生效"
     },
     "cerenovus": {
-      "firstNightReminder": "洗脑师选择一名玩家和一个善良角色，随后唤醒该玩家",
-      "otherNightReminder": "洗脑师选择一名玩家和一个善良角色，随后唤醒该玩家"
+      "firstNightReminder": "让洗脑师选择一名玩家和一个善良角色",
+      "otherNightReminder": "让洗脑师选择一名玩家和一个善良角色"
     },
     "philosopher": {
       "firstNightReminder": "限一次，获得一个善良角色的能力。",
       "otherNightReminder": "限一次，获得一个善良角色的能力。"
-    },
-    "snakecharmer": {
-      "firstNightReminder": "让舞蛇人选择一名玩家，如果选中了恶魔则先展示卡牌",
-      "otherNightReminder": "让舞蛇人选择一名玩家，如果选中了恶魔则先展示卡牌"
     },
     "clockmaker": {
       "firstNightReminder": "手势告知恶魔与爪牙之间最近的距离。"
@@ -39,7 +35,7 @@
       "otherNightReminder": "麻脸巫婆选择一名玩家熬成一个角色。"
     },
     "fanggu": {
-      "otherNightReminder": "让方古选择一名玩家，标记该玩家死亡；若为外来者，且未发生过转化则触发能力。"
+      "otherNightReminder": "让方古选择一名玩家，他死亡"
     },
     "vigormortis": {
       "otherNightReminder": "让亡骨魔选择一名玩家，标记该玩家死亡；若为爪牙，则触发能力。"
@@ -52,7 +48,7 @@
       "otherNightReminder": "让筑梦师指向一名玩家，展示一正一邪。"
     },
     "flowergirl": {
-      "otherNightReminder": "点头或摇头来示意今天白天是否有恶魔投过票。"
+      "otherNightReminder": "示意今天白天是否有恶魔投过票。"
     },
     "chambermaid": {
       "firstNightReminder": "让侍女选择除自己外的两名存活玩家",
@@ -145,6 +141,16 @@
     "langzhong": {
       "firstNightReminder": "让郎中选择一名玩家，告知其能力相关词语。",
       "otherNightReminder": "让郎中选择一名玩家，告知其能力相关词语。"
+    },
+    "snakecharmer": {
+      "firstNightReminder": "让舞蛇人选择一名玩家。",
+      "otherNightReminder": "让舞蛇人选择一名玩家。"
+    },
+    "nodashii": {
+      "otherNightReminder": "让诺-达鲺选择一名玩家，他死亡"
+    },
+    "towncrier": {
+      "otherNightReminder": "示意今天白天是否有爪牙发起过提名。"
     }
   },
   "system": {
@@ -175,9 +181,28 @@
     "helperLunaticPoNormalHeadline": "疯子{{perceived}}：点选 1 名目标或憋刀",
     "helperLunaticSelectHeadline": "疯子{{perceived}}：点选 {{count}} 名目标",
     "helperPrevNightNoRepeatDetail": "上夜目标：{{player}}",
-    "nightFollowUpSnakeCharmerOldDemonReminder": "唤醒 {{target}}，告知其现在是{{alignment}}的{{roleName}}",
+    "nightFollowUpSnakeCharmerOldDemonReminder": "唤醒 {{target}}，并亮牌告知角色变化",
     "helperBalloonistOtherHeadline": "上一晚选择的角色类型：{{lastTeam}}",
     "nightDemonInfoPoppyBlockedReminder": "向恶魔展示伪装。",
-    "nightMarionetteRevealReminder": "唤醒恶魔，告知{{seat}}号是他的提线木偶"
+    "nightMarionetteRevealReminder": "唤醒恶魔，告知{{seat}}号是他的提线木偶",
+    "instantEvilTwinEnteredReason": "镜像双子入场 · 需立即配置对立双子",
+    "arbitraryDeathsTitle": "生死无常",
+    "nightFollowUpSnakeCharmerNewDemonReminder": "唤醒 {{actor}} ，并亮牌告知角色变化",
+    "nightFollowUpCerenovusReminder": "唤醒 {{target}}，亮牌告知被洗脑",
+    "instantEvilTwinIntroNight": "立即唤醒镜像双子与新对立双子（{{twin}}），亮牌告知双子身份。",
+    "helperLunaticFirstNightAttackWarning": "疯子认知为首夜行动恶魔，可点选 1 名目标",
+    "helperFlowergirlHeadline": "恶魔投票情况 {{result}}",
+    "instantMadnessPrompt": "打破疯狂即时处决"
+  },
+  "screens": {
+    "eviltwin.introduce": {
+      "common": {
+        "cards": [
+          {
+            "id": "eviltwin_to_evil"
+          }
+        ]
+      }
+    }
   }
 }

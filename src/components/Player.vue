@@ -3505,7 +3505,8 @@ li.move:not(.from) .player .overlay svg.move {
 }
 
 /***** Ability text *****/
-#townsquare.public .circle .ability {
+#townsquare.public .circle .ability,
+#townsquare.vote .circle .ability {
   display: none;
 }
 .circle .player .shroud:hover ~ .token .ability,

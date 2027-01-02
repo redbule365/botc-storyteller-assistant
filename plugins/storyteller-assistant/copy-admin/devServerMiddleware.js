@@ -41,6 +41,7 @@ const sanitizeOverridesPayload = (raw) => {
     roles: {},
     system: {},
     ui: {},
+    screens: {},
   };
 
   if (isPlainObject(raw?.roles)) {
@@ -53,13 +54,13 @@ const sanitizeOverridesPayload = (raw) => {
       }
       if (
         typeof entry.firstNightReminder === "string" &&
-        entry.firstNightReminder.trim()
+        (["snakecharmer", "eviltwin"].includes(roleId) || entry.firstNightReminder.trim())
       ) {
         next.firstNightReminder = entry.firstNightReminder;
       }
       if (
         typeof entry.otherNightReminder === "string" &&
-        entry.otherNightReminder.trim()
+        (roleId === "snakecharmer" || entry.otherNightReminder.trim())
       ) {
         next.otherNightReminder = entry.otherNightReminder;
       }
@@ -89,12 +90,13 @@ const sanitizeOverridesPayload = (raw) => {
   if (isPlainObject(raw?.ui)) {
     Object.keys(raw.ui).forEach((key) => {
       const value = raw.ui[key];
-      if (typeof value === "string" && value.trim()) {
+      if (typeof value === "string" && (value.trim() || key.startsWith("nightFollowUpSnakeCharmer"))) {
         sanitized.ui[key] = value;
       }
     });
   }
 
+  if (isPlainObject(raw?.screens)) sanitized.screens = raw.screens;
   return sanitized;
 };
 

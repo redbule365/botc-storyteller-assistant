@@ -461,6 +461,29 @@ export default (store) => {
     });
   };
 
+  const openNewSweetheartEvent = (players, prevDeadByKey) => {
+    if (!store.state.storyteller?.enabled) return;
+    const info = store.getters["storyteller/sweetheartDeathWindowInfo"];
+    if (!info.active || info.handled) return;
+    const index = info.sweetheartIndex;
+    if (prevDeadByKey.get(getPlayerKey(players[index], index)) !== false) return;
+
+    // Let the death action finish closing its own panel first.
+    Promise.resolve().then(() => {
+      const pending = store.getters["storyteller/sweetheartDeathWindowInfo"];
+      if (
+        !store.state.storyteller.enabled ||
+        !pending.active ||
+        pending.handled ||
+        pending.sweetheartKey !== info.sweetheartKey
+      ) {
+        return;
+      }
+      store.commit("storyteller/setCollapsed", false);
+      store.dispatch("storyteller/openSweetheartPanel");
+    });
+  };
+
   store.subscribe(({ type, payload }, state) => {
     const currentPlayers = snapshotPlayers(state.players.players);
     const beforeMutation = previousPlayers;
@@ -518,6 +541,7 @@ export default (store) => {
       });
       if (diedNow) {
         newlyDeadInTick = true;
+        openNewSweetheartEvent(currentPlayers, prevDeadByKey);
       }
     }
 

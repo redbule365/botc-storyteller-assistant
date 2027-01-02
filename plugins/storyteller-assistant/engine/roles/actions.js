@@ -19,7 +19,7 @@ export const COMMON_ROLE_ACTIONS = {
     reminderIndex: 0,
     uniqueReminder: true,
   },
-  pithag: { players: 1, characters: 1, characterNotInPlay: true },
+  pithag: { players: 1, characters: 1 },
   fanggu: { players: 1, reminderIndex: 0 },
   vigormortis: { players: 1, reminderIndex: 0 },
   nodashii: { players: 1, reminderIndex: 0 },

@@ -1,26 +1,23 @@
 import {
   getPlayerRealRoleId,
   getPlayerRealTeam,
-  isPlayerDrunk,
-  isPlayerPoisoned,
 } from "../rules/players";
-import { getInformationPolicy } from "../rules/information";
+import { resolveUiCopy } from "../../copy/storage";
 
 export function evaluateVotingInfo({
   roleId,
-  actor,
   players,
   roles,
   previousDayNominations = [],
+  copyOverrides = null,
 }) {
   const flower = roleId === "flowergirl";
   if (!flower && roleId !== "towncrier") return null;
+  const text = (key, vars) => resolveUiCopy(copyOverrides, key, vars).trim();
   const warnings = new Set();
-  if (isPlayerDrunk(actor, roles)) warnings.add("自身醉酒");
-  if (isPlayerPoisoned(actor, roles)) warnings.add("自身中毒");
-  if (getInformationPolicy({ actor, players, roles }) === "false") {
-    warnings.add("涡流生效，必须给假信息");
-  }
+  const addWarn = (line) => {
+    if (line) warnings.add(line);
+  };
   const lookup = (key, fallback) => {
     const index =
       key == null
@@ -35,11 +32,12 @@ export function evaluateVotingInfo({
     };
   };
   const details = [];
+  let hasMatch = false;
   let counted = 0;
   previousDayNominations.forEach((entry, i) => {
     if (flower && entry.voteStatus !== "locked") return;
     if (flower && entry.voteCountOnly) {
-      warnings.add("存在仅计票数记录，请自行核对恶魔是否投票");
+      addWarn(text("helperFlowergirlCountOnlyWarning"));
       return;
     }
     counted++;
@@ -52,35 +50,64 @@ export function evaluateVotingInfo({
     for (const person of actors) {
       const seat = person.index + 1 + "号";
       if (person.roleId === "recluse") {
-        warnings.add(seat + "陌客可能视为" + (flower ? "恶魔" : "爪牙"));
-      }
-      if (!flower && person.roleId === "spy")
-        warnings.add(seat + "间谍可能视为善良角色");
-      if (person.team === (flower ? "demon" : "minion")) {
-        details.push(
-          "第" +
-            (i + 1) +
-            "次提名：" +
-            (flower
-              ? "恶魔 " + seat + " 投了票"
-              : "爪牙 " + seat + " 提名 " + (entry.nomineeIndex + 1) + "号"),
+        addWarn(
+          text(
+            flower
+              ? "helperFlowergirlRecluseWarning"
+              : "helperTowncrierRecluseWarning",
+            { seat },
+          ),
         );
+      }
+      if (!flower && person.roleId === "spy") {
+        addWarn(text("helperTowncrierSpyWarning", { seat }));
+      }
+      if (person.team === (flower ? "demon" : "minion")) {
+        hasMatch = true;
+        const line = flower
+          ? text("helperFlowergirlVoteDetail", {
+              nominationIndex: i + 1,
+              seat,
+            })
+          : text("helperTowncrierNominationDetail", {
+              nominationIndex: i + 1,
+              seat,
+              nomineeSeat: entry.nomineeIndex + 1 + "号",
+            });
+        if (line) details.push(line);
       }
     }
   });
+  const result = hasMatch ? "是" : "否";
+  const headlineKey = flower
+    ? "helperFlowergirlHeadline"
+    : "helperTowncrierHeadline";
+  const hasCustomRoleHeadline =
+    typeof copyOverrides?.ui?.[headlineKey] === "string";
+  const hasLegacyHeadline =
+    !hasCustomRoleHeadline &&
+    typeof copyOverrides?.ui?.helperVotingHeadline === "string";
+  const headline = hasLegacyHeadline
+    ? resolveUiCopy(copyOverrides, "helperVotingHeadline", {
+        roleLabel: flower ? "恶魔投票" : "爪牙提名",
+        result,
+      }).trim()
+    : text(headlineKey, { result });
+  let finalDetails = details;
+  if (!hasMatch) {
+    const emptyLine = flower
+      ? counted
+        ? text("helperFlowergirlNoVoteDetail", { count: counted })
+        : text("helperFlowergirlNoRecordDetail")
+      : counted
+      ? text("helperTowncrierNoNominationDetail")
+      : text("helperTowncrierNoRecordDetail");
+    finalDetails = emptyLine ? [emptyLine] : [];
+  }
   return {
-    result: details.length ? "是" : "否",
-    details: details.length
-      ? details
-      : [
-          flower
-            ? counted
-              ? "昨日" + counted + "次计票均无恶魔投票"
-              : "昨日无计票记录"
-            : counted
-            ? "昨日无爪牙发起提名"
-            : "昨日无提名",
-        ],
+    headline,
+    result,
+    details: finalDetails,
     warnings: [...warnings],
   };
 }

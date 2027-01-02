@@ -2,7 +2,7 @@ import { formatPlayerLabel } from "../rules";
 
 export default {
   id: "pithag",
-  action: { players: 1, characters: 1, characterNotInPlay: true },
+  action: { players: 1, characters: 1 },
   onUse({
     players,
     roles,

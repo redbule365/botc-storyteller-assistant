@@ -1,7 +1,7 @@
 export default {
   id: "juggler",
   oncePerGame: true,
-  shouldWake({ night }) {
-    return night === 2;
+  shouldWake({ night, runtime }) {
+    return night === (runtime?.jugglerFirstDay || 1) + 1;
   },
 };

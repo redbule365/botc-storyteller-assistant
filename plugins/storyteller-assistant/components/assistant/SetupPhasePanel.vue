@@ -352,7 +352,9 @@
             @click="toggleTbIntroConfiguration(item)"
           >
             <font-awesome-icon icon="eye" />
-            <span>{{ item.isActive ? "收起" : "信息" }}</span>
+            <span>{{
+              item.isActive ? "收起" : getTbIntroButtonText(item)
+            }}</span>
           </button>
         </li>
 
@@ -426,7 +428,9 @@
             @click="toggleGrandchildConfiguration"
           >
             <font-awesome-icon icon="heart" />
-            <span>{{ storyteller.selectingGrandchild ? "取消" : "孙子" }}</span>
+            <span>{{
+              storyteller.selectingGrandchild ? "取消" : grandchildButtonText
+            }}</span>
           </button>
         </li>
 
@@ -584,9 +588,8 @@
             <font-awesome-icon icon="id-badge" />
             <span>
               {{
-                activeTbIntroDraftRoleName
-                  ? `角色：${activeTbIntroDraftRoleName}`
-                  : `选择${activeTbIntroDraftTeamLabel}角色`
+                activeTbIntroDraftRoleName ||
+                `选择${activeTbIntroDraftTeamLabel}角色`
               }}
             </span>
           </button>
@@ -867,7 +870,9 @@ export default {
           tbIntroItem: item,
           label: item.roleId === "noble" ? "贵族" : "信息",
           meta: item.configured ? this.formatTbIntroConfigSummary(item) : "",
-          buttonText: item.isActive ? "收起" : "信息",
+          buttonText: item.isActive
+            ? "收起"
+            : this.getTbIntroButtonText(item),
           icon: "hand-point-right",
           active: Boolean(item.isActive),
           configured: Boolean(item.configured),
@@ -905,7 +910,9 @@ export default {
             : this.hasValidGrandchild
             ? this.formatPlayerLabel(this.grandchildPlayerIndex)
             : "",
-          buttonText: this.storyteller.selectingGrandchild ? "取消" : "孙子",
+          buttonText: this.storyteller.selectingGrandchild
+            ? "取消"
+            : this.grandchildButtonText,
           icon: "hand-point-right",
           active: Boolean(this.storyteller.selectingGrandchild),
           configured: Boolean(this.hasValidGrandchild),
@@ -1265,6 +1272,15 @@ export default {
       }
       return this.hasValidGrandchild;
     },
+    grandchildButtonText() {
+      if (!this.hasValidGrandchild) return "孙子";
+      const grandchild = this.players[this.grandchildPlayerIndex];
+      if (!grandchild) return "孙子";
+      const realRoleId = getPlayerRealRoleId(grandchild, this.roles);
+      return (
+        this.roles.get(realRoleId)?.name || grandchild.role?.name || "孙子"
+      );
+    },
     bountyHunterSeatIndex() {
       return findBountyHunterSeat(this.players, this.roles);
     },
@@ -1576,9 +1592,18 @@ export default {
     clearTbIntroConfiguration() {
       this.$store.dispatch("storyteller/clearTbIntroConfiguration");
     },
+    getTbIntroButtonText(item) {
+      if (!item?.configured || !item?.config) return "信息";
+      if (item.config.zeroOutsiders) return "无外来者";
+      const roleName =
+        this.roles.get(item.config.characterId)?.name ||
+        item.config.characterId ||
+        "";
+      return roleName || "信息";
+    },
     formatTbIntroConfigSummary(item) {
       if (!item?.config) return "";
-      if (item.config.zeroOutsiders) return "无外来者 (0)";
+      if (item.config.zeroOutsiders) return "";
       if (
         item.roleId === "dianxiaoer" &&
         (item.config.playerIndexes || []).length === 2
@@ -1593,14 +1618,9 @@ export default {
         );
         return `${this.formatPlayerLabel(guestIdx)}熟客 · ${this.formatPlayerLabel(drunkIdx)}醉酒`;
       }
-      const seats = (item.config.playerIndexes || [])
+      return (item.config.playerIndexes || [])
         .map((idx) => this.formatPlayerLabel(idx))
         .join("、");
-      const roleName =
-        this.roles.get(item.config.characterId)?.name ||
-        item.config.characterId ||
-        "";
-      return roleName ? `${seats} · ${roleName}` : seats;
     },
     toggleRedHerringConfiguration() {
       if (this.storyteller.selectingRedHerring) {

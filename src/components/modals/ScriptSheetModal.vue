@@ -9,6 +9,17 @@
       @click="handleBackdropClick"
     >
       <button
+        v-if="canFlip"
+        type="button"
+        class="script-sheet-flip"
+        :title="isFlipped ? '翻转至正面' : '翻转至反面'"
+        :aria-label="isFlipped ? '翻转至正面' : '翻转至反面'"
+        @click.stop="toggleFlip"
+      >
+        <font-awesome-icon icon="exchange-alt" />
+      </button>
+
+      <button
         type="button"
         class="script-sheet-close"
         title="关闭（ESC）"
@@ -21,9 +32,8 @@
       <div
         ref="viewport"
         class="script-sheet-viewport"
-        :class="{ 'is-zoomed': isZoomed, 'is-dragging': isDragging }"
+        :class="{ 'is-zoomed': isZoomed, 'is-dragging': isDragging && dragMoved }"
         @wheel.prevent="handleWheel"
-        @dblclick.stop="handleDoubleClick"
         @pointerdown="handlePointerDown"
         @pointermove="handlePointerMove"
         @pointerup="handlePointerUp"
@@ -31,7 +41,7 @@
       >
         <div
           class="script-zoom-layer"
-          :class="{ 'is-interacting': isDragging || isPinching }"
+          :class="{ 'is-interacting': isDragging && dragMoved }"
           :style="zoomLayerStyle"
         >
           <div class="script-card-stage" :class="{ 'is-3d': isFlipping }">
@@ -43,49 +53,15 @@
               }"
               @transitionend="onFlipTransitionEnd"
             >
-              <!-- Back Face (Cover / Default initial side) -->
+              <!-- Front Face (Role Sheet / Default initial side) -->
               <div
-                v-if="backUrl"
+                v-if="frontUrl"
                 v-show="isFlipping || !isFlipped"
-                class="script-face script-face-back"
+                class="script-face script-face-front"
                 :class="{ 'is-3d': isFlipping }"
                 :aria-hidden="isFlipped ? 'true' : undefined"
               >
-                <div v-if="!backLoaded && !backError" class="script-loading">
-                  <span class="script-spinner" aria-hidden="true"></span>
-                  <span>加载剧本图...</span>
-                </div>
-                <div v-else-if="backError" class="script-error">
-                  <font-awesome-icon icon="exclamation-triangle" />
-                  <span>剧本反面图加载失败</span>
-                </div>
-                <img
-                  v-show="backLoaded && !backError"
-                  class="script-image"
-                  :src="backUrl"
-                  :alt="`${editionName} 剧本反面`"
-                  draggable="false"
-                  decoding="async"
-                  @load="onBackLoad"
-                  @error="onBackError"
-                />
-              </div>
-
-              <!-- Front Face (Role Sheet / Lazy-loaded after back loads or on flip) -->
-              <div
-                v-if="frontUrl"
-                v-show="isFlipping || isFlipped || !backUrl"
-                class="script-face"
-                :class="[
-                  backUrl ? 'script-face-front' : 'script-face-single',
-                  { 'is-3d': isFlipping },
-                ]"
-                :aria-hidden="backUrl && !isFlipped ? 'true' : undefined"
-              >
-                <div
-                  v-if="shouldLoadFront && !frontLoaded && !frontError"
-                  class="script-loading"
-                >
+                <div v-if="!frontLoaded && !frontError" class="script-loading">
                   <span class="script-spinner" aria-hidden="true"></span>
                   <span>加载剧本图...</span>
                 </div>
@@ -94,15 +70,53 @@
                   <span>剧本正面图加载失败</span>
                 </div>
                 <img
-                  v-if="shouldLoadFront"
+                  ref="frontImage"
                   v-show="frontLoaded && !frontError"
                   class="script-image"
                   :src="frontUrl"
                   :alt="`${editionName} 剧本正面`"
                   draggable="false"
                   decoding="async"
+                  @click.stop="handleImageClick"
                   @load="onFrontLoad"
                   @error="onFrontError"
+                />
+              </div>
+
+              <!-- Back Face (Cover / Lazy-loaded after front loads or on flip) -->
+              <div
+                v-if="backUrl"
+                v-show="isFlipping || isFlipped || !frontUrl"
+                class="script-face"
+                :class="[
+                  frontUrl ? 'script-face-back' : 'script-face-single',
+                  { 'is-3d': isFlipping },
+                ]"
+                :aria-hidden="frontUrl && !isFlipped ? 'true' : undefined"
+              >
+                <div
+                  v-if="shouldLoadBack && !backLoaded && !backError"
+                  class="script-loading"
+                >
+                  <span class="script-spinner" aria-hidden="true"></span>
+                  <span>加载剧本图...</span>
+                </div>
+                <div v-else-if="backError" class="script-error">
+                  <font-awesome-icon icon="exclamation-triangle" />
+                  <span>剧本反面图加载失败</span>
+                </div>
+                <img
+                  ref="backImage"
+                  v-if="shouldLoadBack"
+                  v-show="backLoaded && !backError"
+                  class="script-image"
+                  :src="backUrl"
+                  :alt="`${editionName} 剧本反面`"
+                  draggable="false"
+                  decoding="async"
+                  @click.stop="handleImageClick"
+                  @load="onBackLoad"
+                  @error="onBackError"
                 />
               </div>
             </div>
@@ -110,28 +124,6 @@
         </div>
       </div>
 
-      <div v-if="canFlip || isZoomed" class="script-sheet-actions" @click.stop>
-        <button
-          v-if="canFlip"
-          type="button"
-          class="script-action-btn is-primary"
-          :title="isFlipped ? '翻转至反面' : '翻转至正面'"
-          :aria-label="isFlipped ? '翻转至反面' : '翻转至正面'"
-          @click="toggleFlip"
-        >
-          <font-awesome-icon icon="exchange-alt" />
-        </button>
-        <button
-          v-if="isZoomed"
-          type="button"
-          class="script-action-btn"
-          title="重置缩放"
-          aria-label="重置缩放"
-          @click="resetZoom"
-        >
-          <font-awesome-icon icon="undo" />
-        </button>
-      </div>
     </div>
   </transition>
 </template>
@@ -139,10 +131,6 @@
 <script>
 import { mapState } from "vuex";
 import { resolveScriptImageUrl } from "../../editionsStorage";
-
-const MIN_SCALE = 1;
-const MAX_SCALE = 3.5;
-const DOUBLE_CLICK_SCALE = 2.15;
 
 export default {
   name: "ScriptSheetModal",
@@ -155,7 +143,7 @@ export default {
       flipTimer: null,
       flipRaf1: null,
       flipRaf2: null,
-      shouldLoadFront: false,
+      shouldLoadBack: false,
       backLoaded: false,
       backError: false,
       frontLoaded: false,
@@ -163,20 +151,15 @@ export default {
       scale: 1,
       translateX: 0,
       translateY: 0,
+      keepZoomAfterFlip: false,
       isDragging: false,
-      isPinching: false,
-      activePointers: new Map(),
+      activePointerId: null,
       dragStartX: 0,
       dragStartY: 0,
       dragOriginX: 0,
       dragOriginY: 0,
       dragMoved: false,
-      pinchStartDistance: 0,
-      pinchStartScale: 1,
-      pinchStartCenterX: 0,
-      pinchStartCenterY: 0,
-      pinchOriginX: 0,
-      pinchOriginY: 0,
+      suppressImageClickUntil: 0,
       suppressBackdropCloseUntil: 0,
     };
   },
@@ -228,8 +211,10 @@ export default {
       if (open) {
         this.resetViewerState();
         window.addEventListener("keydown", this.handleKeydown);
+        window.addEventListener("resize", this.handleResize);
       } else {
         window.removeEventListener("keydown", this.handleKeydown);
+        window.removeEventListener("resize", this.handleResize);
         this.clearPointerState();
       }
     },
@@ -247,6 +232,7 @@ export default {
   beforeDestroy() {
     this.clearFlipTimers();
     window.removeEventListener("keydown", this.handleKeydown);
+    window.removeEventListener("resize", this.handleResize);
   },
   methods: {
     clearFlipTimers() {
@@ -273,14 +259,13 @@ export default {
       this.backError = false;
       this.frontLoaded = false;
       this.frontError = false;
-      this.shouldLoadFront = Boolean(!this.backUrl && this.frontUrl);
+      this.shouldLoadBack = Boolean(!this.frontUrl && this.backUrl);
       this.resetZoom();
       this.clearPointerState();
     },
     clearPointerState() {
-      this.activePointers.clear();
+      this.activePointerId = null;
       this.isDragging = false;
-      this.isPinching = false;
       this.dragMoved = false;
     },
     closeModal() {
@@ -307,9 +292,10 @@ export default {
     },
     toggleFlip() {
       if (!this.canFlip) return;
-      this.resetZoom();
-      if (!this.shouldLoadFront) {
-        this.shouldLoadFront = true;
+      const shouldKeepZoom = this.isZoomed || this.keepZoomAfterFlip;
+      this.keepZoomAfterFlip = shouldKeepZoom;
+      if (!this.shouldLoadBack) {
+        this.shouldLoadBack = true;
       }
       const nextTarget = this.isFlipping ? !this.flipTarget : !this.isFlipped;
       this.clearFlipTimers();
@@ -327,6 +313,14 @@ export default {
         });
       } else {
         this.visualFlipped = nextTarget;
+      }
+
+      if (shouldKeepZoom) {
+        this.$nextTick(() => {
+          if (this.keepZoomAfterFlip && this.isSideLoaded(nextTarget)) {
+            this.syncZoomForSide(nextTarget);
+          }
+        });
       }
 
       this.flipTimer = setTimeout(() => {
@@ -348,124 +342,190 @@ export default {
       this.isFlipped = this.flipTarget;
       this.visualFlipped = this.flipTarget;
       this.isFlipping = false;
+      if (this.keepZoomAfterFlip && this.isSideLoaded(this.isFlipped)) {
+        this.$nextTick(() => {
+          if (this.keepZoomAfterFlip && this.isSideLoaded(this.isFlipped)) {
+            this.syncZoomForSide(this.isFlipped);
+            this.keepZoomAfterFlip = false;
+          }
+        });
+      }
+    },
+    isSideLoaded(flipped) {
+      if (!this.frontUrl) return this.backLoaded && !this.backError;
+      if (!this.backUrl) return this.frontLoaded && !this.frontError;
+      return flipped
+        ? this.backLoaded && !this.backError
+        : this.frontLoaded && !this.frontError;
+    },
+    onFrontLoad() {
+      this.frontLoaded = true;
+      this.frontError = false;
+      if (this.backUrl && !this.shouldLoadBack) {
+        this.shouldLoadBack = true;
+      }
+      if (this.keepZoomAfterFlip && !this.flipTarget) {
+        this.$nextTick(() => {
+          if (this.keepZoomAfterFlip && !this.flipTarget) {
+            this.syncZoomForSide(false);
+            if (!this.isFlipping) {
+              this.keepZoomAfterFlip = false;
+            }
+          }
+        });
+      }
+    },
+    onFrontError() {
+      this.frontError = true;
+      this.frontLoaded = false;
+      if (this.backUrl && !this.shouldLoadBack) {
+        this.shouldLoadBack = true;
+      }
     },
     onBackLoad() {
       this.backLoaded = true;
       this.backError = false;
-      if (this.frontUrl && !this.shouldLoadFront) {
-        this.shouldLoadFront = true;
+      if (this.keepZoomAfterFlip && this.flipTarget) {
+        this.$nextTick(() => {
+          if (this.keepZoomAfterFlip && this.flipTarget) {
+            this.syncZoomForSide(true);
+            if (!this.isFlipping) {
+              this.keepZoomAfterFlip = false;
+            }
+          }
+        });
       }
     },
     onBackError() {
       this.backError = true;
       this.backLoaded = false;
-      if (this.frontUrl && !this.shouldLoadFront) {
-        this.shouldLoadFront = true;
-      }
-    },
-    onFrontLoad() {
-      this.frontLoaded = true;
-      this.frontError = false;
-    },
-    onFrontError() {
-      this.frontError = true;
-      this.frontLoaded = false;
     },
     resetZoom() {
       this.scale = 1;
       this.translateX = 0;
       this.translateY = 0;
+      this.keepZoomAfterFlip = false;
     },
-    clampTranslation(tx, ty, scale) {
+    getImageElForSide(flipped = this.isFlipped) {
+      if (!this.frontUrl) return this.$refs.backImage || null;
+      if (!this.backUrl) return this.$refs.frontImage || null;
+      return flipped
+        ? this.$refs.backImage || null
+        : this.$refs.frontImage || null;
+    },
+    getActiveImageEl() {
+      return this.getImageElForSide(this.isFlipped);
+    },
+    getFitWidthScale(flipped = this.isFlipped) {
+      const img = this.getImageElForSide(flipped);
+      if (!img) return 1;
+      const baseWidth = img.offsetWidth;
+      if (!baseWidth) return 1;
+      const viewport = this.$refs.viewport;
+      const vw = viewport ? viewport.clientWidth : window.innerWidth;
+      if (!vw) return 1;
+      const fitScale = vw / baseWidth;
+      return fitScale > 1.02 ? Number(fitScale.toFixed(4)) : 1;
+    },
+    clampTranslation(tx, ty, scale, flipped = this.isFlipped) {
       if (scale <= 1.01) {
         return { x: 0, y: 0 };
       }
       const viewport = this.$refs.viewport;
       const vw = viewport ? viewport.clientWidth : window.innerWidth;
       const vh = viewport ? viewport.clientHeight : window.innerHeight;
-      const maxX = Math.max(0, ((scale - 1) * vw) / 2);
-      const maxY = Math.max(0, ((scale - 1) * vh) / 2);
+      const img = this.getImageElForSide(flipped);
+      const baseW = img && img.offsetWidth ? img.offsetWidth : vw;
+      const baseH = img && img.offsetHeight ? img.offsetHeight : vh;
+      const maxX = Math.max(0, (baseW * scale - vw) / 2);
+      const maxY = Math.max(0, (baseH * scale - vh) / 2);
       return {
         x: Math.min(maxX, Math.max(-maxX, tx)),
         y: Math.min(maxY, Math.max(-maxY, ty)),
       };
     },
-    applyZoom(nextScale, focalClientX = null, focalClientY = null) {
-      const clampedScale = Math.min(
-        MAX_SCALE,
-        Math.max(MIN_SCALE, Number(nextScale.toFixed(3))),
-      );
-      if (clampedScale <= 1.01) {
+    syncZoomForSide(flipped = this.isFlipped) {
+      const fitScale = this.getFitWidthScale(flipped);
+      if (fitScale <= 1.02) {
         this.resetZoom();
         return;
       }
+      const clamped = this.clampTranslation(
+        0,
+        this.translateY,
+        fitScale,
+        flipped,
+      );
+      this.scale = fitScale;
+      this.translateX = clamped.x;
+      this.translateY = clamped.y;
+    },
+    handleResize() {
+      if (!this.isZoomed) return;
+      const fitScale = this.getFitWidthScale();
+      if (fitScale <= 1.02) {
+        this.resetZoom();
+        return;
+      }
+      const clamped = this.clampTranslation(
+        this.translateX,
+        this.translateY,
+        fitScale,
+      );
+      this.scale = fitScale;
+      this.translateX = clamped.x;
+      this.translateY = clamped.y;
+    },
+    handleImageClick(event) {
+      if (this.isFlipping) return;
+      if (Date.now() < this.suppressImageClickUntil) return;
+      if (this.isZoomed) {
+        this.resetZoom();
+        return;
+      }
+      const fitScale = this.getFitWidthScale();
+      if (fitScale <= 1.02) return;
 
-      const prevScale = this.scale;
-      let nextX = this.translateX;
-      let nextY = this.translateY;
-
-      if (
-        focalClientX !== null &&
-        focalClientY !== null &&
-        this.$refs.viewport
-      ) {
+      let nextY = 0;
+      if (this.$refs.viewport && event) {
         const rect = this.$refs.viewport.getBoundingClientRect();
-        const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
-        const dx = focalClientX - centerX;
-        const dy = focalClientY - centerY;
-        const ratio = clampedScale / prevScale;
-        nextX = dx - (dx - this.translateX) * ratio;
-        nextY = dy - (dy - this.translateY) * ratio;
+        const dy = event.clientY - centerY;
+        nextY = dy * (1 - fitScale);
       }
 
-      const clamped = this.clampTranslation(nextX, nextY, clampedScale);
-      this.scale = clampedScale;
+      const clamped = this.clampTranslation(0, nextY, fitScale);
+      this.scale = fitScale;
       this.translateX = clamped.x;
       this.translateY = clamped.y;
     },
     handleWheel(event) {
-      const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18;
-      this.applyZoom(this.scale * factor, event.clientX, event.clientY);
-    },
-    handleDoubleClick(event) {
-      if (this.isZoomed) {
-        this.resetZoom();
-      } else {
-        this.applyZoom(DOUBLE_CLICK_SCALE, event.clientX, event.clientY);
-      }
-      this.suppressBackdropCloseUntil = Date.now() + 260;
+      if (!this.isZoomed) return;
+      const clamped = this.clampTranslation(
+        this.translateX - event.deltaX,
+        this.translateY - event.deltaY,
+        this.scale,
+      );
+      this.translateX = clamped.x;
+      this.translateY = clamped.y;
     },
     handlePointerDown(event) {
       if (event.button && event.button !== 0) return;
-      this.activePointers.set(event.pointerId, {
-        x: event.clientX,
-        y: event.clientY,
-      });
-
-      if (this.activePointers.size === 2) {
-        const points = Array.from(this.activePointers.values());
-        this.isPinching = true;
-        this.isDragging = false;
-        this.pinchStartDistance = Math.hypot(
-          points[1].x - points[0].x,
-          points[1].y - points[0].y,
-        );
-        this.pinchStartScale = this.scale;
-        this.pinchStartCenterX = (points[0].x + points[1].x) / 2;
-        this.pinchStartCenterY = (points[0].y + points[1].y) / 2;
-        this.pinchOriginX = this.translateX;
-        this.pinchOriginY = this.translateY;
-        return;
-      }
-
-      if (this.activePointers.size === 1 && this.isZoomed) {
-        this.isDragging = true;
-        this.dragMoved = false;
-        this.dragStartX = event.clientX;
-        this.dragStartY = event.clientY;
-        this.dragOriginX = this.translateX;
-        this.dragOriginY = this.translateY;
+      if (!this.isZoomed || this.activePointerId !== null) return;
+      this.activePointerId = event.pointerId;
+      this.isDragging = true;
+      this.dragMoved = false;
+      this.dragStartX = event.clientX;
+      this.dragStartY = event.clientY;
+      this.dragOriginX = this.translateX;
+      this.dragOriginY = this.translateY;
+    },
+    handlePointerMove(event) {
+      if (!this.isDragging || event.pointerId !== this.activePointerId) return;
+      const dx = event.clientX - this.dragStartX;
+      const dy = event.clientY - this.dragStartY;
+      if (!this.dragMoved && Math.hypot(dx, dy) > 4) {
+        this.dragMoved = true;
         if (event.currentTarget && event.currentTarget.setPointerCapture) {
           try {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -474,70 +534,25 @@ export default {
           }
         }
       }
-    },
-    handlePointerMove(event) {
-      if (!this.activePointers.has(event.pointerId)) return;
-      this.activePointers.set(event.pointerId, {
-        x: event.clientX,
-        y: event.clientY,
-      });
-
-      if (this.isPinching && this.activePointers.size >= 2) {
-        const points = Array.from(this.activePointers.values()).slice(0, 2);
-        const dist = Math.hypot(
-          points[1].x - points[0].x,
-          points[1].y - points[0].y,
-        );
-        if (this.pinchStartDistance > 8) {
-          const nextScale = Math.min(
-            MAX_SCALE,
-            Math.max(
-              MIN_SCALE,
-              this.pinchStartScale * (dist / this.pinchStartDistance),
-            ),
-          );
-          const centerX = (points[0].x + points[1].x) / 2;
-          const centerY = (points[0].y + points[1].y) / 2;
-          const nextX = this.pinchOriginX + (centerX - this.pinchStartCenterX);
-          const nextY = this.pinchOriginY + (centerY - this.pinchStartCenterY);
-          const clamped = this.clampTranslation(nextX, nextY, nextScale);
-          this.scale = nextScale;
-          this.translateX = clamped.x;
-          this.translateY = clamped.y;
-          this.suppressBackdropCloseUntil = Date.now() + 260;
-        }
-        return;
-      }
-
-      if (this.isDragging && this.activePointers.size === 1) {
-        const dx = event.clientX - this.dragStartX;
-        const dy = event.clientY - this.dragStartY;
-        if (Math.hypot(dx, dy) > 4) {
-          this.dragMoved = true;
-        }
-        const clamped = this.clampTranslation(
-          this.dragOriginX + dx,
-          this.dragOriginY + dy,
-          this.scale,
-        );
-        this.translateX = clamped.x;
-        this.translateY = clamped.y;
-      }
+      if (!this.dragMoved) return;
+      const clamped = this.clampTranslation(
+        this.dragOriginX + dx,
+        this.dragOriginY + dy,
+        this.scale,
+      );
+      this.translateX = clamped.x;
+      this.translateY = clamped.y;
     },
     handlePointerUp(event) {
-      if (this.activePointers.has(event.pointerId)) {
-        this.activePointers.delete(event.pointerId);
+      if (event.pointerId !== this.activePointerId) return;
+      if (this.dragMoved) {
+        const until = Date.now() + 260;
+        this.suppressImageClickUntil = until;
+        this.suppressBackdropCloseUntil = until;
       }
-      if (this.dragMoved || this.isPinching) {
-        this.suppressBackdropCloseUntil = Date.now() + 260;
-      }
-      if (this.activePointers.size < 2) {
-        this.isPinching = false;
-      }
-      if (this.activePointers.size === 0) {
-        this.isDragging = false;
-        this.dragMoved = false;
-      }
+      this.activePointerId = null;
+      this.isDragging = false;
+      this.dragMoved = false;
     },
   },
 };
@@ -552,8 +567,7 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(10px, 2vmin, 22px) clamp(10px, 2vmin, 20px)
-    clamp(12px, 2.2vmin, 24px);
+  padding: clamp(10px, 2vmin, 22px) 0 clamp(12px, 2.2vmin, 24px);
   box-sizing: border-box;
   background: rgba(5, 7, 12, 0.84);
   backdrop-filter: blur(8px);
@@ -563,10 +577,10 @@ export default {
   -webkit-user-select: none;
 }
 
+.script-sheet-flip,
 .script-sheet-close {
   position: fixed;
   top: clamp(10px, 2vmin, 22px);
-  right: clamp(10px, 2vmin, 22px);
   z-index: 270;
   width: clamp(32px, 4.8vmin, 48px);
   height: clamp(32px, 4.8vmin, 48px);
@@ -584,6 +598,7 @@ export default {
     border-color 180ms ease,
     background-color 180ms ease,
     color 180ms ease,
+    box-shadow 180ms ease,
     transform 160ms ease;
 
   &:hover {
@@ -597,6 +612,32 @@ export default {
   }
 }
 
+.script-sheet-flip {
+  left: clamp(10px, 2vmin, 22px);
+  border-color: rgba(235, 198, 126, 0.62);
+  background: linear-gradient(
+    180deg,
+    rgba(176, 134, 62, 0.34),
+    rgba(116, 84, 34, 0.44)
+  );
+  color: #fae6bc;
+
+  &:hover {
+    border-color: rgba(244, 210, 142, 0.84);
+    background: linear-gradient(
+      180deg,
+      rgba(202, 156, 76, 0.44),
+      rgba(136, 98, 40, 0.54)
+    );
+    color: #fff2d2;
+    box-shadow: 0 0 14px rgba(226, 184, 102, 0.28);
+  }
+}
+
+.script-sheet-close {
+  right: clamp(10px, 2vmin, 22px);
+}
+
 .script-sheet-viewport {
   flex: 1 1 auto;
   width: 100%;
@@ -606,7 +647,6 @@ export default {
   justify-content: center;
   overflow: hidden;
   touch-action: none;
-  cursor: zoom-in;
 
   &.is-zoomed {
     cursor: grab;
@@ -634,7 +674,7 @@ export default {
 .script-card-stage {
   position: relative;
   width: min(94vw, 1100px);
-  height: calc(100dvh - clamp(84px, 12vmin, 136px));
+  height: 100%;
 
   &.is-3d {
     perspective: 1800px;
@@ -669,12 +709,12 @@ export default {
   }
 }
 
-.script-face-back.is-3d,
+.script-face-front.is-3d,
 .script-face-single.is-3d {
   transform: rotateY(0deg);
 }
 
-.script-face-front.is-3d {
+.script-face-back.is-3d {
   transform: rotateY(180deg);
 }
 
@@ -684,12 +724,21 @@ export default {
   width: auto;
   height: auto;
   object-fit: contain;
+  cursor: zoom-in;
   border-radius: 10px;
   border: 1px solid rgba(224, 190, 124, 0.32);
   box-shadow:
     0 20px 56px rgba(0, 0, 0, 0.68),
     0 0 24px rgba(212, 172, 98, 0.12);
   background: rgba(12, 14, 20, 0.6);
+}
+
+.script-sheet-viewport.is-zoomed .script-image {
+  cursor: zoom-out;
+}
+
+.script-sheet-viewport.is-dragging .script-image {
+  cursor: grabbing;
 }
 
 .script-loading,
@@ -714,67 +763,6 @@ export default {
   border: 2px solid rgba(224, 190, 124, 0.24);
   border-top-color: #e6c37a;
   animation: script-spin 0.8s linear infinite;
-}
-
-.script-sheet-actions {
-  flex: 0 0 auto;
-  margin-top: clamp(8px, 1.5vmin, 16px);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(8px, 1.2vmin, 14px);
-  padding: clamp(4px, 0.7vmin, 8px);
-  border-radius: 999px;
-  border: 1px solid rgba(224, 190, 124, 0.28);
-  background: rgba(12, 15, 22, 0.82);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
-  z-index: 270;
-}
-
-.script-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: clamp(36px, 5.4vmin, 52px);
-  height: clamp(36px, 5.4vmin, 52px);
-  padding: 0;
-  border-radius: 999px;
-  border: 1px solid rgba(224, 190, 124, 0.34);
-  background: rgba(24, 27, 36, 0.82);
-  color: rgba(244, 232, 205, 0.94);
-  font-size: clamp(14px, 2.1vmin, 21px);
-  cursor: pointer;
-  transition:
-    border-color 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease,
-    transform 150ms ease;
-
-  &.is-primary {
-    border-color: rgba(235, 198, 126, 0.62);
-    background: linear-gradient(
-      180deg,
-      rgba(176, 134, 62, 0.34),
-      rgba(116, 84, 34, 0.44)
-    );
-    color: #fae6bc;
-  }
-
-  &:hover {
-    border-color: rgba(244, 210, 142, 0.84);
-    background: linear-gradient(
-      180deg,
-      rgba(202, 156, 76, 0.44),
-      rgba(136, 98, 40, 0.54)
-    );
-    color: #fff2d2;
-    box-shadow: 0 0 14px rgba(226, 184, 102, 0.28);
-  }
-
-  &:active {
-    transform: scale(0.94);
-  }
 }
 
 .script-sheet-fade-enter-active,

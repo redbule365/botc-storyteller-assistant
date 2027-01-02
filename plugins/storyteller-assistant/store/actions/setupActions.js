@@ -329,7 +329,7 @@ export default {
     });
     commit("setApplyingTransaction", wasApplying);
   },
-  configureEvilTwinPlayer({ state, rootState, commit }, playerIndex) {
+  configureEvilTwinPlayer({ state, rootState, commit, dispatch }, playerIndex) {
     const pending = state.pendingEvilTwinTask;
     if (!pending || pending.stage !== "reconfigure") return;
     const players = rootState.players.players;
@@ -418,6 +418,12 @@ export default {
       );
     }
     commit("setApplyingTransaction", wasApplying);
+    if (beforeUndo && pending.reason === "created") {
+      return dispatch("reconcileGameState", {
+        mutationType: "storyteller/configureEvilTwinPlayer",
+        previousPlayers: beforeUndo.players,
+      });
+    }
   },
   reselectEvilTwinPlayer({ state, rootState, commit }) {
     const pending = state.pendingEvilTwinTask;

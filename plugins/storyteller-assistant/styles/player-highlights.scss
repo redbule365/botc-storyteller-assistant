@@ -2259,6 +2259,10 @@
   }
 }
 
+#townsquare .circle .player.storyteller-voting-mode .token .ability {
+  display: none;
+}
+
 #townsquare .player.storyteller-voted .token {
   outline: 3px solid var(--vote-theme-outline, #7cc7ff);
   outline-offset: 3px;

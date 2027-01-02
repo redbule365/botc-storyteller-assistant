@@ -56,6 +56,11 @@ export const CUE_COLOR_PALETTE = [
 ];
 
 export const CUE_DYNAMIC_VARIABLES = [
+  { token: "{{alignment}}", label: "换角后阵营", desc: "按实际阵营着色的善良或邪恶" },
+  { token: "{{alignedRole}}", label: "阵营色角色", desc: "舞蛇人换角或双子通知中的角色名" },
+  { token: "{{alignedSeat}}", label: "阵营色座位", desc: "双子通知中对方的座位与昵称" },
+  { token: "{{dayNumber}}", label: "公告天数", desc: "利维坦即将到来的白天序号" },
+  { token: "{{sageSeats}}", label: "贤者座位", desc: "贤者选中的两名玩家" },
   {
     token: "{{targetRole}}",
     label: "选中角色名",
@@ -132,6 +137,11 @@ export const CUE_DYNAMIC_VARIABLES = [
     desc: "为疯子配置的假提线木偶座位号与昵称",
   },
   {
+    token: "{{lunaticChoice}}",
+    label: "疯子选择提示",
+    desc: "有目标时显示“选择了”，无目标时留空",
+  },
+  {
     token: "{{lunaticAttackSeats}}",
     label: "疯子选择目标",
     desc: "疯子当晚选择攻击的玩家座位号与昵称（若疯子未选目标如疯子珀憋刀，则显示“没有选择目标”）",
@@ -161,7 +171,7 @@ const COLOR_BY_ID = CUE_COLOR_PALETTE.reduce((acc, item) => {
   return acc;
 }, {});
 
-export const DEFAULT_CUE_CARDS = [
+const CORE_CUE_CARDS = [
   {
     id: "lunatic_marionette",
     title: "向疯子展示假提线木偶",
@@ -171,16 +181,6 @@ export const DEFAULT_CUE_CARDS = [
     boundRoles: ["lunatic"],
     showTokens: false,
     tokenRoles: ["marionette"],
-    isDefault: true,
-  },
-  {
-    id: "minions",
-    title: "爪牙信息",
-    content: "他们是你的爪牙",
-    icon: "👹",
-    fontSize: 56,
-    boundRoles: ["demon-info"],
-    showTokens: false,
     isDefault: true,
   },
   {
@@ -227,10 +227,10 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "you_are",
     title: "你的新角色",
-    content: '你是\n<span style="color: #7a6b8e">{{targetRole}}</span>',
+    content: "你现在是{{alignment}}的\n{{alignedRole}}",
     icon: "🎭",
     fontSize: 54,
-    boundRoles: ["pithag", "snakecharmer", "barber"],
+    boundRoles: ["snakecharmer"],
     showTokens: true,
     isDefault: true,
   },
@@ -278,26 +278,6 @@ export const DEFAULT_CUE_CARDS = [
     isDefault: true,
   },
   {
-    id: "answer_yes",
-    title: "回答：是",
-    content: '<span style="color: #5a9d6f">是</span>',
-    icon: "✅",
-    fontSize: 80,
-    boundRoles: ["flowergirl", "towncrier"],
-    showTokens: false,
-    isDefault: true,
-  },
-  {
-    id: "answer_no",
-    title: "回答：否",
-    content: '<span style="color: #d64545">否</span>',
-    icon: "❌",
-    fontSize: 80,
-    boundRoles: ["flowergirl", "towncrier"],
-    showTokens: false,
-    isDefault: true,
-  },
-  {
     id: "seamstress_same",
     title: "同阵营（是）",
     content: '<span style="color: #5a9d6f">是</span>\n他们属于同一阵营',
@@ -320,7 +300,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "clockmaker_num",
     title: "钟表匠数字",
-    content: '<span style="color: #d8b26e">0</span>',
+    content: '<span style="color: #d8b26e">{{answer}}</span>',
     icon: "⏱️",
     fontSize: 64,
     boundRoles: ["clockmaker"],
@@ -350,7 +330,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "juggler_num",
     title: "杂耍艺人数字",
-    content: '<span style="color: #d8b26e">0</span>',
+    content: '<span style="color: #d8b26e">{{answer}}</span>',
     icon: "🔢",
     fontSize: 60,
     boundRoles: ["juggler"],
@@ -371,7 +351,7 @@ export const DEFAULT_CUE_CARDS = [
   {
     id: "sage_info",
     title: "贤者信息",
-    content: "其中一名是杀死你的恶魔",
+    content: "{{sageSeats}}\n其中一名是杀死你的恶魔",
     icon: "🦉",
     fontSize: 52,
     boundRoles: ["sage"],
@@ -394,7 +374,7 @@ export const DEFAULT_CUE_CARDS = [
     id: "lunatic_attack_to_demon",
     title: "告知恶魔疯子目标",
     content:
-      '疯子选择了\n<span style="color: #d64545">{{lunaticAttackSeats}}</span>',
+      '疯子{{lunaticChoice}}<span style="color: #d89454">{{lunaticAttackSeats}}</span>',
     icon: "🤪",
     fontSize: 48,
     boundRoles: ["lunatic"],
@@ -585,6 +565,17 @@ export const DEFAULT_CUE_CARDS = [
     isDefault: true,
   },
   {
+    id: "lilmonsta_offer",
+    title: "小怪宝单独询问",
+    content: '你愿意今晚照看<span style="color: #d64545">小怪宝</span>吗？',
+    icon: "👾",
+    fontSize: 46,
+    boundRoles: ["lilmonsta"],
+    showTokens: true,
+    tokenRoles: ["lilmonsta"],
+    isDefault: true,
+  },
+  {
     id: "lilmonsta_hold",
     title: "小怪宝照看投票",
     content:
@@ -596,6 +587,13 @@ export const DEFAULT_CUE_CARDS = [
     tokenRoles: ["lilmonsta"],
     isDefault: true,
   },
+];
+
+// Include project system templates on reset and when upgrading older libraries.
+const coreIds = new Set(CORE_CUE_CARDS.map((card) => card.id));
+export const DEFAULT_CUE_CARDS = [
+  ...CORE_CUE_CARDS,
+  ...projectCueConfigJSON.cards.filter((card) => card.isDefault && !coreIds.has(card.id)),
 ];
 
 export const DEFAULT_CUE_CARD_IDS = new Set(
@@ -640,6 +638,17 @@ export const cloneDefaultCueCards = () =>
     tokenRoles: [...(card.tokenRoles || [])],
   }));
 
+// Only upgrade exact historical templates, preserving user edits.
+const legacyContents = {
+  lunatic_attack_to_demon: "疯子选择了<span style=\"color: #d89454\">{{lunaticAttackSeats}}</span>",
+  you_are: "你现在是<span style=\"color: #d64545\">邪恶</span>的<span style=\"color: #d64545\">{{targetRole}}</span>",
+  custom_1796883999433_8jbl: "你现在是<span style=\"color: #4b7db4\">善良</span>的<span style=\"color: #4b7db4\">舞蛇人</span>",
+  leviathan_day: "今天是第\n<span style=\"color: #d8b26e\">1</span>天",
+  sage_info: "其中一名是杀死你的恶魔",
+  mathematician_num: "<span style=\"color: #d8b26e\">0</span>",
+  juggler_num: "<span style=\"color: #d8b26e\">0</span>",
+};
+
 export const normalizeCueCard = (raw = {}, fallbackId = "") => {
   const id =
     typeof raw.id === "string" && raw.id.trim()
@@ -653,12 +662,20 @@ export const normalizeCueCard = (raw = {}, fallbackId = "") => {
       : defaultCard
       ? defaultCard.title
       : "自定义卡片";
-  const content =
-    typeof raw.content === "string"
-      ? raw.content
-      : defaultCard
-      ? defaultCard.content
-      : "";
+  const upgrade =
+    defaultCard && typeof raw.content === "string" && raw.content === legacyContents[id];
+  if (
+    upgrade &&
+    id === "custom_1796883999433_8jbl" &&
+    !raw.showTokens &&
+    raw.tokenRoles?.length === 1 &&
+    raw.tokenRoles[0] === "snakecharmer"
+  ) {
+    raw = { ...raw, tokenRoles: [], showTokens: true };
+  }
+  const content = upgrade || typeof raw.content !== "string"
+    ? defaultCard?.content || ""
+    : raw.content;
   const icon =
     typeof raw.icon === "string" && raw.icon.trim()
       ? raw.icon.trim().slice(0, 4)
@@ -774,13 +791,15 @@ export const loadCueConfig = () => {
   try {
     const saved = window.localStorage.getItem(CUE_CARDS_STORAGE_KEY);
     if (!saved) return project;
-    const local = normalizeCueConfig(JSON.parse(saved));
+    const raw = JSON.parse(saved);
+    const local = normalizeCueConfig(raw);
     if (parseTimestamp(project.updatedAt) > parseTimestamp(local.updatedAt)) {
       return project;
     }
     const existingIds = new Set(local.cards.map((card) => card.id));
+    const removedDefaults = new Set(raw.removedDefaults || []);
     const missingSystemCards = project.cards.filter(
-      (card) => card.isDefault && !existingIds.has(card.id),
+      (card) => card.isDefault && !existingIds.has(card.id) && !removedDefaults.has(card.id),
     );
     if (missingSystemCards.length) {
       return {
@@ -807,9 +826,14 @@ export const saveCueCards = (cards, { updatedAt } = {}) => {
   };
   if (typeof window !== "undefined" && window.localStorage) {
     try {
+      // Only backfill new system cards, not defaults removed in the editor.
+      const ids = new Set(config.cards.map(card => card.id));
+      const removedDefaults = projectCueConfigJSON.cards
+        .filter(card => card.isDefault && !ids.has(card.id))
+        .map(card => card.id);
       window.localStorage.setItem(
         CUE_CARDS_STORAGE_KEY,
-        JSON.stringify(config),
+        JSON.stringify({ ...config, removedDefaults }),
       );
     } catch (e) {
       // ignore storage errors

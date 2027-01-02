@@ -218,7 +218,8 @@ export const buildNightSteps = (state, rootState) => {
           : -1,
       )
       .filter((i) => i >= 0);
-    if (!poppyBlocking && minionIndexes.length) {
+    const canIdentifyMinions = !poppyBlocking && minionIndexes.length > 0;
+    if (canIdentifyMinions) {
       steps.push({
         id: "firstNight-minion-info",
         order: 5,
@@ -246,12 +247,12 @@ export const buildNightSteps = (state, rootState) => {
           : demonInfoCopy.roleName,
         team: "demon",
         playerIndexes: demonIndexes,
-        reminder: poppyBlocking
-          ? resolveUiCopy(
+        reminder: canIdentifyMinions
+          ? demonInfoCopy.reminder
+          : resolveUiCopy(
               state.copyOverrides,
               "nightDemonInfoPoppyBlockedReminder",
-            )
-          : demonInfoCopy.reminder,
+            ),
         isPoppyGrowerMasked: poppyBlocking,
       });
     }

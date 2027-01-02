@@ -1,6 +1,8 @@
+import { getPlayerKey } from "../store/helpers/reminders";
 import { validYinyangshi } from "../engine/roles/ccml";
 import { SHUGENJA_DIRECTIONS, directions } from "../engine/roles/shugenja";
 import { GENERAL_SIGNALS } from "../engine/roles/general";
+import { activeSnakeScreen, screenCards, twinTaskDefaults } from "../copy/nightScreens";
 import projectCards from "./cards.json";
 import { getEvilTwinPlayerIndex } from "../engine/grimoire";
 import { computeTbInfoHelper } from "../engine/roles/tbInfo";
@@ -29,8 +31,37 @@ const formatSeat = (players, index) => formatPlayerLabel(players, index);
 const getAlignmentColor = (alignment) =>
   alignment === "evil" ? "#d64545" : "#4b7db4";
 
+const twinTaskIds = new Set([
+  "eviltwin_reconfig_to_evil",
+  "eviltwin_reconfig_to_twin",
+  "eviltwin_role_changed",
+]);
+
+const findTemplate = (library, id) =>
+  library.find((card) => card.id === id) ||
+  projectCards.cards.find((card) => card.id === id);
+
+const alignedVariables = (alignment, roleName, seat) => {
+  const color = getAlignmentColor(alignment);
+  const paint = (text) => `<span style="color: ${color}">${text}</span>`;
+  return {
+    targetRole: roleName,
+    alignment: paint(alignment === "evil" ? "邪恶" : "善良"),
+    alignedRole: paint(roleName),
+    alignedSeat: paint(seat),
+  };
+};
+
+const isForOpposingTwin = id =>
+  id === "eviltwin_reconfig_to_twin" || id === "eviltwin_to_good";
+
+const twinCards = (overrides, stage) =>
+  overrides?.screens?.["eviltwin." + stage]?.common?.cards;
+
 export const buildEvilTwinTaskPresetCards = ({
+  libraryCards = [],
   task = null,
+  copyOverrides = {},
   players = [],
   roles = null,
 } = {}) => {
@@ -45,12 +76,8 @@ export const buildEvilTwinTaskPresetCards = ({
 
   const evilTwinSeat = formatSeat(players, sourceIdx);
   const twinSeat = formatSeat(players, twinIdx);
-  const sourceColor = getAlignmentColor(
-    task.sourceAlignment || getPlayerAlignment(sourcePlayer),
-  );
-  const twinColor = getAlignmentColor(
-    task.targetAlignment || getPlayerAlignment(twinPlayer),
-  );
+  const sourceAlignment = task.sourceAlignment || getPlayerAlignment(sourcePlayer);
+  const twinAlignment = task.targetAlignment || getPlayerAlignment(twinPlayer);
   const twinRole =
     (twinPlayer.role?.id && twinPlayer.role) ||
     getRoleFromMap(roles, task.newRoleId);
@@ -58,47 +85,45 @@ export const buildEvilTwinTaskPresetCards = ({
     getRoleFromMap(roles, "eviltwin") ||
     (sourcePlayer.role?.id === "eviltwin" ? sourcePlayer.role : null);
 
-  if (task.stage === "notifyRoleChange") {
-    const newRoleName = twinRole?.name || task.newRoleName || "新角色";
-    return [
-      makePresetCard({
-        id: "eviltwin_role_changed",
-        sourceCardId: "eviltwin_to_evil",
-        title: "对立双子角色变更",
-        content: `你的对立双子（<span style="color: ${twinColor}">${twinSeat}</span>）\n现在是 <span style="color: ${twinColor}">${newRoleName}</span>`,
-        icon: "👯",
-        fontSize: 46,
-        roles: twinRole ? [twinRole] : [],
-        storytellerNote: `向镜像双子（${evilTwinSeat}）展示对立双子的新角色：${newRoleName}`,
-        badge: "即时通知",
-      }),
-    ];
-  }
-
-  return [
-    makePresetCard({
-      id: "eviltwin_reconfig_to_evil",
-      sourceCardId: "eviltwin_to_evil",
-      title: "告知镜像双子",
-      content: `你的新对立双子是\n<span style="color: ${twinColor}">${twinSeat}</span>`,
-      icon: "👯",
-      fontSize: 48,
-      roles: twinRole ? [twinRole] : [],
-      storytellerNote: `向镜像双子（${evilTwinSeat}）展示新对立双子及其角色（左滑切到给对立双子看）`,
-      badge: "双子互认",
-    }),
-    makePresetCard({
-      id: "eviltwin_reconfig_to_twin",
-      sourceCardId: "eviltwin_to_evil",
-      title: "告知新对立双子",
-      content: `你的对立双子是\n<span style="color: ${sourceColor}">${evilTwinSeat}</span>`,
-      icon: "👯",
-      fontSize: 48,
-      roles: evilTwinRole ? [evilTwinRole] : [],
-      storytellerNote: `向新对立双子（${twinSeat}）展示镜像双子`,
-      badge: "双子互认",
-    }),
-  ];
+  const buildCard = (id, storytellerNote) => {
+    const card = findTemplate(libraryCards, id);
+    if (!card) return null;
+    const toTwin = isForOpposingTwin(id);
+    const role = toTwin ? evilTwinRole : twinRole;
+    const seat = toTwin ? evilTwinSeat : twinSeat;
+    const variables = {
+      goodTwinSeat: twinSeat,
+      evilTwinSeat,
+      actorSeat: evilTwinSeat,
+      targetPlayers: seat,
+      ...alignedVariables(
+        toTwin ? sourceAlignment : twinAlignment,
+        role?.name || (toTwin ? "镜像双子" : task.newRoleName || "新角色"),
+        seat,
+      ),
+    };
+    return makePresetCard({
+      ...card,
+      sourceCardId: id,
+      content: interpolateCueContent(card.content, variables),
+      roles: mergeUniqueRoles(
+        card.showTokens ? [role] : [],
+        resolveCueTokenRoles(card.tokenRoles, roles),
+      ),
+      storytellerNote,
+      badge: task.stage === "notifyRoleChange" ? "即时通知" : "双子互认",
+    });
+  };
+  const changed = task.stage === "notifyRoleChange";
+  const refs = twinCards(copyOverrides, task.stage) ?? twinTaskDefaults[task.stage];
+  return refs.map(({ id }) => {
+    const note = isForOpposingTwin(id)
+      ? `向新对立双子（${twinSeat}）展示镜像双子`
+      : changed
+        ? `向镜像双子（${evilTwinSeat}）展示对立双子的新角色：${twinRole?.name || task.newRoleName || "新角色"}`
+        : `向镜像双子（${evilTwinSeat}）展示新对立双子及其角色`;
+    return buildCard(id, note);
+  }).filter(Boolean);
 };
 
 const getRoleFromMap = (roles, roleId) => {
@@ -423,12 +448,21 @@ const buildStepRuntimeContext = ({
     nightwatchmanFollowUp.actorIndex >= 0
       ? nightwatchmanFollowUp.actorIndex
       : step?.sourcePlayerIndex;
+  let jugglerRecord;
+  if (step?.roleId === "juggler") {
+    const key = getPlayerKey(players[actorIndex], actorIndex);
+    jugglerRecord = roleStates?.[key]?.jugglerRecords?.find(
+      (record) => record.day === night - 1,
+    );
+    answer = String(jugglerRecord?.count ?? 0);
+  }
   const actorSeat =
     Number.isInteger(actorIndex) && actorIndex >= 0
       ? formatSeat(players, actorIndex)
       : "";
 
   const variables = {
+    dayNumber: String(Math.min(night, 5)),
     targetRole: targetRoleText,
     goodRole: selectedGoodRole?.name || "（未选善良角色）",
     evilRole: selectedEvilRole?.name || "（未选邪恶角色）",
@@ -470,6 +504,11 @@ const buildStepRuntimeContext = ({
   };
 
   const noteParts = [];
+  if (step?.roleId === "juggler") {
+    noteParts.push(jugglerRecord
+      ? "按身份猜中 " + answer + " 项，特殊判定或醉毒可编辑数字"
+      : "未记录猜测，可编辑数字");
+  }
   if (["clockmaker", "oracle", "seamstress"].includes(step?.roleId) && tbInfo)
     noteParts.push(tbInfo.headline, ...tbInfo.interferences);
   if (step?.roleId === "minion-info" && demonSeats.length) {
@@ -568,6 +607,7 @@ export const buildBluffsCueCard = ({
     ? validBluffs.map((role) => role.name).join(" / ")
     : "（未配置伪装）";
   const configuredCard =
+    (!validBluffs.length && findTemplate(libraryCards, "bluffs_empty")) ||
     (libraryCards || []).find((card) => card && card.id === "absent") ||
     (libraryCards || []).find(
       (card) =>
@@ -587,14 +627,17 @@ export const buildBluffsCueCard = ({
         ? "以下角色不在场"
         : rawContent;
   } else {
-    content = "以下三名角色不在场\n（尚未配置恶魔伪装）";
+    content = interpolateCueContent(configuredCard?.content, { bluffs: bluffsText });
   }
 
   const fixedTokenRoles = resolveCueTokenRoles(
     configuredCard?.tokenRoles,
     roles,
   );
-  const mergedRoles = mergeUniqueRoles(validBluffs, fixedTokenRoles);
+  const mergedRoles = mergeUniqueRoles(
+    configuredCard?.showTokens === false ? [] : validBluffs,
+    fixedTokenRoles,
+  );
 
   return makePresetCard({
     id: "demon_bluffs_fullscreen",
@@ -618,6 +661,8 @@ export const buildBluffsCueCard = ({
  * 2) If no card is bound to this role/step, falls back to built-in smart presets.
  */
 export const buildStepPresetCards = ({
+  copyOverrides = {},
+  phase,
   step,
   players = [],
   bluffs = [],
@@ -631,6 +676,7 @@ export const buildStepPresetCards = ({
   night = null,
 }) => {
   if (!step || !step.roleId) return [];
+  if (step.action?.storytellerChooses) return [];
 
   const resolvedNight = resolveStepNight(step, night);
   const ctx = buildStepRuntimeContext({
@@ -655,7 +701,7 @@ export const buildStepPresetCards = ({
       : [];
     const cardRoles = mergeUniqueRoles(
       fixedRoles,
-      lunaticRole ? [lunaticRole] : [],
+      !templateCard || templateCard.showTokens ? [lunaticRole] : [],
     );
     const content = templateCard?.content
       ? interpolateCueContent(templateCard.content, ctx.variables)
@@ -694,17 +740,14 @@ export const buildStepPresetCards = ({
       : [];
     const cardRoles = mergeUniqueRoles(
       fixedRoles,
-      lunaticRole ? [lunaticRole] : [],
+      !templateCard || templateCard.showTokens ? [lunaticRole] : [],
     );
     const displayTarget = noTarget ? "没有选择目标" : attackSeats;
-    const rawTemplate = templateCard?.content
-      ? noTarget
-        ? templateCard.content.replace(/疯子选择了/g, "疯子")
-        : templateCard.content
-      : "";
+    const rawTemplate = templateCard?.content;
     const content = rawTemplate
       ? interpolateCueContent(rawTemplate, {
           ...ctx.variables,
+          lunaticChoice: noTarget ? "" : "选择了",
           lunaticAttackSeats: displayTarget,
         })
       : noTarget
@@ -803,17 +846,45 @@ export const buildStepPresetCards = ({
   if (step.sourceRoleId && step.sourceRoleId !== "marionette")
     matchRoleIds.add(step.sourceRoleId);
 
-  const boundCards = (step.recognitionKey ? [] : libraryCards || []).filter(
+  // An explicit empty list means unlink all. Keep the game's timing and selection
+  // checks below even when a storyteller overrides the default role bindings.
+  const configuredRefs = step.roleId === "eviltwin"
+    ? twinCards(copyOverrides, "first")
+    : step.roleId === "cerenovus" && selection?.followUpNotify?.kind === "cerenovus"
+      ? copyOverrides?.screens?.["cerenovus.followUp"]?.common?.cards
+      : !selection?.followUpNotify && copyOverrides?.screens?.[step.roleId + "." + phase]?.common?.cards;
+  const candidates = configuredRefs
+    ? configuredRefs.map(({ id }) => findTemplate(libraryCards, id)).filter(Boolean)
+    : libraryCards || [];
+  const boundCards = candidates.filter(
     (card) =>
+      (configuredRefs || card.boundRoles?.some((roleId) => matchRoleIds.has(roleId))) &&
+      (step.roleId === "eviltwin" && configuredRefs || !twinTaskIds.has(card.id)) &&
+      !(card.id === "chambermaid_num" && ctx.selectedPlayers.length !== 2) &&
+      card.id !== "bluffs_empty" &&
+      !(step.recognitionKey && (card.id === "absent" || card.content?.includes("{{bluffs}}"))) &&
+      !(step.roleId === "exorcist" &&
+        (card.id === "exorcist_notify_demon") !== (selection?.followUpNotify?.kind === "exorcist")) &&
+      !(step.roleId === "cerenovus" &&
+        (card.id === "mad_as") !== (selection?.followUpNotify?.kind === "cerenovus")) &&
+      !(card.id === "imp_starpass_notify" && !isImpSelfTarget(step, ctx.selectedPlayers[0])) &&
+      !(step.roleId === "librarian" &&
+        card.id === (selection?.librarianZeroOutsiders ? "librarian_info" : "librarian_zero")) &&
+      (step.action?.soloOffer
+        ? card.id === "lilmonsta_offer"
+        : card.id !== "lilmonsta_offer") &&
       !(
         step.roleId === "demon-info" &&
         !ctx.minionSeats.length &&
-        card.content?.includes("{{minionSeats}}")
-      ) &&
-      Array.isArray(card.boundRoles) &&
-      card.boundRoles.some((roleId) => matchRoleIds.has(roleId)),
+        (["minions", "custom_1796916176162_z10s"].includes(card.id) ||
+          card.content?.includes("{{minionSeats}}"))
+      ),
   );
 
+  if (configuredRefs && !boundCards.length) return [];
+  if (step.action?.soloOffer && !boundCards.length) {
+    boundCards.push(projectCards.cards.find((card) => card.id === "lilmonsta_offer"));
+  }
   if (step.roleId === "lunatic" && ctx.variables.lunaticMarionetteSeat && !boundCards.length) {
     boundCards.push(...projectCards.cards.filter((card) => card.boundRoles?.includes("lunatic")));
   }
@@ -829,12 +900,23 @@ export const buildStepPresetCards = ({
     if (fallback) boundCards.push(fallback);
   }
 
-  const buildSnakeCharmerPresetCards = (matchedBoundCards = []) => {
+  const buildSnakeCharmerPresetCards = () => {
     const resolved =
       selection?.followUpNotify?.kind === "snakecharmer"
         ? selection.followUpNotify
         : null;
-    if (!resolved) return [];
+    const screen = activeSnakeScreen(step, selection?.followUpNotify);
+    if (!screen) return [];
+    const templates = screenCards(screen, copyOverrides,
+      phase || (resolvedNight > 1 ? "otherNight" : "firstNight"),
+      [...libraryCards, ...projectCards.cards]);
+    if (!resolved) return templates.map((card, index) => makePresetCard({
+      ...card, sourceCardId: card.id, defaultActive: index === 0,
+      content: interpolateCueContent(card.content, {
+        actorSeat: ctx.variables.actorSeat, targetPlayers: ctx.variables.targetPlayers,
+      }),
+      roles: resolveCueTokenRoles(card.tokenRoles, roles),
+    }));
     const isPhilosopher = step.sourceRoleId === "philosopher";
     const actorIndex =
       typeof resolved.actorIndex === "number"
@@ -861,68 +943,34 @@ export const buildStepPresetCards = ({
 
     if (!newDemonRole?.id) return [];
 
-    const demonTemplate =
-      matchedBoundCards.find(
-        (card) => card.id === "you_are" || card.showTokens,
-      ) || null;
-    const charmerTemplate =
-      matchedBoundCards.find(
-        (card) =>
-          card !== demonTemplate &&
-          Array.isArray(card.tokenRoles) &&
-          card.tokenRoles.includes("snakecharmer"),
-      ) ||
-      matchedBoundCards.find((card) => card !== demonTemplate) ||
-      null;
-
-    const demonAlignText = newDemonAlignment === "good" ? "善良" : "邪恶";
-    const demonAlignColor = getAlignmentColor(newDemonAlignment);
-    const charmerAlignText = newCharmerAlignment === "evil" ? "邪恶" : "善良";
-    const charmerAlignColor = getAlignmentColor(newCharmerAlignment);
-    const charmerRoleName =
-      newCharmerRole?.name || (isPhilosopher ? "哲学家" : "舞蛇人");
-    const isSnakeCharmerRole =
-      !newCharmerRole?.id || newCharmerRole.id === "snakecharmer";
-    const actorSeat =
-      actorIndex >= 0
-        ? formatSeat(players, actorIndex)
-        : `原${charmerRoleName}`;
-    const targetSeat =
-      targetIndex >= 0 ? formatSeat(players, targetIndex) : "原恶魔";
-    const sourceLabel = charmerRoleName;
-    const badge = matchedBoundCards.length ? "角色绑定" : "本步推荐";
-
-    const newDemonCard = makePresetCard({
-      id: demonTemplate?.id || "snakecharmer_new_demon",
-      sourceCardId: demonTemplate?.id || "",
-      title: demonTemplate?.title || "新恶魔通知",
-      content: `你现在是<span style="color: ${demonAlignColor}">${demonAlignText}</span>的\n<span style="color: ${demonAlignColor}">${newDemonRole.name}</span>`,
-      icon: demonTemplate?.icon || "🎭",
-      fontSize: demonTemplate?.fontSize || 52,
-      roles: [newDemonRole],
-      storytellerNote: `展示给原${sourceLabel}（${actorSeat}），现为${demonAlignText}的${newDemonRole.name}`,
-      badge,
-      defaultActive: true,
-    });
-    const oldDemonCard = makePresetCard({
-      id: charmerTemplate?.id || "snakecharmer_old_demon",
-      sourceCardId: charmerTemplate?.id || "",
-      title: isSnakeCharmerRole
-        ? charmerTemplate?.title || "中毒的舞蛇人"
-        : `中毒的${charmerRoleName}`,
-      content: `你现在是<span style="color: ${charmerAlignColor}">${charmerAlignText}</span>的\n<span style="color: ${charmerAlignColor}">${charmerRoleName}</span>`,
-      icon: charmerTemplate?.icon || "🐍",
-      fontSize: charmerTemplate?.fontSize || 48,
-      roles: newCharmerRole ? [newCharmerRole] : [],
-      storytellerNote: `唤醒原恶魔（${targetSeat}）展示，现为${charmerAlignText}且中毒的${charmerRoleName}`,
-      badge,
-      defaultActive: true,
-    });
-
-    if (resolved.stage === "newDemon") {
-      return [newDemonCard];
-    }
-    return [oldDemonCard];
+    const toNewDemon = resolved.stage === "newDemon";
+    const role = toNewDemon ? newDemonRole : newCharmerRole;
+    const alignment = toNewDemon ? newDemonAlignment : newCharmerAlignment;
+    const charmerName = newCharmerRole?.name || (isPhilosopher ? "哲学家" : "舞蛇人");
+    const roleName = role?.name || charmerName;
+    const alignmentName = alignment === "evil" ? "邪恶" : "善良";
+    const actorSeat = actorIndex >= 0 ? formatSeat(players, actorIndex) : `原${charmerName}`;
+    const targetSeat = targetIndex >= 0 ? formatSeat(players, targetIndex) : "原恶魔";
+    return templates.map((card, index) => makePresetCard({
+      ...card,
+      sourceCardId: card.id,
+      title: !toNewDemon && card.title === "中毒的舞蛇人"
+        ? `中毒的${charmerName}`
+        : card.title,
+      content: interpolateCueContent(card.content, {
+        ...ctx.variables,
+        ...alignedVariables(alignment, roleName, toNewDemon ? actorSeat : targetSeat),
+      }),
+      roles: mergeUniqueRoles(
+        card.showTokens ? [role] : [],
+        resolveCueTokenRoles(card.tokenRoles, roles),
+      ),
+      storytellerNote: toNewDemon
+        ? `展示给原${charmerName}（${actorSeat}），现为${alignmentName}的${roleName}`
+        : `唤醒原恶魔（${targetSeat}）展示，现为${alignmentName}且中毒的${roleName}`,
+      badge: "角色绑定",
+      defaultActive: index === 0,
+    }));
   };
 
   if (boundCards.length) {
@@ -1032,7 +1080,7 @@ export const buildStepPresetCards = ({
       }
     }
     if (step.roleId === "snakecharmer") {
-      return buildSnakeCharmerPresetCards(boundCards);
+      return buildSnakeCharmerPresetCards();
     }
     if (step.roleId === "fanggu") {
       const followUp =
@@ -1211,6 +1259,17 @@ export const buildStepPresetCards = ({
     }
 
     const orderedCards = [...boundCards];
+    if (step.roleId === "chambermaid" && ctx.selectedPlayers.length === 2) {
+      const info = calculateChambermaidInfo({
+        players,
+        targetIndexes: ctx.selectedPlayers,
+        wokePlayerIndexes: wokeTonightPlayerIndexes,
+        roles,
+      });
+      ctx.variables.answer = String(info.count);
+      const index = orderedCards.findIndex((card) => card.id === "chambermaid_num");
+      if (index > 0) orderedCards.unshift(...orderedCards.splice(index, 1));
+    }
 
     if (step.roleId === "lunatic") {
       const nonTravelers = players.filter(
@@ -1291,12 +1350,19 @@ export const buildStepPresetCards = ({
 
     const builtBoundCards = orderedCards.map((card) => {
       let dynamicRoles = card.showTokens ? ctx.contextRoles : [];
-      if (
-        card.showTokens &&
-        step.roleId === "eviltwin" &&
-        card.id === "eviltwin_to_good"
-      ) {
-        dynamicRoles = evilTwinRole ? [evilTwinRole] : [];
+      let variables = ctx.variables;
+      if (step.roleId === "eviltwin") {
+        const toTwin = isForOpposingTwin(card.id);
+        if (toTwin && card.showTokens) dynamicRoles = evilTwinRole ? [evilTwinRole] : [];
+        const index = toTwin ? step.sourcePlayerIndex : getEvilTwinPlayerIndex(players);
+        const player = players[index];
+        if (player?.role) {
+          const seat = formatSeat(players, index);
+          variables = {
+            ...variables, targetPlayers: seat,
+            ...alignedVariables(getPlayerAlignment(player, roles), player.role.name, seat),
+          };
+        }
       }
       const fixedRoles = resolveCueTokenRoles(card.tokenRoles, roles);
       const cardRoles = mergeUniqueRoles(dynamicRoles, fixedRoles);
@@ -1311,27 +1377,13 @@ export const buildStepPresetCards = ({
           .replace("{{targetRole}}", "{{goodRole}}")
           .replace("（点击编辑填假角色）", "{{evilRole}}");
       }
-      if (
-        step.roleId === "sage" &&
-        card.id === "sage_info" &&
-        ctx.variables.sageSeats &&
-        typeof rawContent === "string" &&
-        !rawContent.includes("{{sageSeats}}")
-      ) {
-        rawContent = `<span style="color: #d8b26e">${ctx.variables.sageSeats}</span>\n${rawContent}`;
-      }
       return makePresetCard({
         id: card.id,
         sourceCardId: card.id,
         title: card.title,
-        content: interpolateCueContent(rawContent, ctx.variables),
+        content: interpolateCueContent(rawContent, variables),
         icon: card.icon || "🃏",
-        fontSize:
-          step.roleId === "sage" &&
-          card.id === "sage_info" &&
-          ctx.variables.sageSeats
-            ? Math.min(card.fontSize || 52, 48)
-            : card.fontSize || 52,
+        fontSize: card.fontSize || 52,
         roles: cardRoles,
         storytellerNote: ctx.storytellerNote,
         badge: "角色绑定",
@@ -1498,19 +1550,31 @@ export const buildStepPresetCards = ({
     }
 
     case "cerenovus": {
-      const targetText = selectedPlayers.length
-        ? `被洗脑目标：${formatSeat(players, selectedPlayers[0])}`
+      const followUp =
+        selection?.followUpNotify?.kind === "cerenovus"
+          ? selection.followUpNotify
+          : null;
+      if (!followUp) break;
+      const role =
+        (followUp.characterId && roles?.get(followUp.characterId)) ||
+        selectedRole;
+      const targetIdx =
+        Number.isInteger(followUp.targetIndex) && followUp.targetIndex >= 0
+          ? followUp.targetIndex
+          : selectedPlayers[0];
+      const targetText = Number.isInteger(targetIdx) && targetIdx >= 0
+        ? `唤醒${formatSeat(players, targetIdx)}`
         : "可在魔典中先点选目标与角色，会自动生成带圆牌的洗脑卡";
       cards.push(
         makePresetCard({
           id: "cerenovus_mad",
           title: "洗脑师提示",
-          content: selectedRole
-            ? `你被洗脑为：\n<span style="color: #d89454">${selectedRole.name}</span>`
+          content: role
+            ? `你被洗脑为：\n<span style="color: #d89454">${role.name}</span>`
             : "你被洗脑为：\n（请编辑填写善良角色）",
           icon: "🧠",
           fontSize: 52,
-          roles: selectedRole ? [selectedRole] : [],
+          roles: role ? [role] : [],
           storytellerNote: targetText,
         }),
       );
@@ -1538,7 +1602,7 @@ export const buildStepPresetCards = ({
     }
 
     case "snakecharmer": {
-      cards.push(...buildSnakeCharmerPresetCards([]));
+      cards.push(...buildSnakeCharmerPresetCards());
       break;
     }
 
@@ -1686,7 +1750,7 @@ export const buildStepPresetCards = ({
         makePresetCard({
           id: `${step.roleId}_num`,
           title: `${step.roleName}数字`,
-          content: `<span style="color: #d8b26e">0</span>`,
+          content: `<span style="color: #d8b26e">${ctx.variables.answer}</span>`,
           icon: "🔢",
           fontSize: 60,
           storytellerNote: note || "可点击“编辑此卡”修改最终数字后全屏亮牌",

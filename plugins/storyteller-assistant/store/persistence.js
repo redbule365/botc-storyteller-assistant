@@ -67,6 +67,9 @@ export default (store) => {
     "storyteller/setMadnessSelectionKey",
     "storyteller/setAlsaahirPanelOpen",
     "storyteller/setArtistPanelOpen",
+    "storyteller/setDayInfoPanel",
+    "storyteller/setJugglerDraftGuesses",
+    "storyteller/setJugglerPickRequest",
     "storyteller/setAmnesiacPanelOpen",
     "storyteller/setTinkerPanelOpen",
     "storyteller/setMoonchildPanelOpen",
@@ -143,6 +146,9 @@ export default (store) => {
       delete persisted.slayerSelection;
       delete persisted.alsaahirPanelOpen;
       delete persisted.artistPanelOpen;
+      delete persisted.dayInfoPanel;
+      delete persisted.jugglerDraftGuesses;
+      delete persisted.jugglerPickRequest;
       delete persisted.amnesiacPanelOpen;
       delete persisted.tinkerPanelOpen;
       delete persisted.moonchildPanelOpen;

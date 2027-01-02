@@ -3,6 +3,7 @@ import { library } from "@fortawesome/fontawesome-svg-core";
 import { fas } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import CopyAdminApp from "./CopyAdminApp";
+import { faVortoxCyclone } from "../../../src/icons/customIcons";
 
 const iconNames = [
   "AddressCard",
@@ -48,7 +49,7 @@ const iconNames = [
   "UserFriends",
 ];
 
-library.add(...iconNames.map((name) => fas["fa" + name]));
+library.add(...iconNames.map((name) => fas["fa" + name]), faVortoxCyclone);
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 Vue.config.productionTip = false;
 

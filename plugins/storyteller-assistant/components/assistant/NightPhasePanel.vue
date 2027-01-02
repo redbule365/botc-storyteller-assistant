@@ -113,11 +113,10 @@
           <button
             v-if="!arbitraryDeathWindowInfo.pendingIndexes.length"
             type="button"
-            class="hub-btn secondary grow"
+            class="hub-btn safe grow"
             :disabled="arbitraryDeathWindowInfo.noDeathConfirmed"
             @click="confirmArbitraryNoDeath"
           >
-            <font-awesome-icon icon="check" />
             <span>
               {{
                 arbitraryDeathWindowInfo.noDeathConfirmed
@@ -214,15 +213,50 @@
         </div>
       </div>
 
-      <div v-if="votingInfo" class="tb-info-helper">
-        <div class="tb-info-headline">
-          {{
-            copyText("helperVotingHeadline", {
-              roleLabel:
-                currentStep.roleId === "flowergirl" ? "恶魔投票" : "爪牙提名",
-              result: votingInfo.result,
-            })
-          }}
+      <!-- Concise Status Badges -->
+      <template v-if="snakeCopy">
+        <div v-if="snakeCopy.alert" class="alert-pill compact" :class="arbitraryInfoTone">
+          <font-awesome-icon icon="exclamation-triangle" />
+          <SeatText :text="snakeCopy.alert" />
+        </div>
+      </template>
+      <div
+        v-else-if="currentStep.informationPolicy === 'false'"
+        class="alert-pill danger compact"
+      >
+        <font-awesome-icon icon="vortox-cyclone" />
+        <span>{{ copyText("vortoxAlert") }}</span>
+      </div>
+      <div
+        v-else-if="
+          currentStep.informationPolicy === 'arbitrary' &&
+          !['drunk', 'marionette'].includes(currentStep.sourceRoleId)
+        "
+        class="alert-pill compact"
+        :class="arbitraryInfoTone"
+      >
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>{{ copyText('abnormalStatusAlert') }}</span>
+      </div>
+      <div
+        v-else-if="currentStep.abilityActive === false"
+        class="alert-pill warning compact"
+      >
+        <font-awesome-icon icon="exclamation-triangle" />
+        <span>{{ copyText("inactiveAbilityAlert") }}</span>
+      </div>
+
+      <div
+        v-if="
+          votingInfo &&
+          (votingInfo.headline ||
+            votingInfo.details.length ||
+            votingInfo.warnings.length)
+        "
+        class="tb-info-helper"
+      >
+        <div v-if="votingInfo.headline" class="tb-info-headline">
+          <SeatText :text="votingInfo.headline" />
         </div>
         <div
           v-for="line in votingInfo.details"
@@ -239,32 +273,6 @@
           <font-awesome-icon icon="exclamation-triangle" />
           <SeatText :text="warning" />
         </div>
-      </div>
-      <!-- Concise Status Badges -->
-      <div
-        v-else-if="currentStep.informationPolicy === 'false'"
-        class="alert-pill danger compact"
-      >
-        <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ copyText("vortoxAlert") }}</span>
-      </div>
-      <div
-        v-else-if="
-          currentStep.informationPolicy === 'arbitrary' &&
-          !['drunk', 'marionette'].includes(currentStep.sourceRoleId)
-        "
-        class="alert-pill compact"
-        :class="arbitraryInfoAlert.tone"
-      >
-        <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ copyText(arbitraryInfoAlert.copyKey) }}</span>
-      </div>
-      <div
-        v-else-if="currentStep.abilityActive === false"
-        class="alert-pill warning compact"
-      >
-        <font-awesome-icon icon="exclamation-triangle" />
-        <span>{{ copyText("inactiveAbilityAlert") }}</span>
       </div>
 
       <!-- Xaan Status Info -->
@@ -383,6 +391,9 @@
         class="step-reminder"
         :text="displayStepReminder"
       />
+
+      <SeatText v-if="snakeCopy && snakeCopy.hint" tag="p" class="tb-info-detail" :text="snakeCopy.hint" />
+      <SeatText v-else-if="customStepHint" tag="p" class="tb-info-detail" :text="customStepHint" />
 
       <!-- Teensyville (NGJ & LUF) Night Helper -->
       <div v-if="teensyNightHelper" class="tb-info-helper">
@@ -568,11 +579,7 @@
             >
               <font-awesome-icon icon="id-badge" />
               <span>
-                {{
-                  selectedActionCharacterName
-                    ? `角色：${selectedActionCharacterName}`
-                    : "选择角色"
-                }}
+                {{ selectedActionCharacterName || "选择角色" }}
               </span>
             </button>
           </div>
@@ -1017,7 +1024,8 @@
                   :class="selectedActionCharacterName ? 'primary' : 'secondary'"
                   @click="$emit('open-character-choice')"
                 >
-                  {{ selectedActionCharacterName || "选择恶魔" }}
+                  <font-awesome-icon icon="id-badge" />
+                  <span>{{ selectedActionCharacterName || "选择恶魔" }}</span>
                 </button>
               </div>
               <div
@@ -1032,6 +1040,7 @@
                   :class="engineerMinionName(idx) ? 'primary' : 'secondary'"
                   @click="$emit('open-character-choice', idx)"
                 >
+                  <font-awesome-icon icon="id-badge" />
                   <SeatText
                     :text="`${formatPlayerLabel(seat)} · ${
                       engineerMinionName(idx) || '选择爪牙'
@@ -1053,7 +1062,8 @@
                 :class="selectedActionCharacterName ? 'primary' : 'secondary'"
                 @click="$emit('open-character-choice')"
               >
-                {{ selectedActionCharacterName || "选择镇民" }}
+                <font-awesome-icon icon="id-badge" />
+                <span>{{ selectedActionCharacterName || "选择镇民" }}</span>
               </button>
             </div>
 
@@ -1296,10 +1306,6 @@
               v-if="isCurrentArbitraryDemonKillStep"
               class="arbitrary-demon-decision"
             >
-              <div class="inline-prompt arbitrary-prompt">
-                <font-awesome-icon icon="bolt" />
-                <span>{{ copyText("nightArbitraryDemonPrompt") }}</span>
-              </div>
               <div class="hub-actions compact">
                 <button
                   type="button"
@@ -1373,10 +1379,14 @@
               <button
                 v-for="role in alchemistChoices"
                 :key="role.id"
+                type="button"
                 class="hub-btn grow"
                 :class="currentSelection.characterId === role.id ? 'primary' : 'secondary'"
                 @click="$store.commit('storyteller/setSelectionCharacter', { stepId: currentStep.id, characterId: role.id })"
-              >{{ role.name }}</button>
+              >
+                <font-awesome-icon icon="id-badge" />
+                <span>{{ role.name }}</span>
+              </button>
             </div>
             <div v-else-if="currentStep.action.characters"
               class="char-pick-row"
@@ -1407,15 +1417,8 @@
                 "
                 @click="$emit('open-character-choice')"
               >
-                <span>
-                  {{
-                    selectedActionCharacterName
-                      ? `角色：${selectedActionCharacterName}`
-                      : currentStep.roleId === "cerenovus"
-                      ? "选择角色"
-                      : "选择目标角色"
-                  }}
-                </span>
+                <font-awesome-icon icon="id-badge" />
+                <span>{{ characterChoiceLabel }}</span>
               </button>
             </div>
           </template>
@@ -1550,7 +1553,8 @@ import {
   getShabalothRegurgitateCandidates,
 } from "../../engine/roles/bmrDemons";
 import { getWidowKnowsPlayerIndex } from "../../engine/roles/widow";
-import { resolveUiCopy } from "../../copy/storage";
+import { liveSnakeCopy } from "../../copy/nightScreens";
+import { resolveStepHint, resolveUiCopy } from "../../copy/storage";
 
 const teamLabels = {
   townsfolk: "镇",
@@ -1576,8 +1580,9 @@ export default {
   directives: {
     fitRoleTitle: {
       inserted(el) {
-        const text = el.firstElementChild;
         const fit = () => {
+          const text = el.firstElementChild;
+          if (!text || !el.isConnected) return;
           text.style.fontSize = "1em";
           text.style.whiteSpace = "nowrap";
           text.style.display = "inline-block";
@@ -1600,8 +1605,10 @@ export default {
         el._fitRoleTitle = schedule;
         el._roleTitleObserver = new ResizeObserver(schedule);
         el._roleTitleObserver.observe(el);
-        el._roleTitleObserver.observe(el.parentElement);
-        document.fonts.addEventListener("loadingdone", schedule);
+        if (el.parentElement) {
+          el._roleTitleObserver.observe(el.parentElement);
+        }
+        document.fonts?.addEventListener?.("loadingdone", schedule);
         schedule();
       },
       componentUpdated(el) {
@@ -1610,7 +1617,7 @@ export default {
       unbind(el) {
         el._roleTitleObserver?.disconnect();
         cancelAnimationFrame(el._roleTitleFrame);
-        document.fonts.removeEventListener("loadingdone", el._fitRoleTitle);
+        document.fonts?.removeEventListener?.("loadingdone", el._fitRoleTitle);
       },
     },
   },
@@ -1675,14 +1682,33 @@ export default {
       }
       return getWidowKnowsPlayerIndex(this.players, this.roles);
     },
+    snakeCopy() {
+      return liveSnakeCopy(this.currentStep, this.followUpNotify, this.storyteller,
+        this.players, this.roles, this.formatPlayerLabel);
+    },
+    customStepHint() {
+      if (this.snakeCopy || this.followUpNotify || !this.currentStep?.roleId) {
+        return "";
+      }
+      const actorIdx = this.currentStep.actorIndexes?.[0];
+      const actor =
+        Number.isInteger(actorIdx) && this.players[actorIdx]
+          ? this.formatPlayerLabel(actorIdx)
+          : "";
+      return resolveStepHint(
+        this.storyteller.copyOverrides,
+        this.currentStep.roleId,
+        this.storyteller.phase,
+        actor ? { actor } : undefined,
+      );
+    },
     displayStepTitle() {
       if (this.followUpNotify?.kind === "exorcist") {
         return this.copyText("nightFollowUpExorcistTitle");
       }
-      if (this.followUpNotify?.kind === "snakecharmer") {
-        return this.followUpNotify.stage === "newDemon"
-          ? this.copyText("nightFollowUpSnakeCharmerNewDemonTitle")
-          : this.copyText("nightFollowUpSnakeCharmerOldDemonTitle");
+      if (this.snakeCopy) return this.snakeCopy.title;
+      if (this.followUpNotify?.kind === "cerenovus") {
+        return this.copyText("nightFollowUpCerenovusTitle");
       }
       if (this.followUpNotify?.kind === "nightwatchman") {
         return this.copyText("nightFollowUpNightwatchmanTitle");
@@ -1708,6 +1734,12 @@ export default {
           this.roles.get(this.followUpNotify.newCharmerRoleId) ||
           this.players[this.followUpNotify.targetIndex]?.role;
         return charmerRole?.team || "townsfolk";
+      }
+      if (this.followUpNotify?.kind === "cerenovus") {
+        return (
+          this.players[this.followUpNotify.targetIndex]?.role?.team ||
+          "townsfolk"
+        );
       }
       if (this.followUpNotify?.kind === "nightwatchman") {
         return (
@@ -1742,34 +1774,21 @@ export default {
           actor: actorLabel,
         });
       }
-      if (this.followUpNotify?.kind === "snakecharmer") {
-        if (this.followUpNotify.stage === "newDemon") {
-          const actorLabel = this.formatPlayerLabel(
-            this.followUpNotify.actorIndex,
-          );
-          const alignText =
-            this.followUpNotify.newDemonAlignment === "good" ? "善良" : "邪恶";
-          const demonRole =
-            this.roles.get(this.followUpNotify.newDemonRoleId) ||
-            this.players[this.followUpNotify.actorIndex]?.role;
-          return this.copyText("nightFollowUpSnakeCharmerNewDemonReminder", {
-            actor: actorLabel,
-            alignment: alignText,
-            roleName: demonRole?.name || "恶魔",
-          });
-        }
+      if (this.snakeCopy) return this.snakeCopy.guide;
+      if (this.followUpNotify?.kind === "cerenovus") {
         const targetLabel = this.formatPlayerLabel(
           this.followUpNotify.targetIndex,
         );
-        const alignText =
-          this.followUpNotify.newCharmerAlignment === "evil" ? "邪恶" : "善良";
-        const charmerRole =
-          this.roles.get(this.followUpNotify.newCharmerRoleId) ||
-          this.players[this.followUpNotify.targetIndex]?.role;
-        const roleName = charmerRole?.name || "舞蛇人";
-        return this.copyText("nightFollowUpSnakeCharmerOldDemonReminder", {
+        const actorLabel = this.formatPlayerLabel(
+          this.followUpNotify.actorIndex,
+        );
+        const roleName =
+          this.roles.get(this.followUpNotify.characterId)?.name ||
+          this.selectedActionCharacterName ||
+          "";
+        return this.copyText("nightFollowUpCerenovusReminder", {
           target: targetLabel,
-          alignment: alignText,
+          actor: actorLabel,
           roleName,
         });
       }
@@ -1865,6 +1884,13 @@ export default {
         return (
           this.roles.get(this.followUpNotify.newCharmerRoleId) ||
           this.players[this.followUpNotify.targetIndex]?.role ||
+          null
+        );
+      }
+      if (this.followUpNotify?.kind === "cerenovus") {
+        return (
+          this.players[this.followUpNotify.targetIndex]?.role ||
+          this.roles.get("cerenovus") ||
           null
         );
       }
@@ -1992,35 +2018,25 @@ export default {
     actorSeatSummary() {
       if (!this.currentStep) return "";
       if (this.followUpNotify?.kind === "exorcist") {
-        return `唤醒恶魔：${this.formatPlayerLabel(
-          this.followUpNotify.targetIndex,
-        )}`;
+        return this.formatPlayerLabel(this.followUpNotify.targetIndex);
       }
       if (this.followUpNotify?.kind === "snakecharmer") {
-        if (this.followUpNotify.stage === "newDemon") {
-          return `告知新恶魔：${this.formatPlayerLabel(
-            this.followUpNotify.actorIndex,
-          )}`;
-        }
-        return `唤醒原恶魔：${this.formatPlayerLabel(
-          this.followUpNotify.targetIndex,
-        )}`;
+        const index =
+          this.followUpNotify.stage === "newDemon"
+            ? this.followUpNotify.actorIndex
+            : this.followUpNotify.targetIndex;
+        return this.formatPlayerLabel(index);
       }
-      if (this.followUpNotify?.kind === "nightwatchman") {
-        return `唤醒玩家：${this.formatPlayerLabel(
-          this.followUpNotify.targetIndex,
-        )}`;
+      if (
+        this.followUpNotify?.kind === "cerenovus" ||
+        this.followUpNotify?.kind === "nightwatchman" ||
+        this.followUpNotify?.kind === "fanggu"
+      ) {
+        return this.formatPlayerLabel(this.followUpNotify.targetIndex);
       }
       if (this.followUpNotify?.kind === "widow") {
         const knowsIndex = this.widowNotifyTargetIndex;
-        return knowsIndex >= 0
-          ? `唤醒善良玩家：${this.formatPlayerLabel(knowsIndex)}`
-          : "请选择善良玩家";
-      }
-      if (this.followUpNotify?.kind === "fanggu") {
-        return `唤醒新方古：${this.formatPlayerLabel(
-          this.followUpNotify.targetIndex,
-        )}`;
+        return knowsIndex >= 0 ? this.formatPlayerLabel(knowsIndex) : "";
       }
       const indexes =
         this.currentStep.actorIndexes && this.currentStep.actorIndexes.length
@@ -2126,6 +2142,7 @@ export default {
       return info.recommendation || "";
     },
     confirmPromptText() {
+      if (this.currentStep?.action?.soloOffer) return "今晚是否照看小怪宝？";
       if (this.currentStep?.roleId === "gossip") {
         const note = (this.storyteller.gossipNote || "").trim();
         return note || this.copyText("gossipPrompt");
@@ -2143,18 +2160,10 @@ export default {
     confirmUseIcon() {
       return this.currentStep?.action?.confirmUseIcon || "";
     },
-    arbitraryInfoAlert() {
-      const status = this.currentStep?.healthStatus;
-      if (status === "poisoned") {
-        return { copyKey: "poisonedAlert", tone: "danger" };
-      }
-      if (status === "drunk") {
-        return { copyKey: "drunkAlert", tone: "warning" };
-      }
-      return {
-        copyKey: "drunkPoisonAlert",
-        tone: status === "both" ? "danger" : "warning",
-      };
+    arbitraryInfoTone() {
+      return ["poisoned", "both"].includes(this.currentStep?.healthStatus)
+        ? "danger"
+        : "warning";
     },
     shugenjaDirections() {
       return SHUGENJA_DIRECTIONS;
@@ -2242,6 +2251,7 @@ export default {
     },
     showInteractiveCard() {
       if (!this.currentStep) return false;
+      if (this.currentStep.action?.soloOffer) return true;
       if (this.followUpNotify) {
         return this.followUpNotify.kind === "widow";
       }
@@ -2829,6 +2839,14 @@ export default {
     selectedActionCharacterName() {
       const role = this.roles.get(this.currentSelection.characterId);
       return role ? role.name : "";
+    },
+    characterChoiceLabel() {
+      const name = this.selectedActionCharacterName;
+      if (name) return name;
+      return this.currentStep.roleId === "pithag" ||
+        this.currentStep.roleId === "cerenovus"
+        ? "选择角色"
+        : "选择目标角色";
     },
     isCurrentStepSkipDisabled() {
       return ["lilmonsta-hold", "bountyhunter-evil"].includes(

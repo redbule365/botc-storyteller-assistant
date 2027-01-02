@@ -304,10 +304,8 @@ export default {
       const isTarget = !vote && selectedTargets.includes(index);
       const isRefDemon =
         !deferStepHighlight &&
-        ((referenceHighlight.team === "demon" &&
-          referenceHighlight.playerIndexes.includes(index)) ||
-          (referenceHighlight.team === "empath-neighbors" &&
-            (referenceHighlight.evilPlayerIndexes || []).includes(index)));
+        referenceHighlight.team === "demon" &&
+        referenceHighlight.playerIndexes.includes(index);
       const isRefMinion =
         !deferStepHighlight &&
         referenceHighlight.team === "minion" &&
@@ -334,12 +332,13 @@ export default {
       return {
         "storyteller-current": isCurrent,
         "storyteller-ref-demon": isRefDemon,
-        "storyteller-ref-minion": isRefMinion,
+        "storyteller-ref-minion": isRefMinion && !referenceHighlight.spotlightOnly,
         "storyteller-dimmed": isDimmed,
         "storyteller-dimmed-locked": isDimmedLocked,
         "storyteller-selectable": isSelectable,
         "storyteller-token-locked": isTokenLocked && !isSelectable,
         "storyteller-target": isTarget,
+        "storyteller-voting-mode": Boolean(vote),
         "storyteller-voted":
           isStorytellerPrivate && !!vote && vote.voterKeys.includes(playerKey),
         "storyteller-voteless":

@@ -65,7 +65,10 @@ const clean = (id) => id.toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
 const editionJSONbyId = new Map(
   editionJSON.map((edition) => [edition.id, edition]),
 );
-const rolesJSONbyId = new Map(rolesJSON.map((role) => [role.id, role]));
+const rawRolesJSONbyId = new Map(rolesJSON.map((role) => [role.id, role]));
+let rolesJSONbyId = new Map(
+  rolesJSON.map((role) => [role.id, localizeRole(role)]),
+);
 const fabled = new Map(fabledJSON.map((role) => [role.id, role]));
 
 // jinxes
@@ -462,7 +465,7 @@ const store = new Vuex.Store({
         )
         // default empty icons and placeholders, clean up firstNight / otherNight
         .map((role) => {
-          if (rolesJSONbyId.get(role.id)) return role;
+          if (rawRolesJSONbyId.get(role.id)) return role;
           role.imageAlt = // map team to generic icon
             {
               townsfolk: "good",
@@ -498,6 +501,7 @@ const store = new Vuex.Store({
           .filter(
             (r) => r.team === "traveler" && !roles.some((i) => i.id === r.id),
           )
+          .map((role) => localizeRole(role))
           .map((role) => [role.id, role]),
       );
     },
@@ -517,16 +521,23 @@ const store = new Vuex.Store({
       state.modals.edition = false;
     },
     refreshRoleLocalizations(state) {
+      rolesJSONbyId = new Map(
+        rolesJSON.map((role) => [role.id, localizeRole(role)]),
+      );
       const refreshMap = (map) => {
         let changed = false;
         const next = new Map();
         map.forEach((role, id) => {
-          const base = rolesJSONbyId.get(id) || role;
+          const base = rawRolesJSONbyId.get(id) || role;
           const localized = localizeRole(base);
-          if (role.ability !== localized.ability) {
+          if (
+            role.ability !== localized.ability ||
+            role.name !== localized.name
+          ) {
             changed = true;
             next.set(id, {
               ...role,
+              name: localized.name,
               ability: localized.ability,
             });
           } else {
@@ -548,16 +559,24 @@ const store = new Vuex.Store({
           if (player.role && player.role.id) {
             const updated =
               state.roles.get(player.role.id) ||
-              state.otherTravelers.get(player.role.id);
-            if (updated && player.role.ability !== updated.ability) {
+              state.otherTravelers.get(player.role.id) ||
+              rolesJSONbyId.get(player.role.id);
+            if (
+              updated &&
+              (player.role.ability !== updated.ability ||
+                player.role.name !== updated.name)
+            ) {
               player.role = updated;
             }
           }
           if (player.gainedRole && player.gainedRole.id) {
-            const updatedGained = state.roles.get(player.gainedRole.id);
+            const updatedGained =
+              state.roles.get(player.gainedRole.id) ||
+              rolesJSONbyId.get(player.gainedRole.id);
             if (
               updatedGained &&
-              player.gainedRole.ability !== updatedGained.ability
+              (player.gainedRole.ability !== updatedGained.ability ||
+                player.gainedRole.name !== updatedGained.name)
             ) {
               player.gainedRole = updatedGained;
             }

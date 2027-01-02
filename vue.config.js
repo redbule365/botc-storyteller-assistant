@@ -290,12 +290,29 @@ module.exports = {
     host: "0.0.0.0",
     setupMiddlewares(middlewares, devServer) {
       if (devServer && fs.existsSync(assistantCopyMiddlewarePath)) {
-        const {
-          createCopyAdminMiddleware,
-        } = require(assistantCopyMiddlewarePath);
+        let cachedMtime = 0;
+        let cachedHandler = null;
+        const loadHandler = () => {
+          const stat = fs.statSync(assistantCopyMiddlewarePath);
+          if (!cachedHandler || stat.mtimeMs !== cachedMtime) {
+            delete require.cache[require.resolve(assistantCopyMiddlewarePath)];
+            const {
+              createCopyAdminMiddleware,
+            } = require(assistantCopyMiddlewarePath);
+            cachedHandler = createCopyAdminMiddleware();
+            cachedMtime = stat.mtimeMs;
+          }
+          return cachedHandler;
+        };
+        loadHandler();
         middlewares.unshift({
           name: "storyteller-copy-admin-api",
-          middleware: createCopyAdminMiddleware(),
+          middleware: (req, res, next) => {
+            if ((req.url || "").startsWith("/__storyteller_copy_api/")) {
+              return loadHandler()(req, res, next);
+            }
+            return next();
+          },
         });
       }
       return middlewares;

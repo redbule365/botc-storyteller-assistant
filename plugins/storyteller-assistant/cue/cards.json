@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-29T15:49:19.888Z",
+  "updatedAt": "2027-01-01T19:34:43.636Z",
   "cards": [
     {
       "id": "custom_1796916176162_z10s",
@@ -13,7 +13,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "demon",
@@ -31,7 +31,7 @@
     {
       "id": "custom_1796885407826_3r5y",
       "title": "洗脑",
-      "content": "选择一名玩家\n并洗脑成某<span style=\"color: #4b7db4\">善良角色</span>",
+      "content": "选择<span style=\"color: #d89454\">一名玩家</span>\n并洗脑成某<span style=\"color: #4b7db4\">善良角色</span>",
       "icon": "🧠",
       "fontSize": 48,
       "boundRoles": [
@@ -52,12 +52,12 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "you_are",
       "title": "你的新角色",
-      "content": "你现在是<span style=\"color: #d64545\">邪恶</span>的<span style=\"color: #d64545\">{{targetRole}}</span>",
+      "content": "你现在是{{alignment}}的\n{{alignedRole}}",
       "icon": "🎭",
       "fontSize": 54,
       "boundRoles": [
@@ -137,7 +137,7 @@
     {
       "id": "mathematician_num",
       "title": "数学家数字",
-      "content": "<span style=\"color: #d8b26e\">0</span>",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
       "icon": "🔢",
       "fontSize": 60,
       "boundRoles": [
@@ -163,7 +163,7 @@
     {
       "id": "sage_info",
       "title": "贤者信息",
-      "content": "其中一名是杀死你的恶魔",
+      "content": "{{sageSeats}}\n其中一名是杀死你的恶魔",
       "icon": "🦉",
       "fontSize": 52,
       "boundRoles": [
@@ -226,22 +226,20 @@
     {
       "id": "custom_1796883999433_8jbl",
       "title": "中毒的舞蛇人",
-      "content": "你现在是<span style=\"color: #4b7db4\">善良</span>的<span style=\"color: #4b7db4\">舞蛇人</span>",
+      "content": "你现在是{{alignment}}的\n{{alignedRole}}",
       "icon": "🐍",
       "fontSize": 48,
       "boundRoles": [
         "snakecharmer"
       ],
-      "showTokens": false,
-      "tokenRoles": [
-        "snakecharmer"
-      ],
-      "isDefault": false
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
     },
     {
       "id": "mad_as",
       "title": "洗脑提示",
-      "content": "你被洗脑为\n<span style=\"color: #d89454\">{{targetRole}}</span>",
+      "content": "你被洗脑成<span style=\"color: #d89454\">{{targetRole}}</span>",
       "icon": "🧠",
       "fontSize": 48,
       "boundRoles": [
@@ -307,7 +305,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "custom_1774284917806",
@@ -342,7 +340,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "washerwoman_info",
@@ -355,7 +353,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "librarian_info",
@@ -368,7 +366,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "librarian_zero",
@@ -381,7 +379,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "investigator_info",
@@ -394,7 +392,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "chef_num",
@@ -407,7 +405,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "empath_num",
@@ -420,7 +418,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "fortuneteller_yes",
@@ -433,7 +431,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "fortuneteller_no",
@@ -446,7 +444,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "undertaker_info",
@@ -459,7 +457,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "ravenkeeper_info",
@@ -472,7 +470,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "flowergirl_yes",
@@ -485,7 +483,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "flowergirl_no",
@@ -498,7 +496,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "juggler_num",
@@ -526,7 +524,7 @@
       "tokenRoles": [
         "imp"
       ],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "scarletwoman_new_demon",
@@ -539,7 +537,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "spy_grimoire",
@@ -552,7 +550,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "balloonist_point",
@@ -565,7 +563,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "amnesiac_wake",
@@ -578,7 +576,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "grandmother_grandchild",
@@ -591,7 +589,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "custom_1798132674717_2d3n",
@@ -604,7 +602,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "godfather_outsiders",
@@ -617,7 +615,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "lunatic_to_demon",
@@ -630,7 +628,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "lunatic_marionette",
@@ -658,7 +656,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "lunatic_reveal_to_demon",
@@ -706,7 +704,7 @@
     {
       "id": "leviathan_day",
       "title": "利维坦天数提示",
-      "content": "今天是第\n<span style=\"color: #d8b26e\">1</span>天",
+      "content": "今天是第\n<span style=\"color: #d8b26e\">{{dayNumber}}</span>天",
       "icon": "🐋",
       "fontSize": 56,
       "boundRoles": [
@@ -714,7 +712,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "role_change_notify",
@@ -727,7 +725,7 @@
       ],
       "showTokens": true,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "noble_info",
@@ -740,7 +738,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "engineer_choose",
@@ -753,7 +751,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "huntsman_choose",
@@ -766,7 +764,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "farmer_change",
@@ -781,7 +779,7 @@
       "tokenRoles": [
         "farmer"
       ],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "poppygrower_minions",
@@ -794,7 +792,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "poppygrower_demon",
@@ -807,7 +805,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "damsel_present",
@@ -820,7 +818,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "mezepheles_word",
@@ -833,7 +831,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "mezepheles_evil",
@@ -846,7 +844,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "alhadikhia_choose",
@@ -859,7 +857,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "alhadikhia_choice",
@@ -872,12 +870,12 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "lunatic_attack_to_demon",
       "title": "告知恶魔疯子目标",
-      "content": "疯子选择了<span style=\"color: #d89454\">{{lunaticAttackSeats}}</span>",
+      "content": "疯子{{lunaticChoice}}<span style=\"color: #d89454\">{{lunaticAttackSeats}}</span>",
       "icon": "🤪",
       "fontSize": 48,
       "boundRoles": [
@@ -913,12 +911,12 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "monk_choose",
       "title": "僧侣",
-      "content": "选择一名其他玩家\n今晚保护他免受<span style=\"color: #d64545\">恶魔</span>杀害",
+      "content": "选择一名其他玩家\n今晚保护他免受<span style=\"color: #d64545\">恶魔</span>�����害",
       "icon": "🛡️",
       "fontSize": 48,
       "boundRoles": [
@@ -926,7 +924,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "butler_choose",
@@ -939,7 +937,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "poisoner_choose",
@@ -952,7 +950,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "sailor_choose",
@@ -965,7 +963,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "gambler_choose",
@@ -978,7 +976,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "courtier_choose",
@@ -991,7 +989,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "professor_choose",
@@ -1004,20 +1002,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
-    },
-    {
-      "id": "assassin_choose",
-      "title": "刺客",
-      "content": "是否使用能力？\n选择一名玩家，<span style=\"color: #d64545\">他死亡</span>",
-      "icon": "🗡️",
-      "fontSize": 48,
-      "boundRoles": [
-        "assassin"
-      ],
-      "showTokens": false,
-      "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "zombuul_choose",
@@ -1030,7 +1015,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "pukka_choose",
@@ -1043,7 +1028,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "shabaloth_choose",
@@ -1056,7 +1041,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "po_choose",
@@ -1069,7 +1054,7 @@
       ],
       "showTokens": false,
       "tokenRoles": [],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "marionette_reveal",
@@ -1231,7 +1216,7 @@
       "tokenRoles": [
         "exorcist"
       ],
-      "isDefault": false
+      "isDefault": true
     },
     {
       "id": "general_info",
@@ -1273,6 +1258,21 @@
       "isDefault": true
     },
     {
+      "id": "lilmonsta_offer",
+      "title": "小怪宝单独询问",
+      "content": "你愿意今晚照看<span style=\"color: #d64545\">小怪宝</span>吗？",
+      "icon": "👾",
+      "fontSize": 46,
+      "boundRoles": [
+        "lilmonsta"
+      ],
+      "showTokens": true,
+      "tokenRoles": [
+        "lilmonsta"
+      ],
+      "isDefault": true
+    },
+    {
       "id": "lilmonsta_hold",
       "title": "小怪宝照看投票",
       "content": "请共同指向一名玩家\n由他今晚照看<span style=\"color: #d64545\">小怪宝</span>",
@@ -1285,6 +1285,58 @@
       "tokenRoles": [
         "lilmonsta"
       ],
+      "isDefault": true
+    },
+    {
+      "id": "eviltwin_role_changed",
+      "title": "对立双子角色变更",
+      "content": "你的对立双子（{{alignedSeat}}）\n现在是 {{alignedRole}}",
+      "icon": "👯",
+      "fontSize": 46,
+      "boundRoles": [
+        "eviltwin"
+      ],
+      "showTokens": true,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "chambermaid_num",
+      "title": "侍女唤醒人数",
+      "content": "<span style=\"color: #d8b26e\">{{answer}}</span>",
+      "icon": "🧹",
+      "fontSize": 56,
+      "boundRoles": [
+        "chambermaid"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "bluffs_empty",
+      "title": "未配置恶魔伪装",
+      "content": "以下三名角色不在场\n（尚未配置恶魔伪装）",
+      "icon": "❌",
+      "fontSize": 52,
+      "boundRoles": [
+        "demon-info"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
+      "isDefault": true
+    },
+    {
+      "id": "assassin_choose",
+      "title": "刺客",
+      "content": "是否使用能力？\n选择一名玩家，<span style=\"color: #d64545\">他死亡</span>",
+      "icon": "🗡️",
+      "fontSize": 48,
+      "boundRoles": [
+        "assassin"
+      ],
+      "showTokens": false,
+      "tokenRoles": [],
       "isDefault": true
     }
   ]

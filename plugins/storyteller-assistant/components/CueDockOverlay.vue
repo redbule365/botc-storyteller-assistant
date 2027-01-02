@@ -43,6 +43,8 @@ import {
   saveCueCards,
   saveCuePrefs,
 } from "../cue/storage";
+import { activeSnakeScreen, liveSnakeCopy } from "../copy/nightScreens";
+import { formatPlayerLabel } from "../engine/rules";
 import { DEFAULT_SYSTEM_STEP_MAP } from "../copy/defaults";
 import {
   buildBluffsCueCard,
@@ -104,12 +106,16 @@ export default {
       if (this.isNightEvilTwinCueReady) {
         return buildEvilTwinTaskPresetCards({
           task: this.activeEvilTwinTask,
+          copyOverrides: this.storyteller.copyOverrides,
+          libraryCards: this.cueCards,
           players: this.players,
           roles: this.roles,
         });
       }
       if (!this.isNightStepReady) return [];
       return buildStepPresetCards({
+        phase: this.storyteller.phase,
+        copyOverrides: this.storyteller.copyOverrides,
         step: this.currentStep,
         players: this.players,
         bluffs: this.bluffs,
@@ -133,11 +139,9 @@ export default {
       if (this.currentSelection?.followUpNotify?.kind === "exorcist") {
         return "驱魔人 · 唤醒恶魔";
       }
-      if (this.currentSelection?.followUpNotify?.kind === "snakecharmer") {
-        return this.currentSelection.followUpNotify.stage === "newDemon"
-          ? "舞蛇人 · 告知新恶魔"
-          : "舞蛇人 · 唤醒原恶魔";
-      }
+      const snake = liveSnakeCopy(this.currentStep, this.currentSelection?.followUpNotify,
+        this.storyteller, this.players, this.roles, index => formatPlayerLabel(this.players, index));
+      if (snake) return snake.title;
       if (this.currentSelection?.followUpNotify?.kind === "nightwatchman") {
         return "守夜人 · 唤醒玩家";
       }
@@ -221,8 +225,18 @@ export default {
       }
       return "";
     },
+    openSnakeScreen(card) {
+      if (!this.isNightStepReady || (card && !card.isPreset)) return false;
+      const screen = activeSnakeScreen(this.currentStep, this.currentSelection?.followUpNotify);
+      if (!screen) return false;
+      const params = new URLSearchParams({
+        role: "snakecharmer", screen: screen.id, phase: this.storyteller.phase,
+      });
+      window.open("./assistant-copy.html?" + params, "storyteller-copy-admin")?.focus();
+      return true;
+    },
     openCueCopy(card = null) {
-      if (typeof window === "undefined") return;
+      if (typeof window === "undefined" || this.openSnakeScreen(card)) return;
       const targetId = this.resolveCopyTargetId(card);
       if (!targetId) return;
       const query = DEFAULT_SYSTEM_STEP_MAP[targetId]
@@ -237,7 +251,7 @@ export default {
       }
     },
     openCueAdmin(card = null) {
-      if (typeof window === "undefined") return;
+      if (typeof window === "undefined" || this.openSnakeScreen(card)) return;
       const cardId = card?.sourceCardId || card?.id || "";
       const query = cardId
         ? `?tab=cue&card=${encodeURIComponent(cardId)}`

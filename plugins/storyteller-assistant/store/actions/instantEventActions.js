@@ -7,6 +7,7 @@ import { daoshiProtects, evaluateNightKillProtection, isLleechProtected } from "
 import {
   formatPlayerLabel,
   getPlayerAlignment,
+  getPlayerRealRoleId,
   isPlayerAbilityActive,
   isPlayerSoberAndHealthy,
   snapshotPlayers,
@@ -553,6 +554,77 @@ export default {
       "pushUndoEntry",
       createUndoEntry({ kind: "alsaahir", label: text, before }),
     );
+    return true;
+  },
+  openDayInfoPanel({ getters, commit }, roleId) {
+    if (!["juggler", "savant"].includes(roleId) || !getters[roleId + "WindowInfo"].active)
+      return;
+    commit("setNominationMode", false);
+    commit("setDayInfoPanel", roleId);
+  },
+  saveDayInfo({ state, rootState, getters, commit }, payload) {
+    const info = getters.activeDayInfo;
+    if (!info || info.playerKey !== payload?.playerKey || info.roleId !== payload.roleId)
+      return false;
+    const { roleId, playerKey, history, handled } = info;
+    const undo = payload.undo === true;
+    if (undo !== handled) return false;
+    const record = { day: state.night };
+    if (!undo && roleId === "juggler") {
+      const guesses = payload.guesses;
+      if (!Array.isArray(guesses) || !guesses.length || guesses.length > 5) return false;
+      const seen = new Set();
+      record.guesses = [];
+      for (const guess of guesses) {
+        const index = guess?.index;
+        const player = rootState.players.players[index];
+        const role = rootState.roles.get(guess?.roleId);
+        const pair = index + "-" + guess?.roleId;
+        if (!Number.isInteger(index) || !player || !role || seen.has(pair)) return false;
+        seen.add(pair);
+        record.guesses.push({
+          index, roleId: role.id, label: formatPlayerLabel(player, index),
+          correct: getPlayerRealRoleId(player, rootState.roles) === role.id,
+        });
+      }
+      record.count = record.guesses.filter((guess) => guess.correct).length;
+    } else if (!undo) {
+      const { statements, trueIndex } = payload;
+      if (!Array.isArray(statements) || statements.length !== 2 ||
+          !statements.every((s) => typeof s === "string" && s.trim()) ||
+          ![0, 1].includes(trueIndex)) return false;
+      record.statements = statements.map((s) => s.trim());
+      record.trueIndex = trueIndex;
+    }
+    const before = captureUndoSnapshot(state, rootState);
+    const label = (undo ? "撤销" : "") + (roleId === "juggler" ? "杂耍艺人猜测" : "博学者信息") + "：" + info.label;
+    const restoredJugglerDraft =
+      undo && roleId === "juggler" && Array.isArray(info.record?.guesses)
+        ? info.record.guesses.map((g) => ({
+            index: g.index,
+            roleId: g.roleId,
+          }))
+        : null;
+    commit("setApplyingTransaction", true);
+    commit("patchRoleState", {
+      playerKey,
+      patch: {
+        [roleId + "Records"]: undo
+          ? history.filter((item) => item.day !== state.night)
+          : [...history, record],
+      },
+    });
+    commit("addEvent", { type: "day", text: label });
+    commit("pushUndoEntry", createUndoEntry({ kind: roleId, label, before }));
+    if (roleId === "juggler") {
+      commit("setJugglerPickRequest", null);
+      commit(
+        "setJugglerDraftGuesses",
+        undo ? restoredJugglerDraft || [] : [],
+      );
+    }
+    if (!undo) commit("setDayInfoPanel", "");
+    commit("setApplyingTransaction", false);
     return true;
   },
   openArtistPanel({ state, getters, commit }) {

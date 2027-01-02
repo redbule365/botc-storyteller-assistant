@@ -16,6 +16,7 @@ import {
   faPoisonPukka,
   faAxe,
   faHighHeel,
+  faVortoxCyclone,
 } from "./icons/customIcons";
 
 const faIcons = [
@@ -118,6 +119,7 @@ library.add(
   faPoisonPukka,
   faAxe,
   faHighHeel,
+  faVortoxCyclone,
 );
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 pluginHost.installVue(Vue);

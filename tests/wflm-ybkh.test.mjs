@@ -226,10 +226,9 @@ test("罂粟种植者首夜仅留伪装，死亡后安排一次邪恶互认", ()
   );
   const first = steps(players, 1);
   assert.ok(!first.some((s) => s.roleId === "minion-info"));
-  assert.equal(
-    first.find((s) => s.roleId === "demon-info").isPoppyGrowerMasked,
-    true,
-  );
+  const demonInfo = first.find((s) => s.roleId === "demon-info");
+  assert.equal(demonInfo.isPoppyGrowerMasked, true);
+  assert.equal(demonInfo.reminder, "仅向恶魔展示伪装。");
   assert.deepEqual(first.find((s) => s.roleId === "damsel").actorIndexes, [2]);
   const recognition = (s) => s.roleId === "poppygrower";
   assert.ok(!steps(players, 2).some(recognition));

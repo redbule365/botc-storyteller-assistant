@@ -69,7 +69,7 @@ import {
   syncCannibalPoisonedState,
   applyResurrection,
 } from "../helpers/reminders";
-import { syncEvilTwinTask } from "../helpers/evilTwin";
+import { getEvilTwinCandidateIndexes, syncEvilTwinTask } from "../helpers/evilTwin";
 import { syncRedHerringTask } from "../helpers/redHerring";
 import {
   getSageLockedKillerIndex,
@@ -510,8 +510,10 @@ export default {
         "lilmonsta-hold",
         "lilmonsta-kill",
       ].includes(step.type) &&
-      (!getters.currentSelection.playerIndexes.length ||
-        step.id !== getters.activeActionStep?.id)
+      (step.id !== getters.activeActionStep?.id ||
+        (step.action?.soloOffer
+          ? !getters.currentSelection.abilityConfirmed
+          : !getters.currentSelection.playerIndexes.length))
     )
       return;
     if (
@@ -556,6 +558,10 @@ export default {
       step.roleId === "exorcist" &&
         selection.followUpNotify?.kind === "exorcist",
     );
+    const alreadyResolvedCerenovus = Boolean(
+      step.roleId === "cerenovus" &&
+        selection.followUpNotify?.kind === "cerenovus",
+    );
     const alreadyResolvedNightwatchman = Boolean(
       step.roleId === "nightwatchman" &&
         selection.followUpNotify?.kind === "nightwatchman",
@@ -590,6 +596,7 @@ export default {
     const alreadyResolvedAction =
       alreadyResolvedSnakeCharmer ||
       alreadyResolvedExorcist ||
+      alreadyResolvedCerenovus ||
       alreadyResolvedNightwatchman ||
       alreadyResolvedWidow ||
       alreadyResolvedFanggu;
@@ -674,6 +681,15 @@ export default {
       step.abilityActive &&
       !alreadyResolvedNightwatchman &&
       selection.playerIndexes.length === 1 &&
+      rootState.players.players[selection.playerIndexes[0]]
+        ? selection.playerIndexes[0]
+        : -1;
+    const cerenovusNotifyTargetIndex =
+      step.roleId === "cerenovus" &&
+      step.abilityActive &&
+      !alreadyResolvedCerenovus &&
+      selection.playerIndexes.length === 1 &&
+      selection.characterId &&
       rootState.players.players[selection.playerIndexes[0]]
         ? selection.playerIndexes[0]
         : -1;
@@ -767,6 +783,37 @@ export default {
         createUndoEntry({
           kind: "night-step",
           label: `${step.roleName}命中恶魔`,
+          reviewStep: step,
+          before: beforeUndo,
+        }),
+      );
+      commit("setApplyingTransaction", false);
+      return;
+    }
+    if (cerenovusNotifyTargetIndex >= 0) {
+      const actorIndex =
+        step.sourcePlayerIndex ?? step.actorIndexes?.[0] ?? -1;
+      commit("setReviewStep", step);
+      commit("setSelectionFollowUpNotify", {
+        stepId: step.id,
+        notify: {
+          kind: "cerenovus",
+          actorIndex,
+          targetIndex: cerenovusNotifyTargetIndex,
+          characterId: selection.characterId,
+        },
+      });
+      dispatch("reconcileGameState", {
+        mutationType: "storyteller/completeNightStep",
+        previousPlayers: beforePlayers,
+        previousRoleStates,
+        triggerStepId: step.id,
+      });
+      commit(
+        "pushUndoEntry",
+        createUndoEntry({
+          kind: "night-step",
+          label: `${step.roleName}唤醒目标`,
           reviewStep: step,
           before: beforeUndo,
         }),
@@ -1028,12 +1075,14 @@ export default {
     );
     commit("setApplyingTransaction", false);
   },
-  skipNightStep({ state, rootState, commit, dispatch }, payload) {
+  skipNightStep({ state, rootState, getters, commit, dispatch }, payload) {
     const step = payload?.step || payload;
     const automatic = Boolean(payload?.automatic);
-    if (step?.type === "lilmonsta-hold" || step?.type === "bountyhunter-evil")
-      return;
     const woke = Boolean(!automatic && payload?.woke);
+    if (step?.type === "bountyhunter-evil" ||
+        (step?.type === "lilmonsta-hold" &&
+          (!step.action?.soloOffer || !woke || step.id !== getters.currentStep?.id)))
+      return;
     if (!step) return;
     commit("setSelectingLunaticMinions", false);
     const beforeUndo = captureUndoSnapshot(state, rootState, { isNight: true });
@@ -1286,6 +1335,18 @@ export default {
     Object.keys(suspended).forEach((roleId) => sourceRoleIds.add(roleId));
 
     const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
+    if (rootState.roles.has("juggler") && previous.length) {
+      players.forEach((player, index) => {
+        if (player.role?.id !== "juggler") return;
+        const playerKey = getPlayerKey(player, index);
+        const prior = previous.find((p, i) => getPlayerKey(p, i) === playerKey);
+        if (!prior || prior.role?.id === "juggler") return;
+        commit("patchRoleState", {
+          playerKey,
+          patch: { jugglerFirstDay: state.night, jugglerRecords: [] },
+        });
+      });
+    }
     if (rootState.roles.has("hatter")) {
       const before = new Map(previous.map((p, i) => [getPlayerKey(p, i), p]));
       players.forEach((player, index) => {
@@ -1628,6 +1689,13 @@ export default {
       if (actor < 0 && state.pixiePending) commit("setPixiePending", "");
     }
     if (state.boomStage) return;
+    // 新双子与对立双子同时入场，不能在指定对立双子前结算无恶魔胜利。
+    const twinTask = state.pendingEvilTwinTask;
+    if (
+      twinTask?.stage === "reconfigure" &&
+      twinTask.reason === "created" &&
+      getEvilTwinCandidateIndexes(players, twinTask.sourcePlayerIndex, state.phase).length
+    ) return;
     const result = evaluateVictory({
       lilMonstaInPlay: state.lilMonstaInPlay,
       pendingLilMonstaKey: state.pendingLilMonstaKey,
@@ -2569,6 +2637,15 @@ export default {
         "setMezephelesSelection",
         state.mezephelesSelection === playerIndex ? -1 : playerIndex,
       );
+      return;
+    }
+    if (getters.activeDayInfo) {
+      if (
+        getters.activeDayInfo.roleId === "juggler" &&
+        getters.canSelectPlayer(playerIndex)
+      ) {
+        commit("setJugglerPickRequest", { playerIndex, editIndex: -1 });
+      }
       return;
     }
     if (

@@ -509,6 +509,7 @@
           <div class="edit-form-group grow">
             <label>卡片名称</label>
             <input
+              ref="editTitle"
               v-model="editForm.title"
               type="text"
               placeholder="输入卡片名称"
@@ -830,6 +831,7 @@
 </template>
 
 <script>
+import { focusMatch } from "./copySearch";
 import rolesJSON from "@/roles.json";
 import { localizeRole } from "@/locales";
 import {
@@ -868,11 +870,14 @@ const buildBindableRoleGroups = () => {
     {
       label: "系统夜晚步骤",
       edition: "system",
-      items: DEFAULT_SYSTEM_STEPS.map((step) => ({
-        id: step.id,
-        name: step.defaultRoleName,
-        edition: "system",
-      })),
+      items: [
+        ...DEFAULT_SYSTEM_STEPS.map((step) => ({
+          id: step.id,
+          name: step.defaultRoleName,
+          edition: "system",
+        })),
+        { id: "role-change-notify", name: "改角通知", edition: "system" },
+      ],
     },
   ];
 
@@ -1197,6 +1202,13 @@ export default {
       handler(req) {
         if (req && req.cardId) {
           this.applyCardSelection(req.cardId);
+          if (req.hit && this.selectedCard?.id === req.cardId) {
+            this.openEditModal(this.selectedCard);
+            this.$nextTick(() => {
+              const input = req.hit.id === "title" ? this.$refs.editTitle : this.$refs.editTextarea;
+              focusMatch(input, req.hit);
+            });
+          }
         } else if (req && req.roleId) {
           this.applyRoleFilter(req.roleId);
         }
@@ -1637,6 +1649,12 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.parchment-edit-modal textarea::selection,
+.parchment-edit-modal input::selection {
+  color: #ffe2a0;
+  background: #704c21;
+}
+
 /* Faithfully inspired by blood_on_clocktower_night.html parchment + royal purple aesthetic */
 .cue-admin-parchment {
   flex: 1 1 auto;

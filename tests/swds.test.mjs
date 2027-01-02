@@ -12,6 +12,7 @@ import { localizeRole } from "@/locales";
 import playersModule from "@/store/modules/players";
 import sessionModule from "@/store/modules/session";
 import storytellerModule from "../plugins/storyteller-assistant/store/module";
+import { normalizeCopyOverrides } from "../plugins/storyteller-assistant/copy/storage";
 import { getRedHerringPlayerIndex } from "../plugins/storyteller-assistant/engine/grimoire";
 import { findGrandchildIndex } from "../plugins/storyteller-assistant/engine/roles/bmrTownsfolk";
 
@@ -247,6 +248,19 @@ test("图书管理员、教父和诺-达鲺跳过错误的表面身份", () => {
   );
 });
 
+test("首夜恶魔信息按可指认的爪牙名单分别读取后台指引", () => {
+  const { store, players } = table("empath");
+  store.state.storyteller.copyOverrides = normalizeCopyOverrides({
+    system: { "demon-info": { reminder: "自定义互认" } },
+    ui: { nightDemonInfoPoppyBlockedReminder: "自定义仅伪装" },
+  });
+  const reminder = () =>
+    steps(store).find((s) => s.roleId === "demon-info").reminder;
+  assert.equal(reminder(), "自定义互认");
+  players[6].role = roles.get("monk");
+  assert.equal(reminder(), "自定义仅伪装");
+});
+
 test("互认名单、独立告知、假夜醒、提示卡隔离", () => {
   for (const global of [true, false]) {
     const { store, players } = table("empath");
@@ -270,26 +284,30 @@ test("互认名单、独立告知、假夜醒、提示卡隔离", () => {
         store.state.storyteller,
         { activeActionStep },
         store.state,
-      ).playerIndexes;
-    assert.deepEqual(highlight(reveal), [1]);
-    assert.deepEqual(highlight(list.find((s) => s.roleId === "demon-info")), [
-      6,
-    ]);
+      );
+    assert.deepEqual(highlight(reveal).playerIndexes, [1]);
+    const demonInfo = list.find((s) => s.roleId === "demon-info");
+    assert.deepEqual(highlight(demonInfo), {
+      team: "minion",
+      spotlightOnly: true,
+      playerIndexes: [6],
+    });
     const [card] = cards(reveal, players);
     assert.match(card.content, /❷|2号|玩家2/);
     assert.equal(card.roles[0].id, "marionette");
     assert.ok(
       !cards(fake, players).some((c) => c.content.includes("提线木偶")),
     );
-    const demon = cards(
-      list.find((s) => s.roleId === "demon-info"),
-      players,
-    );
+    assert.match(demonInfo.reminder, /爪牙.*伪装/);
+    const demon = cards(demonInfo, players);
     assert.match(demon[0].content, /❼|7号|玩家7/);
     assert.doesNotMatch(demon[0].content, /❷|2号|玩家2/);
     players[6].role = roles.get("monk");
     assert.ok(!steps(store).some((s) => s.roleId === "minion-info"));
-    assert.ok(steps(store).some((s) => s.roleId === "demon-info"));
+    assert.equal(
+      steps(store).find((s) => s.roleId === "demon-info").reminder,
+      "仅向恶魔展示伪装。",
+    );
   }
 });
 

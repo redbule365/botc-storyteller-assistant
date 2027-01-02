@@ -15,6 +15,7 @@ export const createEmptyCopyOverrides = () => ({
   roles: {},
   system: {},
   ui: {},
+  screens: {},
 });
 
 const isPlainObject = (value) =>
@@ -105,6 +106,65 @@ export const normalizeCopyOverrides = (raw) => {
     });
   }
 
+  if (isPlainObject(raw.screens)) {
+    for (const [id, config] of Object.entries(raw.screens)) {
+      const roleId = id.split(".")[0];
+      const night =
+        (DEFAULT_ROLE_COPY_MAP[roleId] || DEFAULT_SYSTEM_STEP_MAP[roleId]) &&
+        /^[^.]+\.(firstNight|otherNight|setup)$/.test(id);
+      const isFieldHint =
+        id.startsWith("field.") && Boolean(DEFAULT_UI_ITEM_MAP[id.slice(6)]);
+      if (
+        night ||
+        isFieldHint ||
+        id === "cerenovus.followUp" ||
+        /^eviltwin\.(first|introduce|notifyRoleChange)$/.test(id)
+      ) {
+        const clean = {};
+        const cards = config?.common?.cards;
+        if (Array.isArray(cards)) {
+          const ids = new Set(
+            cards
+              .map((card) => card?.id)
+              .filter((key) => typeof key === "string" && key),
+          );
+          clean.cards = [...ids].map((cardId) => ({ id: cardId }));
+        }
+        const hint = config?.common?.hint;
+        if (typeof hint === "string" && hint.trim()) {
+          clean.hint = hint;
+        }
+        if (Object.keys(clean).length) {
+          normalized.screens[id] = { common: clean };
+        }
+        continue;
+      }
+      if (!/^snakecharmer\.(choose|newDemon|oldDemon)$/.test(id)) continue;
+      for (const scope of ["common", "firstNight", "otherNight"]) {
+        const fields = config?.[scope];
+        if (!isPlainObject(fields)) continue;
+        const clean = {};
+        for (const key of ["title", "guide", "hint", "healthy", "poisoned", "drunk", "both", "inactive", "falseInfo"]) {
+          if (typeof fields[key] === "string") clean[key] = fields[key];
+        }
+        if (Array.isArray(fields.cards)) {
+          clean.cards = fields.cards.filter(card => typeof card?.id === "string").map(card => {
+            const ref = { id: card.id };
+            for (const key of ["title", "content", "icon"]) {
+              if (typeof card[key] === "string") ref[key] = card[key];
+            }
+            if (typeof card.showTokens === "boolean") ref.showTokens = card.showTokens;
+            if (Number.isFinite(card.fontSize)) ref.fontSize = card.fontSize;
+            return ref;
+          });
+        }
+        if (Object.keys(clean).length) {
+          if (!normalized.screens[id]) normalized.screens[id] = {};
+          normalized.screens[id][scope] = clean;
+        }
+      }
+    }
+  }
   return normalized;
 };
 
@@ -125,6 +185,7 @@ const canonicalBucketString = (overrides) => {
     roles: sortObject(safe.roles),
     system: sortObject(safe.system),
     ui: sortObject(safe.ui),
+    screens: sortObject(safe.screens),
   });
 };
 
@@ -146,7 +207,7 @@ export const countCopyOverrides = (overrides) => {
     roles,
     system,
     ui,
-    total: roles + system + ui,
+    total: roles + system + ui + Object.keys(safe.screens).length,
   };
 };
 
@@ -265,6 +326,14 @@ export const persistCopyOverridesToProject = async (overrides) => {
         "无法写入项目文件，请确认当前是通过 npm run serve 启动的本地开发环境。",
     );
   }
+  if (
+    Object.keys(normalized.screens).length > 0 &&
+    !isPlainObject(data.overrides?.screens)
+  ) {
+    throw new Error(
+      "本地开发服务仍在运行旧版保存接口（未包含 screens 字段），请重启 npm run serve 后重新保存。",
+    );
+  }
   const persisted = saveCopyOverrides(data.overrides, {
     updatedAt: data.overrides?.updatedAt,
   });
@@ -286,6 +355,7 @@ export const serializeCopyExport = (overrides) => {
         roles: normalized.roles,
         system: normalized.system,
         ui: normalized.ui,
+        screens: normalized.screens,
       },
     },
     null,
@@ -310,7 +380,7 @@ export const parseCopyImport = (jsonText) => {
   const hasKnownBucket =
     isPlainObject(source.roles) ||
     isPlainObject(source.system) ||
-    isPlainObject(source.ui);
+    isPlainObject(source.ui) || isPlainObject(source.screens);
   if (!hasKnownBucket) {
     throw new Error(
       "未识别到有效的文案配置字段（需包含 roles、system 或 ui）。",
@@ -386,4 +456,22 @@ export const resolveUiCopy = (overrides, key, vars) => {
       ? custom
       : DEFAULT_UI_ITEM_MAP[key]?.defaultText || "";
   return vars ? formatCopyTemplate(template, vars) : template;
+};
+
+export const resolveScreenHint = (overrides, screenId, vars) => {
+  if (!screenId) return "";
+  const template = overrides?.screens?.[screenId]?.common?.hint;
+  if (typeof template !== "string" || !template.trim()) return "";
+  return vars ? formatCopyTemplate(template, vars) : template;
+};
+
+export const resolveStepHint = (overrides, roleId, phase, vars) => {
+  if (!roleId) return "";
+  const stepPhase = phase === "otherNight" ? "otherNight" : "firstNight";
+  const direct = resolveScreenHint(overrides, `${roleId}.${stepPhase}`, vars);
+  if (direct) return direct;
+  if (roleId === "eviltwin" && stepPhase === "firstNight") {
+    return resolveScreenHint(overrides, "eviltwin.first", vars);
+  }
+  return "";
 };

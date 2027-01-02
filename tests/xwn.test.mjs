@@ -377,6 +377,72 @@ test("限首夜与涡流、僧侣互动及零外来者", async () => {
     assert.equal(info(), outsider ? "arbitrary" : "true");
   }
 });
+import { buildStepPresetCards } from "../plugins/storyteller-assistant/cue/stepPresets";
+import cueLibrary from "../plugins/storyteller-assistant/cue/cards.json";
+
+test("小怪宝与罂粟：逐人询问，接手即止，全部拒绝由说书人指定", async () => {
+  const { s, roles, run, find } = await game([
+    "assassin", "marionette", "poppygrower", "scarletwoman",
+    "chef", "empath", "oracle",
+  ], true);
+  const players = () => s.state.players.players;
+  const current = () => s.getters["storyteller/currentStep"];
+  const advance = async () => {
+    while (current() && current().type !== "lilmonsta-hold") {
+      const id = current().id;
+      await run("skipNightStep", current());
+      assert.notEqual(current()?.id, id);
+    }
+  };
+  const cues = (step, libraryCards = cueLibrary.cards) =>
+    buildStepPresetCards({ step, players: players(), roles, libraryCards });
+  const decline = () => run("skipNightStep", { step: current(), woke: true });
+  const accept = async () => {
+    s.commit("storyteller/confirmSelectionAbility", current().id);
+    assert.ok(s.getters["storyteller/isActionComplete"]);
+    await run("completeNightStep", current());
+  };
+  await advance();
+  assert.deepEqual(current().actorIndexes, [0]);
+  assert.deepEqual(cues(current()).map(c => c.sourceCardId), ["lilmonsta_offer"]);
+  assert.match(cues(current(), [])[0].content, /愿意/);
+  await run("skipNightStep", current());
+  await run("completeNightStep", current());
+  assert.deepEqual(current().actorIndexes, [0]);
+  await accept();
+  assert.ok(isPlayerHoldingLilMonsta(players()[0], roles));
+  assert.notEqual(current()?.type, "lilmonsta-hold");
+  await run("undoLastAction");
+  await decline();
+  assert.deepEqual(current().actorIndexes, [3]);
+  await accept();
+  assert.ok(isPlayerHoldingLilMonsta(players()[3], roles));
+  assert.notEqual(current()?.type, "lilmonsta-hold");
+  await run("beginNight");
+  await advance();
+  assert.deepEqual(current().actorIndexes, [0]);
+  await decline();
+  await decline();
+  assert.ok(current().action.storytellerChooses);
+  assert.deepEqual(cues(current()), []);
+  assert.deepEqual(s.getters["storyteller/wokeTonightPlayerIndexes"], [0, 3]);
+  await run("undoLastAction");
+  assert.deepEqual(current().actorIndexes, [3]);
+  await decline();
+  s.commit("storyteller/setSelectionPlayers", {
+    stepId: current().id, playerIndexes: [4],
+  });
+  await run("completeNightStep", current());
+  assert.ok(isPlayerHoldingLilMonsta(players()[4], roles));
+  assert.ok(!isPlayerHoldingLilMonsta(players()[3], roles));
+  assert.equal(current()?.type, "lilmonsta-kill");
+  players()[2].isDead = true;
+  await run("beginNight");
+  const group = find("lilmonsta-hold");
+  assert.deepEqual(group.actorIndexes, [0, 3]);
+  assert.deepEqual(cues(group).map(c => c.sourceCardId), ["lilmonsta_hold"]);
+});
+
 test("小怪宝首夜无爪牙/恶魔信息、照看转移、保护、贤者与胜负", async () => {
   const { s, p, roles, find, use, run, state } = await game(
     ["assassin", "marionette", "sage", "chef", "empath", "noble", "oracle"],

@@ -63,6 +63,8 @@ export default {
       "sweetheartDeathWindowInfo",
       "klutzDeathWindowInfo",
       "madnessWindowInfo",
+      "jugglerWindowInfo",
+      "savantWindowInfo",
       "artistWindowInfo",
       "amnesiacWindowInfo",
       "damselGuessWindowInfo",
@@ -84,6 +86,8 @@ export default {
           visibleWhen(v.klutz, this.klutzDeathWindowInfo.handled) ||
           visibleWhen(v.madness, this.madnessWindowInfo.handled) ||
           v.alsaahir ||
+          visibleWhen(v.juggler, this.jugglerWindowInfo.handled) ||
+          visibleWhen(v.savant, this.savantWindowInfo.handled) ||
           visibleWhen(v.artist, this.artistWindowInfo.handled) ||
           visibleWhen(v.amnesiac, this.amnesiacWindowInfo.handled) ||
           visibleWhen(v.damsel, this.damselGuessWindowInfo.handled) ||

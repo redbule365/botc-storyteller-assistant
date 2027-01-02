@@ -13,6 +13,7 @@ import {
   getBountyEvilCandidateIndexes,
 } from "../../engine/roles/bountyhunter";
 import { typhonSeats } from "../../engine/roles/lordoftyphon";
+import { isPoppyGrowerBlockingRecognition } from "../../engine/roles/poppygrower";
 import { getRoleBehavior } from "../../engine/roles";
 import { getPlayerKey, clearRoleReminder } from "./reminders";
 
@@ -93,12 +94,13 @@ export function extraSteps(state, { roles, players: { players, fabled } }) {
     reminder,
     action,
     playerWoke = true,
+    id = state.night + "-" + type,
   ) {
     const role = roles.get(roleId);
     steps.push({
       roleId,
       type,
-      id: state.night + "-" + type,
+      id,
       order,
       actorIndexes,
       playerIndexes: actorIndexes,
@@ -121,10 +123,27 @@ export function extraSteps(state, { roles, players: { players, fabled } }) {
         : [],
     );
     const order = roles.get("lilmonsta")[state.phase];
-    add("lilmonsta", "lilmonsta-hold", order, voters, "选择照看者", {
-      players: 1,
-      aliveOnly: true,
-    });
+    const choose = { players: 1, aliveOnly: true };
+    if (isPoppyGrowerBlockingRecognition(players, roles)) {
+      // Keep earlier offers for wake tracking, but never queue anyone after acceptance.
+      const allDeclined = voters.every((index, position) => {
+        const id = state.night + "-lilmonsta-offer-" + getPlayerKey(players[index], index);
+        add("lilmonsta", "lilmonsta-hold", order + position * 0.001,
+          [index], "单独唤醒，询问是否照看小怪宝", {
+            soloOffer: true,
+            players: 0,
+            confirmBeforeUse: true,
+            confirmUseLabel: "照看",
+            confirmSkipLabel: "不照看",
+          }, true, id);
+        return state.wokeSkippedStepIds?.includes(id);
+      });
+      if (allDeclined)
+        add("lilmonsta", "lilmonsta-hold", order + voters.length * 0.001,
+          [], "由说书人指定照看者", { ...choose, storytellerChooses: true }, false);
+    } else {
+      add("lilmonsta", "lilmonsta-hold", order, voters, "选择照看者", choose);
+    }
     const holder = players.findIndex((p) => isPlayerHoldingLilMonsta(p, roles));
     if (!first && holder >= 0)
       add(
@@ -276,8 +295,9 @@ export function resolveSpecialStep(
   } = rootState;
   const index = selected[0];
   if (step.type === "lilmonsta-hold") {
-    if (players[index] && !players[index].isDead)
-      moveBaby(commit, roles, index, state.night);
+    const holder = step.action.soloOffer ? step.sourcePlayerIndex : index;
+    if (players[holder] && !players[holder].isDead)
+      moveBaby(commit, roles, holder, state.night);
     return true;
   }
   if (step.type === "bountyhunter-evil") {

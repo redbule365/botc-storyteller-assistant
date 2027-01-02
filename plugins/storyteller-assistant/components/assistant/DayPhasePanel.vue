@@ -1905,6 +1905,9 @@ export default {
     font-size: 175%;
     font-weight: 800;
     letter-spacing: -0.02em;
+    transition:
+      color 180ms ease,
+      text-shadow 200ms ease;
   }
 
   .vote-count-sep {
@@ -1923,6 +1926,13 @@ export default {
   &.is-invalid,
   &.is-valid {
     color: $ink;
+  }
+
+  &.is-valid .vote-count-num {
+    color: #f7cf68;
+    text-shadow:
+      0 0 10px rgba(247, 207, 104, 0.42),
+      0 0 22px rgba(216, 178, 110, 0.24);
   }
 
   &:hover {

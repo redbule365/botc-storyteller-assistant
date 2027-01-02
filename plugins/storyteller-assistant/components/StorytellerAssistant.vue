@@ -1,5 +1,6 @@
 <template>
   <div class="storyteller-assistant-root">
+    <ArbitraryDeathAnimation v-if="storyteller.enabled && !session.isSpectator" />
     <CueDockOverlay
       ref="cueDock"
       v-if="!session.isSpectator"
@@ -137,21 +138,35 @@
                 涡流在场
               </span>
             </div>
-            <button
-              v-if="setupAutoStatus.canAutoSetup"
-              type="button"
-              class="hub-top-setup-btn"
-              :class="{ 'is-reroll': setupAutoStatus.isFullyConfigured }"
-              aria-label="一键配置"
-              :title="
-                setupAutoStatus.isFullyConfigured
-                  ? '一键配置（再次点击重随整局）'
-                  : '一键配置'
-              "
-              @click="runAutoSetup"
+            <div
+              v-if="storyteller.phase === 'setup'"
+              class="hub-top-setup-actions"
             >
-              <font-awesome-icon icon="dice" />
-            </button>
+              <button
+                type="button"
+                class="hub-top-setup-btn is-edition"
+                aria-label="选择剧本"
+                title="选择剧本"
+                @click="openEditionModal"
+              >
+                <font-awesome-icon icon="book-open" />
+              </button>
+              <button
+                v-if="setupAutoStatus.canAutoSetup"
+                type="button"
+                class="hub-top-setup-btn"
+                :class="{ 'is-reroll': setupAutoStatus.isFullyConfigured }"
+                aria-label="一键配置"
+                :title="
+                  setupAutoStatus.isFullyConfigured
+                    ? '一键配置（再次点击重随整局）'
+                    : '一键配置'
+                "
+                @click="runAutoSetup"
+              >
+                <font-awesome-icon icon="dice" />
+              </button>
+            </div>
             <InstantEventButtonList
               v-if="hasTopInstantEvents"
               layout="top"
@@ -173,7 +188,15 @@
           </header>
 
           <!-- Night Progress Hairline -->
-          <div v-if="isNight && progress.total" class="progress-hairline">
+          <div
+            v-if="
+              isNight &&
+              progress.total &&
+              !hasOtherInstantPanelActive &&
+              !isBianlianshiPanelActive
+            "
+            class="progress-hairline"
+          >
             <div v-if="progress.total <= 18" class="progress-segments">
               <span
                 v-for="idx in progress.total"
@@ -223,6 +246,7 @@
                 isKlutzPanelActive ||
                 isMadnessPanelActive ||
                 isAlsaahirPanelActive ||
+                activeDayInfo ||
                 isArtistPanelActive ||
                 isAmnesiacPanelActive ||
                 isDamselPanelActive ||
@@ -404,6 +428,7 @@ import DayPhasePanel from "./assistant/DayPhasePanel";
 import DaySummaryBack from "./assistant/DaySummaryBack";
 import InstantEventButtonList from "./assistant/InstantEventButtonList";
 import InstantEventPanels from "./assistant/InstantEventPanels";
+import ArbitraryDeathAnimation from "./assistant/ArbitraryDeathAnimation";
 import InstantEventsDock from "./assistant/InstantEventsDock";
 import NightOverviewBack from "./assistant/NightOverviewBack";
 import NightPhasePanel from "./assistant/NightPhasePanel";
@@ -419,6 +444,7 @@ import { isTeensyvilleGame } from "@/teensyville";
 const HUB_COLLAPSE_MS = 220;
 const HUB_EXPAND_MS = 320;
 const HUB_EXPAND_OVERLAP_MS = 120;
+const ANNOUNCEMENT_RESTORE_DELAY_MS = 180;
 const FIRST_NIGHT_TRANSITION_MS = 1400;
 const TEENSY_BEAT1_MS = 1350;
 const TEENSY_BEAT2_MS = 2200;
@@ -467,6 +493,7 @@ export default {
     FinishGameModal: () => import("./assistant/FinishGameModal"),
     InstantEventButtonList,
     InstantEventPanels,
+    ArbitraryDeathAnimation,
     InstantEventsDock,
     NightOverviewBack,
     NightPhasePanel,
@@ -517,6 +544,8 @@ export default {
       pendingDawnAnnouncement: null,
       activeDawnAnnouncement: null,
       dawnAnnouncementShownAt: 0,
+      collapsedForAnnouncement: false,
+      announcementRestoreTimer: null,
       activePhaseTransition: null,
       phaseTransitionStage: "idle",
       pendingTransitionKind: "",
@@ -589,6 +618,9 @@ export default {
       "isMadnessPanelActive",
       "madnessWindowInfo",
       "isAlsaahirPanelActive",
+      "activeDayInfo",
+      "jugglerWindowInfo",
+      "savantWindowInfo",
       "isArtistPanelActive",
       "alsaahirWindowInfo",
       "artistWindowInfo",
@@ -695,6 +727,9 @@ export default {
         return `${this.phaseTitle} · 疯狂处决`;
       }
       if (this.isAlsaahirPanelActive) return `${this.phaseTitle} · 戏法师`;
+      if (this.activeDayInfo) {
+        return this.phaseTitle + " · " + (this.activeDayInfo.roleId === "savant" ? "博学者" : "杂耍艺人");
+      }
       if (this.isArtistPanelActive) {
         return `${this.phaseTitle} · 艺术家`;
       }
@@ -874,6 +909,7 @@ export default {
           this.isKlutzPanelActive ||
           this.isMadnessPanelActive ||
           this.isAlsaahirPanelActive ||
+          this.activeDayInfo ||
           this.isArtistPanelActive ||
           this.isAmnesiacPanelActive ||
           this.isDamselPanelActive ||
@@ -902,6 +938,8 @@ export default {
         klutz: this.showKlutzEvent,
         madness: this.showMadnessEvent,
         alsaahir: this.showAlsaahirEvent,
+        juggler: this.jugglerWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
+        savant: this.savantWindowInfo.active && !this.isMidgameEvilTwinTask && !this.isMidgameRedHerringTask,
         artist: this.showArtistEvent,
         amnesiac: this.showAmnesiacEvent,
         damsel: this.showDamselEvent,
@@ -923,6 +961,8 @@ export default {
           this.showKlutzEvent ||
           this.showMadnessEvent ||
           this.showAlsaahirEvent ||
+          this.instantEventVisibility.juggler ||
+          this.instantEventVisibility.savant ||
           this.showArtistEvent ||
           this.showAmnesiacEvent ||
           this.showDamselEvent ||
@@ -953,6 +993,7 @@ export default {
           this.isKlutzPanelActive ||
           this.isMadnessPanelActive ||
           this.isAlsaahirPanelActive ||
+          this.activeDayInfo ||
           this.isArtistPanelActive ||
           this.isAmnesiacPanelActive ||
           this.isDamselPanelActive ||
@@ -1121,6 +1162,14 @@ export default {
       if (this.characterChoiceMode === "bianlianshi") {
         return "变脸师选择善良角色";
       }
+      if (this.characterChoiceMode === "juggler-guess") {
+        const req = this.storyteller.jugglerPickRequest;
+        const seat =
+          req && req.playerIndex >= 0
+            ? this.formatPlayerLabel(req.playerIndex)
+            : "";
+        return seat ? `${seat} · 猜测角色` : "杂耍艺人猜测角色";
+      }
       if (
         this.characterChoiceMode === "philosopher" &&
         this.actionStep?.roleId === "philosopher"
@@ -1133,6 +1182,16 @@ export default {
       return `${this.actionStep.roleName}选择角色`;
     },
     availableActionCharacterStates() {
+      if (
+        this.characterChoiceMode === "action" &&
+        this.actionStep?.roleId === "pithag"
+      ) {
+        const states = {};
+        for (const { role } of this.players) {
+          if (role?.id) states[role.id] = { tone: "dimmed" };
+        }
+        return states;
+      }
       if (this.characterChoiceMode === "bianlianshi") {
         const actor = (this.bianlianshiWindowInfo?.actors || []).find(
           (item) => item.playerIndex === this.bianlianshiSeatIndex,
@@ -1142,6 +1201,17 @@ export default {
           acc[roleId] = { tone: "dimmed", badge: "已", disabled: true };
           return acc;
         }, {});
+      }
+      if (this.characterChoiceMode === "juggler-guess") {
+        const req = this.storyteller.jugglerPickRequest;
+        if (!req || req.playerIndex < 0) return {};
+        const states = {};
+        (this.storyteller.jugglerDraftGuesses || []).forEach((g, idx) => {
+          if (g.index === req.playerIndex && idx !== req.editIndex && g.roleId) {
+            states[g.roleId] = { tone: "dimmed", badge: "已猜", disabled: true };
+          }
+        });
+        return states;
       }
       if (this.characterChoiceMode !== "lunatic-bluffs-setup") {
         return {};
@@ -1161,6 +1231,11 @@ export default {
         return actor.availableRoles
           .map((item) => this.roles.get(item.id))
           .filter(Boolean);
+      }
+      if (this.characterChoiceMode === "juggler-guess") {
+        return Array.from(this.roles.values()).filter(
+          (role) => role && role.team !== "fabled",
+        );
       }
       if (this.characterChoiceMode === "drunk-setup") {
         if (this.players[this.drunkSetupSeatIndex]?.role?.id === "wudaozhe") {
@@ -1364,7 +1439,13 @@ export default {
         this.activeDawnAnnouncement &&
         Date.now() - this.dawnAnnouncementShownAt >= 120
       ) {
-        this.dismissDawnAnnouncement();
+        this.dismissDawnAnnouncement({ restore: true });
+        this.blankPointerDown = {
+          x: event.clientX,
+          y: event.clientY,
+          valid: false,
+        };
+        return;
       }
       const valid =
         (typeof event.button !== "number" || event.button === 0) &&
@@ -1553,6 +1634,13 @@ export default {
       });
     },
     handleInstantEventTrigger(key) {
+      if (key === "juggler" || key === "savant") {
+        const close = !this.storyteller.collapsed && this.activeDayInfo?.roleId === key;
+        if (this.storyteller.collapsed) this.setCollapsed(false);
+        if (close) this.$store.commit("storyteller/setDayInfoPanel", "");
+        else this.$store.dispatch("storyteller/openDayInfoPanel", key);
+        return;
+      }
       const handlers = {
         arbitraryDeath: this.toggleArbitraryDeathPanel,
         sweetheart: this.toggleSweetheartPanel,
@@ -1821,6 +1909,7 @@ export default {
       if (this.isAlsaahirPanelActive) {
         this.$store.dispatch("storyteller/closeAlsaahirPanel");
       }
+      if (this.activeDayInfo) this.$store.commit("storyteller/setDayInfoPanel", "");
       if (this.isArtistPanelActive) {
         this.$store.dispatch("storyteller/closeArtistPanel");
       }
@@ -1946,11 +2035,15 @@ export default {
       this.showCharacterChoice = true;
     },
     closeCharacterChoice() {
+      const wasJuggler = this.characterChoiceMode === "juggler-guess";
       this.showCharacterChoice = false;
       this.bianlianshiSeatIndex = -1;
       this.activeCharacterSlotKey = "";
       this.pendingCharacterId = "";
       this.pendingCharacterIds = [];
+      if (wasJuggler && this.storyteller.jugglerPickRequest) {
+        this.$store.commit("storyteller/setJugglerPickRequest", null);
+      }
     },
     confirmCharacterChoice() {
       if (this.characterChoiceMode === "lunatic-bluffs-setup") {
@@ -1997,6 +2090,24 @@ export default {
             playerIndex: this.bianlianshiSeatIndex,
             roleId: this.pendingCharacterId,
           });
+        }
+        this.closeCharacterChoice();
+        return;
+      }
+      if (this.characterChoiceMode === "juggler-guess") {
+        const req = this.storyteller.jugglerPickRequest;
+        if (req && req.playerIndex >= 0) {
+          const draft = [...(this.storyteller.jugglerDraftGuesses || [])];
+          const nextEntry = {
+            index: req.playerIndex,
+            roleId: this.pendingCharacterId,
+          };
+          if (req.editIndex >= 0 && req.editIndex < draft.length) {
+            draft.splice(req.editIndex, 1, nextEntry);
+          } else if (draft.length < 5) {
+            draft.push(nextEntry);
+          }
+          this.$store.commit("storyteller/setJugglerDraftGuesses", draft);
         }
         this.closeCharacterChoice();
         return;
@@ -2284,7 +2395,9 @@ export default {
         this.nominationSettleTimer = window.setTimeout(() => {
           this.nominationSettleTimer = null;
           this.cleanupNominationDrag();
-          this.setCollapsed(false);
+          if (!this.activeDawnAnnouncement) {
+            this.setCollapsed(false);
+          }
         }, 680);
         return;
       }
@@ -2348,7 +2461,11 @@ export default {
       if (this.storyteller?.nominationDrag) {
         this.$store.commit("storyteller/setNominationDrag", null);
       }
-      if (shouldRestorePanel && this.storyteller?.collapsed) {
+      if (
+        shouldRestorePanel &&
+        this.storyteller?.collapsed &&
+        !this.activeDawnAnnouncement
+      ) {
         this.setCollapsed(false);
       }
     },
@@ -2463,6 +2580,28 @@ export default {
         : "peaceful";
       return { kind: "dawn", tone, deaths, revivals };
     },
+    clearAnnouncementRestoreTimer() {
+      if (this.announcementRestoreTimer) {
+        clearTimeout(this.announcementRestoreTimer);
+        this.announcementRestoreTimer = null;
+      }
+    },
+    activateDawnAnnouncement(announcement) {
+      if (!announcement) return;
+      this.clearAnnouncementRestoreTimer();
+      this.pendingDawnAnnouncement = null;
+      this.activeDawnAnnouncement = announcement;
+      this.dawnAnnouncementShownAt = Date.now();
+      if (
+        !this.storyteller.collapsed ||
+        this.nominationDragSession.collapsedForDrag
+      ) {
+        this.collapsedForAnnouncement = true;
+        if (!this.storyteller.collapsed) {
+          this.setCollapsed(true);
+        }
+      }
+    },
     showNominationDeathAnnouncement(res, nominatorIndex, nomineeIndex) {
       if (!res || !this.storyteller.enabled || this.session.isSpectator) {
         return;
@@ -2481,12 +2620,10 @@ export default {
       if (!deadIndexes.length) return;
       this.dismissNominationHint();
       this.dismissNominationNotice();
-      this.pendingDawnAnnouncement = null;
-      this.activeDawnAnnouncement = {
+      this.activateDawnAnnouncement({
         kind: "death",
         names: deadIndexes.map((index) => this.formatPlayerLabel(index)),
-      };
-      this.dawnAnnouncementShownAt = Date.now();
+      });
     },
     showExecutionAnnouncement(entry) {
       if (!entry || !this.storyteller.enabled || this.session.isSpectator) {
@@ -2496,13 +2633,11 @@ export default {
         ? entry.playerIndex
         : -1;
       if (playerIndex < 0 || !this.players[playerIndex]) return;
-      this.pendingDawnAnnouncement = null;
-      this.activeDawnAnnouncement = {
+      this.activateDawnAnnouncement({
         kind: "execution",
         name: this.formatPlayerLabel(playerIndex),
         survived: Boolean(entry.survived),
-      };
-      this.dawnAnnouncementShownAt = Date.now();
+      });
     },
     showPeacefulDayAnnouncement() {
       if (!this.storyteller.enabled || this.session.isSpectator) {
@@ -2510,11 +2645,9 @@ export default {
       }
       this.dismissNominationHint();
       this.dismissNominationNotice();
-      this.pendingDawnAnnouncement = null;
-      this.activeDawnAnnouncement = {
+      this.activateDawnAnnouncement({
         kind: "peacefulDay",
-      };
-      this.dawnAnnouncementShownAt = Date.now();
+      });
     },
     flushPendingDawnAnnouncement() {
       if (
@@ -2525,14 +2658,45 @@ export default {
       ) {
         return;
       }
-      this.activeDawnAnnouncement = this.pendingDawnAnnouncement;
-      this.pendingDawnAnnouncement = null;
-      this.dawnAnnouncementShownAt = Date.now();
+      const next = this.pendingDawnAnnouncement;
+      this.activateDawnAnnouncement(next);
     },
-    dismissDawnAnnouncement() {
+    dismissDawnAnnouncement({ restore = false } = {}) {
+      const shouldRestore = restore && this.collapsedForAnnouncement;
       this.pendingDawnAnnouncement = null;
       this.activeDawnAnnouncement = null;
       this.dawnAnnouncementShownAt = 0;
+      this.collapsedForAnnouncement = false;
+      this.clearAnnouncementRestoreTimer();
+      if (!shouldRestore) return;
+      const expandHub = () => {
+        this.announcementRestoreTimer = null;
+        if (
+          this.activeDawnAnnouncement ||
+          !this.storyteller.enabled ||
+          this.session.isSpectator ||
+          !this.storyteller.collapsed
+        ) {
+          return;
+        }
+        this.setCollapsed(false);
+        if (
+          this.phaseTransitionStage === "idle" &&
+          !this.isVoting &&
+          !this.isReducedOrStaticMotion()
+        ) {
+          this.phaseTransitionSeq += 1;
+          this.startHubExpand(this.phaseTransitionSeq);
+        }
+      };
+      if (this.isReducedOrStaticMotion()) {
+        expandHub();
+      } else {
+        this.announcementRestoreTimer = setTimeout(
+          expandHub,
+          ANNOUNCEMENT_RESTORE_DELAY_MS,
+        );
+      }
     },
     isReducedOrStaticMotion() {
       if (this.grimoire?.isStatic) return true;
@@ -2723,7 +2887,7 @@ export default {
           this.phaseExpandTriggerTimer = setTimeout(() => {
             this.phaseExpandTriggerTimer = null;
             if (this.phaseTransitionSeq !== seq) return;
-            if (!this.storyteller.collapsed) {
+            if (!this.storyteller.collapsed && !this.pendingDawnAnnouncement) {
               this.startHubExpand(seq);
             }
           }, expandDelay);
@@ -2783,7 +2947,7 @@ export default {
           this.phaseExpandTriggerTimer = setTimeout(() => {
             this.phaseExpandTriggerTimer = null;
             if (this.phaseTransitionSeq !== seq) return;
-            if (!this.storyteller.collapsed) {
+            if (!this.storyteller.collapsed && !this.pendingDawnAnnouncement) {
               this.startHubExpand(seq);
             }
           }, expandDelay);
@@ -2882,7 +3046,7 @@ export default {
       if (this.phaseTransitionStage === "expanding") {
         return;
       }
-      if (!this.storyteller.collapsed) {
+      if (!this.storyteller.collapsed && !this.pendingDawnAnnouncement) {
         this.phaseTransitionSeq += 1;
         this.startHubExpand(this.phaseTransitionSeq);
       } else {
@@ -2961,6 +3125,10 @@ export default {
       this.closeCharacterChoice();
       this.$store.dispatch("storyteller/undoGameEnd");
     },
+    openEditionModal() {
+      this.closeCharacterChoice();
+      this.$store.commit("toggleModal", "edition");
+    },
     runAutoSetup() {
       this.closeCharacterChoice();
       this.$store.dispatch("storyteller/autoConfigureSetup");
@@ -2991,6 +3159,8 @@ export default {
       if (collapsed) {
         this.nightOverviewOpen = false;
         this.daySummaryOpen = false;
+      } else {
+        this.clearAnnouncementRestoreTimer();
       }
     },
     hasOtherInstantPanelActive(active) {
@@ -3015,6 +3185,17 @@ export default {
       if (open) {
         this.nightOverviewOpen = false;
         this.daySummaryOpen = false;
+      }
+    },
+    "storyteller.jugglerPickRequest"(req) {
+      if (req && Number.isInteger(req.playerIndex) && req.playerIndex >= 0) {
+        const draft = this.storyteller.jugglerDraftGuesses || [];
+        this.characterChoiceMode = "juggler-guess";
+        this.pendingCharacterId =
+          req.editIndex >= 0 && draft[req.editIndex]
+            ? draft[req.editIndex].roleId || ""
+            : "";
+        this.showCharacterChoice = true;
       }
     },
     "storyteller.activeVoteEntryId"(entryId) {
@@ -3091,7 +3272,7 @@ export default {
           this.showExecutionAnnouncement(mutation.payload);
         } else if (mutation.type === "storyteller/finish") {
           if (this.activeDawnAnnouncement?.kind !== "execution") {
-            this.dismissDawnAnnouncement();
+            this.dismissDawnAnnouncement({ restore: true });
           }
           if (
             this.phaseTransitionStage === "collapsing" ||
@@ -3548,6 +3729,14 @@ export default {
   }
 }
 
+.hub-top-setup-actions {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+}
+
 .hub-top-setup-btn {
   flex-shrink: 0;
   display: inline-flex;
@@ -3555,7 +3744,6 @@ export default {
   justify-content: center;
   width: 24px;
   height: 24px;
-  margin-right: 16px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -3586,6 +3774,10 @@ export default {
       opacity: 1;
       transform: rotate(15deg);
     }
+  }
+
+  &.is-edition:hover svg {
+    transform: scale(1.06);
   }
 
   &:active {
