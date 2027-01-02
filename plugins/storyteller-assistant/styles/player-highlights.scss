@@ -2625,13 +2625,20 @@
     .player.storyteller-revival-fx .token,
     .player.storyteller-token-fx-pithag-transform .token,
     .player.storyteller-token-fx-witch-curse .token,
-    .player.storyteller-curse-kill-slash .token {
+    .player.storyteller-token-fx-witch-curse ~ .reminder.witch,
+    .player.storyteller-curse-kill-slash .token,
+    .player.storyteller-curse-kill-slash ~ .reminder.witch {
       animation: none;
+    }
+
+    .player.storyteller-token-fx-witch-curse ~ .reminder.witch::before,
+    .player.storyteller-token-fx-witch-curse ~ .reminder.witch::after {
+      display: none;
     }
   }
 }
 
-/* Witch cursed nomination death (dark evil crimson snare + backlash) */
+/* Witch cursed nomination death — 3A Hex Backlash (dark evil crimson) */
 .player .demon-kill-fx.is-curse {
   .curse-impact-vignette {
     position: absolute;
@@ -2645,57 +2652,72 @@
     );
     opacity: 0;
     pointer-events: none;
-    animation: storyteller-curse-vignette 0.78s ease-out forwards;
+    animation: storyteller-curse-vignette 0.84s ease-out forwards;
   }
 
   .curse-kill-slash {
     position: absolute;
-    inset: -22%;
-    width: 144%;
-    height: 144%;
+    top: -40%;
+    left: -40%;
+    width: 198%;
+    height: 180%;
     overflow: visible;
     pointer-events: none;
+  }
+
+  .curse-seal-orb {
+    transform-origin: 176px 100px;
+    animation: storyteller-curse-seal-burst 0.58s ease-in forwards;
   }
 
   .curse-shock-outer,
   .curse-shock-inner {
     opacity: 0;
-    transform-origin: 72px 72px;
+    transform-origin: 100px 100px;
   }
 
   .curse-shock-outer {
-    animation: storyteller-curse-shockwave 0.68s ease-out 0.14s forwards;
+    animation: storyteller-curse-shockwave 0.64s ease-out 0.32s forwards;
   }
 
   .curse-shock-inner {
-    animation: storyteller-curse-shockwave 0.62s ease-out 0.22s forwards;
+    animation: storyteller-curse-shockwave 0.6s ease-out 0.38s forwards;
   }
 
-  .curse-snare-1,
-  .curse-snare-2,
-  .curse-snare-core-1,
-  .curse-snare-core-2 {
+  .curse-bolt {
     opacity: 0;
-    stroke-dasharray: 180;
-    stroke-dashoffset: 180;
+    stroke-dasharray: 160;
+    stroke-dashoffset: 160;
   }
 
-  .curse-snare-1,
-  .curse-snare-core-1 {
-    animation: storyteller-curse-snare-draw 0.56s cubic-bezier(0.16, 1, 0.3, 1)
-      0.04s forwards;
+  .curse-bolt.bolt-1 {
+    animation: storyteller-curse-bolt-strike 0.62s ease-out 0.14s forwards;
   }
 
-  .curse-snare-2,
-  .curse-snare-core-2 {
-    animation: storyteller-curse-snare-draw 0.56s cubic-bezier(0.16, 1, 0.3, 1)
-      0.13s forwards;
+  .curse-bolt.bolt-2 {
+    animation: storyteller-curse-bolt-strike 0.62s ease-out 0.19s forwards;
   }
+}
 
-  .curse-impact-spark {
+@keyframes storyteller-curse-seal-burst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+    filter: brightness(1);
+  }
+  34% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.28);
+    filter: brightness(1.85) drop-shadow(0 0 18px rgba(255, 90, 103, 0.95));
+  }
+  76% {
+    opacity: 0.88;
+    transform: translate(-44px, 0) scale(0.62);
+    filter: brightness(2.1) drop-shadow(0 0 24px rgba(227, 25, 38, 0.95));
+  }
+  100% {
     opacity: 0;
-    transform-origin: 72px 72px;
-    animation: storyteller-curse-spark 0.5s ease-out 0.16s forwards;
+    transform: translate(-68px, 0) scale(0.15);
   }
 }
 
@@ -2704,7 +2726,7 @@
     opacity: 0;
     transform: scale(0.76);
   }
-  28% {
+  32% {
     opacity: 1;
     transform: scale(1.04);
   }
@@ -2714,29 +2736,29 @@
   }
 }
 
-@keyframes storyteller-curse-snare-draw {
+@keyframes storyteller-curse-bolt-strike {
   0% {
     opacity: 0;
-    stroke-dashoffset: 180;
+    stroke-dashoffset: 160;
   }
   22% {
     opacity: 1;
     stroke-dashoffset: 0;
   }
-  72% {
-    opacity: 0.95;
+  66% {
+    opacity: 0.96;
     stroke-dashoffset: 0;
   }
   100% {
     opacity: 0;
-    stroke-dashoffset: -120;
+    stroke-dashoffset: -60;
   }
 }
 
 @keyframes storyteller-curse-shockwave {
   0% {
     opacity: 0.95;
-    transform: scale(0.5);
+    transform: scale(0.55);
   }
   100% {
     opacity: 0;
@@ -2744,40 +2766,25 @@
   }
 }
 
-@keyframes storyteller-curse-spark {
-  0% {
-    opacity: 0;
-    transform: scale(0.25) rotate(0deg);
-  }
-  28% {
-    opacity: 1;
-    transform: scale(1.16) rotate(24deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.52) rotate(58deg);
-  }
-}
-
 @keyframes storyteller-curse-kill-impact {
   0% {
-    transform: scale(1);
+    transform: scale(1) translate(0, 0);
     filter: brightness(1);
   }
-  22% {
-    transform: scale(0.92) rotate(-2.8deg);
-    filter: brightness(1.38) drop-shadow(0 0 18px rgba(227, 25, 38, 0.92));
+  34% {
+    transform: scale(1.04) translate(-4px, 2px);
+    filter: brightness(1.42) drop-shadow(0 0 20px rgba(227, 25, 38, 0.92));
   }
-  42% {
-    transform: scale(0.9) rotate(2.2deg);
-    filter: brightness(1.2) drop-shadow(0 0 22px rgba(158, 8, 20, 0.88));
+  52% {
+    transform: scale(0.94) translate(4px, -2px);
+    filter: brightness(1.22) drop-shadow(0 0 24px rgba(158, 8, 20, 0.88));
   }
-  68% {
-    transform: scale(1.02) rotate(0deg);
+  74% {
+    transform: scale(0.98) translate(-2px, 1px);
     filter: brightness(0.92);
   }
   100% {
-    transform: scale(1) rotate(0deg);
+    transform: scale(1) translate(0, 0);
     filter: brightness(1);
   }
 }
@@ -2809,8 +2816,36 @@
       cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 
+  /* Witch curse applied — 2A Hex Seal Drop (dark evil crimson) */
   .player.storyteller-token-fx-witch-curse .token {
-    animation: storyteller-witch-curse-token 1.08s ease-out forwards;
+    animation: storyteller-witch-curse-token 0.62s ease-out 0.38s forwards;
+  }
+
+  .player.storyteller-token-fx-witch-curse ~ .reminder.witch {
+    z-index: 35;
+    animation: storyteller-witch-curse-drop 0.98s
+      cubic-bezier(0.22, 1, 0.36, 1) forwards;
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    &::before {
+      border: 2.5px solid #e31926;
+      box-shadow: 0 0 12px rgba(227, 25, 38, 0.72);
+      animation: storyteller-witch-curse-ripple 0.72s ease-out 0.4s forwards;
+    }
+
+    &::after {
+      border: 1.8px dashed #ff8a93;
+      animation: storyteller-witch-curse-ripple 0.72s ease-out 0.48s forwards;
+    }
   }
 }
 
@@ -2970,39 +3005,30 @@
   }
 }
 
-.player .token-fx.is-witch-curse {
-  .witch-curse-aura {
+@keyframes storyteller-witch-curse-drop {
+  0% {
     opacity: 0;
-    transform-origin: 90px 90px;
-    animation: storyteller-witch-curse-aura 1.12s ease-in-out forwards;
+    translate: 14px -86px;
+    scale: 1.48;
+    filter: brightness(1.65) drop-shadow(0 0 18px rgba(227, 25, 38, 0.92));
   }
-
-  .witch-curse-vine {
-    opacity: 0;
-    stroke-dasharray: 420;
-    stroke-dashoffset: 420;
+  46% {
+    opacity: 1;
+    translate: 0 3px;
+    scale: 0.86;
+    filter: brightness(1.38) drop-shadow(0 0 16px rgba(220, 38, 38, 0.88));
   }
-
-  .witch-curse-vine.vine-1 {
-    animation: storyteller-witch-curse-vine 1.08s
-      cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+  66% {
+    opacity: 1;
+    translate: 0 -2px;
+    scale: 1.1;
+    filter: brightness(1.16) drop-shadow(0 0 10px rgba(158, 8, 20, 0.65));
   }
-
-  .witch-curse-vine.vine-2 {
-    animation: storyteller-witch-curse-vine 1.08s
-      cubic-bezier(0.25, 0.8, 0.25, 1) 0.08s forwards;
-  }
-
-  .witch-curse-sigil {
-    opacity: 0;
-    transform-origin: 90px 42px;
-    animation: storyteller-witch-curse-eye 1.06s ease-in-out forwards;
-  }
-
-  .witch-curse-ripple {
-    opacity: 0;
-    transform-origin: 90px 90px;
-    animation: storyteller-witch-curse-ripple 0.78s ease-out 0.26s forwards;
+  100% {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    filter: brightness(1);
   }
 }
 
@@ -3011,17 +3037,16 @@
     transform: translateX(0);
     filter: brightness(1);
   }
-  18% {
-    transform: translateX(-2.5px);
-    filter: brightness(1.15) drop-shadow(0 0 18px rgba(220, 38, 38, 0.86));
+  20% {
+    transform: translateX(-3px);
+    filter: brightness(1.15) drop-shadow(0 0 20px rgba(227, 25, 38, 0.88));
   }
-  36% {
-    transform: translateX(2px);
-    filter: brightness(1.12) drop-shadow(0 0 16px rgba(158, 8, 20, 0.75));
+  45% {
+    transform: translateX(2.5px);
+    filter: brightness(1.1) drop-shadow(0 0 16px rgba(158, 8, 20, 0.72));
   }
-  58% {
+  75% {
     transform: translateX(-1px);
-    filter: brightness(1.04) drop-shadow(0 0 10px rgba(158, 8, 20, 0.45));
   }
   100% {
     transform: translateX(0);
@@ -3029,66 +3054,13 @@
   }
 }
 
-@keyframes storyteller-witch-curse-aura {
-  0% {
-    opacity: 0;
-    transform: scale(0.84);
-  }
-  35% {
-    opacity: 1;
-    transform: scale(1.04);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.24);
-  }
-}
-
-@keyframes storyteller-witch-curse-vine {
-  0% {
-    opacity: 0.2;
-    stroke-dashoffset: 420;
-  }
-  44% {
-    opacity: 1;
-    stroke-dashoffset: 60;
-  }
-  72% {
-    opacity: 0.92;
-    stroke-dashoffset: 0;
-  }
-  100% {
-    opacity: 0;
-    stroke-dashoffset: -120;
-  }
-}
-
-@keyframes storyteller-witch-curse-eye {
-  0% {
-    opacity: 0;
-    transform: scaleY(0.1) scaleX(0.75);
-  }
-  24% {
-    opacity: 1;
-    transform: scaleY(1.06) scaleX(1.04);
-  }
-  62% {
-    opacity: 0.95;
-    transform: scaleY(1) scaleX(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scaleY(0.08) scaleX(0.72);
-  }
-}
-
 @keyframes storyteller-witch-curse-ripple {
   0% {
-    opacity: 0.92;
-    transform: scale(0.72);
+    opacity: 0.95;
+    transform: scale(0.45);
   }
   100% {
     opacity: 0;
-    transform: scale(1.34);
+    transform: scale(1.95);
   }
 }
