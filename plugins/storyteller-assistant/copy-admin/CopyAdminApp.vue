@@ -321,6 +321,14 @@
                   @click="selectItem(item.uid)"
                 >
                   <span
+                    v-if="item.icon"
+                    class="item-icon"
+                    aria-hidden="true"
+                  >
+                    <font-awesome-icon :icon="item.icon" />
+                  </span>
+                  <span
+                    v-else
                     class="item-dot"
                     :class="item.team ? `team-${item.team}` : 'team-ui'"
                   ></span>
@@ -526,7 +534,7 @@
                 <SnakeFlow v-if="flowScreen" ref="flowEditor" :screen="flowScreen" :scope="flowTab.scope"
                   :editor="fieldEditor" :key="selectedItem.uid + flowTab.id"
                   @field-focus="previewKey = $event"
-                  @field-edit="editField" @field-reset="resetField" @hint-edit="editScreenHint"
+                  @field-edit="editField" @field-reset="resetField" @field-remove="removeField" @hint-edit="editScreenHint"
                   :step-label="(fieldEditor && fieldEditor.activeStepLabel) || flowTab.label" :brand-title="previewCopy('brandTitle')"
                   @editing="editingNight = $event"
                   :overrides="overrides" :library="cueCards" :target="flowTarget"
@@ -639,6 +647,7 @@ import {
   fetchProjectCopyStatus,
   formatCopyTemplate,
   getProjectCopyOverrides,
+  isSlotRemoved,
   loadCopyOverrides,
   parseCopyImport,
   persistCopyOverridesToProject,
@@ -754,6 +763,7 @@ export default {
         const roles = raw.roles.map(id => DEFAULT_ROLE_COPY_MAP[id]);
         return {
           uid: "event:" + raw.id, kind: "event", raw, title: raw.label,
+          icon: raw.icon,
           subtitle: roles.map(r => r.name).join(" · "), codeId: raw.id,
           editions: roles.flatMap(r => r.editions || [r.edition]),
           categoryLabel: "即时事件", badges: [],
@@ -1023,7 +1033,9 @@ export default {
       };
       const screenHint = (screenId) =>
         screenId ? (this.overrides.screens?.[screenId]?.common?.hint || "") : "";
-      const fields = view.keys.map(key => {
+      const fields = view.keys
+        .filter(key => !isSlotRemoved(this.overrides, this.slotIdForField(key)))
+        .map(key => {
         const meta = view.fieldMeta?.[key] || {};
         if (kind === "role" && key in this.roleDraft) {
           const first = key === "firstNightReminder";
@@ -1073,7 +1085,7 @@ export default {
         };
       });
       const hints = (view.hints || [])
-        .filter(key => DEFAULT_UI_ITEM_MAP[key])
+        .filter(key => DEFAULT_UI_ITEM_MAP[key] && !isSlotRemoved(this.overrides, `ui:${key}`))
         .map(key => ({
           ...DEFAULT_UI_ITEM_MAP[key],
           isHint: true,
@@ -1084,9 +1096,22 @@ export default {
             value: this.getUiValue(key),
           }),
         }));
+      const statusBars = (view.statusBars || [])
+        .filter(key => DEFAULT_UI_ITEM_MAP[key] && !isSlotRemoved(this.overrides, `ui:${key}`))
+        .map(key => ({
+          ...DEFAULT_UI_ITEM_MAP[key],
+          isStatusBar: true,
+          value: this.getUiValue(key),
+          id: "editor-helper-" + key,
+          formatted: formatWithSamples({
+            ...DEFAULT_UI_ITEM_MAP[key],
+            value: this.getUiValue(key),
+          }),
+        }));
       const activeGuide = fields.find(f => f.key === this.previewKey) || fields[0] || null;
       const activeHint = hints.find(h => h.key === this.previewKey) || null;
-      const active = activeHint || activeGuide || hints[0];
+      const activeStatusBar = statusBars.find(s => s.key === this.previewKey) || null;
+      const active = activeStatusBar || activeHint || activeGuide || hints[0] || statusBars[0];
       const actor = kind === "event" ? raw.roles[0] : raw.id;
       const conditions = view.conditions && Object.keys(view.conditions).map(key => ({
         key, label: view.conditions[key], value: this.getUiValue(key),
@@ -1097,9 +1122,11 @@ export default {
       return {
         fields,
         hints,
+        statusBars,
         active,
         activeGuide,
         activeHint,
+        activeStatusBar,
         activePhase,
         activeCards,
         activeStepLabel,
@@ -1139,14 +1166,16 @@ export default {
       const step = this.selectedItem.raw;
       const custom = this.overrides.system[step.id] || {};
       return {
-        roleName:
-          typeof custom.roleName === "string"
-            ? custom.roleName
-            : step.defaultRoleName,
-        reminder:
-          typeof custom.reminder === "string"
-            ? custom.reminder
-            : step.defaultReminder,
+        roleName: isSlotRemoved(this.overrides, `system:${step.id}.roleName`)
+          ? ""
+          : typeof custom.roleName === "string"
+          ? custom.roleName
+          : step.defaultRoleName,
+        reminder: isSlotRemoved(this.overrides, `system:${step.id}.reminder`)
+          ? ""
+          : typeof custom.reminder === "string"
+          ? custom.reminder
+          : step.defaultReminder,
       };
     },
     selectedItemCueCount() {
@@ -1258,6 +1287,7 @@ export default {
       return [];
     },
     getUiValue(key) {
+      if (isSlotRemoved(this.overrides, `ui:${key}`)) return "";
       const custom = this.overrides.ui[key];
       if (typeof custom === "string") return custom;
       return DEFAULT_UI_ITEM_MAP[key]?.defaultText || "";
@@ -1310,6 +1340,7 @@ export default {
       const view = this.roleModules.find(v =>
         v.keys?.includes(key) ||
         v.hints?.includes(key) ||
+        v.statusBars?.includes(key) ||
         (hit.hintScreen && Object.values(v.fieldMeta || {}).some(m => m.hintScreen === hit.hintScreen))
       );
       if (view) {
@@ -1348,16 +1379,21 @@ export default {
     },
     isItemModified(item) {
       const hasFieldHint = (keys) => keys.some(k => Boolean(this.overrides.screens?.["field." + k]?.common?.hint));
+      const hasRemovedUi = (keys) => keys.some(k => isSlotRemoved(this.overrides, `ui:${k}`));
+      const removedList = Array.isArray(this.overrides.removed) ? this.overrides.removed : [];
       if (item.kind === "event") return item.raw.keys.some(k => this.isUiModified(k)) ||
         hasFieldHint(item.raw.keys) ||
+        hasRemovedUi(item.raw.keys) ||
         item.raw.views.some(v => this.overrides.screens[v.cards]);
       if (item.kind === "role") {
         const helpers = this.getHelperItemsForItem(item);
         return (
           Object.keys(this.overrides.screens || {}).some(id => !eventCards.includes(id) && id.startsWith(item.raw.id + ".")) ||
           Boolean(this.overrides.roles[item.raw.id]) ||
+          removedList.some(id => id.startsWith(`role:${item.raw.id}.`)) ||
           helpers.some((h) => this.isUiModified(h.key)) ||
-          hasFieldHint(helpers.map((h) => h.key))
+          hasFieldHint(helpers.map((h) => h.key)) ||
+          hasRemovedUi(helpers.map((h) => h.key))
         );
       }
       if (item.kind === "system") {
@@ -1365,11 +1401,13 @@ export default {
         return (
           Boolean(this.overrides.screens[item.raw.id + ".firstNight"]) ||
           Boolean(this.overrides.system[item.raw.id]) ||
+          removedList.some(id => id.startsWith(`system:${item.raw.id}.`)) ||
           helpers.some((h) => this.isUiModified(h.key)) ||
-          hasFieldHint(helpers.map((h) => h.key))
+          hasFieldHint(helpers.map((h) => h.key)) ||
+          hasRemovedUi(helpers.map((h) => h.key))
         );
       }
-      return this.isUiModified(item.raw.key) || hasFieldHint([item.raw.key]);
+      return this.isUiModified(item.raw.key) || hasFieldHint([item.raw.key]) || hasRemovedUi([item.raw.key]);
     },
     isItemCleared(item) {
       if (item.kind === "event") return item.raw.keys.some(k => this.isUiCleared(k));
@@ -1389,11 +1427,56 @@ export default {
       }
       return this.isUiCleared(item.raw.key);
     },
+    slotIdForField(key, item = this.selectedItem) {
+      if (!item || !key) return "";
+      const { kind, raw } = item;
+      if (kind === "role" && key in this.roleDraft) return `role:${raw.id}.${key}`;
+      if (kind === "system" && key in this.systemDraft) return `system:${raw.id}.${key}`;
+      return `ui:${key}`;
+    },
     editField(key, value) {
       const { kind, raw } = this.selectedItem;
       if (kind === "role" && key in this.roleDraft) this.updateRoleField(raw.id, key, value);
       else if (kind === "system" && key in this.systemDraft) this.updateSystemField(raw.id, key, value);
       else this.updateUiField(key, value);
+    },
+    removeField(key) {
+      if (!this.selectedItem || !key) return;
+      const { kind, raw } = this.selectedItem;
+      const slotId = this.slotIdForField(key);
+      if (!slotId) return;
+      const next = JSON.parse(JSON.stringify(this.overrides));
+      if (!Array.isArray(next.removed)) next.removed = [];
+      if (!next.removed.includes(slotId)) next.removed.push(slotId);
+      let label = DEFAULT_UI_ITEM_MAP[key]?.label || key;
+      if (kind === "role" && key in this.roleDraft) {
+        label = key === "firstNightReminder" ? "首夜唤醒指引" : key === "otherNightReminder" ? "其他夜唤醒指引" : "角色能力";
+        if (next.roles[raw.id]) delete next.roles[raw.id][key];
+        const phase = key === "firstNightReminder" ? "firstNight" : "otherNight";
+        if (next.screens[`${raw.id}.${phase}`]?.common?.hint) {
+          delete next.screens[`${raw.id}.${phase}`].common.hint;
+        }
+        if (key === "firstNightReminder" && this.flowTab?.mirror) {
+          const mirrorSlot = `role:${raw.id}.otherNightReminder`;
+          if (!next.removed.includes(mirrorSlot)) next.removed.push(mirrorSlot);
+          if (next.roles[raw.id]) delete next.roles[raw.id].otherNightReminder;
+          if (next.screens[`${raw.id}.otherNight`]?.common?.hint) {
+            delete next.screens[`${raw.id}.otherNight`].common.hint;
+          }
+        }
+      } else if (kind === "system" && key in this.systemDraft) {
+        label = key === "roleName" ? "步骤名称" : "夜间指引";
+        if (next.system[raw.id]) delete next.system[raw.id][key];
+        if (key === "reminder" && next.screens[`${raw.id}.firstNight`]?.common?.hint) {
+          delete next.screens[`${raw.id}.firstNight`].common.hint;
+        }
+      } else {
+        delete next.ui[key];
+        delete next.screens[`field.${key}`];
+      }
+      if (this.previewKey === key) this.previewKey = "";
+      this.commitOverrides(next);
+      this.showToast(`已删除「${label}」，可按 Ctrl+Z 撤销或在右上角恢复默认`);
     },
     editScreenHint(screenId, value) {
       if (!screenId) return;
@@ -1579,43 +1662,61 @@ export default {
         for (const field of this.fieldEditor.fields) {
           if (field.hintScreen) delete next.screens[field.hintScreen];
         }
-        for (const key of [...this.flowTab.keys, ...(this.flowTab.hints || [])]) {
+        const removedSet = new Set(Array.isArray(next.removed) ? next.removed : []);
+        if (this.flowTab.mirror) {
+          removedSet.delete(`role:${this.selectedItem.raw.id}.otherNightReminder`);
+        }
+        for (const key of [...this.flowTab.keys, ...(this.flowTab.hints || []), ...(this.flowTab.statusBars || [])]) {
+          removedSet.delete(this.slotIdForField(key));
           if (key in this.roleDraft) delete next.roles[this.selectedItem.raw.id]?.[key];
           else if (key in this.systemDraft) delete next.system[this.selectedItem.raw.id]?.[key];
           else delete next.ui[key];
         }
+        next.removed = [...removedSet];
         this.commitOverrides(next);
       } else this.$refs.flowEditor.reset();
     },
     resetSelectedItem() {
       if (!this.selectedItem) return;
       const next = JSON.parse(JSON.stringify(this.overrides));
+      const removedSet = new Set(Array.isArray(next.removed) ? next.removed : []);
       if (this.selectedItem.kind === "role") {
         delete next.roles[this.selectedItem.raw.id];
+        for (const slotId of [...removedSet]) {
+          if (slotId.startsWith(`role:${this.selectedItem.raw.id}.`)) removedSet.delete(slotId);
+        }
         for (const id of Object.keys(next.screens || {})) {
           if (!eventCards.includes(id) && id.startsWith(this.selectedItem.raw.id + ".")) delete next.screens[id];
         }
         this.getHelperItemsForItem(this.selectedItem).forEach((h) => {
           delete next.ui[h.key];
           delete next.screens["field." + h.key];
+          removedSet.delete(`ui:${h.key}`);
         });
       } else if (this.selectedItem.kind === "event") {
         this.selectedItem.raw.views.forEach(v => { delete next.screens[v.cards]; });
         this.selectedItem.raw.keys.forEach(k => {
           delete next.ui[k];
           delete next.screens["field." + k];
+          removedSet.delete(`ui:${k}`);
         });
       } else if (this.selectedItem.kind === "system") {
         delete next.screens[this.selectedItem.raw.id + ".firstNight"];
         delete next.system[this.selectedItem.raw.id];
+        for (const slotId of [...removedSet]) {
+          if (slotId.startsWith(`system:${this.selectedItem.raw.id}.`)) removedSet.delete(slotId);
+        }
         this.getHelperItemsForItem(this.selectedItem).forEach((h) => {
           delete next.ui[h.key];
           delete next.screens["field." + h.key];
+          removedSet.delete(`ui:${h.key}`);
         });
       } else {
         delete next.ui[this.selectedItem.raw.key];
         delete next.screens["field." + this.selectedItem.raw.key];
+        removedSet.delete(`ui:${this.selectedItem.raw.key}`);
       }
+      next.removed = [...removedSet];
       this.commitOverrides(next);
       this.showToast(`已恢复“${this.selectedItem.title}”默认文案`);
     },
@@ -1894,7 +1995,8 @@ export default {
             v.id === screenParam ||
             (v.id === "night" && (screenParam === "firstNight" || screenParam === "otherNight")) ||
             v.keys?.includes(uiKey) ||
-            v.hints?.includes(uiKey)
+            v.hints?.includes(uiKey) ||
+            v.statusBars?.includes(uiKey)
           );
           if (view) {
             this.selectModule(view.id);
@@ -2811,6 +2913,24 @@ body {
 .editor-stage input::selection {
   color: #ffe2a0;
   background: #704c21;
+}
+
+.item-icon {
+  width: 16px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: rgba($gold, 0.85);
+  transition: color 120ms ease;
+
+  .catalog-item:hover &,
+  .catalog-item.active & {
+    color: $gold;
+  }
 }
 
 .item-dot {

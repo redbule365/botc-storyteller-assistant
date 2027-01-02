@@ -73,6 +73,7 @@ export default {
       "moonchildWindowInfo",
       "fishermanWindowInfo",
       "mezephelesWindowInfo",
+      "philosopherInstantWindowInfo",
     ]),
     hasRightDockInstantEvents() {
       const v = this.visibility || {};
@@ -100,7 +101,11 @@ export default {
           visibleWhen(v.fisherman, this.fishermanWindowInfo.handled) ||
           v.gossip ||
           v.goblin ||
-          visibleWhen(v.mezepheles, this.mezephelesWindowInfo.handled),
+          visibleWhen(v.mezepheles, this.mezephelesWindowInfo.handled) ||
+          visibleWhen(
+            v.philosopher,
+            this.philosopherInstantWindowInfo.handled,
+          ),
       );
     },
   },

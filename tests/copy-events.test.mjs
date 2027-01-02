@@ -177,3 +177,118 @@ test("即时事件与洗脑跟进的卡片关联被保留，旧版接口丢弃 s
     globalThis.fetch = originalFetch;
   }
 });
+
+test("devServerMiddleware 保存时保留 roles/system/ui 中的空字符串（清空不显示）", async () => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { sanitizeOverridesPayload } = require("../plugins/storyteller-assistant/copy-admin/devServerMiddleware.js");
+  const sanitized = sanitizeOverridesPayload({
+    roles: {
+      washerwoman: { ability: "", firstNightReminder: "   " },
+    },
+    system: {
+      minioninfo: { roleName: "", reminder: "" },
+    },
+    ui: {
+      instantMutantDetail: "",
+      instantCerenovusDetail: "   ",
+    },
+  });
+  assert.equal(sanitized.roles.washerwoman.ability, "");
+  assert.equal(sanitized.roles.washerwoman.firstNightReminder, "");
+  assert.equal(sanitized.system.minioninfo.roleName, "");
+  assert.equal(sanitized.system.minioninfo.reminder, "");
+  assert.equal(sanitized.ui.instantMutantDetail, "");
+  assert.equal(sanitized.ui.instantCerenovusDetail, "");
+});
+
+test("删除槽位后持久化保留 removed，实局解析返回空串且搜索不再命中", async () => {
+  const {
+    countCopyOverrides,
+    isSlotRemoved,
+    resolveRoleAbility,
+    resolveRoleReminder,
+    resolveSystemStepCopy,
+    resolveUiCopy,
+  } = await import("../plugins/storyteller-assistant/copy/storage.js");
+  const { searchCopy } = await import(
+    "../plugins/storyteller-assistant/copy-admin/copySearch.js"
+  );
+  const { DEFAULT_UI_ITEM_MAP } = await import(
+    "../plugins/storyteller-assistant/copy/defaults.js"
+  );
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { sanitizeOverridesPayload } = require(
+    "../plugins/storyteller-assistant/copy-admin/devServerMiddleware.js",
+  );
+
+  const normalized = normalizeCopyOverrides({
+    removed: [
+      "ui:instantMutantDetail",
+      "role:washerwoman.firstNightReminder",
+      "system:minion-info.reminder",
+      "ui:nonExistentKey",
+      "ui:instantMutantDetail",
+    ],
+  });
+  assert.deepEqual(normalized.removed, [
+    "role:washerwoman.firstNightReminder",
+    "system:minion-info.reminder",
+    "ui:instantMutantDetail",
+  ]);
+  assert.equal(isSlotRemoved(normalized, "ui:instantMutantDetail"), true);
+  assert.equal(countCopyOverrides(normalized).removed, 3);
+  assert.equal(countCopyOverrides(normalized).total, 3);
+
+  const sanitized = sanitizeOverridesPayload(normalized);
+  assert.deepEqual(sanitized.removed, normalized.removed);
+
+  assert.equal(resolveUiCopy(normalized, "instantMutantDetail"), "");
+  assert.equal(resolveRoleReminder(normalized, "washerwoman", "firstNight"), "");
+  assert.notEqual(resolveRoleAbility(normalized, "washerwoman"), "");
+  assert.equal(resolveSystemStepCopy(normalized, "minion-info").reminder, "");
+  assert.notEqual(resolveSystemStepCopy(normalized, "minion-info").roleName, "");
+
+  const mutantDetail = DEFAULT_UI_ITEM_MAP.instantMutantDetail;
+  const items = [
+    {
+      kind: "ui",
+      uid: "ui:instantMutantDetail",
+      title: mutantDetail.label,
+      subtitle: "即时事件",
+      codeId: mutantDetail.key,
+      raw: mutantDetail,
+    },
+  ];
+  const hits = searchCopy(
+    items,
+    [],
+    "不可对自己是外来者",
+    normalized,
+    () => [],
+    (k) => resolveUiCopy(normalized, k),
+  );
+  assert.equal(hits.length, 0);
+});
+
+test("即时事件中的异常状态统一为单条状态栏，不混入主指引", () => {
+  const artist = events.find((e) => e.id === "artist");
+  assert.deepEqual(artist.views[0].keys, [
+    "instantArtistPrompt",
+    "instantArtistNotePlaceholder",
+  ]);
+  assert.deepEqual(artist.views[0].statusBars, ["instantArtistHealthWarning"]);
+  assert.deepEqual(artist.keys, [
+    "instantArtistPrompt",
+    "instantArtistNotePlaceholder",
+    "instantArtistHealthWarning",
+  ]);
+
+  const sweetheart = events.find((e) => e.id === "sweetheart");
+  assert.deepEqual(sweetheart.views[0].keys, [
+    "instantSweetheartTitle",
+    "instantSweetheartPickPrompt",
+  ]);
+  assert.deepEqual(sweetheart.views[0].statusBars, ["instantSweetheartHealthWarning"]);
+});

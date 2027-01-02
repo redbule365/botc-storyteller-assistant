@@ -51,6 +51,10 @@ import {
 } from "../helpers/reminders";
 import { cloneState } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
+import {
+  getActiveWindowInfo,
+  isGainedAbilitySeat,
+} from "../helpers/philosopherInstant";
 
 import {
   canVote,
@@ -1353,6 +1357,10 @@ export default {
           { player: nominator, property: "isDead", value: true },
           { root: true },
         );
+        dispatch("animateDemonKills", {
+          playerIndexes: [nominatorIndex],
+          variant: "curse",
+        });
       }
 
       if (golemEval.isGolem) {
@@ -1641,7 +1649,7 @@ export default {
       playerKey: getPlayerKey(player, fishermanIndex),
       roleId: "fisherman",
       night: state.night,
-      scope: "base",
+      scope: isGainedAbilitySeat(player, "fisherman") ? "gained" : "base",
     });
     commit(
       "players/setManagedReminder",
@@ -1678,7 +1686,7 @@ export default {
   useArtistAbility({ state, rootState, getters, commit }, artistIndex) {
     const players = rootState.players.players || [];
     const player = players[artistIndex];
-    const info = getters.artistWindowInfo;
+    const info = getActiveWindowInfo(state, getters, "artist", "artistWindowInfo");
     if (
       !player ||
       !info.active ||
@@ -1698,7 +1706,7 @@ export default {
       playerKey: getPlayerKey(player, artistIndex),
       roleId: "artist",
       night: state.night,
-      scope: "base",
+      scope: isGainedAbilitySeat(player, "artist") ? "gained" : "base",
     });
     commit(
       "players/setManagedReminder",
@@ -1762,6 +1770,9 @@ export default {
       }),
     );
     commit("setApplyingTransaction", false);
+  },
+  updateArtistNote({ commit }, note) {
+    commit("setArtistNote", note);
   },
   updateAmnesiacNote({ commit }, note) {
     commit("setAmnesiacNote", note);

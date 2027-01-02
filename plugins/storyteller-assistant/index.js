@@ -263,6 +263,9 @@ export default {
       const revivalAnim = isStorytellerPrivate
         ? store.state.storyteller?.revivalAnimations?.[playerKey] || null
         : null;
+      const tokenEffectAnim = isStorytellerPrivate
+        ? store.state.storyteller?.tokenEffectAnimations?.[playerKey] || null
+        : null;
       const fakeDeadAlignment =
         fakeDeathAnim?.alignment ||
         (getPlayerAlignment(player, store.state.roles) === "good"
@@ -284,6 +287,10 @@ export default {
         isStorytellerPrivate &&
         Object.keys(store.state.storyteller?.revivalAnimations || {}).length >
           0;
+      const hasActiveTokenEffectAnimation =
+        isStorytellerPrivate &&
+        Object.keys(store.state.storyteller?.tokenEffectAnimations || {})
+          .length > 0;
       const isRoleFlipping = (
         store.state.storyteller?.roleChangeAnimationKeys || []
       ).includes(playerKey);
@@ -299,6 +306,7 @@ export default {
         hasActiveDemonKillAnimation ||
         hasActiveFakeDeathAnimation ||
         hasActiveRevivalAnimation ||
+        hasActiveTokenEffectAnimation ||
         isPhaseTransitioning;
       const isCurrent = !deferStepHighlight && highlighted.includes(index);
       const isTarget = !vote && selectedTargets.includes(index);
@@ -365,6 +373,9 @@ export default {
           demonKillAnim?.variant === "blade",
         "storyteller-axe-kill-slash":
           demonKillAnim?.stage === "slash" && demonKillAnim?.variant === "axe",
+        "storyteller-curse-kill-slash":
+          demonKillAnim?.stage === "slash" &&
+          demonKillAnim?.variant === "curse",
         "storyteller-demon-kill-shroud": demonKillAnim?.stage === "shroud",
         "storyteller-fake-dead": fakeDead,
         "storyteller-fake-dead-good":
@@ -382,6 +393,10 @@ export default {
         "storyteller-fake-death-snap-true":
           fakeDeathAnim?.stage === "snap-true",
         "storyteller-revival-fx": Boolean(revivalAnim),
+        "storyteller-token-fx-pithag-transform":
+          tokenEffectAnim?.type === "pithag-transform",
+        "storyteller-token-fx-witch-curse":
+          tokenEffectAnim?.type === "witch-curse",
         "storyteller-role-change-delayed":
           isRoleFlipping &&
           (roleChangeDelayMs > 0 || hasActiveDemonKillAnimation),
@@ -574,6 +589,24 @@ export default {
       if (!entry) return null;
       return {
         seq: entry.seq,
+      };
+    },
+
+    getPlayerTokenEffect({ store, player, index }) {
+      if (
+        !store.state.storyteller?.enabled ||
+        store.state.session?.isSpectator ||
+        store.state.grimoire?.isPublic
+      ) {
+        return null;
+      }
+      const playerKey = getPlayerKey(player, index);
+      const entry =
+        store.state.storyteller?.tokenEffectAnimations?.[playerKey] || null;
+      if (!entry) return null;
+      return {
+        seq: entry.seq,
+        type: entry.type,
       };
     },
 

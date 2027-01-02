@@ -42,6 +42,7 @@ const sanitizeOverridesPayload = (raw) => {
     system: {},
     ui: {},
     screens: {},
+    removed: [],
   };
 
   if (isPlainObject(raw?.roles)) {
@@ -49,20 +50,18 @@ const sanitizeOverridesPayload = (raw) => {
       const entry = raw.roles[roleId];
       if (!isPlainObject(entry)) return;
       const next = {};
-      if (typeof entry.ability === "string" && entry.ability.trim()) {
-        next.ability = entry.ability;
+      if (typeof entry.ability === "string") {
+        next.ability = entry.ability.trim() ? entry.ability : "";
       }
-      if (
-        typeof entry.firstNightReminder === "string" &&
-        (["snakecharmer", "eviltwin"].includes(roleId) || entry.firstNightReminder.trim())
-      ) {
-        next.firstNightReminder = entry.firstNightReminder;
+      if (typeof entry.firstNightReminder === "string") {
+        next.firstNightReminder = entry.firstNightReminder.trim()
+          ? entry.firstNightReminder
+          : "";
       }
-      if (
-        typeof entry.otherNightReminder === "string" &&
-        (roleId === "snakecharmer" || entry.otherNightReminder.trim())
-      ) {
-        next.otherNightReminder = entry.otherNightReminder;
+      if (typeof entry.otherNightReminder === "string") {
+        next.otherNightReminder = entry.otherNightReminder.trim()
+          ? entry.otherNightReminder
+          : "";
       }
       if (Object.keys(next).length) {
         sanitized.roles[roleId] = next;
@@ -75,11 +74,11 @@ const sanitizeOverridesPayload = (raw) => {
       const entry = raw.system[stepId];
       if (!isPlainObject(entry)) return;
       const next = {};
-      if (typeof entry.roleName === "string" && entry.roleName.trim()) {
-        next.roleName = entry.roleName;
+      if (typeof entry.roleName === "string") {
+        next.roleName = entry.roleName.trim() ? entry.roleName : "";
       }
-      if (typeof entry.reminder === "string" && entry.reminder.trim()) {
-        next.reminder = entry.reminder;
+      if (typeof entry.reminder === "string") {
+        next.reminder = entry.reminder.trim() ? entry.reminder : "";
       }
       if (Object.keys(next).length) {
         sanitized.system[stepId] = next;
@@ -90,13 +89,20 @@ const sanitizeOverridesPayload = (raw) => {
   if (isPlainObject(raw?.ui)) {
     Object.keys(raw.ui).forEach((key) => {
       const value = raw.ui[key];
-      if (typeof value === "string" && (value.trim() || key.startsWith("nightFollowUpSnakeCharmer"))) {
-        sanitized.ui[key] = value;
+      if (typeof value === "string") {
+        sanitized.ui[key] = value.trim() ? value : "";
       }
     });
   }
 
   if (isPlainObject(raw?.screens)) sanitized.screens = raw.screens;
+  if (Array.isArray(raw?.removed)) {
+    sanitized.removed = [
+      ...new Set(
+        raw.removed.filter((item) => typeof item === "string" && item.trim()),
+      ),
+    ];
+  }
   return sanitized;
 };
 
@@ -796,5 +802,6 @@ module.exports = {
   CUE_CARDS_FILE,
   EDITIONS_FILE,
   EDITION_TABS_FILE,
+  sanitizeOverridesPayload,
   createCopyAdminMiddleware,
 };

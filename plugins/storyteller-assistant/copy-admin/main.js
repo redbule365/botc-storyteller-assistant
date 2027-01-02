@@ -3,7 +3,12 @@ import { library } from "@fortawesome/fontawesome-svg-core";
 import { fas } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import CopyAdminApp from "./CopyAdminApp";
-import { faVortoxCyclone } from "../../../src/icons/customIcons";
+import {
+  faAxe,
+  faHighHeel,
+  faVortoxCyclone,
+  faPipe,
+} from "../../../src/icons/customIcons";
 
 const iconNames = [
   "AddressCard",
@@ -11,15 +16,22 @@ const iconNames = [
   "ArrowLeft",
   "ArrowRight",
   "ArrowUp",
+  "Bolt",
   "BookOpen",
+  "Brain",
+  "Bullhorn",
+  "Bullseye",
   "Check",
   "CheckCircle",
   "Clipboard",
   "CloudMoon",
   "Cog",
   "Copy",
+  "Crosshairs",
+  "Dizzy",
   "Download",
   "Edit",
+  "ExchangeAlt",
   "ExclamationTriangle",
   "Eye",
   "EyeSlash",
@@ -28,10 +40,16 @@ const iconNames = [
   "Filter",
   "GripVertical",
   "HandPointRight",
+  "HeartBroken",
   "Image",
+  "Key",
   "Landmark",
   "LayerGroup",
+  "Mask",
+  "Moon",
+  "Palette",
   "Plus",
+  "Question",
   "RedoAlt",
   "Save",
   "Scroll",
@@ -47,9 +65,16 @@ const iconNames = [
   "Undo",
   "Upload",
   "UserFriends",
+  "Wrench",
 ];
 
-library.add(...iconNames.map((name) => fas["fa" + name]), faVortoxCyclone);
+library.add(
+  ...iconNames.map((name) => fas["fa" + name]),
+  faAxe,
+  faHighHeel,
+  faVortoxCyclone,
+  faPipe,
+);
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 Vue.config.productionTip = false;
 

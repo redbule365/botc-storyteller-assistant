@@ -90,6 +90,7 @@ export default {
       "isMezephelesPanelActive",
       "mezephelesWindowInfo",
       "bianlianshiWindowInfo",
+      "philosopherInstantWindowInfo",
     ]),
     isDock() {
       return this.layout === "dock";
@@ -449,7 +450,40 @@ export default {
             : "灵言师（已标记说出秘密词）",
           idleText: "灵言师（标记说出秘密词）",
         },
+        {
+          key: "philosopher",
+          show: Boolean(v.philosopher),
+          active: Boolean(this.philosopherInstantWindowInfo.panelOpen),
+          handled: Boolean(this.philosopherInstantWindowInfo.handled),
+          collapseHideIfHandled: true,
+          tone: this.philosopherInstantWindowInfo.tone || "is-artist",
+          mode: this.philosopherInstantWindowInfo.attention
+            ? "attention"
+            : "standby",
+          alertDot: Boolean(this.philosopherInstantWindowInfo.attention),
+          dockIcon: "pipe",
+          topIcon: "pipe",
+          topUndoMode: true,
+          label: "哲学家",
+          activeTitle: isDock
+            ? nightOrDayBackTitle(true)
+            : nightOrDaySimpleBack(),
+          activeAria: isDock
+            ? isNight
+              ? "哲学家（再次点击返回夜晚）"
+              : "哲学家（再次点击返回白天）"
+            : nightOrDaySimpleBack(),
+          handledText: this.philosopherInstantWindowInfo.roleName
+            ? `哲学家 · ${this.philosopherInstantWindowInfo.roleName}（已处理）`
+            : "哲学家（已处理）",
+          idleText: this.philosopherInstantWindowInfo.roleName
+            ? `哲学家 · ${this.philosopherInstantWindowInfo.roleName}`
+            : "哲学家",
+        },
       ];
+
+      const isPhiloMode = Boolean(this.storyteller.philosopherInstantMode);
+      const philoEventKey = this.philosopherInstantWindowInfo.eventKey;
 
       return rawConfigs
         .filter((cfg) => {
@@ -461,20 +495,24 @@ export default {
           return true;
         })
         .map((cfg) => {
+          const isOwnActive =
+            cfg.key === "philosopher"
+              ? cfg.active
+              : cfg.active && !(isPhiloMode && philoEventKey === cfg.key);
           const isEffectiveActive =
             cfg.mode === "alsaahir"
-              ? cfg.active
+              ? isOwnActive
               : cfg.mode === "pendingDeath"
               ? !collapsed
-              : !collapsed && cfg.active;
+              : !collapsed && isOwnActive;
 
           let stateClass;
           if (cfg.mode === "pendingDeath") {
             stateClass = { active: isEffectiveActive };
           } else if (cfg.mode === "alsaahir") {
             stateClass = {
-              active: cfg.active,
-              "is-standby": !cfg.active,
+              active: isOwnActive,
+              "is-standby": !isOwnActive,
             };
           } else if (cfg.mode === "standbyAlways") {
             stateClass = {
@@ -484,20 +522,20 @@ export default {
           } else if (cfg.mode === "slayer") {
             stateClass = {
               active: isEffectiveActive,
-              "is-standby": !cfg.active && !cfg.handled,
+              "is-standby": !isOwnActive && !cfg.handled,
               "is-handled": cfg.handled,
             };
           } else if (cfg.mode === "attention") {
             stateClass = {
               active: isEffectiveActive,
               "needs-attention": !isEffectiveActive && !cfg.handled,
-              "is-handled": !collapsed && !cfg.active && cfg.handled,
+              "is-handled": !collapsed && !isOwnActive && cfg.handled,
             };
           } else {
             stateClass = {
               active: isEffectiveActive,
               "is-standby": !isEffectiveActive && !cfg.handled,
-              "is-handled": !collapsed && !cfg.active && cfg.handled,
+              "is-handled": !collapsed && !isOwnActive && cfg.handled,
             };
           }
 
@@ -518,7 +556,7 @@ export default {
             : undefined;
 
           const showUndoInTop = Boolean(
-            !isDock && cfg.topUndoMode && cfg.active,
+            !isDock && cfg.topUndoMode && isOwnActive,
           );
           const showDot = Boolean(
             (cfg.alertDot || (cfg.alertDotDockOnly && isDock)) &&

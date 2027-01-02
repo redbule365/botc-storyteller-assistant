@@ -104,6 +104,8 @@ const SNAPSHOT_SKIP_STORYTELLER_MUTATIONS = new Set([
   "storyteller/clearFakeDeathAnimations",
   "storyteller/setRevivalAnimations",
   "storyteller/clearRevivalAnimations",
+  "storyteller/setTokenEffectAnimations",
+  "storyteller/clearTokenEffectAnimations",
   "storyteller/startRoleChangeAnimation",
   "storyteller/finishRoleChangeAnimation",
   "storyteller/setCollapsed",

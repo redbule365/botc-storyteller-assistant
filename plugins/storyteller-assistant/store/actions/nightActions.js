@@ -1337,10 +1337,16 @@ export default {
     const previous = hydratePlayerSnapshot(previousPlayers, rootState.roles);
     if (rootState.roles.has("juggler") && previous.length) {
       players.forEach((player, index) => {
-        if (player.role?.id !== "juggler") return;
+        const hasJuggler =
+          player.role?.id === "juggler" || player.gainedRole?.id === "juggler";
+        if (!hasJuggler) return;
         const playerKey = getPlayerKey(player, index);
         const prior = previous.find((p, i) => getPlayerKey(p, i) === playerKey);
-        if (!prior || prior.role?.id === "juggler") return;
+        const hadJuggler = Boolean(
+          prior &&
+            (prior.role?.id === "juggler" || prior.gainedRole?.id === "juggler"),
+        );
+        if (!prior || hadJuggler) return;
         commit("patchRoleState", {
           playerKey,
           patch: { jugglerFirstDay: state.night, jugglerRecords: [] },
@@ -2111,6 +2117,16 @@ export default {
             { root: true },
           );
         });
+        if (
+          step.roleId === "witch" &&
+          definition?.effect === "cursed" &&
+          reminderTargets.length
+        ) {
+          dispatch("animateTokenEffects", {
+            playerIndexes: reminderTargets,
+            type: "witch-curse",
+          });
+        }
       }
     }
 
@@ -2233,7 +2249,14 @@ export default {
       const changedPlayer = rootState.players.players[payload.playerIndex];
       const shouldNotify = ["engineer", "huntsman"].includes(step.roleId);
       if (shouldNotify && changedPlayer?.role?.id === payload.role.id) return;
-      dispatch("animateRoleChanges", [payload.playerIndex]);
+      if (step.roleId === "pithag") {
+        dispatch("animateTokenEffects", {
+          playerIndexes: [payload.playerIndex],
+          type: "pithag-transform",
+        });
+      } else {
+        dispatch("animateRoleChanges", [payload.playerIndex]);
+      }
       if (!payload.sourceRoleId && changedPlayer) {
         commit(
           "clearPlayerRoleState",
@@ -2557,7 +2580,13 @@ export default {
     }
     if (state.pendingEvilTwinTask) {
       if (state.pendingEvilTwinTask.stage === "reconfigure") {
-        return dispatch("configureEvilTwinPlayer", playerIndex);
+        if (
+          state.phase === "setup" ||
+          state.pendingEvilTwinTask.reason === "setup"
+        ) {
+          return dispatch("configureEvilTwinPlayer", playerIndex);
+        }
+        return dispatch("toggleEvilTwinTaskTarget", playerIndex);
       }
       return;
     }

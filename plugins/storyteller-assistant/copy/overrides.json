@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2027-01-02T03:48:42.410Z",
+  "updatedAt": "2027-01-02T04:10:48.155Z",
   "roles": {
     "oracle": {
       "otherNightReminder": "示意死亡玩家中邪恶玩家的数量。"
@@ -187,12 +187,15 @@
     "nightMarionetteRevealReminder": "唤醒恶魔，告知{{seat}}号是他的提线木偶",
     "instantEvilTwinEnteredReason": "镜像双子入场 · 需立即配置对立双子",
     "arbitraryDeathsTitle": "生死无常",
-    "nightFollowUpSnakeCharmerNewDemonReminder": "唤醒 {{actor}} ，并亮牌告知角色变化",
+    "nightFollowUpSnakeCharmerNewDemonReminder": "唤醒 {{actor}} ，亮牌告知角色变化",
     "nightFollowUpCerenovusReminder": "唤醒 {{target}}，亮牌告知被洗脑",
     "instantEvilTwinIntroNight": "立即唤醒镜像双子与新对立双子（{{twin}}），亮牌告知双子身份。",
     "helperLunaticFirstNightAttackWarning": "疯子认知为首夜行动恶魔，可点选 1 名目标",
     "helperFlowergirlHeadline": "恶魔投票情况 {{result}}",
-    "instantMadnessPrompt": "打破疯狂即时处决"
+    "instantMadnessPrompt": "打破疯狂即时处决",
+    "instantArtistHealthWarning": "状态异常 · 可给出任意回答",
+    "instantArtistPrompt": "回答「是」或「否」",
+    "instantEvilTwinPickPrompt": "说书人选择一名{{alignment}}玩家"
   },
   "screens": {
     "eviltwin.introduce": {
@@ -203,6 +206,12 @@
           }
         ]
       }
+    },
+    "field.instantEvilTwinPickPrompt": {
+      "common": {
+        "hint": "（存活/死亡皆可选）"
+      }
     }
-  }
+  },
+  "removed": []
 }

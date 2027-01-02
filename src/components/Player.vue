@@ -9,6 +9,7 @@
         (pluginStatusEffect && pluginStatusEffect.transient) ||
           pluginKillEffect ||
           pluginRevivalEffect ||
+          pluginTokenEffect ||
           (pluginFakeDeathEffect && pluginFakeDeathEffect.transient),
       ),
     }"
@@ -299,6 +300,165 @@
               fill="#ffe18c"
             />
           </g>
+        </svg>
+      </div>
+
+      <div
+        v-if="pluginTokenEffect"
+        :key="`token-fx-${pluginTokenEffect.seq}`"
+        class="token-fx"
+        :class="[`is-${pluginTokenEffect.type}`]"
+        aria-hidden="true"
+      >
+        <svg
+          v-if="pluginTokenEffect.type === 'pithag-transform'"
+          class="token-fx-svg pithag-fx-svg"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <radialGradient
+              :id="`pithag-mist-${pluginTokenEffect.seq}`"
+              cx="50%"
+              cy="56%"
+              r="52%"
+            >
+              <stop offset="0%" stop-color="#ff5a67" stop-opacity="0.92" />
+              <stop offset="46%" stop-color="#9e0814" stop-opacity="0.78" />
+              <stop offset="78%" stop-color="#5a040c" stop-opacity="0.46" />
+              <stop offset="100%" stop-color="#2b0205" stop-opacity="0" />
+            </radialGradient>
+            <filter
+              :id="`pithag-glow-${pluginTokenEffect.seq}`"
+              x="-30%"
+              y="-30%"
+              width="160%"
+              height="160%"
+            >
+              <feGaussianBlur stdDeviation="2.6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <g class="pithag-mist">
+            <circle
+              cx="90"
+              cy="94"
+              r="60"
+              :fill="`url(#pithag-mist-${pluginTokenEffect.seq})`"
+            />
+            <circle cx="66" cy="102" r="30" fill="#8f0b17" opacity="0.48" />
+            <circle cx="114" cy="98" r="28" fill="#6b0610" opacity="0.45" />
+            <circle cx="92" cy="76" r="26" fill="#c81e2b" opacity="0.38" />
+          </g>
+          <circle
+            class="pithag-sigil-ring"
+            cx="90"
+            cy="90"
+            r="56"
+            stroke="#ff8a93"
+            stroke-width="2.4"
+            stroke-dasharray="10 6"
+          />
+          <circle
+            class="pithag-sigil-ring-inner"
+            cx="90"
+            cy="90"
+            r="48"
+            stroke="#f3dca8"
+            stroke-width="1.4"
+            stroke-dasharray="6 10"
+          />
+          <g :filter="`url(#pithag-glow-${pluginTokenEffect.seq})`">
+            <circle class="pithag-bubble b-1" cx="70" cy="120" r="4.8" fill="#ff7a84" />
+            <circle class="pithag-bubble b-2" cx="108" cy="124" r="4" fill="#fca5a5" />
+            <circle class="pithag-bubble b-3" cx="88" cy="128" r="5.4" fill="#ef4444" />
+            <circle class="pithag-bubble b-4" cx="102" cy="116" r="3.4" fill="#ffd0d4" />
+            <circle class="pithag-bubble b-5" cx="78" cy="112" r="3.8" fill="#f3dca8" />
+            <circle class="pithag-bubble b-6" cx="94" cy="118" r="3" fill="#ff4554" />
+          </g>
+        </svg>
+        <svg
+          v-else-if="pluginTokenEffect.type === 'witch-curse'"
+          class="token-fx-svg witch-curse-fx-svg"
+          viewBox="0 0 180 180"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <radialGradient
+              :id="`witch-curse-aura-${pluginTokenEffect.seq}`"
+              cx="50%"
+              cy="50%"
+              r="52%"
+            >
+              <stop offset="56%" stop-color="#9e0814" stop-opacity="0" />
+              <stop offset="80%" stop-color="#dc2626" stop-opacity="0.52" />
+              <stop offset="100%" stop-color="#450308" stop-opacity="0" />
+            </radialGradient>
+            <filter
+              :id="`witch-curse-glow-${pluginTokenEffect.seq}`"
+              x="-35%"
+              y="-35%"
+              width="170%"
+              height="170%"
+            >
+              <feGaussianBlur stdDeviation="2.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <circle
+            class="witch-curse-aura"
+            cx="90"
+            cy="90"
+            r="68"
+            :fill="`url(#witch-curse-aura-${pluginTokenEffect.seq})`"
+          />
+          <g :filter="`url(#witch-curse-glow-${pluginTokenEffect.seq})`">
+            <path
+              class="witch-curse-vine vine-1"
+              d="M 90 30 A 60 60 0 1 0 150 90 A 56 56 0 0 0 96 34"
+              stroke="#e31926"
+              stroke-width="3.2"
+              stroke-linecap="round"
+            />
+            <path
+              class="witch-curse-vine vine-2"
+              d="M 90 150 A 60 60 0 1 1 30 90 A 56 56 0 0 1 84 146"
+              stroke="#ff7a84"
+              stroke-width="2.1"
+              stroke-dasharray="10 6"
+              stroke-linecap="round"
+            />
+          </g>
+          <g
+            class="witch-curse-sigil"
+            :filter="`url(#witch-curse-glow-${pluginTokenEffect.seq})`"
+          >
+            <path
+              d="M68 42 Q90 24 112 42 Q90 60 68 42 Z"
+              fill="#3d050a"
+              stroke="#ff8a93"
+              stroke-width="2"
+            />
+            <circle cx="90" cy="42" r="6.8" fill="#dc2626" />
+            <ellipse cx="90" cy="42" rx="2.2" ry="5.5" fill="#1a0204" />
+            <circle cx="87.8" cy="39.8" r="1.4" fill="#ffe4e6" />
+          </g>
+          <circle
+            class="witch-curse-ripple"
+            cx="90"
+            cy="90"
+            r="56"
+            stroke="#ff5b69"
+            stroke-width="2"
+          />
         </svg>
       </div>
 
@@ -861,6 +1021,116 @@
                 d="M72 44 L75.2 68.8 L100 72 L75.2 75.2 L72 100 L68.8 75.2 L44 72 L68.8 68.8 Z"
                 fill="#ffffff"
               />
+            </g>
+          </svg>
+        </template>
+        <template v-else-if="pluginKillEffect.variant === 'curse'">
+          <span class="curse-impact-vignette"></span>
+          <svg
+            class="curse-kill-slash"
+            viewBox="0 0 144 144"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient
+                :id="`curse-chain-a-${pluginKillEffect.seq}`"
+                x1="18"
+                y1="20"
+                x2="126"
+                y2="124"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#5a030a" stop-opacity="0.1" />
+                <stop offset="28%" stop-color="#e31926" />
+                <stop offset="52%" stop-color="#ff8a93" />
+                <stop offset="78%" stop-color="#b91c1c" />
+                <stop offset="100%" stop-color="#3b0206" stop-opacity="0.1" />
+              </linearGradient>
+              <linearGradient
+                :id="`curse-chain-b-${pluginKillEffect.seq}`"
+                x1="126"
+                y1="20"
+                x2="18"
+                y2="124"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#5a030a" stop-opacity="0.1" />
+                <stop offset="28%" stop-color="#dc2626" />
+                <stop offset="52%" stop-color="#ffd0d4" />
+                <stop offset="78%" stop-color="#9e0814" />
+                <stop offset="100%" stop-color="#3b0206" stop-opacity="0.1" />
+              </linearGradient>
+              <filter
+                :id="`curse-glow-${pluginKillEffect.seq}`"
+                x="-40%"
+                y="-40%"
+                width="180%"
+                height="180%"
+              >
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <circle
+              class="curse-shock-outer"
+              cx="72"
+              cy="72"
+              r="46"
+              stroke="#e31926"
+              stroke-width="2.8"
+            />
+            <circle
+              class="curse-shock-inner"
+              cx="72"
+              cy="72"
+              r="38"
+              stroke="#ff8a93"
+              stroke-width="1.8"
+              stroke-dasharray="9 6"
+            />
+            <g :filter="`url(#curse-glow-${pluginKillEffect.seq})`">
+              <path
+                class="curse-snare-1"
+                d="M 18 22 L 126 122"
+                :stroke="`url(#curse-chain-a-${pluginKillEffect.seq})`"
+                stroke-width="6.5"
+                stroke-linecap="round"
+              />
+              <path
+                class="curse-snare-2"
+                d="M 126 22 L 18 122"
+                :stroke="`url(#curse-chain-b-${pluginKillEffect.seq})`"
+                stroke-width="6.5"
+                stroke-linecap="round"
+              />
+              <path
+                class="curse-snare-core-1"
+                d="M 24 28 L 120 116"
+                stroke="#ffe4e6"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+              <path
+                class="curse-snare-core-2"
+                d="M 120 28 L 24 116"
+                stroke="#ffe4e6"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </g>
+            <g
+              class="curse-impact-spark"
+              :filter="`url(#curse-glow-${pluginKillEffect.seq})`"
+            >
+              <path
+                d="M72 38 L76.2 67.8 L106 72 L76.2 76.2 L72 106 L67.8 76.2 L38 72 L67.8 67.8 Z"
+                fill="#ffe4e6"
+              />
+              <circle cx="72" cy="72" r="22" fill="#dc2626" opacity="0.45" />
             </g>
           </svg>
         </template>
@@ -1601,6 +1871,15 @@ export default {
     pluginRevivalEffect() {
       return this.$plugins
         ? this.$plugins.getPlayerRevivalEffect(
+            this.$store,
+            this.player,
+            this.index,
+          )
+        : null;
+    },
+    pluginTokenEffect() {
+      return this.$plugins
+        ? this.$plugins.getPlayerTokenEffect(
             this.$store,
             this.player,
             this.index,

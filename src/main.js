@@ -17,6 +17,7 @@ import {
   faAxe,
   faHighHeel,
   faVortoxCyclone,
+  faPipe,
 } from "./icons/customIcons";
 
 const faIcons = [
@@ -120,6 +121,7 @@ library.add(
   faAxe,
   faHighHeel,
   faVortoxCyclone,
+  faPipe,
 );
 Vue.component("font-awesome-icon", FontAwesomeIcon);
 pluginHost.installVue(Vue);

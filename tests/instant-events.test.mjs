@@ -401,8 +401,18 @@ const createTwinFromLastDemon = async () => {
 test("麻脸巫婆将最后的恶魔变为镜像双子时，两名双子存活则继续游戏", async () => {
   const store = await createTwinFromLastDemon();
   const { players: { players }, storyteller } = store.state;
-  await store.dispatch("storyteller/configureEvilTwinPlayer", 1);
+  await store.dispatch("storyteller/selectPlayer", 1);
+  assert.equal(storyteller.pendingEvilTwinTask.stage, "reconfigure");
+  assert.deepEqual(store.getters["storyteller/selectedTargetPlayerIndexes"], [1]);
+  await store.dispatch("storyteller/completeEvilTwinTask");
   assert.equal(storyteller.pendingEvilTwinTask.stage, "introduce");
+  assert.deepEqual(store.getters["storyteller/highlightedPlayerIndexes"], [0, 1]);
+  assert.deepEqual(store.getters["storyteller/selectedTargetPlayerIndexes"], []);
+  assert.deepEqual(store.getters["storyteller/referenceHighlight"], {
+    team: "eviltwin-spotlight",
+    spotlightOnly: true,
+    playerIndexes: [0, 1],
+  });
   await store.dispatch("storyteller/reconcileGameState");
   assert.equal(storyteller.phase, "otherNight");
 
@@ -1274,4 +1284,107 @@ test("13. Fortune Teller red herring reconfigure allows confirming to continue w
 
   store.dispatch("storyteller/completeRedHerringTask");
   assert.equal(store.getters["storyteller/activeRedHerringTask"], null);
+});
+
+test("14. Philosopher gaining Artist/Savant/Fisherman exposes dedicated philosopher instant event reusing role panels and coexisting with real roles", async () => {
+  const store = createTestStore("snv", [
+    "philosopher",
+    "artist",
+    "savant",
+    "witch",
+    "fanggu",
+  ]);
+  store.dispatch("storyteller/startGame");
+
+  // Night 1: Philosopher uses once-per-game ability to gain Artist (coexists with real Artist at seat 1)
+  const philoKey = store.state.players.players[0].storytellerId || store.state.players.players[0].id || "0";
+  store.commit("storyteller/useRoleAbility", {
+    playerIndex: 0,
+    playerKey: philoKey,
+    roleId: "philosopher",
+    characterId: "artist",
+    night: 1,
+    scope: "base",
+  });
+  store.commit("players/setGainedRole", {
+    playerIndex: 0,
+    role: store.state.roles.get("artist"),
+  });
+  store.dispatch("storyteller/beginDay");
+
+  const philoInfo = store.getters["storyteller/philosopherInstantWindowInfo"];
+  const realArtistInfo = store.getters["storyteller/artistWindowInfo"];
+  assert.equal(philoInfo.active, true);
+  assert.equal(philoInfo.eventKey, "artist");
+  assert.equal(philoInfo.philosopherIndex, 0);
+  assert.equal(philoInfo.handled, false);
+  assert.equal(realArtistInfo.active, true);
+  assert.equal(realArtistInfo.artistIndex, 1);
+  assert.equal(realArtistInfo.handled, false);
+
+  // Opening via philosopher entry reuses Artist panel bound to seat 0
+  await store.dispatch("storyteller/openPhilosopherInstantPanel");
+  assert.equal(store.state.storyteller.philosopherInstantMode, true);
+  assert.equal(store.getters["storyteller/isArtistPanelActive"], true);
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].panelOpen, true);
+
+  // Confirming Philosopher-Artist marks seat 0 spent (scope=gained) without affecting real Artist at seat 1
+  assert.equal(await store.dispatch("storyteller/confirmArtistQuestion"), true);
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].handled, true);
+  assert.equal(store.getters["storyteller/artistWindowInfo"].handled, false);
+  assert.equal(store.state.storyteller.roleStates[philoKey].used, true);
+  assert.equal(store.state.storyteller.roleStates[philoKey].gainedAbilityUsed, true);
+
+  // Undoing Philosopher-Artist keeps Philosopher's own once-per-game used=true intact
+  await store.dispatch("storyteller/openPhilosopherInstantPanel");
+  await store.dispatch("storyteller/undoArtistAbility");
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].handled, false);
+  assert.equal(store.state.storyteller.roleStates[philoKey].used, true);
+  assert.equal(store.state.storyteller.philosopherInstantMode, true);
+
+  // Switching gained role to Savant reuses DayInfoPanel bound to Philosopher seat 0
+  store.commit("players/setGainedRole", {
+    playerIndex: 0,
+    role: store.state.roles.get("savant"),
+  });
+  await store.dispatch("storyteller/openPhilosopherInstantPanel");
+  const activeDay = store.getters["storyteller/activeDayInfo"];
+  assert.ok(activeDay);
+  assert.equal(activeDay.roleId, "savant");
+  assert.equal(activeDay.index, 0);
+  assert.equal(
+    await store.dispatch("storyteller/saveDayInfo", {
+      roleId: "savant",
+      playerKey: activeDay.playerKey,
+      statements: ["真信息", "假信息"],
+      trueIndex: 0,
+    }),
+    true,
+  );
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].handled, true);
+  assert.equal(store.getters["storyteller/savantWindowInfo"].handled, false);
+
+  // Switching gained role to Fisherman (custom script with Philosopher + Fisherman) works with confirm & undo
+  const fishermanRole = localizeRole(
+    rolesJSON.find((r) => r.id === "fisherman"),
+  );
+  store.state.roles.set("fisherman", fishermanRole);
+  store.commit("players/changeRole", {
+    playerIndex: 1,
+    role: fishermanRole,
+  });
+  store.commit("players/setGainedRole", {
+    playerIndex: 0,
+    role: fishermanRole,
+  });
+
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].active, true);
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].eventKey, "fisherman");
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].handled, false);
+  await store.dispatch("storyteller/openPhilosopherInstantPanel");
+  assert.equal(store.getters["storyteller/isFishermanPanelActive"], true);
+  assert.equal(await store.dispatch("storyteller/confirmFishermanAdvice"), true);
+  assert.equal(store.getters["storyteller/philosopherInstantWindowInfo"].handled, true);
+  assert.equal(store.getters["storyteller/fishermanWindowInfo"].handled, false);
+  assert.equal(store.state.storyteller.roleStates[philoKey].used, true);
 });

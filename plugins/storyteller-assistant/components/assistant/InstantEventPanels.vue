@@ -51,7 +51,7 @@
   >
     <template #subtitle>
       <div class="actor-seat">
-        镜像双子：<SeatText
+        <SeatText
           :text="formatPlayerLabel(activeEvilTwinTask.sourcePlayerIndex)"
         />
       </div>
@@ -66,15 +66,25 @@
 
       <div
         v-if="activeEvilTwinTask.candidateIndexes.length"
-        class="interactive-strip"
+        class="interactive-strip eviltwin-pick-strip"
       >
-        <font-awesome-icon icon="hand-point-right" />
-        <span>
-          {{
-            copyText("instantEvilTwinPickPrompt", {
-              alignment: evilTwinTaskTargetAlignmentLabel,
-            })
-          }}
+        <span class="eviltwin-pick-prompt">
+          <font-awesome-icon icon="hand-point-right" />
+          <span>
+            {{
+              copyText("instantEvilTwinPickPrompt", {
+                alignment: evilTwinTaskTargetAlignmentLabel,
+              })
+            }}
+          </span>
+        </span>
+        <span
+          v-if="activeEvilTwinTask.pendingTargetIndex >= 0"
+          class="target-chip"
+        >
+          <SeatText
+            :text="formatPlayerLabel(activeEvilTwinTask.pendingTargetIndex)"
+          />
         </span>
       </div>
       <div v-else class="alert-pill danger compact">
@@ -88,51 +98,37 @@
         </span>
       </div>
 
-      <div
-        v-if="
-          activeEvilTwinTask.canUndoTrigger ||
-          !activeEvilTwinTask.candidateIndexes.length
-        "
-        class="hub-actions"
-      >
+      <div class="hub-actions night-bar">
         <button
           v-if="activeEvilTwinTask.canUndoTrigger"
           type="button"
-          class="hub-btn secondary"
-          :class="{ grow: activeEvilTwinTask.candidateIndexes.length }"
+          class="hub-btn secondary icon-compact"
           :title="undoTooltip"
+          aria-label="撤销上一步"
           @click="$emit('undo-evil-twin-trigger')"
         >
           <font-awesome-icon icon="undo" />
-          <span>撤销上一步</span>
         </button>
-        <button
-          v-if="!activeEvilTwinTask.candidateIndexes.length"
-          type="button"
-          class="hub-btn primary grow"
-          @click="completeEvilTwinTask"
-        >
-          <font-awesome-icon icon="check" />
-          <span>确认继续</span>
-        </button>
+        <div class="night-bar-right">
+          <button
+            type="button"
+            class="hub-btn primary icon-compact"
+            title="确认"
+            aria-label="确认"
+            :disabled="
+              activeEvilTwinTask.candidateIndexes.length > 0 &&
+              activeEvilTwinTask.pendingTargetIndex < 0
+            "
+            @click="completeEvilTwinTask"
+          >
+            <font-awesome-icon icon="check" />
+          </button>
+        </div>
       </div>
     </template>
 
     <!-- Stage 2: Introduce new opposing twin pair -->
     <template v-else-if="activeEvilTwinTask.stage === 'introduce'">
-      <div class="interactive-zone eviltwin-summary">
-        <div class="eviltwin-detail-row">
-          <span class="eviltwin-detail-label">新对立双子</span>
-          <span class="target-chip">
-            <SeatText
-              :text="`${formatPlayerLabel(
-                activeEvilTwinTask.twinPlayerIndex,
-              )} · ${activeEvilTwinTask.newRoleName || '未分配角色'}`"
-            />
-          </span>
-        </div>
-      </div>
-
       <SeatText
         tag="p"
         class="step-reminder"
@@ -150,7 +146,7 @@
         >
           <font-awesome-icon icon="clone" />
         </button>
-        <div class="night-bar-right eviltwin-actions">
+        <div class="night-bar-right">
           <button
             v-if="activeEvilTwinTask.canUndoTrigger"
             type="button"
@@ -163,19 +159,12 @@
           </button>
           <button
             type="button"
-            class="hub-btn secondary"
-            @click="reselectEvilTwinPlayer"
-          >
-            <font-awesome-icon icon="exchange-alt" />
-            <span>改选</span>
-          </button>
-          <button
-            type="button"
-            class="hub-btn primary grow"
+            class="hub-btn primary icon-compact"
+            title="确认"
+            aria-label="确认"
             @click="completeEvilTwinTask"
           >
             <font-awesome-icon icon="check" />
-            <span>已告知</span>
           </button>
         </div>
       </div>
@@ -208,34 +197,37 @@
       />
 
       <div class="hub-actions night-bar">
-        <button
-          v-if="isNight && stepCueSummary"
-          type="button"
-          class="hub-btn cue icon-compact"
-          :title="`防窥全屏亮牌：${stepCueSummary.tooltip}`"
-          aria-label="防窥全屏亮牌"
-          @click="$emit('launch-step-cue')"
-        >
-          <font-awesome-icon icon="clone" />
-        </button>
-        <div class="night-bar-right eviltwin-actions">
+        <div class="night-bar-left">
           <button
             v-if="activeEvilTwinTask.canUndoTrigger"
             type="button"
-            class="hub-btn secondary"
+            class="hub-btn secondary icon-compact"
             :title="undoTooltip"
+            aria-label="撤销上一步"
             @click="$emit('undo-evil-twin-trigger')"
           >
             <font-awesome-icon icon="undo" />
-            <span>撤销上一步</span>
           </button>
           <button
+            v-if="isNight && stepCueSummary"
             type="button"
-            class="hub-btn primary grow"
+            class="hub-btn cue icon-compact"
+            :title="`防窥全屏亮牌：${stepCueSummary.tooltip}`"
+            aria-label="防窥全屏亮牌"
+            @click="$emit('launch-step-cue')"
+          >
+            <font-awesome-icon icon="clone" />
+          </button>
+        </div>
+        <div class="night-bar-right">
+          <button
+            type="button"
+            class="hub-btn primary icon-compact"
+            title="确认"
+            aria-label="确认"
             @click="completeEvilTwinTask"
           >
             <font-awesome-icon icon="check" />
-            <span>已告知</span>
           </button>
         </div>
       </div>
@@ -465,18 +457,11 @@
 
     <div
       v-if="klutzDeathWindowInfo.healthStatus !== 'healthy'"
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="klutzDeathWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          klutzDeathWindowInfo.healthStatus === "both"
-            ? copyText("instantKlutzBoth")
-            : klutzDeathWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantKlutzPoisoned")
-            : copyText("instantKlutzDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantKlutzHealthWarning") }}</span>
     </div>
 
     <div v-if="!klutzDeathWindowInfo.handled" class="interactive-zone">
@@ -759,18 +744,21 @@
         !artistWindowInfo.isMarionette &&
         artistWindowInfo.healthStatus !== 'healthy'
       "
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="artistWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          artistWindowInfo.healthStatus === "both"
-            ? copyText("instantArtistBoth")
-            : artistWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantArtistPoisoned")
-            : copyText("instantArtistDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantArtistHealthWarning") }}</span>
+    </div>
+
+    <div class="interactive-zone amnesiac-note-zone" @keydown.stop>
+      <input
+        :value="storyteller.artistNote"
+        type="text"
+        class="teensy-note-input"
+        :placeholder="copyText('instantArtistNotePlaceholder')"
+        @input="onArtistNoteInput($event.target.value)"
+      />
     </div>
 
     <div v-if="!artistWindowInfo.handled" class="interactive-zone">
@@ -830,18 +818,11 @@
 
     <div
       v-if="amnesiacWindowInfo.healthStatus !== 'healthy'"
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="amnesiacWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          amnesiacWindowInfo.healthStatus === "both"
-            ? copyText("instantAmnesiacBoth")
-            : amnesiacWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantAmnesiacPoisoned")
-            : copyText("instantAmnesiacDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantAmnesiacHealthWarning") }}</span>
     </div>
 
     <div class="interactive-zone amnesiac-note-zone">
@@ -1069,18 +1050,11 @@
       v-if="
         !tinkerWindowInfo.handled && tinkerWindowInfo.healthStatus !== 'healthy'
       "
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="tinkerWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          tinkerWindowInfo.healthStatus === "both"
-            ? copyText("instantTinkerBoth")
-            : tinkerWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantTinkerPoisoned")
-            : copyText("instantTinkerDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantTinkerHealthWarning") }}</span>
     </div>
 
     <div
@@ -1147,18 +1121,11 @@
         !moonchildWindowInfo.handled &&
         moonchildWindowInfo.healthStatus !== 'healthy'
       "
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="moonchildWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          moonchildWindowInfo.healthStatus === "both"
-            ? copyText("instantMoonchildBoth")
-            : moonchildWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantMoonchildPoisoned")
-            : copyText("instantMoonchildDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantMoonchildHealthWarning") }}</span>
     </div>
 
     <div v-if="!moonchildWindowInfo.handled" class="interactive-zone">
@@ -1239,18 +1206,11 @@
         !fishermanWindowInfo.handled &&
         fishermanWindowInfo.healthStatus !== 'healthy'
       "
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="fishermanWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          fishermanWindowInfo.healthStatus === "both"
-            ? copyText("instantFishermanBoth")
-            : fishermanWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantFishermanPoisoned")
-            : copyText("instantFishermanDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantFishermanHealthWarning") }}</span>
     </div>
 
     <div v-if="!fishermanWindowInfo.handled" class="interactive-zone">
@@ -1298,18 +1258,11 @@
 
     <div
       v-if="gossipWindowInfo.healthStatus !== 'healthy'"
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="gossipWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          gossipWindowInfo.healthStatus === "both"
-            ? copyText("instantGossipBoth")
-            : gossipWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantGossipPoisoned")
-            : copyText("instantGossipDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantGossipHealthWarning") }}</span>
     </div>
 
     <div class="interactive-zone amnesiac-note-zone">
@@ -1356,18 +1309,11 @@
 
     <div
       v-if="goblinWindowInfo.healthStatus !== 'healthy'"
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="goblinWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          goblinWindowInfo.healthStatus === "both"
-            ? copyText("instantGoblinBoth")
-            : goblinWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantGoblinPoisoned")
-            : copyText("instantGoblinDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantGoblinHealthWarning") }}</span>
     </div>
 
     <div v-if="goblinWindowInfo.claimed" class="alert-pill danger compact">
@@ -1420,18 +1366,11 @@
         !mezephelesWindowInfo.used &&
         mezephelesWindowInfo.healthStatus !== 'healthy'
       "
-      class="alert-pill warning compact"
+      class="alert-pill compact"
+      :class="mezephelesWindowInfo.healthStatus === 'drunk' ? 'warning' : 'danger'"
     >
       <font-awesome-icon icon="exclamation-triangle" />
-      <span>
-        {{
-          mezephelesWindowInfo.healthStatus === "both"
-            ? copyText("instantMezephelesBoth")
-            : mezephelesWindowInfo.healthStatus === "poisoned"
-            ? copyText("instantMezephelesPoisoned")
-            : copyText("instantMezephelesDrunk")
-        }}
-      </span>
+      <span>{{ copyText("instantMezephelesHealthWarning") }}</span>
     </div>
 
     <div v-if="!mezephelesWindowInfo.handled" class="interactive-zone">
@@ -1746,39 +1685,78 @@ export default {
       "activeEvilTwinTask",
       "activeRedHerringTask",
       "isSweetheartPanelActive",
-      "sweetheartDeathWindowInfo",
       "isKlutzPanelActive",
-      "klutzDeathWindowInfo",
       "isMadnessPanelActive",
-      "madnessWindowInfo",
       "isAlsaahirPanelActive",
       "activeDayInfo",
       "isArtistPanelActive",
-      "alsaahirWindowInfo",
-      "artistWindowInfo",
       "isAmnesiacPanelActive",
-      "amnesiacWindowInfo",
       "isDamselPanelActive",
-      "damselGuessWindowInfo",
       "isSlayerPanelActive",
-      "slayerWindowInfo",
       "pendingDeathEvent",
       "isPsychopathPanelActive",
       "psychopathKillWindowInfo",
       "isTinkerPanelActive",
-      "tinkerWindowInfo",
       "isMoonchildPanelActive",
-      "moonchildWindowInfo",
       "isFishermanPanelActive",
-      "fishermanWindowInfo",
       "isGossipPanelActive",
-      "gossipWindowInfo",
       "isGoblinPanelActive",
       "goblinWindowInfo",
       "isMezephelesPanelActive",
       "mezephelesWindowInfo",
       "bianlianshiWindowInfo",
+      "philosopherInstantWindowInfo",
     ]),
+    ...mapGetters("storyteller", {
+      _sweetheartDeathWindowInfo: "sweetheartDeathWindowInfo",
+      _klutzDeathWindowInfo: "klutzDeathWindowInfo",
+      _madnessWindowInfo: "madnessWindowInfo",
+      _alsaahirWindowInfo: "alsaahirWindowInfo",
+      _artistWindowInfo: "artistWindowInfo",
+      _amnesiacWindowInfo: "amnesiacWindowInfo",
+      _damselGuessWindowInfo: "damselGuessWindowInfo",
+      _slayerWindowInfo: "slayerWindowInfo",
+      _tinkerWindowInfo: "tinkerWindowInfo",
+      _moonchildWindowInfo: "moonchildWindowInfo",
+      _fishermanWindowInfo: "fishermanWindowInfo",
+      _gossipWindowInfo: "gossipWindowInfo",
+    }),
+    sweetheartDeathWindowInfo() {
+      return this.resolvePanelWindow("sweetheart", this._sweetheartDeathWindowInfo);
+    },
+    klutzDeathWindowInfo() {
+      return this.resolvePanelWindow("klutz", this._klutzDeathWindowInfo);
+    },
+    madnessWindowInfo() {
+      return this.resolvePanelWindow("madness", this._madnessWindowInfo);
+    },
+    alsaahirWindowInfo() {
+      return this.resolvePanelWindow("alsaahir", this._alsaahirWindowInfo);
+    },
+    artistWindowInfo() {
+      return this.resolvePanelWindow("artist", this._artistWindowInfo);
+    },
+    amnesiacWindowInfo() {
+      return this.resolvePanelWindow("amnesiac", this._amnesiacWindowInfo);
+    },
+    damselGuessWindowInfo() {
+      return this.resolvePanelWindow("damsel", this._damselGuessWindowInfo);
+    },
+    slayerWindowInfo() {
+      return this.resolvePanelWindow("slayer", this._slayerWindowInfo);
+    },
+    tinkerWindowInfo() {
+      return this.resolvePanelWindow("tinker", this._tinkerWindowInfo);
+    },
+    moonchildWindowInfo() {
+      return this.resolvePanelWindow("moonchild", this._moonchildWindowInfo);
+    },
+    fishermanWindowInfo() {
+      return this.resolvePanelWindow("fisherman", this._fishermanWindowInfo);
+    },
+    gossipWindowInfo() {
+      return this.resolvePanelWindow("gossip", this._gossipWindowInfo);
+    },
     pendingDeathRole() {
       if (this.storyteller.boomStage) {
         return this.roles.get("boomdandy") || null;
@@ -1921,14 +1899,23 @@ export default {
     },
   },
   methods: {
+    resolvePanelWindow(eventKey, fallback) {
+      const philo = this.philosopherInstantWindowInfo;
+      if (
+        this.storyteller.philosopherInstantMode &&
+        philo?.active &&
+        philo.eventKey === eventKey &&
+        philo.windowInfo
+      ) {
+        return philo.windowInfo;
+      }
+      return fallback;
+    },
     copyText(key, vars) {
       return resolveUiCopy(this.storyteller.copyOverrides, key, vars);
     },
     formatPlayerLabel(index) {
       return formatPlayerLabel(this.players, index);
-    },
-    reselectEvilTwinPlayer() {
-      this.$store.dispatch("storyteller/reselectEvilTwinPlayer");
     },
     completeEvilTwinTask() {
       this.$store.dispatch("storyteller/completeEvilTwinTask");
@@ -1983,6 +1970,9 @@ export default {
     },
     closeArtistPanel() {
       this.$store.dispatch("storyteller/closeArtistPanel");
+    },
+    onArtistNoteInput(value) {
+      this.$store.dispatch("storyteller/updateArtistNote", value);
     },
     confirmArtistQuestion() {
       this.$store.dispatch("storyteller/confirmArtistQuestion");
@@ -2094,18 +2084,21 @@ export default {
   background: transparent;
 }
 
-.interactive-strip {
-  padding: 2px 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: $gold-bright;
+.night-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.instant-sub-meta {
-  margin: 2px 0 0;
-  font-size: 72%;
-  color: $ink-muted;
+.eviltwin-pick-strip {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.eviltwin-pick-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 
 .madness-candidate-list {

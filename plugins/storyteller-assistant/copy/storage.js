@@ -16,7 +16,38 @@ export const createEmptyCopyOverrides = () => ({
   system: {},
   ui: {},
   screens: {},
+  removed: [],
 });
+
+const isValidRemovedSlotId = (slotId) => {
+  if (typeof slotId !== "string" || !slotId) return false;
+  if (slotId.startsWith("ui:")) {
+    return Boolean(DEFAULT_UI_ITEM_MAP[slotId.slice(3)]);
+  }
+  if (slotId.startsWith("role:")) {
+    const [roleId, field] = slotId.slice(5).split(".");
+    const def = DEFAULT_ROLE_COPY_MAP[roleId];
+    if (!def) return false;
+    if (field === "ability") return true;
+    if (field === "firstNightReminder") return Boolean(def.hasFirstNight);
+    if (field === "otherNightReminder") return Boolean(def.hasOtherNight);
+    return false;
+  }
+  if (slotId.startsWith("system:")) {
+    const [stepId, field] = slotId.slice(7).split(".");
+    const def = DEFAULT_SYSTEM_STEP_MAP[stepId];
+    if (!def) return false;
+    return field === "roleName" || field === "reminder";
+  }
+  return false;
+};
+
+export const isSlotRemoved = (overrides, slotId) =>
+  Boolean(
+    slotId &&
+      Array.isArray(overrides?.removed) &&
+      overrides.removed.includes(slotId),
+  );
 
 const isPlainObject = (value) =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -165,6 +196,12 @@ export const normalizeCopyOverrides = (raw) => {
       }
     }
   }
+
+  if (Array.isArray(raw.removed)) {
+    normalized.removed = [
+      ...new Set(raw.removed.filter((slotId) => isValidRemovedSlotId(slotId))),
+    ].sort();
+  }
   return normalized;
 };
 
@@ -186,6 +223,7 @@ const canonicalBucketString = (overrides) => {
     system: sortObject(safe.system),
     ui: sortObject(safe.ui),
     screens: sortObject(safe.screens),
+    removed: safe.removed,
   });
 };
 
@@ -203,11 +241,13 @@ export const countCopyOverrides = (overrides) => {
     0,
   );
   const ui = Object.keys(safe.ui).length;
+  const removed = safe.removed.length;
   return {
     roles,
     system,
     ui,
-    total: roles + system + ui + Object.keys(safe.screens).length,
+    removed,
+    total: roles + system + ui + Object.keys(safe.screens).length + removed,
   };
 };
 
@@ -356,6 +396,7 @@ export const serializeCopyExport = (overrides) => {
         system: normalized.system,
         ui: normalized.ui,
         screens: normalized.screens,
+        removed: normalized.removed,
       },
     },
     null,
@@ -380,7 +421,9 @@ export const parseCopyImport = (jsonText) => {
   const hasKnownBucket =
     isPlainObject(source.roles) ||
     isPlainObject(source.system) ||
-    isPlainObject(source.ui) || isPlainObject(source.screens);
+    isPlainObject(source.ui) ||
+    isPlainObject(source.screens) ||
+    Array.isArray(source.removed);
   if (!hasKnownBucket) {
     throw new Error(
       "未识别到有效的文案配置字段（需包含 roles、system 或 ui）。",
@@ -392,6 +435,9 @@ export const parseCopyImport = (jsonText) => {
 };
 
 export const resolveRoleAbility = (overrides, roleId, fallback = "") => {
+  if (isSlotRemoved(overrides, `role:${roleId}.ability`)) {
+    return "";
+  }
   const custom = overrides?.roles?.[roleId]?.ability;
   if (typeof custom === "string") {
     return custom;
@@ -408,6 +454,9 @@ export const resolveRoleReminder = (
 ) => {
   const key =
     phase === "firstNight" ? "firstNightReminder" : "otherNightReminder";
+  if (isSlotRemoved(overrides, `role:${roleId}.${key}`)) {
+    return "";
+  }
   const custom = overrides?.roles?.[roleId]?.[key];
   if (typeof custom === "string") {
     return custom;
@@ -435,14 +484,16 @@ export const formatCopyTemplate = (template, vars) => {
 export const resolveSystemStepCopy = (overrides, stepId, vars) => {
   const def = DEFAULT_SYSTEM_STEP_MAP[stepId];
   const custom = overrides?.system?.[stepId] || {};
-  const roleName =
-    typeof custom.roleName === "string"
-      ? custom.roleName
-      : def?.defaultRoleName || "";
-  const reminder =
-    typeof custom.reminder === "string"
-      ? custom.reminder
-      : def?.defaultReminder || "";
+  const roleName = isSlotRemoved(overrides, `system:${stepId}.roleName`)
+    ? ""
+    : typeof custom.roleName === "string"
+    ? custom.roleName
+    : def?.defaultRoleName || "";
+  const reminder = isSlotRemoved(overrides, `system:${stepId}.reminder`)
+    ? ""
+    : typeof custom.reminder === "string"
+    ? custom.reminder
+    : def?.defaultReminder || "";
   return {
     roleName: vars ? formatCopyTemplate(roleName, vars) : roleName,
     reminder: vars ? formatCopyTemplate(reminder, vars) : reminder,
@@ -450,6 +501,9 @@ export const resolveSystemStepCopy = (overrides, stepId, vars) => {
 };
 
 export const resolveUiCopy = (overrides, key, vars) => {
+  if (isSlotRemoved(overrides, `ui:${key}`)) {
+    return "";
+  }
   const custom = overrides?.ui?.[key];
   const template =
     typeof custom === "string"

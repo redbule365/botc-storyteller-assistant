@@ -8,6 +8,8 @@ export const DEMON_KILL_SETTLE_MS = 900;
 export const PRE_ROLE_STATUS_BEAT_MS = 900;
 export const ROLE_CHANGE_FLIP_DURATION_MS = 450;
 export const REVIVAL_ANIMATION_DURATION_MS = 1150;
+export const PITHAG_TRANSFORM_DURATION_MS = 1280;
+export const WITCH_CURSE_DURATION_MS = 1180;
 
 export const pendingDemonKillTimers = new Set();
 
@@ -35,6 +37,13 @@ export const pendingRevivalTimers = new Set();
 export const clearPendingRevivalTimers = () => {
   pendingRevivalTimers.forEach((timerId) => clearTimeout(timerId));
   pendingRevivalTimers.clear();
+};
+
+export const pendingTokenEffectTimers = new Set();
+
+export const clearPendingTokenEffectTimers = () => {
+  pendingTokenEffectTimers.forEach((timerId) => clearTimeout(timerId));
+  pendingTokenEffectTimers.clear();
 };
 
 export const initialState = () => ({
@@ -122,6 +131,7 @@ export const initialState = () => ({
   goblinPanelOpen: false,
   mezephelesPanelOpen: false,
   mezephelesSelection: -1,
+  philosopherInstantMode: false,
   reviewStep: null,
   isApplyingTransaction: false,
   roleChangeAnimationKeys: [],
@@ -130,6 +140,7 @@ export const initialState = () => ({
   demonKillAnimations: {},
   fakeDeathAnimations: {},
   revivalAnimations: {},
+  tokenEffectAnimations: {},
   phaseTransitioning: false,
   editionRevealActive: false,
   pendingEvilTwinTask: null,
@@ -141,6 +152,7 @@ export const initialState = () => ({
   selectingBountyKnown: false,
   selectingLunaticMinions: false,
   tbIntroDraft: null,
+  artistNote: "",
   amnesiacNote: "",
   gossipStatementTrue: false,
   gossipNote: "",

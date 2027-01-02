@@ -17,6 +17,7 @@ export const snapshotStepState = (state) => {
         "demonKillAnimations",
         "fakeDeathAnimations",
         "revivalAnimations",
+        "tokenEffectAnimations",
         "copyOverrides",
         "arbitraryDeathPanelOpen",
         "arbitraryDeathSelection",

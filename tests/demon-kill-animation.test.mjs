@@ -439,3 +439,106 @@ test("8. No Dashii killed by Slayer shot with Scarlet Woman waits for shot+shrou
   assert.deepEqual(st.statusChangeAnimations, {});
   assert.deepEqual(st.roleChangeAnimationKeys, []);
 });
+
+test("9. Pit-Hag role transformation triggers pithag-transform token effect and clears on undo", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "dreamer",
+    "pithag",
+    "witch",
+    "fanggu",
+  ]);
+  const step = advanceToOtherNightStep(store, "pithag");
+  assert.equal(step?.roleId, "pithag");
+
+  const target = store.state.players.players[0];
+  const targetKey = getPlayerKey(target, 0);
+
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.commit("storyteller/setSelectionCharacter", {
+    stepId: step.id,
+    characterId: "oracle",
+  });
+  store.dispatch("storyteller/completeNightStep", step);
+  await Promise.resolve();
+
+  const st = store.state.storyteller;
+  assert.equal(store.state.players.players[0].role.id, "oracle");
+  assert.equal(st.tokenEffectAnimations[targetKey]?.type, "pithag-transform");
+  assert.equal(st.roleChangeAnimationKeys.includes(targetKey), false);
+
+  store.dispatch("storyteller/undoLastAction");
+  await Promise.resolve();
+  assert.deepEqual(st.tokenEffectAnimations, {});
+
+  t.mock.timers.tick(2000);
+  assert.deepEqual(st.tokenEffectAnimations, {});
+});
+
+test("10. Witch night curse triggers witch-curse token effect and clears after duration", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "dreamer",
+    "pithag",
+    "witch",
+    "fanggu",
+  ]);
+  const step = advanceToOtherNightStep(store, "witch");
+  assert.equal(step?.roleId, "witch");
+
+  const target = store.state.players.players[0];
+  const targetKey = getPlayerKey(target, 0);
+
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", step);
+  await Promise.resolve();
+
+  const st = store.state.storyteller;
+  assert.equal(st.tokenEffectAnimations[targetKey]?.type, "witch-curse");
+
+  t.mock.timers.tick(1300);
+  assert.deepEqual(st.tokenEffectAnimations, {});
+});
+
+test("11. Witch cursed nomination death triggers curse kill animation and shroud transition", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const store = createTestStore("snv", [
+    "clockmaker",
+    "dreamer",
+    "pithag",
+    "witch",
+    "fanggu",
+  ]);
+  const step = advanceToOtherNightStep(store, "witch");
+  assert.equal(step?.roleId, "witch");
+
+  const nominator = store.state.players.players[0];
+  const nominatorKey = getPlayerKey(nominator, 0);
+
+  store.dispatch("storyteller/selectPlayer", 0);
+  store.dispatch("storyteller/completeNightStep", step);
+  await Promise.resolve();
+  t.mock.timers.tick(1500);
+
+  store.dispatch("storyteller/beginDay");
+  await Promise.resolve();
+
+  const res = await store.dispatch("storyteller/submitDayNomination", {
+    nominatorIndex: 0,
+    nomineeIndex: 1,
+  });
+  assert.equal(res.witchKilled, true);
+  assert.equal(store.state.players.players[0].isDead, true);
+
+  const st = store.state.storyteller;
+  assert.equal(st.demonKillAnimations[nominatorKey]?.variant, "curse");
+  assert.equal(st.demonKillAnimations[nominatorKey]?.stage, "slash");
+
+  t.mock.timers.tick(550);
+  assert.equal(st.demonKillAnimations[nominatorKey]?.stage, "shroud");
+
+  t.mock.timers.tick(500);
+  assert.deepEqual(st.demonKillAnimations, {});
+});

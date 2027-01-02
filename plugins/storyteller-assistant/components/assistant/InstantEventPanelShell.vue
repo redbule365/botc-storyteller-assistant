@@ -80,10 +80,4 @@ export default {
 
 <style scoped lang="scss">
 @import "../../styles/assistant-shared.scss";
-
-.instant-sub-meta {
-  margin: 2px 0 0;
-  font-size: 72%;
-  color: $ink-muted;
-}
 </style>

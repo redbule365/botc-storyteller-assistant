@@ -12,12 +12,14 @@
             {{ showLegacy ? '▾' : '▸' }} 旧版文案（未使用）
           </button>
           <div v-show="!field.legacy || showLegacy" :key="field.key" class="editor-field"
-            :class="{ current: field === editor.activeGuide || field === editor.active }" @click="$emit('field-focus', field.key)">
+            :class="{ current: field === editor.active || (editor.fields.length > 1 && field === editor.activeGuide) }" @click="$emit('field-focus', field.key)">
             <div class="row">
               <label :for="field.id" :title="field.description">{{ field.label }}</label>
               <button v-if="field.value" @click.stop="$emit('field-edit', field.key, '')">清空</button>
               <button :disabled="field.value === field.defaultText" :title="field.defaultText"
                 @click.stop="$emit('field-reset', field.key)">恢复默认</button>
+              <button class="delete-field-btn" title="删除该文案槽位（可在右上角菜单恢复默认）"
+                @click.stop="$emit('field-remove', field.key)">删除</button>
             </div>
             <textarea :id="field.id" rows="1" :value="field.value" placeholder="已清空（不显示）"
               @focus="$emit('field-focus', field.key)"
@@ -83,6 +85,8 @@
                 <button v-if="hint.value" @click.stop="$emit('field-edit', hint.key, '')">清空</button>
                 <button :disabled="hint.value === hint.defaultText" :title="hint.defaultText"
                   @click.stop="$emit('field-reset', hint.key)">恢复默认</button>
+                <button class="delete-field-btn" title="删除该文案槽位（可在右上角菜单恢复默认）"
+                  @click.stop="$emit('field-remove', hint.key)">删除</button>
               </div>
               <textarea :id="hint.id" rows="1" :value="hint.value" placeholder="已清空（不显示）"
                 @focus="$emit('field-focus', hint.key)"
@@ -93,6 +97,38 @@
               </div>
             </div>
           </div>
+          <div v-if="editor.statusBars && editor.statusBars.length" class="integrated-hints integrated-status-bars">
+            <div class="integrated-hints-head">状态栏</div>
+            <div
+              v-for="bar in editor.statusBars"
+              :key="bar.key"
+              class="editor-field status-bar-item"
+              :class="{ current: bar === editor.active }"
+              @click="$emit('field-focus', bar.key)"
+            >
+              <div class="row">
+                <label :for="bar.id" :title="bar.description">{{ bar.label }}</label>
+                <button v-if="bar.value" @click.stop="$emit('field-edit', bar.key, '')">清空</button>
+                <button :disabled="bar.value === bar.defaultText" :title="bar.defaultText"
+                  @click.stop="$emit('field-reset', bar.key)">恢复默认</button>
+                <button class="delete-field-btn" title="删除该文案槽位（可在右上角菜单恢复默认）"
+                  @click.stop="$emit('field-remove', bar.key)">删除</button>
+              </div>
+              <textarea :id="bar.id" rows="1" :value="bar.value" placeholder="已清空（不显示）"
+                @focus="$emit('field-focus', bar.key)"
+                @input="$emit('field-edit', bar.key, $event.target.value)" />
+              <div class="tokens" v-if="bar.variables && bar.variables.length">
+                <button v-for="v in bar.variables" :key="v.key" :title="v.key === 'roleName' && editor.role ? editor.role.name : v.sample"
+                  @mousedown.prevent @click="insertVariable(bar, v.key)">{{ v.label }}</button>
+              </div>
+            </div>
+          </div>
+          <p
+            v-if="!editor.fields.length && !(editor.hints && editor.hints.length) && !(editor.statusBars && editor.statusBars.length)"
+            class="empty-fields-note"
+          >
+            已删除该模块全部文案，可在右上角菜单恢复默认
+          </p>
         </template>
         <template v-else>
         <div v-for="(label, field) in labels" :key="field" class="entry">
@@ -187,11 +223,14 @@
                 v-if="editor && editor.conditions" v-model="condition" aria-label="预览状态">
                 <option v-for="c in editor.conditions" :key="c.key" :value="c.key">{{ c.label }}</option>
               </select>
-              <select v-else-if="editor && editor.fields.length > 1"
-                :value="editor.activeGuide ? editor.activeGuide.key : editor.active.key" aria-label="预览状态"
+              <select v-else-if="editor && (editor.fields.length > 1 || (editor.statusBars && editor.statusBars.length))"
+                :value="editor.activeStatusBar ? editor.activeStatusBar.key : (editor.activeGuide ? editor.activeGuide.key : editor.active.key)" aria-label="预览状态"
                 @change="$emit('field-focus', $event.target.value)">
                 <option v-for="f in editor.fields" :key="f.key" :value="f.key" v-show="!f.legacy || showLegacy">
                   {{ f.label }}
+                </option>
+                <option v-for="bar in editor.statusBars || []" :key="bar.key" :value="bar.key">
+                  {{ bar.label }}
                 </option>
               </select>
               <select v-else-if="Object.keys(previewStates).length > 1"
@@ -543,6 +582,9 @@ export default {
       return this.editor ? statusKeys[this.status] : this.alertKey;
     },
     alertTone() {
+      if (this.editor?.activeStatusBar) {
+        return "danger";
+      }
       if (this.activeAlertKey === "vortoxAlert") return "danger";
       if (this.activeAlertKey === "inactiveAbilityAlert") return "warning";
       if (this.editor && this.alerts.includes(this.editor.active?.key)) {
@@ -624,14 +666,16 @@ export default {
     },
     preview() {
       if (this.editor) {
-        const { title, guide, conditions, active, activeGuide, activeHint, hints = [], view } = this.editor;
+        const { title, guide, conditions, active, activeGuide, activeHint, activeStatusBar, hints = [], view } = this.editor;
         const alert = conditions?.find(c => c.key === this.condition) || conditions?.[0];
         const isStatusBarEdit = this.alerts.includes(active?.key);
         const shared = view.titleKey === active?.key || view.conditions?.[active?.key] || isStatusBarEdit;
         const statusKey = statusKeys[this.status];
-        const warning = isStatusBarEdit
-          ? guide
-          : statusKey && resolveUiCopy(this.overrides, statusKey, { actor: "1号" });
+        const warning = activeStatusBar
+          ? activeStatusBar.formatted
+          : isStatusBarEdit
+            ? guide
+            : statusKey && resolveUiCopy(this.overrides, statusKey, { actor: "1号" });
         const previewHints = [];
         if (activeGuide?.customHint && activeGuide.customHint.trim()) {
           previewHints.push({ text: activeGuide.customHint, active: !activeHint });
@@ -1122,6 +1166,18 @@ export default {
     }
     button { flex-shrink: 0; padding: 5px; }
     button:disabled { opacity: .45; cursor: default; }
+    .delete-field-btn { color: #b7a48a; }
+    .delete-field-btn:hover,
+    .delete-field-btn:focus-visible { color: #ffe3ac; }
+  }
+  .empty-fields-note {
+    margin: 12px 0 4px;
+    padding: 14px 12px;
+    border: 1px dashed var(--rule);
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
   }
   .field-hint-area {
     margin-top: 8px;

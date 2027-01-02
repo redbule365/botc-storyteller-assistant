@@ -114,6 +114,10 @@ export const normalizeEvilTwinTask = (raw = null, legacyConfig = null) => {
       ? source.twinPlayerIndex
       : -1,
     twinPlayerKey: source.twinPlayerKey || "",
+    pendingTargetIndex: Number.isInteger(source.pendingTargetIndex)
+      ? source.pendingTargetIndex
+      : -1,
+    pendingTargetKey: source.pendingTargetKey || "",
     previousTwinPlayerIndex: Number.isInteger(source.previousTwinPlayerIndex)
       ? source.previousTwinPlayerIndex
       : -1,

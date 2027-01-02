@@ -505,6 +505,14 @@ $ink-muted: rgba(246, 239, 224, 0.72);
   text-overflow: ellipsis;
 }
 
+.instant-sub-meta {
+  margin: 0;
+  font-size: 70%;
+  font-weight: 700;
+  line-height: 1.45;
+  color: $gold-bright;
+}
+
 /* Role Reminder (clean frameless legibility) */
 .step-reminder {
   margin: 0;

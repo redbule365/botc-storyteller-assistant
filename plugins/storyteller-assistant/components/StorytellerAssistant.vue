@@ -624,6 +624,7 @@ export default {
       "isArtistPanelActive",
       "alsaahirWindowInfo",
       "artistWindowInfo",
+      "philosopherInstantWindowInfo",
       "isAmnesiacPanelActive",
       "amnesiacWindowInfo",
       "isDamselPanelActive",
@@ -931,6 +932,13 @@ export default {
           !this.isBianlianshiPanelActive,
       );
     },
+    showPhilosopherEvent() {
+      return Boolean(
+        this.philosopherInstantWindowInfo.active &&
+          !this.isMidgameEvilTwinTask &&
+          !this.isMidgameRedHerringTask,
+      );
+    },
     instantEventVisibility() {
       return {
         arbitraryDeath: this.showArbitraryDeathEvent,
@@ -952,6 +960,7 @@ export default {
         gossip: this.showGossipEvent,
         goblin: this.showGoblinEvent,
         mezepheles: this.showMezephelesEvent,
+        philosopher: this.showPhilosopherEvent,
       };
     },
     hasTopInstantEvents() {
@@ -975,7 +984,8 @@ export default {
           this.showFishermanEvent ||
           this.showGossipEvent ||
           this.showGoblinEvent ||
-          this.showMezephelesEvent,
+          this.showMezephelesEvent ||
+          this.showPhilosopherEvent,
       );
     },
     hasCloseableInstantEventPanel() {
@@ -1634,6 +1644,15 @@ export default {
       });
     },
     handleInstantEventTrigger(key) {
+      if (
+        key !== "philosopher" &&
+        this.storyteller.philosopherInstantMode &&
+        this.philosopherInstantWindowInfo.eventKey === key
+      ) {
+        if (this.storyteller.collapsed) this.setCollapsed(false);
+        this.$store.commit("storyteller/setPhilosopherInstantMode", false);
+        return;
+      }
       if (key === "juggler" || key === "savant") {
         const close = !this.storyteller.collapsed && this.activeDayInfo?.roleId === key;
         if (this.storyteller.collapsed) this.setCollapsed(false);
@@ -1659,8 +1678,23 @@ export default {
         gossip: this.toggleGossipPanel,
         goblin: this.toggleGoblinPanel,
         mezepheles: this.toggleMezephelesPanel,
+        philosopher: this.togglePhilosopherPanel,
       };
       handlers[key]?.();
+    },
+    togglePhilosopherPanel() {
+      if (this.storyteller.collapsed) {
+        this.setCollapsed(false);
+        if (!this.philosopherInstantWindowInfo.panelOpen) {
+          this.$store.dispatch("storyteller/openPhilosopherInstantPanel");
+        }
+        return;
+      }
+      if (this.philosopherInstantWindowInfo.panelOpen) {
+        this.$store.dispatch("storyteller/closePhilosopherInstantPanel");
+      } else {
+        this.$store.dispatch("storyteller/openPhilosopherInstantPanel");
+      }
     },
     toggleArbitraryDeathPanel() {
       if (this.storyteller.collapsed) {

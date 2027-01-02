@@ -43,6 +43,7 @@ export function searchCopy(items, cards, keyword, overrides, helpersFor, uiValue
   const names = [];
   const fields = [];
   const screens = overrides?.screens || {};
+  const removed = new Set(Array.isArray(overrides?.removed) ? overrides.removed : []);
   for (const item of items) {
     const { kind, raw, uid, title } = item;
     const add = (id, label, value, meta = [], extra = {}) => {
@@ -64,8 +65,10 @@ export function searchCopy(items, cards, keyword, overrides, helpersFor, uiValue
         .map(text => matchText(text, keyword)).find(Boolean);
       if (name) names.push({ uid, title, label: item.subtitle, ...name, id: "" });
       const draft = overrides.roles?.[raw.id] || {};
-      add("editor-role-ability", "角色能力", draft.ability ?? raw.defaultAbility);
-      if (raw.hasFirstNight) {
+      if (!removed.has(`role:${raw.id}.ability`)) {
+        add("editor-role-ability", "角色能力", draft.ability ?? raw.defaultAbility);
+      }
+      if (raw.hasFirstNight && !removed.has(`role:${raw.id}.firstNightReminder`)) {
         add("editor-fn-reminder", "首夜指引",
           draft.firstNightReminder ?? raw.defaultFirstNightReminder, [], { phase: "firstNight" });
         addScreenHint(raw.id + ".firstNight", "首夜专属提醒", {
@@ -73,7 +76,7 @@ export function searchCopy(items, cards, keyword, overrides, helpersFor, uiValue
           focusKey: "firstNightReminder",
         });
       }
-      if (raw.hasOtherNight) {
+      if (raw.hasOtherNight && !removed.has(`role:${raw.id}.otherNightReminder`)) {
         add("editor-on-reminder", "他夜指引",
           draft.otherNightReminder ?? raw.defaultOtherNightReminder, [], { phase: "otherNight" });
         addScreenHint(raw.id + ".otherNight", "他夜专属提醒", {
@@ -86,14 +89,19 @@ export function searchCopy(items, cards, keyword, overrides, helpersFor, uiValue
       if (name) names.push({ uid, title, label: item.subtitle, ...name, id: "" });
     } else if (kind === "system") {
       const draft = overrides.system?.[raw.id] || {};
-      add("editor-system-name", "步骤名称", draft.roleName ?? raw.defaultRoleName, [item.codeId]);
-      add("editor-system-reminder", "夜间指引", draft.reminder ?? raw.defaultReminder);
-      addScreenHint(raw.id + ".firstNight", "夜间专属提醒", { focusKey: "reminder" });
-    } else {
+      if (!removed.has(`system:${raw.id}.roleName`)) {
+        add("editor-system-name", "步骤名称", draft.roleName ?? raw.defaultRoleName, [item.codeId]);
+      }
+      if (!removed.has(`system:${raw.id}.reminder`)) {
+        add("editor-system-reminder", "夜间指引", draft.reminder ?? raw.defaultReminder);
+        addScreenHint(raw.id + ".firstNight", "夜间专属提醒", { focusKey: "reminder" });
+      }
+    } else if (!removed.has(`ui:${raw.key}`)) {
       add("editor-ui-text", item.subtitle, uiValue(raw.key), [title, item.codeId, raw.description]);
       addScreenHint("field." + raw.key, "专属提醒", { focusKey: raw.key });
     }
     for (const helper of helpersFor(item)) {
+      if (removed.has(`ui:${helper.key}`)) continue;
       add("editor-helper-" + helper.key, helper.label, uiValue(helper.key),
         [helper.label, helper.key, helper.description], { helper });
       addScreenHint("field." + helper.key, helper.label + "·专属提醒", {

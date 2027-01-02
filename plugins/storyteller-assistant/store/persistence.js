@@ -56,6 +56,8 @@ export default (store) => {
     "storyteller/clearFakeDeathAnimations",
     "storyteller/setRevivalAnimations",
     "storyteller/clearRevivalAnimations",
+    "storyteller/setTokenEffectAnimations",
+    "storyteller/clearTokenEffectAnimations",
     "storyteller/startRoleChangeAnimation",
     "storyteller/finishRoleChangeAnimation",
     "storyteller/setPhaseTransitioning",
@@ -132,6 +134,7 @@ export default (store) => {
       delete persisted.demonKillAnimations;
       delete persisted.fakeDeathAnimations;
       delete persisted.revivalAnimations;
+      delete persisted.tokenEffectAnimations;
       delete persisted.roleChangeAnimationKeys;
       delete persisted.roleChangeAnimationDelays;
       delete persisted.phaseTransitioning;

@@ -9,6 +9,7 @@ import {
   clearPendingFakeDeathTimers,
   clearPendingRevivalTimers,
   clearPendingRoleChangeTimers,
+  clearPendingTokenEffectTimers,
   initialState,
   makeEvent,
   cloneState,
@@ -47,6 +48,7 @@ const closeAllInstantPanels = (state) => {
   state.goblinPanelOpen = false;
   state.mezephelesPanelOpen = false;
   state.mezephelesSelection = -1;
+  state.philosopherInstantMode = false;
 };
 
 export default {
@@ -195,8 +197,11 @@ export default {
       demonKillAnimations: {},
       fakeDeathAnimations: {},
       revivalAnimations: {},
+      tokenEffectAnimations: {},
       phaseTransitioning: false,
       editionRevealActive: false,
+      artistNote:
+        typeof saved.artistNote === "string" ? saved.artistNote : "",
       amnesiacNote:
         typeof saved.amnesiacNote === "string" ? saved.amnesiacNote : "",
       gossipStatementTrue: Boolean(saved.gossipStatementTrue),
@@ -206,6 +211,9 @@ export default {
           ? cloneState(saved.mastermindState)
           : null,
     });
+  },
+  setArtistNote(state, note) {
+    state.artistNote = typeof note === "string" ? note : "";
   },
   setAmnesiacNote(state, note) {
     state.amnesiacNote = typeof note === "string" ? note : "";
@@ -524,6 +532,33 @@ export default {
       state.fakeDeathAnimations = next;
     }
   },
+  setTokenEffectAnimations(state, entries = {}) {
+    state.tokenEffectAnimations = {
+      ...state.tokenEffectAnimations,
+      ...entries,
+    };
+  },
+  clearTokenEffectAnimations(state, entries) {
+    if (!entries) {
+      clearPendingTokenEffectTimers();
+      state.tokenEffectAnimations = {};
+      return;
+    }
+    const next = { ...state.tokenEffectAnimations };
+    let changed = false;
+    Object.entries(entries).forEach(([playerKey, seq]) => {
+      if (
+        next[playerKey] &&
+        (seq === undefined || next[playerKey].seq === seq)
+      ) {
+        delete next[playerKey];
+        changed = true;
+      }
+    });
+    if (changed) {
+      state.tokenEffectAnimations = next;
+    }
+  },
   saveStepTransaction(
     state,
     { step, before, after, beforeStepState, afterStepState, selection, result },
@@ -547,6 +582,7 @@ export default {
     clearPendingFakeDeathTimers();
     clearPendingRevivalTimers();
     clearPendingRoleChangeTimers();
+    clearPendingTokenEffectTimers();
     const transactions = state.stepTransactions;
     const undoStack = state.undoStack;
     Object.assign(state, cloneState(snapshot), {
@@ -589,6 +625,7 @@ export default {
       demonKillAnimations: {},
       fakeDeathAnimations: {},
       revivalAnimations: {},
+      tokenEffectAnimations: {},
       phaseTransitioning: false,
       editionRevealActive: false,
     });
@@ -613,6 +650,7 @@ export default {
     clearPendingFakeDeathTimers();
     clearPendingRevivalTimers();
     clearPendingRoleChangeTimers();
+    clearPendingTokenEffectTimers();
     const undoStack = state.undoStack;
     const transactions = state.stepTransactions;
     const nextRoleEditLocked =
@@ -660,6 +698,7 @@ export default {
       demonKillAnimations: {},
       fakeDeathAnimations: {},
       revivalAnimations: {},
+      tokenEffectAnimations: {},
       phaseTransitioning: false,
       editionRevealActive: false,
     });
@@ -888,6 +927,7 @@ export default {
     } else {
       state.dayInfoPanel = "";
       state.jugglerPickRequest = null;
+      state.philosopherInstantMode = false;
     }
   },
   setJugglerDraftGuesses(state, guesses) {
@@ -1280,17 +1320,27 @@ export default {
             },
     };
   },
-  clearRoleAbilityUsed(state, { playerIndex, playerKey = "" }) {
+  setPhilosopherInstantMode(state, value) {
+    state.philosopherInstantMode = Boolean(value);
+  },
+  clearRoleAbilityUsed(state, { playerIndex, playerKey = "", scope = "base" }) {
     const key = playerKey || String(playerIndex);
     const current = state.roleStates[key];
     if (!current) return;
     state.roleStates = {
       ...state.roleStates,
-      [key]: {
-        ...current,
-        used: false,
-        usedNight: 0,
-      },
+      [key]:
+        scope === "gained"
+          ? {
+              ...current,
+              gainedAbilityUsed: false,
+              gainedAbilityUsedNight: 0,
+            }
+          : {
+              ...current,
+              used: false,
+              usedNight: 0,
+            },
     };
   },
   triggerManualRole(state, { role, playerIndex }) {
@@ -1555,6 +1605,7 @@ export default {
     state.tinkerPanelOpen = false;
     closeAllInstantPanels(state);
     state.amnesiacGuessRecords = {};
+    state.artistNote = "";
     state.gossipStatementTrue = false;
     state.gossipNote = "";
     state.mastermindState = null;
@@ -1815,6 +1866,7 @@ export default {
     clearPendingFakeDeathTimers();
     clearPendingRevivalTimers();
     clearPendingRoleChangeTimers();
+    clearPendingTokenEffectTimers();
     Object.assign(state, initialState(), { enabled, copyOverrides });
   },
 };

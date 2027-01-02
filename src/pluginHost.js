@@ -134,6 +134,16 @@ const createPluginHost = () => {
       return null;
     },
 
+    getPlayerTokenEffect(store, player, index) {
+      for (const plugin of plugins) {
+        const hook = getHook(plugin, "getPlayerTokenEffect");
+        if (!hook) continue;
+        const result = hook({ store, player, index });
+        if (result) return result;
+      }
+      return null;
+    },
+
     shouldAnimateRoleChange(store, player, index) {
       return plugins.some((plugin) => {
         const hook = getHook(plugin, "shouldAnimateRoleChange");

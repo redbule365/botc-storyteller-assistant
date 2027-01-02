@@ -45,10 +45,13 @@ import {
   DEMON_KILL_SETTLE_MS,
   ROLE_CHANGE_FLIP_DURATION_MS,
   REVIVAL_ANIMATION_DURATION_MS,
+  PITHAG_TRANSFORM_DURATION_MS,
+  WITCH_CURSE_DURATION_MS,
   pendingDemonKillTimers,
   pendingFakeDeathTimers,
   pendingRevivalTimers,
   pendingRoleChangeTimers,
+  pendingTokenEffectTimers,
 } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
 import {
@@ -80,6 +83,7 @@ const FAKE_DEATH_SNAP_DURATION_MS = 560;
 let demonKillAnimationSeq = 0;
 let fakeDeathAnimationSeq = 0;
 let revivalAnimationSeq = 0;
+let tokenEffectAnimationSeq = 0;
 
 export default {
   animateDemonKills({ rootState, commit }, payload = []) {
@@ -261,6 +265,39 @@ export default {
     }, REVIVAL_ANIMATION_DURATION_MS);
     pendingRevivalTimers.add(cleanupTimer);
   },
+  animateTokenEffects(
+    { rootState, commit },
+    { playerIndexes = [], type = "" } = {},
+  ) {
+    if (!type) return;
+    const playerKeys = [...new Set(playerIndexes)]
+      .map((playerIndex) => {
+        const player = rootState.players.players[playerIndex];
+        return player ? getPlayerKey(player, playerIndex) : "";
+      })
+      .filter(Boolean);
+    if (!playerKeys.length) return;
+    const entries = {};
+    const seqMap = {};
+    playerKeys.forEach((playerKey) => {
+      tokenEffectAnimationSeq += 1;
+      entries[playerKey] = {
+        seq: tokenEffectAnimationSeq,
+        type,
+      };
+      seqMap[playerKey] = tokenEffectAnimationSeq;
+    });
+    commit("setTokenEffectAnimations", entries);
+    const durationMs =
+      type === "pithag-transform"
+        ? PITHAG_TRANSFORM_DURATION_MS
+        : WITCH_CURSE_DURATION_MS;
+    const cleanupTimer = setTimeout(() => {
+      pendingTokenEffectTimers.delete(cleanupTimer);
+      commit("clearTokenEffectAnimations", seqMap);
+    }, durationMs);
+    pendingTokenEffectTimers.add(cleanupTimer);
+  },
   animateRoleChanges({ state, rootState, commit }, payload = []) {
     const isArrayPayload = Array.isArray(payload);
     const playerIndexes = isArrayPayload
@@ -328,6 +365,19 @@ export default {
       triggerStepId,
     });
     commit("setApplyingTransaction", wasApplying);
+  },
+  toggleEvilTwinTaskTarget({ state, rootState, getters, commit }, playerIndex) {
+    const task = getters.activeEvilTwinTask;
+    if (!task || task.stage !== "reconfigure") return;
+    if (!task.candidateIndexes.includes(playerIndex)) return;
+    const target = rootState.players.players[playerIndex];
+    if (!target) return;
+    const isDeselect = task.pendingTargetIndex === playerIndex;
+    commit("setEvilTwinTask", {
+      ...state.pendingEvilTwinTask,
+      pendingTargetIndex: isDeselect ? -1 : playerIndex,
+      pendingTargetKey: isDeselect ? "" : getPlayerKey(target, playerIndex),
+    });
   },
   configureEvilTwinPlayer({ state, rootState, commit, dispatch }, playerIndex) {
     const pending = state.pendingEvilTwinTask;
@@ -403,6 +453,8 @@ export default {
         sourcePlayerKey: getPlayerKey(source, sourceIndex),
         twinPlayerIndex: playerIndex,
         twinPlayerKey: getPlayerKey(target, playerIndex),
+        pendingTargetIndex: -1,
+        pendingTargetKey: "",
         newRoleId: target.role?.id || "",
         newRoleName: target.role?.name || "",
       });
@@ -457,6 +509,8 @@ export default {
       sourcePlayerKey: getPlayerKey(source, sourceIndex),
       twinPlayerIndex: -1,
       twinPlayerKey: "",
+      pendingTargetIndex: -1,
+      pendingTargetKey: "",
       newRoleId: "",
       newRoleName: "",
     });
@@ -472,11 +526,12 @@ export default {
     }
     commit("setApplyingTransaction", wasApplying);
   },
-  completeEvilTwinTask({ state, rootState, getters, commit }) {
+  completeEvilTwinTask({ state, rootState, getters, commit, dispatch }) {
     const task = getters.activeEvilTwinTask;
     if (!task) return;
     if (task.stage === "reconfigure" && task.candidateIndexes.length > 0) {
-      return;
+      if (task.pendingTargetIndex < 0) return;
+      return dispatch("configureEvilTwinPlayer", task.pendingTargetIndex);
     }
     const beforeUndo =
       state.phase !== "setup" && !state.isApplyingTransaction

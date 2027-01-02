@@ -19,7 +19,12 @@ export const isAbilitySpentForSeat = ({
 }) => {
   if (!player) return true;
   const key = player.storytellerId || player.id || String(playerIndex);
-  if (roleStates[key]?.used) return true;
+  const isGained = Boolean(
+    player.role?.id !== roleId && player.gainedRole?.id === roleId,
+  );
+  if (isGained ? roleStates[key]?.gainedAbilityUsed : roleStates[key]?.used) {
+    return true;
+  }
   const role =
     (roles && typeof roles.get === "function" && roles.get(roleId)) ||
     player.role;

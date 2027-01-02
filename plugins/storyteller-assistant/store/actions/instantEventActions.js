@@ -21,6 +21,45 @@ import {
 } from "../helpers/reminders";
 import { cloneState, getPhaseInstanceKey } from "../helpers/state";
 import { captureUndoSnapshot, createUndoEntry } from "../helpers/undo";
+import {
+  getActiveWindowInfo,
+  isGainedAbilitySeat,
+  isPhilosopherSeat,
+} from "../helpers/philosopherInstant";
+
+const PHILOSOPHER_PANEL_MUTATIONS = {
+  artist: ["setArtistPanelOpen", true],
+  savant: ["setDayInfoPanel", "savant"],
+  fisherman: ["setFishermanPanelOpen", true],
+  juggler: ["setDayInfoPanel", "juggler"],
+  amnesiac: ["setAmnesiacPanelOpen", true],
+  alsaahir: ["setAlsaahirPanelOpen", true],
+  slayer: ["setSlayerPanelOpen", true],
+  gossip: ["setGossipPanelOpen", true],
+  sweetheart: ["setSweetheartPanelOpen", true],
+  klutz: ["setKlutzPanelOpen", true],
+  madness: ["setMadnessPanelOpen", true],
+  damsel: ["setDamselPanelOpen", true],
+  tinker: ["setTinkerPanelOpen", true],
+  moonchild: ["setMoonchildPanelOpen", true],
+};
+
+const PHILOSOPHER_CLOSE_MUTATIONS = {
+  artist: ["setArtistPanelOpen", false],
+  savant: ["setDayInfoPanel", ""],
+  fisherman: ["setFishermanPanelOpen", false],
+  juggler: ["setDayInfoPanel", ""],
+  amnesiac: ["setAmnesiacPanelOpen", false],
+  alsaahir: ["setAlsaahirPanelOpen", false],
+  slayer: ["setSlayerPanelOpen", false],
+  gossip: ["setGossipPanelOpen", false],
+  sweetheart: ["setSweetheartPanelOpen", false],
+  klutz: ["setKlutzPanelOpen", false],
+  madness: ["setMadnessPanelOpen", false],
+  damsel: ["setDamselPanelOpen", false],
+  tinker: ["setTinkerPanelOpen", false],
+  moonchild: ["setMoonchildPanelOpen", false],
+};
 
 export default {
   resolveDeathEvent({ state, rootState, getters, commit, dispatch }, confirm) {
@@ -100,6 +139,25 @@ export default {
     );
     return true;
   },
+  openPhilosopherInstantPanel({ getters, commit }) {
+    const info = getters.philosopherInstantWindowInfo;
+    if (!info.active || getters.activeEvilTwinTask || getters.activeRedHerringTask) {
+      return;
+    }
+    const entry = PHILOSOPHER_PANEL_MUTATIONS[info.eventKey];
+    if (!entry) return;
+    commit("setNominationMode", false);
+    commit(entry[0], entry[1]);
+    commit("setPhilosopherInstantMode", true);
+  },
+  closePhilosopherInstantPanel({ getters, commit }) {
+    const info = getters.philosopherInstantWindowInfo;
+    const entry = PHILOSOPHER_CLOSE_MUTATIONS[info.eventKey];
+    if (entry) {
+      commit(entry[0], entry[1]);
+    }
+    commit("setPhilosopherInstantMode", false);
+  },
   openArbitraryDeathPanel({ state, commit }) {
     if (state.phase !== "otherNight" || !state.arbitraryDeathsTonight) return;
     commit("setArbitraryDeathPanelOpen", true);
@@ -119,7 +177,12 @@ export default {
     commit("setSweetheartSelection", -1);
   },
   confirmSweetheartDrunk({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.sweetheartDeathWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "sweetheart",
+      "sweetheartDeathWindowInfo",
+    );
     if (!info.active || info.handled || info.pendingTargetIndex < 0) return;
     const players = rootState.players.players;
     const targetIndex = info.pendingTargetIndex;
@@ -195,7 +258,12 @@ export default {
     commit("setApplyingTransaction", false);
   },
   confirmSweetheartNoDrunk({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.sweetheartDeathWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "sweetheart",
+      "sweetheartDeathWindowInfo",
+    );
     if (!info.active || info.handled) return;
 
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -240,13 +308,20 @@ export default {
     commit("setApplyingTransaction", false);
   },
   undoSweetheartHandling({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.sweetheartDeathWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "sweetheart",
+      "sweetheartDeathWindowInfo",
+    );
     if (!info.active || !info.handled) return;
 
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "sweetheart-death") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setSweetheartPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return;
     }
 
@@ -294,7 +369,12 @@ export default {
   },
   confirmKlutzSelection({ state, rootState, getters, commit, dispatch }) {
     if (state.phase !== "day") return;
-    const info = getters.klutzDeathWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "klutz",
+      "klutzDeathWindowInfo",
+    );
     if (!info.active || info.handled || info.pendingTargetIndex < 0) return;
     const players = rootState.players.players;
     const actor = players[info.klutzIndex];
@@ -368,7 +448,12 @@ export default {
   },
   confirmKlutzSkip({ state, rootState, getters, commit, dispatch }) {
     if (state.phase !== "day") return;
-    const info = getters.klutzDeathWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "klutz",
+      "klutzDeathWindowInfo",
+    );
     if (!info.active || info.handled) return;
 
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -414,13 +499,20 @@ export default {
     commit("setApplyingTransaction", false);
   },
   undoKlutzHandling({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.klutzDeathWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "klutz",
+      "klutzDeathWindowInfo",
+    );
     if (!info.active || !info.handled) return;
 
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "klutz-death") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setKlutzPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return;
     }
 
@@ -472,7 +564,12 @@ export default {
     if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
       return false;
     }
-    const info = getters.madnessWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "madness",
+      "madnessWindowInfo",
+    );
     if (!info.active || !info.selectedKey) return false;
     const candidate = info.candidates.find(
       (item) => item.key === info.selectedKey,
@@ -497,7 +594,12 @@ export default {
     { state, rootState, getters, commit, dispatch },
     { demonIndex, minionIndexes = [] } = {},
   ) {
-    const info = getters.alsaahirWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "alsaahir",
+      "alsaahirWindowInfo",
+    );
     const players = rootState.players.players;
     if (!Array.isArray(minionIndexes)) return false;
     const guesses = [demonIndex, ...minionIndexes];
@@ -637,19 +739,21 @@ export default {
   },
   confirmArtistQuestion({ state, getters, commit, dispatch }) {
     if (state.phase !== "day") return false;
-    const info = getters.artistWindowInfo;
+    const info = getActiveWindowInfo(state, getters, "artist", "artistWindowInfo");
     if (!info.active || info.handled || info.artistIndex < 0) return false;
     dispatch("useArtistAbility", info.artistIndex);
     commit("setArtistPanelOpen", false);
     return true;
   },
   undoArtistAbility({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.artistWindowInfo;
+    const info = getActiveWindowInfo(state, getters, "artist", "artistWindowInfo");
     if (!info.active || !info.handled) return;
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "artist") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setArtistPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return;
     }
     const players = rootState.players.players || [];
@@ -663,6 +767,7 @@ export default {
     commit("clearRoleAbilityUsed", {
       playerIndex: info.artistIndex,
       playerKey: info.artistKey,
+      scope: isGainedAbilitySeat(artist, "artist") ? "gained" : "base",
     });
     commit("addEvent", {
       type: "day",
@@ -688,7 +793,12 @@ export default {
   },
   confirmAmnesiacGuess({ state, getters, commit, dispatch }, ratingLabel) {
     if (state.phase !== "day" || !ratingLabel) return false;
-    const info = getters.amnesiacWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "amnesiac",
+      "amnesiacWindowInfo",
+    );
     if (!info.active || info.handled || info.amnesiacIndex < 0) return false;
     dispatch("recordAmnesiacGuess", {
       playerIndex: info.amnesiacIndex,
@@ -698,12 +808,19 @@ export default {
     return true;
   },
   undoAmnesiacGuess({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.amnesiacWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "amnesiac",
+      "amnesiacWindowInfo",
+    );
     if (!info.active || !info.handled) return;
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "amnesiac-guess") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setAmnesiacPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return;
     }
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -928,7 +1045,12 @@ export default {
   },
   confirmDamselGuess({ state, rootState, getters, commit, dispatch }) {
     if (state.phase !== "day") return false;
-    const info = getters.damselGuessWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "damsel",
+      "damselGuessWindowInfo",
+    );
     if (!info.active || info.handled) return false;
     const targetIndex = state.damselSelection;
     const players = rootState.players.players || [];
@@ -942,7 +1064,10 @@ export default {
     const damselRole = rootState.roles.get("damsel");
     const usedReminderName = damselRole?.reminders?.[0] || "已被猜测";
     const matched = Boolean(
-      target.role?.id === "damsel" &&
+      targetIndex === info.damselIndex &&
+        (target.role?.id === "damsel" ||
+          (isPhilosopherSeat(target, rootState.roles) &&
+            target.gainedRole?.id === "damsel")) &&
         isPlayerAbilityActive(target, rootState.roles),
     );
     const damselSeatIndex =
@@ -1031,7 +1156,7 @@ export default {
       slayerIndex,
       selectedIndex: targetIndex,
       evaluation,
-    } = getters.slayerWindowInfo;
+    } = getActiveWindowInfo(state, getters, "slayer", "slayerWindowInfo");
     if (!getters.isSlayerPanelActive || !evaluation) return false;
     const players = rootState.players.players;
     const slayer = players[slayerIndex];
@@ -1055,7 +1180,7 @@ export default {
       playerKey,
       roleId: "slayer",
       night: state.night,
-      scope: "base",
+      scope: isGainedAbilitySeat(slayer, "slayer") ? "gained" : "base",
     });
     commit(
       "players/setManagedReminder",
@@ -1130,7 +1255,12 @@ export default {
     return true;
   },
   undoSlayerShot({ state, rootState, getters, commit, dispatch }) {
-    const { handled, slayerIndex } = getters.slayerWindowInfo;
+    const { handled, slayerIndex } = getActiveWindowInfo(
+      state,
+      getters,
+      "slayer",
+      "slayerWindowInfo",
+    );
     if (!handled) return false;
     if (state.undoStack[state.undoStack.length - 1]?.kind === "slayer") {
       return dispatch("undoLastAction");
@@ -1138,14 +1268,19 @@ export default {
 
     // Preserve intervening actions when the shot is no longer the latest entry.
     const players = rootState.players.players;
-    const playerKey = getPlayerKey(players[slayerIndex], slayerIndex);
+    const slayer = players[slayerIndex];
+    const playerKey = getPlayerKey(slayer, slayerIndex);
     const targetKey = state.roleStates[playerKey]?.slayerKillKey;
     const before = captureUndoSnapshot(state, rootState);
     commit("setApplyingTransaction", true);
     clearStorytellerReminder(commit, {
       key: "ability-used-" + slayerIndex + "-slayer",
     });
-    commit("clearRoleAbilityUsed", { playerKey, playerIndex: slayerIndex });
+    commit("clearRoleAbilityUsed", {
+      playerKey,
+      playerIndex: slayerIndex,
+      scope: isGainedAbilitySeat(slayer, "slayer") ? "gained" : "base",
+    });
     commit("patchRoleState", { playerKey, patch: { slayerKillKey: "" } });
     if (targetKey) {
       const target = players[findPlayerIndexByKey(players, targetKey)];
@@ -1273,12 +1408,22 @@ export default {
     if (!["firstNight", "otherNight", "day"].includes(state.phase)) {
       return false;
     }
-    const info = getters.tinkerWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "tinker",
+      "tinkerWindowInfo",
+    );
     if (!info.active || info.handled || info.tinkerIndex < 0) return false;
     const players = rootState.players.players || [];
     const tinkerIndex = info.tinkerIndex;
     const tinker = players[tinkerIndex];
-    if (!tinker || tinker.role?.id !== "tinker" || tinker.isDead) return false;
+    if (
+      !tinker ||
+      (tinker.role?.id !== "tinker" && tinker.gainedRole?.id !== "tinker") ||
+      tinker.isDead
+    )
+      return false;
 
     const beforeUndo = captureUndoSnapshot(state, rootState);
     const previousPlayers = snapshotPlayers(players);
@@ -1381,13 +1526,20 @@ export default {
     return true;
   },
   undoTinkerDeath({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.tinkerWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "tinker",
+      "tinkerWindowInfo",
+    );
     if (!info.active || !info.handled || info.tinkerIndex < 0) return false;
 
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "tinker-death") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setTinkerPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return true;
     }
 
@@ -1446,7 +1598,12 @@ export default {
   },
   confirmMoonchildChoice({ state, rootState, getters, commit }) {
     if (state.phase !== "day") return false;
-    const info = getters.moonchildWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "moonchild",
+      "moonchildWindowInfo",
+    );
     if (!info.active || info.handled || info.pendingTargetIndex < 0) {
       return false;
     }
@@ -1490,12 +1647,19 @@ export default {
     return true;
   },
   undoMoonchildChoice({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.moonchildWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "moonchild",
+      "moonchildWindowInfo",
+    );
     if (!info.active || !info.handled) return false;
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "moonchild-choice") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setMoonchildPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return true;
     }
     const beforeUndo = captureUndoSnapshot(state, rootState);
@@ -1534,19 +1698,31 @@ export default {
   },
   confirmFishermanAdvice({ state, getters, commit, dispatch }) {
     if (state.phase !== "day") return false;
-    const info = getters.fishermanWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "fisherman",
+      "fishermanWindowInfo",
+    );
     if (!info.active || info.handled || info.fishermanIndex < 0) return false;
     dispatch("useFishermanAbility", info.fishermanIndex);
     commit("setFishermanPanelOpen", false);
     return true;
   },
   undoFishermanAbility({ state, rootState, getters, commit, dispatch }) {
-    const info = getters.fishermanWindowInfo;
+    const info = getActiveWindowInfo(
+      state,
+      getters,
+      "fisherman",
+      "fishermanWindowInfo",
+    );
     if (!info.active || !info.handled) return false;
     const topUndo = state.undoStack?.[state.undoStack.length - 1];
     if (topUndo?.kind === "fisherman") {
+      const wasPhilosopher = state.philosopherInstantMode;
       dispatch("undoLastAction");
       commit("setFishermanPanelOpen", true);
+      if (wasPhilosopher) commit("setPhilosopherInstantMode", true);
       return true;
     }
     const players = rootState.players.players || [];
@@ -1560,6 +1736,7 @@ export default {
     commit("clearRoleAbilityUsed", {
       playerIndex: info.fishermanIndex,
       playerKey: info.fishermanKey,
+      scope: isGainedAbilitySeat(fisherman, "fisherman") ? "gained" : "base",
     });
     commit("addEvent", {
       type: "day",
